@@ -561,3 +561,7 @@ grant select on table public.matches to authenticated;
 
 comment on view public.matches is
   'Derived mutual-like list. Requires authenticated SELECT privileges and underlying RLS. A match is not consent to chat or any activity.';
+
+
+-- ===== supabase/tests/database/connect_matches_rls_test.sql =====
+-- Behavioral test; run through supabase test db, not as part of bootstrap.
