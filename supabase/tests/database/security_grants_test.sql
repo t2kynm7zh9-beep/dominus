@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(37);
+select extensions.plan(34);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
