@@ -4,7 +4,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 ## Repository status
 
-**Development prototype — not a live service.** The web app remains a static HTML/CSS/JavaScript frontend. A first Supabase email-authentication flow is implemented on a feature branch, but no production backend, age verification, profile discovery, chat, AI connection, or payment processing is live.
+**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so profile creation and discovery remain locked. Chat, AI connection and payment processing are not live.
 
 ## Files
 
@@ -12,6 +12,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 - `styles.css` — presentation
 - `app.js` — prototype interactions
 - `auth-ui.js` — Supabase email authentication UI
+- `connect-ui.js` — gated profile editor, CONNECT discovery, likes, matches, blocking and reporting
 - `supabase-config.js` — public browser configuration (publishable key only)
 - `docs/AUTH_SETUP.md` — authentication setup and security boundaries
 - `manifest.webmanifest`, `sw.js` — installable web-app shell
