@@ -95,6 +95,10 @@ begin
       raise exception 'Only a relationship participant can change its state';
     end if;
     if new.status = 'ended' then new.ended_at := now(); end if;
+  elsif old.status = 'paused' and new.status = 'active' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can resume it';
+    end if;
   elsif old.status = 'paused' and new.status = 'ended' then
     if auth.uid() not in (old.initiator_id, old.invitee_id) then
       raise exception 'Only a relationship participant can end it';
