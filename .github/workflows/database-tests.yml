@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "*.js"
+      - "*.html"
+      - "*.css"
       - ".github/workflows/database-tests.yml"
   push:
     branches:
@@ -16,6 +19,18 @@ permissions:
   contents: read
 
 jobs:
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check auth-ui.js
+          node --check connect-ui.js
+          node --check supabase-config.js
+
   database-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
