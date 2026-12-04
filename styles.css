@@ -11,3 +11,15 @@
 #authStatus.error{border:1px solid #b66b6b;color:#ffd2d2}
 #authStatus.success{border:1px solid var(--green);color:#c7f0d7}
 @media(max-width:420px){.auth-actions{flex-direction:column}.auth-actions>*{width:100%}}
+
+.auth-card{border-color:var(--gold)}
+.auth-card form{margin-top:12px}
+.auth-age{display:flex;align-items:flex-start;gap:8px;font-size:13px}
+.auth-age input{flex:0 0 auto;margin:4px 0 0}
+.auth-actions{display:flex;gap:10px;margin-top:8px}
+.auth-actions>*{flex:1}
+.text-button{background:transparent;color:var(--gold);padding:10px 4px;text-align:left}
+#authStatus{overflow-wrap:anywhere;margin:10px 0}
+#authStatus.error{border:1px solid #b66b6b;color:#ffd2d2}
+#authStatus.success{border:1px solid var(--green);color:#c7f0d7}
+@media(max-width:420px){.auth-actions{flex-direction:column}.auth-actions>*{width:100%}}
