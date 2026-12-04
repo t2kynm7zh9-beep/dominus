@@ -30,6 +30,21 @@
 <div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
 </div>
 
-<div class="card"><h3>Profiloprettelse</h3><p class="muted">Profiloprettelse bliver først åbnet, når DOMINUS har implementeret uafhængig aldersverifikation og et særskilt, dokumenteret samtykkeflow for behandling af følsomme oplysninger.</p><span class="pill">UNDER UDVIKLING</span></div><div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
+<div class="card" id="profileEditorCard">
+<h3>Opret eller redigér profil</h3>
+<p class="muted small">Du kan oprette en privat profil efter aldersverifikation. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
+<div id="profileEditorStatus" class="notice">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<form id="profileEditorForm">
+<label>Alias<input id="profileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autocomplete="nickname" placeholder="DitAlias"></label>
+<label>Visningsnavn<input id="profileDisplayName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
+<label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
+<label>By (valgfrit)<input id="profileCity" maxlength="100" placeholder="By – aldrig præcis adresse"></label>
+<label>Profiltekst (valgfrit)<textarea id="profileBio" maxlength="500" rows="4" placeholder="Fortæl kort om dig selv – del ikke kontaktoplysninger eller følsomme detaljer."></textarea></label>
+<label class="auth-age"><input id="profileConsent" type="checkbox" required> Jeg giver udtrykkeligt samtykke til, at DOMINUS behandler de profiloplysninger, jeg indsender, med henblik på at oprette og vise min profil. Jeg kan trække samtykket tilbage.</label>
+<label class="auth-age"><input id="profilePublish" type="checkbox"> Jeg ønsker, at min profil bliver synlig for andre godkendte voksne.</label>
+<p class="muted small">Samtykketeksten er en udviklingsversion og skal juridisk gennemgås før offentlig lancering. Samtykke er frivilligt og kan trækkes tilbage.</p>
+<button type="submit" id="saveProfileBtn" class="full">Gem profil</button>
+</form>
+</div><div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="navbottom"><span>◆ &nbsp; CONNECT</span><span>✦ &nbsp; DISCOVER</span><span>◈ &nbsp; DYNAMIC</span></div><div class="footer">DOMINUS · CONCEPT BUILD · NOT A LIVE SERVICE</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
