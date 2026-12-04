@@ -53,10 +53,10 @@
       return;
     }
 
-    say("Kontrollerer aldersverifikation og samtykke…");
-    const {data: eligible,error: eligibilityError} = await client.rpc("can_create_own_profile");
+    say("Kontrollerer aldersverifikation…");
+    const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
     if (eligibilityError || eligible !== true) {
-      say("CONNECT er låst. Offentlig adgang kræver uafhængig aldersverifikation og aktivt samtykke. En 18+-erklæring er ikke tilstrækkelig.");
+      say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
       cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
       cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
       return;
