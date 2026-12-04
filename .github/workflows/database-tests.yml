@@ -7,7 +7,7 @@ on:
       - ".github/workflows/database-tests.yml"
   push:
     branches:
-      - main
+      - '**'
     paths:
       - "supabase/**"
       - ".github/workflows/database-tests.yml"
