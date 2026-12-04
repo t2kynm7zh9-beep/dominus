@@ -47,3 +47,12 @@ If the dashboard only shows a service-role/secret key, stop and ask before copyi
 - Do not connect a payment provider or AI provider.
 
 The SQL in this repository is a proposal and must be reviewed and tested in a disposable development project before it is treated as production-ready. It is not yet a deployed backend.
+
+
+## Authentication development branch
+
+A feature branch adds browser-based Supabase email/password sign-up, sign-in, sign-out and password-reset requests. It uses only the project's publishable key. Before testing, add the exact Netlify origin in Authentication → URL Configuration and retain email confirmation. The branch is not live until reviewed and merged.
+
+## Database security migration
+
+Migrations `202612040007_explicit_api_grants.sql` and `202612040008_harden_function_search_paths.sql` add explicit least-privilege table grants and empty `search_path` settings for reviewed functions. Apply them as migrations to an existing development database, not by rerunning `setup_dev.sql`. The bootstrap file is for a new empty development project only.

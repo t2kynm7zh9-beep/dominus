@@ -7,7 +7,7 @@ DOMINUS has three product pillars:
 - **INTELLIGENCE** — AI suggestions and preference insights, only from information a user deliberately shares.
 - **DYNAMIC** — agreed activities, scenario creator, roulette and remote task workflows.
 
-The first backend milestone is intentionally narrower than the product vision. It establishes identity-adjacent data and basic safety primitives before any intimate or interactive content is stored.
+The first backend milestone is intentionally narrower than the product vision. A browser-side Supabase Auth flow now supports email/password identity only. It establishes identity before any intimate or interactive content is stored; trusted age assurance, explicit sensitive-data consent and profile publication remain separate release gates.
 
 ## Proposed system shape
 
