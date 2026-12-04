@@ -19,8 +19,11 @@ grant select, insert, delete on table public.blocks to authenticated;
 grant select, insert on table public.reports to authenticated;
 grant select, insert, delete on table public.likes to authenticated;
 
--- Do not expose trigger internals or verification helpers as callable API functions.
-revoke execute on all functions in schema public from public, anon, authenticated;
+-- Do not expose internal verification helpers or trigger functions as callable API functions.
+revoke execute on function public.is_age_verified(uuid) from public, anon, authenticated;
+revoke execute on function public.has_active_profile_consent(uuid) from public, anon, authenticated;
+revoke execute on function public.guard_profile_consent_update() from public, anon, authenticated;
+revoke execute on function public.set_updated_at() from public, anon, authenticated;
 
 -- Only the policy-facing, purpose-limited helpers are callable by signed-in users.
 grant execute on function public.can_view_profile(uuid) to authenticated;
