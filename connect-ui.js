@@ -4,6 +4,11 @@
   const profilesHost = document.getElementById("profiles");
   const matchesHost = document.getElementById("matches");
   const search = document.getElementById("connectSearch");
+  const reportDialog = document.getElementById("reportDialog");
+  const reportForm = document.getElementById("reportForm");
+  const reportCategory = document.getElementById("reportCategory");
+  const reportDetails = document.getElementById("reportDetails");
+  const reportCancel = document.getElementById("reportCancel");
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
@@ -144,25 +149,37 @@
     await refresh();
   }
 
-  async function reportUser(id) {
-    if (!user || busy) return;
-    const category = window.prompt("Vælg rapportkategori: fake_profile, harassment, underage_concern, non_consensual_content, spam eller other","other");
-    const allowed = ["fake_profile","harassment","underage_concern","non_consensual_content","spam","other"];
-    if (!category || !allowed.includes(category)) {
-      say("Rapportering blev annulleret. Brug en af de viste kategorier.");
+  function reportUser(id) {
+    if (!user || busy || !reportDialog?.showModal) {
+      say("Rapportering er ikke tilgængelig i denne browser.","error");
       return;
     }
-    const details = window.prompt("Beskriv kort problemet (valgfrit, maks. 3.000 tegn):","") || "";
-    if (details.length > 3000) {
-      say("Beskrivelsen må højst være 3.000 tegn.","error");
-      return;
-    }
-    busy = true;
-    const {error} = await client.from("reports").insert({reporter_id:user.id,reported_user_id:id,category,details:details.trim() || null});
-    busy = false;
-    if (error) say("Rapporten kunne ikke sendes.","error");
-    else say("Tak. Din rapport er sendt til gennemgang.","success");
+    reportTarget = id;
+    reportForm.reset();
+    reportDialog.showModal();
   }
+
+  reportCancel?.addEventListener("click", () => reportDialog.close());
+  reportForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!user || !reportTarget || busy || !reportForm.reportValidity()) return;
+    const details = reportDetails.value.trim();
+    busy = true;
+    const {error} = await client.from("reports").insert({
+      reporter_id:user.id,
+      reported_user_id:reportTarget,
+      category:reportCategory.value,
+      details:details || null
+    });
+    busy = false;
+    if (error) {
+      say("Rapporten kunne ikke sendes.","error");
+      return;
+    }
+    reportDialog.close();
+    reportTarget = null;
+    say("Tak. Din rapport er sendt til gennemgang.","success");
+  });
 
   search?.addEventListener("input",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
