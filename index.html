@@ -18,6 +18,19 @@
 <label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
 <label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
 <label class="auth-age"><input id="ageDeclaration" type="checkbox" required> Jeg bekræfter, at jeg er fyldt 18 år.</label>
+<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
+<div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
+</form>
+<div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
+</div>
+<div class="card auth-card">
+<h3>DOMINUS-konto</h3>
+<p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
+<div id="authStatus" class="notice" role="status" aria-live="polite">Kontrollerer forbindelsen til DOMINUS…</div>
+<form id="authForm">
+<label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
+<label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
+<label class="auth-age"><input id="ageDeclaration" type="checkbox" required> Jeg bekræfter, at jeg er fyldt 18 år.</label>
 <p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. DOMINUS åbner ikke profilpublicering eller kontakt mellem brugere, før alderskontrol og øvrige sikkerhedsfunktioner er implementeret.</p>
 <div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
 </form>
@@ -25,4 +38,4 @@
 </div>
 <div class="card"><h3>Din profil</h3><label>Visningsnavn<input placeholder="Dit navn eller alias"></label><label>Rolle<select><option>Vælg rolle</option><option>Dominant / Top</option><option>Sub</option><option>Switch</option><option>Andet</option></select></label><label>By<input placeholder="By (valgfrit)"></label><label><input type="checkbox" checked> Vis online-status</label><label><input type="checkbox"> Vis kun verificeret status</label><button class="full" id="saveProfile">Gem lokalt i demo</button></div><div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Dette er en lokal designprototype. Der oprettes ikke en rigtig konto, og oplysninger sendes ikke til en server.</div></section>
 </main><div class="navbottom"><span>◆ &nbsp; CONNECT</span><span>✦ &nbsp; DISCOVER</span><span>◈ &nbsp; DYNAMIC</span></div><div class="footer">DOMINUS · CONCEPT BUILD · NOT A LIVE SERVICE</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
