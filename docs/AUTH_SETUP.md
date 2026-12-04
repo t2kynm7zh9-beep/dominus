@@ -25,3 +25,12 @@ This branch adds browser-based Supabase Auth to the static prototype.
 6. Review Auth logs and ensure no service-role key has been exposed.
 
 The project URL and publishable key in supabase-config.js are public browser configuration, not secrets. RLS and least-privilege database grants remain mandatory.
+
+
+## CONNECT client (feature branch)
+
+The CONNECT UI adds profile editing, profile discovery, mutual likes, blocking and reporting. It intentionally calls the server-side `can_submit_profile_consent()` helper before allowing profile creation and checks `can_create_own_profile()` before discovery. The 18+ checkbox is never treated as proof of age.
+
+The profile consent wording and purpose/version are a development draft only. Before launch, obtain privacy/legal review, record the exact text/version and timestamp shown to the user, and complete a DPIA and retention/deletion design. Consent withdrawal hides the profile before recording the one-way withdrawal timestamp. If a database operation fails, the UI must not claim withdrawal succeeded.
+
+No chat, media upload, exact location, private preference storage or AI processing is enabled by this client. The app remains a static frontend; a trusted server-side age-assurance integration and operational moderation process are still required.
