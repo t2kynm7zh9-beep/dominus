@@ -280,14 +280,16 @@
       saveProfileBtn.disabled = false;
       return;
     }
-    const { error } = await client.from("profile_consents")
+    const { data: withdrawn, error } = await client.from("profile_consents")
       .update({ withdrawn_at: new Date().toISOString() })
       .eq("user_id", activeUser.id)
       .eq("purpose", "sensitive_profile")
-      .is("withdrawn_at", null);
+      .is("withdrawn_at", null)
+      .select("id")
+      .maybeSingle();
     saveProfileBtn.disabled = false;
-    if (error) {
-      editorSay("Samtykket kunne ikke trækkes tilbage. Kontakt support.", "error");
+    if (error || !withdrawn) {
+      editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Kontakt support, og kontrollér din profils synlighed.", "error");
       return;
     }
     editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
