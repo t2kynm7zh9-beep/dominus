@@ -4,6 +4,7 @@
   const profilesHost = document.getElementById("profiles");
   const matchesHost = document.getElementById("matches");
   const search = document.getElementById("connectSearch");
+  const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
   let user = null, profiles = [], liked = new Set(), busy = false, reportTarget = null;
@@ -166,7 +167,7 @@
   search?.addEventListener("input",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
     user = session?.user || null;
-    window.setTimeout(refresh,0);
+    window.setTimeout(() => { refresh(); setupProfileEditor(); },0);
   });
   refresh();
 
