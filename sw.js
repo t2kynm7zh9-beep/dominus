@@ -5,6 +5,7 @@ const ASSETS = [
   './styles.css',
   './app.js',
   './auth-ui.js',
+  './connect-ui.js',
   './supabase-config.js',
   './manifest.webmanifest',
   './icon-192.png',
