@@ -7,18 +7,18 @@ create table public.relationships (
   initiator_id uuid not null references auth.users(id) on delete cascade,
   invitee_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'pending'
-    check (status in ('pending','active','paused','ended')),
+    check (status in ('pending','active','paused','ended','declined')),
   created_at timestamptz not null default now(),
   accepted_at timestamptz,
   ended_at timestamptz,
   constraint relationships_no_self check (initiator_id <> invitee_id),
   constraint relationships_acceptance_time check (
-    (status in ('pending') and accepted_at is null)
+    (status in ('pending','declined') and accepted_at is null)
     or (status in ('active','paused','ended') and accepted_at is not null)
   ),
   constraint relationships_end_time check (
-    (status = 'ended' and ended_at is not null)
-    or (status <> 'ended' and ended_at is null)
+    (status in ('ended','declined') and ended_at is not null)
+    or (status not in ('ended','declined') and ended_at is null)
   )
 );
 
@@ -80,7 +80,7 @@ begin
     end if;
     new.accepted_at := now();
     new.ended_at := null;
-  elsif old.status = 'pending' and new.status = 'ended' then
+  elsif old.status = 'pending' and new.status = 'declined' then
     if auth.uid() <> old.invitee_id then
       raise exception 'Only the invitee can decline a relationship invitation';
     end if;
@@ -303,6 +303,6 @@ revoke execute on function public.guard_relationship_task_state() from public, a
 grant execute on function public.is_relationship_participant(uuid) to authenticated;
 
 comment on table public.relationships is
-  'Two-person consensual DYNAMIC relationship invitation. Invitee must accept before status becomes active.';
+  'Two-person consensual DYNAMIC relationship invitation. Invitee must accept before status becomes active; declined invitations are terminal.';
 comment on table public.relationship_tasks is
   'Task metadata only. Assignee must accept before completion; either participant may cancel an accepted task.';
