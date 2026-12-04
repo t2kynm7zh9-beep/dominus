@@ -195,6 +195,15 @@ begin
     raise exception 'Only the assignee may add a response note';
   end if;
 
+  if new.status in ('accepted','completed') then
+    select r.status into relationship_status
+    from public.relationships r
+    where r.id = old.relationship_id;
+    if relationship_status is distinct from 'active' then
+      raise exception 'Tasks can only be accepted or completed in an active relationship';
+    end if;
+  end if;
+
   if new.status = old.status then
     if new.accepted_at is distinct from old.accepted_at
        or new.completed_at is distinct from old.completed_at
