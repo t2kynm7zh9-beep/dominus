@@ -1,153 +1,172 @@
 (() => {
   const client = window.dominusSupabase;
-  const profileHost = document.getElementById("profiles");
-  const matchesHost = document.getElementById("matches");
   const status = document.getElementById("connectStatus");
+  const profilesHost = document.getElementById("profiles");
+  const matchesHost = document.getElementById("matches");
   const search = document.getElementById("connectSearch");
-  if (!client || !profileHost || !matchesHost || !status) return;
+  if (!status || !profilesHost || !matchesHost) return;
 
-  let currentUserId = null;
-  let profiles = [];
-
-  const el = (tag, className, value) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (value !== undefined) node.textContent = value;
-    return node;
+  let user = null, profiles = [], liked = new Set(), busy = false, reportTarget = null;
+  const node = (tag, cls, value) => {
+    const item = document.createElement(tag);
+    if (cls) item.className = cls;
+    if (value !== undefined) item.textContent = value;
+    return item;
   };
-  const setStatus = (message, kind = "") => {
+  const button = (label, cls, fn) => {
+    const item = node("button", cls, label);
+    item.type = "button";
+    item.addEventListener("click", fn);
+    return item;
+  };
+  const say = (message, kind = "") => {
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleLabel = role => ({
-    dominant: "Dominant",
-    sub: "Sub",
-    slave: "Slave",
-    switch: "Switch",
-    other: "Andet"
-  }[role] || "Andet");
+  const roleName = role => ({dominant:"Dominant",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
+  const cardMessage = (host, message) => host.append(node("div","card muted",message));
+
+  async function refresh() {
+    profilesHost.replaceChildren();
+    matchesHost.replaceChildren();
+    if (!client) {
+      say("Supabase-forbindelsen mangler. CONNECT er lukket.", "error");
+      cardMessage(profilesHost,"Forbindelsen er ikke tilgængelig.");
+      return;
+    }
+    const {data: sessionData,error: sessionError} = await client.auth.getSession();
+    if (sessionError) {
+      say("Loginstatus kunne ikke kontrolleres.", "error");
+      return;
+    }
+    user = sessionData.session?.user || null;
+    if (!user) {
+      say("Log ind under Profil for at bruge CONNECT.");
+      cardMessage(profilesHost,"Log ind for at se profiler.");
+      cardMessage(matchesHost,"Log ind for at se matches.");
+      return;
+    }
+
+    say("Kontrollerer aldersverifikation og samtykke…");
+    const {data: eligible,error: eligibilityError} = await client.rpc("can_create_own_profile");
+    if (eligibilityError || eligible !== true) {
+      say("CONNECT er låst. Offentlig adgang kræver uafhængig aldersverifikation og aktivt samtykke. En 18+-erklæring er ikke tilstrækkelig.");
+      cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
+      cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
+      return;
+    }
+
+    say("Henter godkendte profiler og matches…");
+    const [p,l,m] = await Promise.all([
+      client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",user.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
+      client.from("likes").select("recipient_id").eq("sender_id",user.id),
+      client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100)
+    ]);
+    const err = p.error || l.error || m.error;
+    if (err) {
+      say("CONNECT kunne ikke hente data. Adgangen er lukket, indtil fejlen er løst.", "error");
+      cardMessage(profilesHost,"Profiler kunne ikke indlæses.");
+      cardMessage(matchesHost,"Matches kunne ikke indlæses.");
+      return;
+    }
+    profiles = p.data || [];
+    liked = new Set((l.data || []).map(x => x.recipient_id));
+    renderProfiles();
+    renderMatches(m.data || []);
+    say("CONNECT er klar. Et like er kun et udtryk for interesse.");
+  }
 
   function renderProfiles() {
-    profileHost.replaceChildren();
+    profilesHost.replaceChildren();
     const term = (search?.value || "").trim().toLocaleLowerCase("da");
-    const visible = profiles.filter(profile =>
-      [profile.handle, profile.display_name, profile.role, profile.city, profile.bio]
-        .filter(Boolean).join(" ").toLocaleLowerCase("da").includes(term)
-    );
-
-    if (!visible.length) {
-      profileHost.append(el("div", "card muted", profiles.length
-        ? "Ingen profiler matcher din søgning."
-        : "Der er ingen profiler, som er synlige for din konto endnu. Offentlig visning kræver aktuel aldersverifikation og aktivt samtykke."));
+    const rows = profiles.filter(p => [p.handle,p.display_name,p.role,p.city,p.bio].filter(Boolean).join(" ").toLocaleLowerCase("da").includes(term));
+    if (!rows.length) {
+      cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher din søgning." : "Der er endnu ingen profiler, som er synlige for dig.");
       return;
     }
-
-    for (const profile of visible) {
-      const card = el("div", "card");
-      const heading = el("h3", "", profile.display_name || profile.handle);
-      const meta = el("div", "small", "@" + profile.handle + " · " + roleLabel(profile.role) + (profile.city ? " · " + profile.city : ""));
-      const bio = el("p", "muted", profile.bio || "Ingen profiltekst.");
-      const button = el("button", "", "♡ Vis interesse");
-      button.type = "button";
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        const { error } = await client.from("likes").insert({
-          sender_id: currentUserId,
-          recipient_id: profile.id
-        });
-        if (error?.code === "23505") {
-          button.textContent = "Interesse allerede sendt";
-          setStatus("Du har allerede vist interesse for denne profil.");
-        } else if (error) {
-          button.disabled = false;
-          setStatus("Kunne ikke sende interesse. Profilen kan være blevet utilgængelig.", "error");
-        } else {
-          button.textContent = "Interesse sendt";
-          setStatus("Din interesse er sendt. En gensidig interesse opretter et match.");
-          await loadMatches();
-        }
-      });
-      card.append(heading, meta, bio, button);
-      profileHost.append(card);
+    for (const p of rows) {
+      const card = node("article","card");
+      card.append(node("h3","",p.display_name || p.handle));
+      card.append(node("div","small muted","@" + p.handle + " · " + roleName(p.role) + (p.city ? " · " + p.city : "")));
+      if (p.bio) card.append(node("p","muted",p.bio));
+      const actions = node("div","row");
+      const like = button(liked.has(p.id) ? "Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "",() => sendLike(p.id));
+      like.disabled = liked.has(p.id) || busy;
+      actions.append(like,button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      card.append(actions);
+      profilesHost.append(card);
     }
   }
 
-  async function loadProfiles() {
-    profileHost.replaceChildren();
-    if (!currentUserId) {
-      setStatus("Log ind for at bruge CONNECT.");
-      profileHost.append(el("div", "card muted", "Log ind for at se profiler."));
-      return;
-    }
-    setStatus("Henter profiler…");
-    const { data, error } = await client
-      .from("profiles")
-      .select("id,handle,display_name,role,city,bio")
-      .neq("id", currentUserId)
-      .eq("is_visible", true)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      profiles = [];
-      setStatus("Profiler kunne ikke hentes. Kontrollér login og kontoadgang.", "error");
-      renderProfiles();
-      return;
-    }
-    profiles = data || [];
-    if (profiles.length) setStatus("Viser profiler, som du har adgang til.");
-    else setStatus("Ingen profiler er synlige for din konto endnu. Det kræver aktuel aldersverifikation og aktivt samtykke.");
-    renderProfiles();
-  }
-
-  async function loadMatches() {
+  function renderMatches(rows) {
     matchesHost.replaceChildren();
-    if (!currentUserId) {
-      matchesHost.append(el("div", "card muted", "Log ind for at se matches."));
+    if (!rows.length) {
+      cardMessage(matchesHost,"Dine gensidige likes vises her, når begge har vist interesse.");
       return;
     }
-    const { data, error } = await client
-      .from("matches")
-      .select("match_user_id,matched_at,handle,display_name,role,city,bio")
-      .order("matched_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      matchesHost.append(el("div", "card muted", "Matchlisten er endnu ikke tilgængelig."));
-      return;
-    }
-    if (!data?.length) {
-      matchesHost.append(el("div", "card muted", "Dine gensidige likes vises her."));
-      return;
-    }
-    for (const match of data) {
-      const card = el("div", "card");
-      card.append(
-        el("h3", "", match.display_name || match.handle),
-        el("div", "small", "@" + match.handle + " · " + roleLabel(match.role) + (match.city ? " · " + match.city : "")),
-        el("p", "muted", match.bio || "Ingen profiltekst."),
-        el("p", "small muted", "I har vist gensidig interesse.")
-      );
+    for (const m of rows) {
+      const card = node("article","card");
+      card.append(node("h3","",m.display_name || m.handle));
+      card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
+      if (m.bio) card.append(node("p","muted",m.bio));
+      card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
+      card.append(button("Bloker","secondary",() => blockUser(m.match_user_id)));
       matchesHost.append(card);
     }
   }
 
-  async function refreshSession(session) {
-    currentUserId = session?.user?.id || null;
-    if (!currentUserId) {
-      profiles = [];
-      renderProfiles();
-      await loadMatches();
-      setStatus("Log ind for at bruge CONNECT.");
+  async function sendLike(id) {
+    if (!user || busy || liked.has(id)) return;
+    busy = true;
+    const {error} = await client.from("likes").insert({sender_id:user.id,recipient_id:id});
+    busy = false;
+    if (error) {
+      say(error.code === "23505" ? "Du har allerede vist interesse." : "Interessen kunne ikke sendes.",error.code === "23505" ? "" : "error");
       return;
     }
-    await Promise.all([loadProfiles(), loadMatches()]);
+    liked.add(id);
+    renderProfiles();
+    say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
+    await refresh();
   }
 
-  if (search) search.addEventListener("input", renderProfiles);
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) setStatus("Kunne ikke kontrollere loginstatus.", "error");
-    else refreshSession(data.session);
+  async function blockUser(id) {
+    if (!user || busy || !window.confirm("Blokér profilen? I skjules for hinanden, og eventuelle matches forsvinder.")) return;
+    busy = true;
+    const {error} = await client.from("blocks").insert({blocker_id:user.id,blocked_id:id});
+    busy = false;
+    if (error && error.code !== "23505") {
+      say("Profilen kunne ikke blokeres.","error");
+      return;
+    }
+    say("Profilen er blokeret.","success");
+    await refresh();
+  }
+
+  async function reportUser(id) {
+    if (!user || busy) return;
+    const category = window.prompt("Vælg rapportkategori: fake_profile, harassment, underage_concern, non_consensual_content, spam eller other","other");
+    const allowed = ["fake_profile","harassment","underage_concern","non_consensual_content","spam","other"];
+    if (!category || !allowed.includes(category)) {
+      say("Rapportering blev annulleret. Brug en af de viste kategorier.");
+      return;
+    }
+    const details = window.prompt("Beskriv kort problemet (valgfrit, maks. 3.000 tegn):","") || "";
+    if (details.length > 3000) {
+      say("Beskrivelsen må højst være 3.000 tegn.","error");
+      return;
+    }
+    busy = true;
+    const {error} = await client.from("reports").insert({reporter_id:user.id,reported_user_id:id,category,details:details.trim() || null});
+    busy = false;
+    if (error) say("Rapporten kunne ikke sendes.","error");
+    else say("Tak. Din rapport er sendt til gennemgang.","success");
+  }
+
+  search?.addEventListener("input",renderProfiles);
+  client?.auth.onAuthStateChange((_event,session) => {
+    user = session?.user || null;
+    window.setTimeout(refresh,0);
   });
-  client.auth.onAuthStateChange((_event, session) => {
-    refreshSession(session);
-  });
+  refresh();
 })();
