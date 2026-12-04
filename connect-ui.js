@@ -206,13 +206,9 @@
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
       return;
     }
-    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
-    if (ageError || ageAllowed !== true) {
-      editorSay("Profiloprettelse er låst, indtil en uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke nok.");
-      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
-      return;
-    }
-    editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
+
+    // Always check the user's own consent first. Withdrawal must remain available
+    // even if age assurance later expires or the verification provider is offline.
     const { data: consentRows, error: consentError } = await client.from("profile_consents")
       .select("id,withdrawn_at,consent_text_version")
       .eq("user_id", activeUser.id)
@@ -221,15 +217,41 @@
       .order("granted_at", { ascending: false })
       .limit(1);
     if (consentError) {
-      editorSay("Samtykkestatus kunne ikke kontrolleres. Profiloprettelse er derfor lukket.", "error");
+      editorSay("Samtykkestatus kunne ikke kontrolleres. Profilændringer er derfor lukket.", "error");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
       return;
     }
-    const activeConsent = consentRows?.[0];
-    const { data: ownProfile } = await client.from("profiles")
+    const activeConsent = consentRows?.[0] || null;
+
+    if (activeConsent && !document.getElementById("withdrawProfileConsentBtn")) {
+      const withdraw = document.createElement("button");
+      withdraw.id = "withdrawProfileConsentBtn";
+      withdraw.type = "button";
+      withdraw.className = "secondary full";
+      withdraw.textContent = "Træk samtykke tilbage og skjul profil";
+      editorForm.after(withdraw);
+      withdraw.addEventListener("click", withdrawProfileConsent);
+    }
+
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) {
+      editorSay(activeConsent
+        ? "Aldersverifikation er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
+        : "Profiloprettelse er låst, indtil en uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke nok.");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+
+    editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
+    const { data: ownProfile, error: profileError } = await client.from("profiles")
       .select("handle,display_name,role,city,bio,is_visible")
       .eq("id", activeUser.id)
       .maybeSingle();
+    if (profileError) {
+      editorSay("Din profil kunne ikke indlæses. Profilændringer er lukket.", "error");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
     if (ownProfile) {
       document.getElementById("profileHandle").value = ownProfile.handle || "";
       document.getElementById("profileDisplayName").value = ownProfile.display_name || "";
@@ -240,20 +262,9 @@
     }
     document.getElementById("profileConsent").checked = !!activeConsent;
     document.getElementById("profileConsent").disabled = !!activeConsent;
-    if (activeConsent) {
-      editorSay("Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil.");
-      if (!withdrawConsentBtn) {
-        const withdraw = document.createElement("button");
-        withdraw.id = "withdrawProfileConsentBtn";
-        withdraw.type = "button";
-        withdraw.className = "secondary full";
-        withdraw.textContent = "Træk samtykke tilbage og skjul profil";
-        editorForm.after(withdraw);
-        withdraw.addEventListener("click", withdrawProfileConsent);
-      }
-    } else {
-      editorSay("Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
-    }
+    editorSay(activeConsent
+      ? "Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil."
+      : "Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
   }
 
   async function withdrawProfileConsent() {
