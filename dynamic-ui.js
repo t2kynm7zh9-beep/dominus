@@ -82,7 +82,7 @@
       const c = el("div","card");
       c.append(el("strong","",target?.display_name || target?.handle || "DOMINUS-medlem"));
       c.append(el("p","muted","Afventer den anden parts frivillige svar."));
-      c.append(btn("Annullér invitation","secondary",() => updateRelationship(r.id,"ended")));
+      c.append(btn("Annullér invitation","secondary",() => updateRelationship(r.id,"cancelled")));
       host.append(c);
     });
 
