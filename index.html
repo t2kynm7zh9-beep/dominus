@@ -13,7 +13,16 @@
 </div>
 <div class="section">Profiler til dig</div><div id="profiles"></div>
 <div class="section">Dine matches</div><div id="matches"></div>
-<div class="notice">Likes er kun interesse. Et match er ikke samtykke til chat eller aktiviteter. Blokering og rapportering er en del af sikkerhedsflowet, som fortsat er under udvikling.</div></section>
+<div class="notice">Likes er kun interesse. Et match er ikke samtykke til chat eller aktiviteter. Blokering og rapportering er en del af sikkerhedsflowet, som fortsat er under udvikling.</div>
+<dialog id="reportDialog" class="report-dialog">
+<form id="reportForm" method="dialog">
+<h3>Rapportér profil</h3>
+<p class="muted small">Rapporter kun konkrete forhold. Ved akut fare skal du kontakte relevante myndigheder.</p>
+<label>Kategori<select id="reportCategory" required><option value="fake_profile">Falsk profil</option><option value="harassment">Chikane</option><option value="underage_concern">Mistanke om mindreårig</option><option value="non_consensual_content">Ikke-samtykkende indhold</option><option value="spam">Spam</option><option value="other">Andet</option></select></label>
+<label>Beskrivelse (valgfri)<textarea id="reportDetails" maxlength="3000" rows="4" placeholder="Beskriv kort, hvad der er sket."></textarea></label>
+<div class="auth-actions"><button type="submit" id="reportSubmit">Send rapport</button><button type="button" class="secondary" id="reportCancel">Annuller</button></div>
+</form>
+</dialog></section>
 <section id="roulette" class="view hidden"><div class="intro"><h1>The Roulette</h1><div class="muted">Begge kan starte. Resultatet afsløres samtidigt.</div></div><div class="section">Vælg kategori</div><div class="grid" id="categories"></div><div class="card" style="text-align:center;margin-top:18px"><div class="pill" id="selectedCategory">DISCIPLIN</div><div class="wheel-wrap"><div class="wheel" id="wheel"><strong>SPIN</strong></div></div><div class="muted small">DOMINUS AI · Tilfældig aktivitet fra jeres pulje</div><button class="full" id="spin">⟳ &nbsp; SPIN THE WHEEL</button></div><div id="resultArea"></div><div class="notice">Alle forslag skal være inden for jeres aftaler. Begge kan afslå eller stoppe når som helst.</div></section>
 <section id="intelligence" class="view hidden"><div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">AI-værktøjer til inspiration og udvikling af jeres dynamik.</div></div><div class="card"><span class="pill">PREMIUM · 29 KR./MD.</span><h2>Din personlige AI-assistent</h2><p class="muted">Få inspiration, scenarier og refleksionsøvelser baseret på præferencer og grænser, som I selv vælger at dele.</p><button class="full" id="premiumBtn">Udforsk Premium</button></div><div class="card"><h3>Eksempel på AI-værktøjer</h3><p>✦ Personlig inspiration</p><p>✦ Præference- og kompatibilitetsanalyse</p><p>✦ Opgave- og scenariegenerator</p><p>✦ Refleksion og relationsudvikling</p></div><div class="notice">Demoen genererer ikke endnu rigtige AI-svar. AI-forbindelse og sikker databehandling kommer i backend-fasen.</div></section>
 <section id="profile" class="view hidden"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Profil, privatliv og abonnement.</div></div><div class="card auth-card">
