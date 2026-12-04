@@ -1,153 +1,368 @@
 (() => {
   const client = window.dominusSupabase;
-  const profileHost = document.getElementById("profiles");
-  const matchesHost = document.getElementById("matches");
   const status = document.getElementById("connectStatus");
+  const profilesHost = document.getElementById("profiles");
+  const matchesHost = document.getElementById("matches");
   const search = document.getElementById("connectSearch");
-  if (!client || !profileHost || !matchesHost || !status) return;
+  const reportDialog = document.getElementById("reportDialog");
+  const reportForm = document.getElementById("reportForm");
+  const reportCategory = document.getElementById("reportCategory");
+  const reportDetails = document.getElementById("reportDetails");
+  const reportCancel = document.getElementById("reportCancel");
+  const saveProfileBtn = document.getElementById("saveProfileBtn");
+  if (!status || !profilesHost || !matchesHost) return;
 
-  let currentUserId = null;
-  let profiles = [];
-
-  const el = (tag, className, value) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (value !== undefined) node.textContent = value;
-    return node;
+  let user = null, profiles = [], liked = new Set(), busy = false, reportTarget = null;
+  const node = (tag, cls, value) => {
+    const item = document.createElement(tag);
+    if (cls) item.className = cls;
+    if (value !== undefined) item.textContent = value;
+    return item;
   };
-  const setStatus = (message, kind = "") => {
+  const button = (label, cls, fn) => {
+    const item = node("button", cls, label);
+    item.type = "button";
+    item.addEventListener("click", fn);
+    return item;
+  };
+  const say = (message, kind = "") => {
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleLabel = role => ({
-    dominant: "Dominant",
-    sub: "Sub",
-    slave: "Slave",
-    switch: "Switch",
-    other: "Andet"
-  }[role] || "Andet");
+  const roleName = role => ({dominant:"Dominant",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
+  const cardMessage = (host, message) => host.append(node("div","card muted",message));
+
+  async function refresh() {
+    profilesHost.replaceChildren();
+    matchesHost.replaceChildren();
+    if (!client) {
+      say("Supabase-forbindelsen mangler. CONNECT er lukket.", "error");
+      cardMessage(profilesHost,"Forbindelsen er ikke tilgængelig.");
+      return;
+    }
+    const {data: sessionData,error: sessionError} = await client.auth.getSession();
+    if (sessionError) {
+      say("Loginstatus kunne ikke kontrolleres.", "error");
+      return;
+    }
+    user = sessionData.session?.user || null;
+    if (!user) {
+      say("Log ind under Profil for at bruge CONNECT.");
+      cardMessage(profilesHost,"Log ind for at se profiler.");
+      cardMessage(matchesHost,"Log ind for at se matches.");
+      return;
+    }
+
+    say("Kontrollerer aldersverifikation…");
+    const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
+    if (eligibilityError || eligible !== true) {
+      say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
+      cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
+      cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
+      return;
+    }
+
+    say("Henter godkendte profiler og matches…");
+    const [p,l,m] = await Promise.all([
+      client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",user.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
+      client.from("likes").select("recipient_id").eq("sender_id",user.id),
+      client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100)
+    ]);
+    const err = p.error || l.error || m.error;
+    if (err) {
+      say("CONNECT kunne ikke hente data. Adgangen er lukket, indtil fejlen er løst.", "error");
+      cardMessage(profilesHost,"Profiler kunne ikke indlæses.");
+      cardMessage(matchesHost,"Matches kunne ikke indlæses.");
+      return;
+    }
+    profiles = p.data || [];
+    liked = new Set((l.data || []).map(x => x.recipient_id));
+    renderProfiles();
+    renderMatches(m.data || []);
+    say("CONNECT er klar. Et like er kun et udtryk for interesse.");
+  }
 
   function renderProfiles() {
-    profileHost.replaceChildren();
+    profilesHost.replaceChildren();
     const term = (search?.value || "").trim().toLocaleLowerCase("da");
-    const visible = profiles.filter(profile =>
-      [profile.handle, profile.display_name, profile.role, profile.city, profile.bio]
-        .filter(Boolean).join(" ").toLocaleLowerCase("da").includes(term)
-    );
-
-    if (!visible.length) {
-      profileHost.append(el("div", "card muted", profiles.length
-        ? "Ingen profiler matcher din søgning."
-        : "Der er ingen profiler, som er synlige for din konto endnu. Offentlig visning kræver aktuel aldersverifikation og aktivt samtykke."));
+    const rows = profiles.filter(p => [p.handle,p.display_name,p.role,p.city,p.bio].filter(Boolean).join(" ").toLocaleLowerCase("da").includes(term));
+    if (!rows.length) {
+      cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher din søgning." : "Der er endnu ingen profiler, som er synlige for dig.");
       return;
     }
-
-    for (const profile of visible) {
-      const card = el("div", "card");
-      const heading = el("h3", "", profile.display_name || profile.handle);
-      const meta = el("div", "small", "@" + profile.handle + " · " + roleLabel(profile.role) + (profile.city ? " · " + profile.city : ""));
-      const bio = el("p", "muted", profile.bio || "Ingen profiltekst.");
-      const button = el("button", "", "♡ Vis interesse");
-      button.type = "button";
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        const { error } = await client.from("likes").insert({
-          sender_id: currentUserId,
-          recipient_id: profile.id
-        });
-        if (error?.code === "23505") {
-          button.textContent = "Interesse allerede sendt";
-          setStatus("Du har allerede vist interesse for denne profil.");
-        } else if (error) {
-          button.disabled = false;
-          setStatus("Kunne ikke sende interesse. Profilen kan være blevet utilgængelig.", "error");
-        } else {
-          button.textContent = "Interesse sendt";
-          setStatus("Din interesse er sendt. En gensidig interesse opretter et match.");
-          await loadMatches();
-        }
-      });
-      card.append(heading, meta, bio, button);
-      profileHost.append(card);
+    for (const p of rows) {
+      const card = node("article","card");
+      card.append(node("h3","",p.display_name || p.handle));
+      card.append(node("div","small muted","@" + p.handle + " · " + roleName(p.role) + (p.city ? " · " + p.city : "")));
+      if (p.bio) card.append(node("p","muted",p.bio));
+      const actions = node("div","row");
+      const like = button(liked.has(p.id) ? "Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "",() => sendLike(p.id));
+      like.disabled = liked.has(p.id) || busy;
+      actions.append(like,button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      card.append(actions);
+      profilesHost.append(card);
     }
   }
 
-  async function loadProfiles() {
-    profileHost.replaceChildren();
-    if (!currentUserId) {
-      setStatus("Log ind for at bruge CONNECT.");
-      profileHost.append(el("div", "card muted", "Log ind for at se profiler."));
-      return;
-    }
-    setStatus("Henter profiler…");
-    const { data, error } = await client
-      .from("profiles")
-      .select("id,handle,display_name,role,city,bio")
-      .neq("id", currentUserId)
-      .eq("is_visible", true)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      profiles = [];
-      setStatus("Profiler kunne ikke hentes. Kontrollér login og kontoadgang.", "error");
-      renderProfiles();
-      return;
-    }
-    profiles = data || [];
-    if (profiles.length) setStatus("Viser profiler, som du har adgang til.");
-    else setStatus("Ingen profiler er synlige for din konto endnu. Det kræver aktuel aldersverifikation og aktivt samtykke.");
-    renderProfiles();
-  }
-
-  async function loadMatches() {
+  function renderMatches(rows) {
     matchesHost.replaceChildren();
-    if (!currentUserId) {
-      matchesHost.append(el("div", "card muted", "Log ind for at se matches."));
+    if (!rows.length) {
+      cardMessage(matchesHost,"Dine gensidige likes vises her, når begge har vist interesse.");
       return;
     }
-    const { data, error } = await client
-      .from("matches")
-      .select("match_user_id,matched_at,handle,display_name,role,city,bio")
-      .order("matched_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      matchesHost.append(el("div", "card muted", "Matchlisten er endnu ikke tilgængelig."));
-      return;
-    }
-    if (!data?.length) {
-      matchesHost.append(el("div", "card muted", "Dine gensidige likes vises her."));
-      return;
-    }
-    for (const match of data) {
-      const card = el("div", "card");
-      card.append(
-        el("h3", "", match.display_name || match.handle),
-        el("div", "small", "@" + match.handle + " · " + roleLabel(match.role) + (match.city ? " · " + match.city : "")),
-        el("p", "muted", match.bio || "Ingen profiltekst."),
-        el("p", "small muted", "I har vist gensidig interesse.")
-      );
+    for (const m of rows) {
+      const card = node("article","card");
+      card.append(node("h3","",m.display_name || m.handle));
+      card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
+      if (m.bio) card.append(node("p","muted",m.bio));
+      card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
+      card.append(button("Bloker","secondary",() => blockUser(m.match_user_id)));
       matchesHost.append(card);
     }
   }
 
-  async function refreshSession(session) {
-    currentUserId = session?.user?.id || null;
-    if (!currentUserId) {
-      profiles = [];
-      renderProfiles();
-      await loadMatches();
-      setStatus("Log ind for at bruge CONNECT.");
+  async function sendLike(id) {
+    if (!user || busy || liked.has(id)) return;
+    busy = true;
+    const {error} = await client.from("likes").insert({sender_id:user.id,recipient_id:id});
+    busy = false;
+    if (error) {
+      say(error.code === "23505" ? "Du har allerede vist interesse." : "Interessen kunne ikke sendes.",error.code === "23505" ? "" : "error");
       return;
     }
-    await Promise.all([loadProfiles(), loadMatches()]);
+    liked.add(id);
+    renderProfiles();
+    say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
+    await refresh();
   }
 
-  if (search) search.addEventListener("input", renderProfiles);
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) setStatus("Kunne ikke kontrollere loginstatus.", "error");
-    else refreshSession(data.session);
+  async function blockUser(id) {
+    if (!user || busy || !window.confirm("Blokér profilen? I skjules for hinanden, og eventuelle matches forsvinder.")) return;
+    busy = true;
+    const {error} = await client.from("blocks").insert({blocker_id:user.id,blocked_id:id});
+    busy = false;
+    if (error && error.code !== "23505") {
+      say("Profilen kunne ikke blokeres.","error");
+      return;
+    }
+    say("Profilen er blokeret.","success");
+    await refresh();
+  }
+
+  function reportUser(id) {
+    if (!user || busy || !reportDialog?.showModal) {
+      say("Rapportering er ikke tilgængelig i denne browser.","error");
+      return;
+    }
+    reportTarget = id;
+    reportForm.reset();
+    reportDialog.showModal();
+  }
+
+  reportCancel?.addEventListener("click", () => reportDialog.close());
+  reportForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!user || !reportTarget || busy || !reportForm.reportValidity()) return;
+    const details = reportDetails.value.trim();
+    busy = true;
+    const {error} = await client.from("reports").insert({
+      reporter_id:user.id,
+      reported_user_id:reportTarget,
+      category:reportCategory.value,
+      details:details || null
+    });
+    busy = false;
+    if (error) {
+      say("Rapporten kunne ikke sendes.","error");
+      return;
+    }
+    reportDialog.close();
+    reportTarget = null;
+    say("Tak. Din rapport er sendt til gennemgang.","success");
   });
-  client.auth.onAuthStateChange((_event, session) => {
-    refreshSession(session);
+
+  search?.addEventListener("input",renderProfiles);
+  client?.auth.onAuthStateChange((_event,session) => {
+    user = session?.user || null;
+    window.setTimeout(() => { refresh(); setupProfileEditor(); },0);
   });
+  refresh();
+
+  const editorForm = document.getElementById("profileEditorForm");
+  const editorStatus = document.getElementById("profileEditorStatus");
+  const withdrawConsentBtn = document.getElementById("withdrawProfileConsentBtn");
+  const editorSay = (message, kind = "") => {
+    if (!editorStatus) return;
+    editorStatus.textContent = message;
+    editorStatus.className = "notice" + (kind ? " " + kind : "");
+  };
+
+  async function setupProfileEditor() {
+    if (!editorForm || !client) return;
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser) {
+      editorSay("Log ind for at oprette eller redigere din profil.");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+
+    // Always check the user's own consent first. Withdrawal must remain available
+    // even if age assurance later expires or the verification provider is offline.
+    const { data: consentRows, error: consentError } = await client.from("profile_consents")
+      .select("id,withdrawn_at,consent_text_version")
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null)
+      .order("granted_at", { ascending: false })
+      .limit(1);
+    if (consentError) {
+      editorSay("Samtykkestatus kunne ikke kontrolleres. Profilændringer er derfor lukket.", "error");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+    const activeConsent = consentRows?.[0] || null;
+
+    if (activeConsent && !document.getElementById("withdrawProfileConsentBtn")) {
+      const withdraw = document.createElement("button");
+      withdraw.id = "withdrawProfileConsentBtn";
+      withdraw.type = "button";
+      withdraw.className = "secondary full";
+      withdraw.textContent = "Træk samtykke tilbage og skjul profil";
+      editorForm.after(withdraw);
+      withdraw.addEventListener("click", withdrawProfileConsent);
+    }
+
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) {
+      editorSay(activeConsent
+        ? "Aldersverifikation er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
+        : "Profiloprettelse er låst, indtil en uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke nok.");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+
+    editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
+    const { data: ownProfile, error: profileError } = await client.from("profiles")
+      .select("handle,display_name,role,city,bio,is_visible")
+      .eq("id", activeUser.id)
+      .maybeSingle();
+    if (profileError) {
+      editorSay("Din profil kunne ikke indlæses. Profilændringer er lukket.", "error");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+    if (ownProfile) {
+      document.getElementById("profileHandle").value = ownProfile.handle || "";
+      document.getElementById("profileDisplayName").value = ownProfile.display_name || "";
+      document.getElementById("profileRole").value = ownProfile.role || "";
+      document.getElementById("profileCity").value = ownProfile.city || "";
+      document.getElementById("profileBio").value = ownProfile.bio || "";
+      document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
+    }
+    document.getElementById("profileConsent").checked = !!activeConsent;
+    document.getElementById("profileConsent").disabled = !!activeConsent;
+    editorSay(activeConsent
+      ? "Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil."
+      : "Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
+  }
+
+  async function withdrawProfileConsent() {
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser || !window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
+    saveProfileBtn.disabled = true;
+    const { error: hideError } = await client.from("profiles")
+      .update({ is_visible: false })
+      .eq("id", activeUser.id);
+    if (hideError && hideError.code !== "PGRST116") {
+      editorSay("Profilen kunne ikke skjules. Samtykket er ikke ændret.", "error");
+      saveProfileBtn.disabled = false;
+      return;
+    }
+    const { data: withdrawn, error } = await client.from("profile_consents")
+      .update({ withdrawn_at: new Date().toISOString() })
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null)
+      .select("id")
+      .maybeSingle();
+    saveProfileBtn.disabled = false;
+    if (error || !withdrawn) {
+      editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Kontakt support, og kontrollér din profils synlighed.", "error");
+      return;
+    }
+    editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
+    await setupProfileEditor();
+    await refresh();
+  }
+
+  editorForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!editorForm.reportValidity()) return;
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser) return editorSay("Log ind igen for at fortsætte.", "error");
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) return editorSay("Aldersverifikation mangler. Profilen blev ikke gemt.", "error");
+
+    const consentBox = document.getElementById("profileConsent");
+    const { data: currentConsents, error: currentConsentError } = await client.from("profile_consents")
+      .select("id")
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null)
+      .limit(1);
+    if (currentConsentError) return editorSay("Samtykkestatus kunne ikke kontrolleres.", "error");
+    if (!currentConsents?.length) {
+      if (!consentBox.checked) return editorSay("Du skal give samtykke, før profilen kan oprettes.", "error");
+      const { error: consentInsertError } = await client.from("profile_consents").insert({
+        user_id: activeUser.id,
+        purpose: "sensitive_profile",
+        consent_text_version: "dominus-profile-consent-2026-12-v1"
+      });
+      if (consentInsertError) return editorSay("Samtykket kunne ikke registreres. Profilen blev ikke gemt.", "error");
+    }
+
+    const { data: publishAllowed, error: publishError } = await client.rpc("can_publish_own_profile");
+    const wantsPublic = document.getElementById("profilePublish").checked;
+    if (wantsPublic && (publishError || publishAllowed !== true)) {
+      return editorSay("Offentlig synlighed kræver aktuel aldersverifikation og aktivt samtykke.", "error");
+    }
+
+    const payload = {
+      id: activeUser.id,
+      handle: document.getElementById("profileHandle").value.trim(),
+      display_name: document.getElementById("profileDisplayName").value.trim(),
+      role: document.getElementById("profileRole").value,
+      city: document.getElementById("profileCity").value.trim() || null,
+      bio: document.getElementById("profileBio").value.trim() || null,
+      is_visible: wantsPublic
+    };
+    saveProfileBtn.disabled = true;
+    const { data: existing, error: lookupError } = await client.from("profiles")
+      .select("id")
+      .eq("id", activeUser.id)
+      .maybeSingle();
+    if (lookupError) {
+      saveProfileBtn.disabled = false;
+      return editorSay("Din profil kunne ikke kontrolleres. Ingen ændringer blev gemt.", "error");
+    }
+    const result = existing
+      ? await client.from("profiles").update(payload).eq("id", activeUser.id)
+      : await client.from("profiles").insert(payload);
+    saveProfileBtn.disabled = false;
+    if (result.error) {
+      const message = result.error.code === "23505"
+        ? "Aliaset er allerede i brug. Vælg et andet."
+        : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
+      return editorSay(message, "error");
+    }
+    editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
+    await refresh();
+  });
+
+  setupProfileEditor();
 })();
+
+// CI syntax validation: this module uses DOM text nodes only for untrusted profile data.
