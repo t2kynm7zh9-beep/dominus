@@ -169,4 +169,168 @@
     window.setTimeout(refresh,0);
   });
   refresh();
+
+  const editorForm = document.getElementById("profileEditorForm");
+  const editorStatus = document.getElementById("profileEditorStatus");
+  const saveProfileBtn = document.getElementById("saveProfileBtn");
+  const withdrawConsentBtn = document.getElementById("withdrawProfileConsentBtn");
+  const editorSay = (message, kind = "") => {
+    if (!editorStatus) return;
+    editorStatus.textContent = message;
+    editorStatus.className = "notice" + (kind ? " " + kind : "");
+  };
+
+  async function setupProfileEditor() {
+    if (!editorForm || !client) return;
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser) {
+      editorSay("Log ind for at oprette eller redigere din profil.");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) {
+      editorSay("Profiloprettelse er låst, indtil en uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke nok.");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+    editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
+    const { data: consentRows, error: consentError } = await client.from("profile_consents")
+      .select("id,withdrawn_at,consent_text_version")
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null)
+      .order("granted_at", { ascending: false })
+      .limit(1);
+    if (consentError) {
+      editorSay("Samtykkestatus kunne ikke kontrolleres. Profiloprettelse er derfor lukket.", "error");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+      return;
+    }
+    const activeConsent = consentRows?.[0];
+    const { data: ownProfile } = await client.from("profiles")
+      .select("handle,display_name,role,city,bio,is_visible")
+      .eq("id", activeUser.id)
+      .maybeSingle();
+    if (ownProfile) {
+      document.getElementById("profileHandle").value = ownProfile.handle || "";
+      document.getElementById("profileDisplayName").value = ownProfile.display_name || "";
+      document.getElementById("profileRole").value = ownProfile.role || "";
+      document.getElementById("profileCity").value = ownProfile.city || "";
+      document.getElementById("profileBio").value = ownProfile.bio || "";
+      document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
+    }
+    document.getElementById("profileConsent").checked = !!activeConsent;
+    document.getElementById("profileConsent").disabled = !!activeConsent;
+    if (activeConsent) {
+      editorSay("Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil.");
+      if (!withdrawConsentBtn) {
+        const withdraw = document.createElement("button");
+        withdraw.id = "withdrawProfileConsentBtn";
+        withdraw.type = "button";
+        withdraw.className = "secondary full";
+        withdraw.textContent = "Træk samtykke tilbage og skjul profil";
+        editorForm.after(withdraw);
+        withdraw.addEventListener("click", withdrawProfileConsent);
+      }
+    } else {
+      editorSay("Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
+    }
+  }
+
+  async function withdrawProfileConsent() {
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser || !window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
+    saveProfileBtn.disabled = true;
+    const { error: hideError } = await client.from("profiles")
+      .update({ is_visible: false })
+      .eq("id", activeUser.id);
+    if (hideError && hideError.code !== "PGRST116") {
+      editorSay("Profilen kunne ikke skjules. Samtykket er ikke ændret.", "error");
+      saveProfileBtn.disabled = false;
+      return;
+    }
+    const { error } = await client.from("profile_consents")
+      .update({ withdrawn_at: new Date().toISOString() })
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null);
+    saveProfileBtn.disabled = false;
+    if (error) {
+      editorSay("Samtykket kunne ikke trækkes tilbage. Kontakt support.", "error");
+      return;
+    }
+    editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
+    await setupProfileEditor();
+    await refresh();
+  }
+
+  editorForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!editorForm.reportValidity()) return;
+    const { data: sessionData } = await client.auth.getSession();
+    const activeUser = sessionData.session?.user;
+    if (!activeUser) return editorSay("Log ind igen for at fortsætte.", "error");
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) return editorSay("Aldersverifikation mangler. Profilen blev ikke gemt.", "error");
+
+    const consentBox = document.getElementById("profileConsent");
+    const { data: currentConsents, error: currentConsentError } = await client.from("profile_consents")
+      .select("id")
+      .eq("user_id", activeUser.id)
+      .eq("purpose", "sensitive_profile")
+      .is("withdrawn_at", null)
+      .limit(1);
+    if (currentConsentError) return editorSay("Samtykkestatus kunne ikke kontrolleres.", "error");
+    if (!currentConsents?.length) {
+      if (!consentBox.checked) return editorSay("Du skal give samtykke, før profilen kan oprettes.", "error");
+      const { error: consentInsertError } = await client.from("profile_consents").insert({
+        user_id: activeUser.id,
+        purpose: "sensitive_profile",
+        consent_text_version: "dominus-profile-consent-2026-12-v1"
+      });
+      if (consentInsertError) return editorSay("Samtykket kunne ikke registreres. Profilen blev ikke gemt.", "error");
+    }
+
+    const { data: publishAllowed, error: publishError } = await client.rpc("can_publish_own_profile");
+    const wantsPublic = document.getElementById("profilePublish").checked;
+    if (wantsPublic && (publishError || publishAllowed !== true)) {
+      return editorSay("Offentlig synlighed kræver aktuel aldersverifikation og aktivt samtykke.", "error");
+    }
+
+    const payload = {
+      id: activeUser.id,
+      handle: document.getElementById("profileHandle").value.trim(),
+      display_name: document.getElementById("profileDisplayName").value.trim(),
+      role: document.getElementById("profileRole").value,
+      city: document.getElementById("profileCity").value.trim() || null,
+      bio: document.getElementById("profileBio").value.trim() || null,
+      is_visible: wantsPublic
+    };
+    saveProfileBtn.disabled = true;
+    const { data: existing, error: lookupError } = await client.from("profiles")
+      .select("id")
+      .eq("id", activeUser.id)
+      .maybeSingle();
+    if (lookupError) {
+      saveProfileBtn.disabled = false;
+      return editorSay("Din profil kunne ikke kontrolleres. Ingen ændringer blev gemt.", "error");
+    }
+    const result = existing
+      ? await client.from("profiles").update(payload).eq("id", activeUser.id)
+      : await client.from("profiles").insert(payload);
+    saveProfileBtn.disabled = false;
+    if (result.error) {
+      const message = result.error.code === "23505"
+        ? "Aliaset er allerede i brug. Vælg et andet."
+        : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
+      return editorSay(message, "error");
+    }
+    editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
+    await refresh();
+  });
+
+  setupProfileEditor();
 })();
