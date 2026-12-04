@@ -1,6 +1,6 @@
 # DOMINUS — Supabase development project setup
 
-This guide is for creating a **non-production development project**. It does not create an account or project on the user's behalf.
+This guide describes the non-production development project. It does not create an account or project on the user's behalf.
 
 ## Before creating a project
 
@@ -23,13 +23,11 @@ This guide is for creating a **non-production development project**. It does not
 7. Open the project dashboard and locate the project URL and publishable key. These are configuration values for the browser client; the service-role key is not.
 8. Do not enable public profile discovery or invite real users yet.
 
-## What to share back
+## Browser authentication configuration
 
-For the next implementation step, share only:
-- the project URL (it normally ends in `.supabase.co`);
-- the publishable key (or legacy anon key, if that is what the dashboard displays).
+The current feature branch includes a Supabase browser client configured with the project's URL and publishable key in `supabase-config.js`. A publishable key is intended for browser use, but it is safe only when Row Level Security and table/function grants are correct. Do not copy any secret key into this repository.
 
-These values are designed to be exposed in a browser when database Row Level Security is correctly configured. Still, keep them out of public chat and preferably enter them directly into the deployment provider's environment settings when we reach that step.
+The authentication UI supports email/password registration, login, logout, session persistence and password-reset requests. Before testing, add the exact Netlify origin to Supabase Authentication → URL Configuration. Keep email confirmation enabled. The site is still deployed from its existing branch, so these changes are not live until the branch chain is reviewed and merged.
 
 **Never share**:
 - database password;

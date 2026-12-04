@@ -4,13 +4,16 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 ## Repository status
 
-**Prototype only — not a live service.** The current web app is static HTML/CSS/JavaScript. It has no production authentication, backend, database, chat, AI connection, verification, or payment processing.
+**Development prototype — not a live service.** The web app remains a static HTML/CSS/JavaScript frontend. A first Supabase email-authentication flow is implemented on a feature branch, but no production backend, age verification, profile discovery, chat, AI connection, or payment processing is live.
 
 ## Files
 
 - `index.html` — app shell
 - `styles.css` — presentation
 - `app.js` — prototype interactions
+- `auth-ui.js` — Supabase email authentication UI
+- `supabase-config.js` — public browser configuration (publishable key only)
+- `docs/AUTH_SETUP.md` — authentication setup and security boundaries
 - `manifest.webmanifest`, `sw.js` — installable web-app shell
 
 ## Development notes
