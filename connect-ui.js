@@ -190,7 +190,6 @@
 
   const editorForm = document.getElementById("profileEditorForm");
   const editorStatus = document.getElementById("profileEditorStatus");
-  const saveProfileBtn = document.getElementById("saveProfileBtn");
   const withdrawConsentBtn = document.getElementById("withdrawProfileConsentBtn");
   const editorSay = (message, kind = "") => {
     if (!editorStatus) return;
