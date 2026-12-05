@@ -13,6 +13,9 @@ on:
       - '**'
     paths:
       - "supabase/**"
+      - "*.js"
+      - "*.html"
+      - "*.css"
       - ".github/workflows/database-tests.yml"
 
 permissions:
@@ -29,6 +32,7 @@ jobs:
           node --check app.js
           node --check auth-ui.js
           node --check connect-ui.js
+          node --check dynamic-ui.js
           node --check supabase-config.js
 
   database-tests:

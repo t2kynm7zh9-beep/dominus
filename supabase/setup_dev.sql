@@ -565,3 +565,333 @@ comment on view public.matches is
 
 -- ===== supabase/tests/database/connect_matches_rls_test.sql =====
 -- Behavioral test; run through supabase test db, not as part of bootstrap.
+
+
+-- ===== supabase/migrations/202612040010_dynamic_relationships_tasks.sql =====
+
+-- DOMINUS DYNAMIC foundation: consensual relationships and task workflow.
+-- This migration stores only task metadata and explicit state changes.
+-- It does not store intimate preference data, proof media, payments or chat.
+
+create table public.relationships (
+  id uuid primary key default gen_random_uuid(),
+  initiator_id uuid not null references auth.users(id) on delete cascade,
+  invitee_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('pending','active','paused','ended','declined','cancelled')),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  ended_at timestamptz,
+  constraint relationships_no_self check (initiator_id <> invitee_id),
+  constraint relationships_acceptance_time check (
+    (status in ('pending','declined','cancelled') and accepted_at is null)
+    or (status in ('active','paused','ended') and accepted_at is not null)
+  ),
+  constraint relationships_end_time check (
+    (status in ('ended','declined','cancelled') and ended_at is not null)
+    or (status not in ('ended','declined','cancelled') and ended_at is null)
+  )
+);
+
+create unique index relationships_pair_unique
+  on public.relationships (least(initiator_id, invitee_id), greatest(initiator_id, invitee_id))
+  where status in ('pending','active','paused');
+
+create index relationships_initiator_idx on public.relationships (initiator_id, created_at desc);
+create index relationships_invitee_idx on public.relationships (invitee_id, created_at desc);
+
+create or replace function public.is_relationship_participant(target_relationship_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null and exists (
+    select 1
+    from public.relationships r
+    where r.id = target_relationship_id
+      and (r.initiator_id = auth.uid() or r.invitee_id = auth.uid())
+  );
+$$;
+
+create or replace function public.guard_relationship_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.initiator_id <> auth.uid()
+       or new.status <> 'pending'
+       or new.accepted_at is not null
+       or new.ended_at is not null then
+      raise exception 'Relationship invitations must be created by the initiator in pending state';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.initiator_id <> old.initiator_id
+     or new.invitee_id <> old.invitee_id
+     or new.created_at <> old.created_at then
+    raise exception 'Relationship identity is immutable';
+  end if;
+
+  if new.status = old.status then
+    if new.accepted_at <> old.accepted_at or new.ended_at <> old.ended_at then
+      raise exception 'Relationship timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'pending' and new.status = 'active' then
+    if auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee can accept a relationship invitation';
+    end if;
+    new.accepted_at := now();
+    new.ended_at := null;
+  elsif old.status = 'pending' and new.status = 'declined' then
+    if auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee can decline a relationship invitation';
+    end if;
+    new.ended_at := now();
+  elsif old.status = 'pending' and new.status = 'cancelled' then
+    if auth.uid() <> old.initiator_id then
+      raise exception 'Only the initiator can cancel a pending invitation';
+    end if;
+    new.ended_at := now();
+  elsif old.status = 'active' and new.status in ('paused','ended') then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can change its state';
+    end if;
+    if new.status = 'ended' then new.ended_at := now(); end if;
+  elsif old.status = 'paused' and new.status = 'active' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can resume it';
+    end if;
+  elsif old.status = 'paused' and new.status = 'ended' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can end it';
+    end if;
+    new.ended_at := now();
+  else
+    raise exception 'Invalid relationship state transition';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger relationships_guard_state
+before insert or update on public.relationships
+for each row execute function public.guard_relationship_state();
+
+create table public.relationship_tasks (
+  id uuid primary key default gen_random_uuid(),
+  relationship_id uuid not null references public.relationships(id) on delete cascade,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  assigned_to uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  description text,
+  due_at timestamptz,
+  mode text not null default 'hybrid' check (mode in ('remote','in_person','hybrid')),
+  intensity text not null default 'low' check (intensity in ('low','moderate','high')),
+  status text not null default 'proposed'
+    check (status in ('proposed','accepted','declined','completed','cancelled')),
+  response_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  completed_at timestamptz,
+  cancelled_at timestamptz,
+  constraint relationship_tasks_title_length check (char_length(title) between 1 and 120),
+  constraint relationship_tasks_description_length check (description is null or char_length(description) <= 3000),
+  constraint relationship_tasks_response_length check (response_note is null or char_length(response_note) <= 1000),
+  constraint relationship_tasks_distinct_users check (created_by <> assigned_to),
+  constraint relationship_tasks_state_times check (
+    (status = 'accepted' and accepted_at is not null and completed_at is null and cancelled_at is null)
+    or (status = 'completed' and accepted_at is not null and completed_at is not null and cancelled_at is null)
+    or (status = 'cancelled' and cancelled_at is not null)
+    or (status in ('proposed','declined') and accepted_at is null and completed_at is null and cancelled_at is null)
+  )
+);
+
+create index relationship_tasks_relationship_idx
+  on public.relationship_tasks (relationship_id, created_at desc);
+create index relationship_tasks_assignee_idx
+  on public.relationship_tasks (assigned_to, status, due_at);
+
+create or replace function public.guard_relationship_task_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  relationship_status text;
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by <> auth.uid()
+       or new.status <> 'proposed'
+       or new.accepted_at is not null
+       or new.completed_at is not null
+       or new.cancelled_at is not null
+       or new.response_note is not null then
+      raise exception 'Tasks must be created by the sender in proposed state';
+    end if;
+
+    select r.status into relationship_status
+    from public.relationships r
+    where r.id = new.relationship_id
+      and (r.initiator_id = auth.uid() or r.invitee_id = auth.uid())
+      and (r.initiator_id = new.assigned_to or r.invitee_id = new.assigned_to)
+      and new.assigned_to <> auth.uid();
+
+    if relationship_status is distinct from 'active' then
+      raise exception 'Tasks require an active relationship and the other participant as assignee';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.relationship_id <> old.relationship_id
+     or new.created_by <> old.created_by
+     or new.assigned_to <> old.assigned_to
+     or new.title <> old.title
+     or new.description is distinct from old.description
+     or new.due_at is distinct from old.due_at
+     or new.mode <> old.mode
+     or new.intensity <> old.intensity
+     or new.created_at <> old.created_at then
+    raise exception 'Task content is immutable after creation';
+  end if;
+
+  if new.response_note is distinct from old.response_note
+     and auth.uid() <> old.assigned_to then
+    raise exception 'Only the assignee may add a response note';
+  end if;
+
+  if new.status in ('accepted','completed') then
+    select r.status into relationship_status
+    from public.relationships r
+    where r.id = old.relationship_id;
+    if relationship_status is distinct from 'active' then
+      raise exception 'Tasks can only be accepted or completed in an active relationship';
+    end if;
+  end if;
+
+  if new.status = old.status then
+    if new.accepted_at is distinct from old.accepted_at
+       or new.completed_at is distinct from old.completed_at
+       or new.cancelled_at is distinct from old.cancelled_at then
+      raise exception 'Task timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'proposed' and new.status in ('accepted','declined') then
+    if auth.uid() <> old.assigned_to then
+      raise exception 'Only the assignee can accept or decline a task';
+    end if;
+    if new.status = 'accepted' then new.accepted_at := now(); end if;
+  elsif old.status = 'proposed' and new.status = 'cancelled' then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the sender can cancel a proposed task';
+    end if;
+    new.cancelled_at := now();
+  elsif old.status = 'accepted' and new.status = 'completed' then
+    if auth.uid() <> old.assigned_to then
+      raise exception 'Only the assignee can mark a task completed';
+    end if;
+    new.completed_at := now();
+  elsif old.status = 'accepted' and new.status = 'cancelled' then
+    if auth.uid() not in (old.created_by, old.assigned_to) then
+      raise exception 'Only a task participant can cancel an accepted task';
+    end if;
+    new.cancelled_at := now();
+  else
+    raise exception 'Invalid task state transition';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger relationship_tasks_guard_state
+before insert or update on public.relationship_tasks
+for each row execute function public.guard_relationship_task_state();
+
+create trigger relationship_tasks_set_updated_at
+before update on public.relationship_tasks
+for each row execute function public.set_updated_at();
+
+alter table public.relationships enable row level security;
+alter table public.relationship_tasks enable row level security;
+
+create policy "participants read their relationships"
+on public.relationships for select to authenticated
+using (initiator_id = auth.uid() or invitee_id = auth.uid());
+
+create policy "verified matched adults may invite"
+on public.relationships for insert to authenticated
+with check (
+  initiator_id = auth.uid()
+  and status = 'pending'
+  and public.can_view_profile(invitee_id)
+  and exists (
+    select 1 from public.likes l1
+    join public.likes l2
+      on l2.sender_id = l1.recipient_id
+     and l2.recipient_id = l1.sender_id
+    where l1.sender_id = auth.uid()
+      and l1.recipient_id = invitee_id
+  )
+);
+
+create policy "invitee accepts or participants pause or end"
+on public.relationships for update to authenticated
+using (initiator_id = auth.uid() or invitee_id = auth.uid())
+with check (initiator_id = auth.uid() or invitee_id = auth.uid());
+
+create policy "participants read relationship tasks"
+on public.relationship_tasks for select to authenticated
+using (public.is_relationship_participant(relationship_id));
+
+create policy "participants create tasks in active relationships"
+on public.relationship_tasks for insert to authenticated
+with check (
+  created_by = auth.uid()
+  and assigned_to <> auth.uid()
+  and public.is_relationship_participant(relationship_id)
+  and exists (
+    select 1 from public.relationships r
+    where r.id = relationship_id and r.status = 'active'
+      and (r.initiator_id = assigned_to or r.invitee_id = assigned_to)
+  )
+);
+
+create policy "participants update task state"
+on public.relationship_tasks for update to authenticated
+using (
+  public.is_relationship_participant(relationship_id)
+  and (created_by = auth.uid() or assigned_to = auth.uid())
+)
+with check (
+  public.is_relationship_participant(relationship_id)
+  and (created_by = auth.uid() or assigned_to = auth.uid())
+);
+
+revoke all on table public.relationships, public.relationship_tasks from public, anon, authenticated;
+grant select, insert on table public.relationships to authenticated;
+grant update (status) on table public.relationships to authenticated;
+grant select, insert on table public.relationship_tasks to authenticated;
+grant update (status, response_note) on table public.relationship_tasks to authenticated;
+
+revoke execute on function public.is_relationship_participant(uuid) from public, anon, authenticated;
+revoke execute on function public.guard_relationship_state() from public, anon, authenticated;
+revoke execute on function public.guard_relationship_task_state() from public, anon, authenticated;
+grant execute on function public.is_relationship_participant(uuid) to authenticated;
+
+comment on table public.relationships is
+  'Two-person consensual DYNAMIC relationship invitation. Invitee must accept before status becomes active; declined and cancelled invitations are terminal.';
+comment on table public.relationship_tasks is
+  'Task metadata only. Assignee must accept before completion; either participant may cancel an accepted task.';
