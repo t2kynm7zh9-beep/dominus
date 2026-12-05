@@ -7,6 +7,7 @@ import { parseScenarioOutput, parseScenarioRequest } from "./scenario-validation
 const allowedOrigins = new Set([
   "https://dominus-g0so.netlify.app",
   "https://staging--dominus-g0so.netlify.app",
+  "https://dominus-staging-t2kynm7zh9-beep.vercel.app",
   "http://localhost:8888",
   "http://127.0.0.1:8888",
 ]);
