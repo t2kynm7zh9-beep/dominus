@@ -22,3 +22,6 @@ enabled = false
 
 [functions.intelligence-scenario]
 verify_jwt = true
+
+[functions.age-assurance]
+verify_jwt = false
