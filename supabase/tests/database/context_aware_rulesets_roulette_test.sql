@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(27);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -27,5 +27,8 @@ select extensions.ok(not has_function_privilege('anon','public.confirm_top_only_
 select extensions.ok(exists(select 1 from pg_proc where oid='public.respond_roulette(uuid,text)'::regprocedure and prosecdef),'shared response RPC is guarded server-side');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.cancel_roulette_session(uuid)'::regprocedure and prosecdef),'session cancellation is guarded server-side');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.get_my_roulette_state(uuid)'::regprocedure and prosecdef),'private session state is returned only through the guarded RPC');
+
+select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'top-only creation requires a non-empty concrete physical ruleset');
+select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'top-only confirmation rechecks that concrete physical rules remain in force');
 select * from extensions.finish();
 rollback;
