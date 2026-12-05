@@ -16,17 +16,20 @@ insert into auth.users (
 insert into public.age_assurance (user_id, provider, status, verified_at)
 values
   ('20000000-0000-4000-8000-000000000001', 'test-fixture', 'verified', now()),
-  ('20000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now());
+  ('20000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now()),
+  ('20000000-0000-4000-8000-000000000003', 'test-fixture', 'verified', now());
 
 insert into public.profile_consents (user_id, purpose, consent_text_version)
 values
   ('20000000-0000-4000-8000-000000000001', 'sensitive_profile', 'dynamic-test-v1'),
-  ('20000000-0000-4000-8000-000000000002', 'sensitive_profile', 'dynamic-test-v1');
+  ('20000000-0000-4000-8000-000000000002', 'sensitive_profile', 'dynamic-test-v1'),
+  ('20000000-0000-4000-8000-000000000003', 'sensitive_profile', 'dynamic-test-v1');
 
 insert into public.profiles (id, handle, display_name, role, city, is_visible)
 values
   ('20000000-0000-4000-8000-000000000001', 'dynamic_a_test', 'Dynamic A', 'dominant', 'Aalborg', true),
-  ('20000000-0000-4000-8000-000000000002', 'dynamic_b_test', 'Dynamic B', 'sub', 'Aarhus', true);
+  ('20000000-0000-4000-8000-000000000002', 'dynamic_b_test', 'Dynamic B', 'sub', 'Aarhus', true),
+  ('20000000-0000-4000-8000-000000000003', 'dynamic_c_test', 'Dynamic C', 'switch', 'Odense', true);
 
 insert into public.likes (sender_id, recipient_id)
 values
