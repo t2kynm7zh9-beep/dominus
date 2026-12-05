@@ -1,8 +1,5 @@
--- DOMINUS development bootstrap script
--- FOR A NEW, EMPTY DEVELOPMENT PROJECT ONLY.
--- This is a convenience concatenation of the current draft migrations.
--- It has NOT been independently security-audited or production-validated.
--- Review before execution. Do not run against production or a database with existing data.
+-- DOMINUS development bootstrap for a NEW, EMPTY Supabase project only.
+-- Never run this file against an existing project. Apply migrations incrementally instead.
 
 
 -- ===== supabase/migrations/202612040001_initial_data_foundation.sql =====
@@ -249,7 +246,6 @@ using (sender_id = auth.uid());
 -- No public message, media, payment, AI-preference, or Findom tables yet.
 -- These require separate threat modelling, retention rules, and legal/provider review.
 
-
 -- ===== supabase/migrations/202612040002_rls_hardening.sql =====
 
 -- DOMINUS RLS hardening follow-up
@@ -332,7 +328,6 @@ using (
   )
 );
 
-
 -- ===== supabase/migrations/202612040003_policy_helper_correction.sql =====
 
 -- Correct policy helper usage after restricting internal helper execution.
@@ -372,7 +367,6 @@ with check (
   )
 );
 
-
 -- ===== supabase/migrations/202612040004_policy_correctness.sql =====
 
 -- DOMINUS policy correctness follow-up
@@ -398,7 +392,6 @@ with check (
   reporter_id = auth.uid()
   and status = 'received'
 );
-
 
 -- ===== supabase/migrations/202612040005_adult_only_discovery.sql =====
 
@@ -427,7 +420,6 @@ as $$
          or (b.blocker_id = target_user_id and b.blocked_id = auth.uid())
     );
 $$;
-
 
 -- ===== supabase/migrations/202612040006_immutable_consent_history.sql =====
 
@@ -464,7 +456,6 @@ create policy "users may withdraw their own consent"
 on public.profile_consents for update to authenticated
 using (user_id = auth.uid() and withdrawn_at is null)
 with check (user_id = auth.uid() and withdrawn_at is not null);
-
 
 -- ===== supabase/migrations/202612040007_explicit_api_grants.sql =====
 
@@ -512,7 +503,6 @@ alter default privileges in schema public
 alter default privileges in schema public
   revoke execute on functions from public, anon, authenticated;
 
-
 -- ===== supabase/migrations/202612040008_harden_function_search_paths.sql =====
 
 -- DOMINUS hardened function search paths
@@ -528,7 +518,6 @@ alter function public.can_publish_own_profile() set search_path = '';
 
 alter function public.guard_profile_consent_update() set search_path = '';
 alter function public.set_updated_at() set search_path = '';
-
 
 -- ===== supabase/migrations/202612040009_connect_matches_view.sql =====
 
@@ -561,11 +550,6 @@ grant select on table public.matches to authenticated;
 
 comment on view public.matches is
   'Derived mutual-like list. Requires authenticated SELECT privileges and underlying RLS. A match is not consent to chat or any activity.';
-
-
--- ===== supabase/tests/database/connect_matches_rls_test.sql =====
--- Behavioral test; run through supabase test db, not as part of bootstrap.
-
 
 -- ===== supabase/migrations/202612040010_dynamic_relationships_tasks.sql =====
 
@@ -1026,342 +1010,323 @@ comment on table public.intelligence_usage is
 
 -- ===== supabase/migrations/202612040012_shared_roulette.sql =====
 
--- DOMINUS CONNECT chat: mutual-match invitation, explicit acceptance and private messaging.
--- A mutual like alone does not open a conversation.
+-- DOMINUS shared Roulette: simultaneous reveal and explicit two-person acceptance.
+-- Development migration. Apply incrementally; do not rerun the empty-project bootstrap.
 
-create or replace function public.can_chat_with(target_user_id uuid)
+create table public.roulette_activity_pool (
+  id uuid primary key default gen_random_uuid(),
+  category text not null check (category in ('discipline','reward','challenge','service','mental','competition','surprise')),
+  title text not null check (char_length(title) between 3 and 120),
+  description text not null check (char_length(description) between 10 and 800),
+  duration_minutes integer not null check (duration_minutes between 5 and 90),
+  intensity text not null check (intensity in ('low','moderate')),
+  mode text not null check (mode in ('remote','in_person','hybrid')),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table public.roulette_sessions (
+  id uuid primary key default gen_random_uuid(),
+  relationship_id uuid not null references public.relationships(id) on delete cascade,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  category text not null check (category in ('discipline','reward','challenge','service','mental','competition','surprise')),
+  status text not null default 'waiting' check (status in ('waiting','revealed','accepted','declined','cancelled')),
+  activity_id uuid references public.roulette_activity_pool(id),
+  title text,
+  description text,
+  duration_minutes integer,
+  intensity text,
+  mode text,
+  created_at timestamptz not null default now(),
+  revealed_at timestamptz,
+  resolved_at timestamptz,
+  constraint roulette_reveal_fields check (
+    (status = 'waiting' and activity_id is null and title is null and revealed_at is null)
+    or
+    (status <> 'waiting' and activity_id is not null and title is not null and revealed_at is not null)
+    or status = 'cancelled'
+  )
+);
+
+create unique index roulette_one_open_session_per_relationship
+  on public.roulette_sessions(relationship_id)
+  where status in ('waiting','revealed');
+
+create table public.roulette_ready (
+  session_id uuid not null references public.roulette_sessions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  ready_at timestamptz not null default now(),
+  primary key (session_id,user_id)
+);
+
+create table public.roulette_responses (
+  session_id uuid not null references public.roulette_sessions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  decision text not null check (decision in ('accepted','declined')),
+  responded_at timestamptz not null default now(),
+  primary key (session_id,user_id)
+);
+
+create index roulette_sessions_relationship_idx
+  on public.roulette_sessions(relationship_id,created_at desc);
+
+-- A curated low-risk starter pool. Add and review activities through migrations.
+insert into public.roulette_activity_pool
+(category,title,description,duration_minutes,intensity,mode) values
+('discipline','Den fokuserede time','Sub vælger én aftalt praktisk opgave og gennemfører den med fuld opmærksomhed. Dominant aftaler på forhånd, hvad der tæller som færdigt.',20,'low','hybrid'),
+('discipline','Dagens struktur','Sub udarbejder en realistisk plan med tre mål og deler den med Dominant til en fælles gennemgang.',15,'low','remote'),
+('discipline','Orden i detaljen','Sub organiserer et lille, på forhånd aftalt område og afslutter med en kort status.',20,'low','hybrid'),
+('discipline','Præcision','Sub følger en fælles aftalt sekvens på fem ufarlige trin. Begge gennemgår bagefter, hvad der fungerede.',10,'low','remote'),
+('discipline','Rolig rutine','Sub gennemfører en aftalt aftenrutine og giver besked, når den er afsluttet.',15,'low','remote'),
+('reward','Dagens privilegium','Dominant vælger mellem tre forkælelser, som Sub på forhånd har godkendt. Sub vælger frit én af dem.',10,'low','hybrid'),
+('reward','Anerkendelse','Sub deler tre ting, vedkommende er stolt af. Dominant giver konkret og oprigtig anerkendelse.',10,'low','remote'),
+('reward','Sanselig pause','Sub vælger en behagelig, ikke-seksuel pauseaktivitet fra en fælles forhåndsgodkendt liste.',15,'low','hybrid'),
+('reward','Personlig playlist','Sub sammensætter fem numre til en fælles stemning og fortæller, hvorfor de er valgt.',15,'low','remote'),
+('reward','En lille overraskelse','Sub vælger en lille positiv overraskelse til sig selv inden for et på forhånd aftalt budget og deler oplevelsen.',20,'low','hybrid'),
+('challenge','Komfortzone','Sub vælger en lille, frivillig udfordring, som føles spændende og overskuelig. Dominant støtter og følger op.',15,'low','hybrid'),
+('challenge','Fokusprøven','Sub gennemfører en koncentrationsøvelse i ti minutter uden digitale forstyrrelser.',10,'low','remote'),
+('challenge','Modige ord','Sub formulerer ét ønske og én grænse tydeligt. Dominant lytter og gengiver, hvad der blev hørt.',15,'low','remote'),
+('challenge','Tre forsøg','Sub prøver en ufarlig færdighed tre gange og noterer, hvad der blev bedre fra forsøg til forsøg.',20,'low','hybrid'),
+('challenge','Det lille initiativ','Sub planlægger en fælles aktivitet med to valgmuligheder, som begge kan sige ja eller nej til.',20,'low','remote'),
+('service','En lille tjeneste','Sub udfører en på forhånd aftalt, praktisk tjeneste, som gør hverdagen lettere for Dominant.',15,'low','hybrid'),
+('service','Omsorg i praksis','Sub forbereder en kop te eller kaffe eller en anden lille gestus, som modtageren ønsker.',10,'low','in_person'),
+('service','Planlæg oplevelsen','Sub finder to forslag til en fælles, budgetvenlig oplevelse og præsenterer dem.',20,'low','remote'),
+('service','Et hjælpsomt øjeblik','Sub spørger, hvilken lille praktisk opgave der vil være mest hjælpsom i dag, og aftaler omfanget først.',10,'low','hybrid'),
+('service','Taknemmelighed','Sub skriver en kort besked med tre konkrete ting, der værdsættes ved relationen.',10,'low','remote'),
+('mental','Tre refleksioner','Sub svarer på tre spørgsmål: Hvad gav tryghed? Hvad var sjovt? Hvad vil Sub justere næste gang? Dominant lytter og følger op.',15,'low','remote'),
+('mental','Grænser og ønsker','Sub beskriver ét ønske, én grænse og ét spørgsmål. Dominant lytter og gengiver forståelsen.',20,'low','remote'),
+('mental','Tillidsbarometer','Sub giver dagens dynamik en score fra 1 til 5 og forklarer, hvad der kan løfte den ét trin. Dominant lytter og følger op.',10,'low','remote'),
+('mental','Nærvær','Sub vælger en rolig fælles aktivitet uden telefoner. Begge kan vælge en anden aktivitet eller stoppe.',20,'low','in_person'),
+('mental','Eftertanke','Sub skriver tre linjer om en positiv oplevelse fra relationen og deler kun det, vedkommende ønsker.',10,'low','remote'),
+('competition','Bedst af tre','Sub vælger et lille spil. Spil tre runder; vinderen vælger næste fælles, ufarlige aktivitet.',15,'low','hybrid'),
+('competition','Hukommelsesduel','Dominant lægger fem hverdagsgenstande frem. Sub observerer dem i 20 sekunder og nævner så mange som muligt.',10,'low','in_person'),
+('competition','Kreativ på tid','Sub laver en lille tegning, tekst eller collage på ti minutter. Resultatet bedømmes på kreativitet, ikke perfektion.',15,'low','remote'),
+('competition','Quizzen','Dominant laver fem spørgsmål om et fælles interesseområde. Sub får ét point per rigtigt svar.',10,'low','remote'),
+('competition','Mission mulig','Sub løser en lille praktisk mission inden for 15 minutter. Opgaven aftales konkret og kan altid afvises.',15,'low','hybrid'),
+('surprise','Overraskelsesmoment','Sub finder på en lille positiv overraskelse til Dominant. Den skal være inden for jeres aftaler og uden økonomisk pres.',20,'low','hybrid'),
+('surprise','Vælg en stemning','Sub vælger én af tre fælles stemninger: rolig, legende eller fokuseret. Dominant vælger en aktivitet inden for den.',10,'low','remote'),
+('surprise','Hemmelig detalje','Sub forbereder en lille, ufarlig detalje til næste møde og fortæller kun, hvor længe forberedelsen tager.',15,'low','hybrid'),
+('surprise','Uventet spørgsmål','Sub stiller Dominant et spørgsmål, som kan åbne en ny samtale. Begge må springe over.',10,'low','remote'),
+('surprise','Mini-eventyr','Sub foreslår en kort gåtur eller hjemmeaktivitet med to mulige ruter eller temaer.',20,'low','in_person');
+
+alter table public.roulette_activity_pool enable row level security;
+alter table public.roulette_sessions enable row level security;
+alter table public.roulette_ready enable row level security;
+alter table public.roulette_responses enable row level security;
+
+revoke all on public.roulette_activity_pool, public.roulette_sessions, public.roulette_ready, public.roulette_responses from public, anon, authenticated;
+grant select on public.roulette_sessions to authenticated;
+
+create policy "participants read their roulette sessions"
+on public.roulette_sessions for select to authenticated
+using (public.is_relationship_participant(relationship_id));
+
+create or replace function public.create_roulette_session(target_relationship_id uuid, target_category text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_session_id uuid;
+  rel public.relationships%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise') then
+    raise exception 'Invalid roulette category';
+  end if;
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  insert into public.roulette_sessions(relationship_id,created_by,category)
+  values(target_relationship_id,auth.uid(),target_category)
+  returning id into new_session_id;
+  return new_session_id;
+end;
+$$;
+
+create or replace function public.mark_roulette_ready(target_session_id uuid)
+returns table(session_status text, activity_title text, activity_description text, activity_duration integer, activity_intensity text, activity_mode text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  ready_count integer;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  select * into relationship_row from public.relationships r
+  where r.id = session_row.relationship_id for update;
+  if not found or relationship_row.status <> 'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+  if session_row.status <> 'waiting' then
+    return query select session_row.status,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.description else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.duration_minutes else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.intensity else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.mode else null end;
+    return;
+  end if;
+  insert into public.roulette_ready(session_id,user_id)
+  values(target_session_id,auth.uid()) on conflict do nothing;
+  select count(*) into ready_count from public.roulette_ready rr where rr.session_id = target_session_id;
+  if ready_count = 2 then
+    select * into chosen from public.roulette_activity_pool p
+    where p.category = session_row.category and p.active = true
+    order by random() limit 1;
+    if not found then raise exception 'No active roulette activities in this category'; end if;
+    update public.roulette_sessions s set
+      status='revealed',activity_id=chosen.id,title=chosen.title,description=chosen.description,
+      duration_minutes=chosen.duration_minutes,intensity=chosen.intensity,mode=chosen.mode,
+      revealed_at=now()
+    where s.id=target_session_id returning * into session_row;
+  end if;
+  return query select session_row.status,
+    case when session_row.status='revealed' then session_row.title else null end,
+    case when session_row.status='revealed' then session_row.description else null end,
+    case when session_row.status='revealed' then session_row.duration_minutes else null end,
+    case when session_row.status='revealed' then session_row.intensity else null end,
+    case when session_row.status='revealed' then session_row.mode else null end;
+end;
+$$;
+
+create or replace function public.respond_roulette(target_session_id uuid, target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
+  end if;
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+  if target_decision='declined' then
+    update public.roulette_sessions set status='declined',resolved_at=now() where id=target_session_id;
+    return 'declined';
+  end if;
+  select count(*) into accepted_count from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+  if accepted_count=2 then
+    update public.roulette_sessions set status='accepted',resolved_at=now() where id=target_session_id;
+    return 'accepted';
+  end if;
+  return 'awaiting_other';
+end;
+$$;
+
+create or replace function public.cancel_roulette_session(target_session_id uuid)
 returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select
-    auth.uid() is not null
-    and target_user_id is not null
-    and target_user_id <> auth.uid()
-    and public.is_age_verified(auth.uid())
-    and public.is_age_verified(target_user_id)
-    and public.has_active_profile_consent(auth.uid())
-    and public.has_active_profile_consent(target_user_id)
-    and exists (
-      select 1 from public.profiles p
-      where p.id = auth.uid() and p.is_visible = true
-    )
-    and exists (
-      select 1 from public.profiles p
-      where p.id = target_user_id and p.is_visible = true
-    )
-    and exists (
-      select 1 from public.likes a
-      join public.likes b
-        on b.sender_id = a.recipient_id
-       and b.recipient_id = a.sender_id
-      where a.sender_id = auth.uid()
-        and a.recipient_id = target_user_id
-    )
-    and not exists (
-      select 1 from public.blocks bl
-      where (bl.blocker_id = auth.uid() and bl.blocked_id = target_user_id)
-         or (bl.blocker_id = target_user_id and bl.blocked_id = auth.uid())
-    );
-$$;
-
-revoke all on function public.can_chat_with(uuid) from public, anon;
-grant execute on function public.can_chat_with(uuid) to authenticated;
-
-create table public.chat_conversations (
-  id uuid primary key default gen_random_uuid(),
-  requester_id uuid not null references auth.users(id) on delete cascade,
-  recipient_id uuid not null references auth.users(id) on delete cascade,
-  status text not null default 'pending'
-    check (status in ('pending','active','declined','closed')),
-  created_at timestamptz not null default now(),
-  responded_at timestamptz,
-  closed_at timestamptz,
-  constraint chat_conversations_no_self check (requester_id <> recipient_id),
-  constraint chat_conversations_response_time check (
-    (status = 'pending' and responded_at is null)
-    or (status in ('active','declined') and responded_at is not null)
-    or status = 'closed'
-  ),
-  constraint chat_conversations_closed_time check (
-    (status in ('closed','declined') and closed_at is not null)
-    or (status in ('pending','active') and closed_at is null)
-  )
-);
-
-create unique index chat_one_open_conversation_per_pair
-  on public.chat_conversations (
-    least(requester_id, recipient_id),
-    greatest(requester_id, recipient_id)
-  )
-  where status in ('pending','active');
-
-create index chat_conversations_requester_idx
-  on public.chat_conversations (requester_id, created_at desc);
-create index chat_conversations_recipient_idx
-  on public.chat_conversations (recipient_id, created_at desc);
-
-create or replace function public.guard_chat_conversation_state()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  -- Trusted SECURITY DEFINER cleanup triggers may close chats after an eligibility
-  -- change. Ordinary clients cannot impersonate the postgres execution role.
-  if tg_op = 'UPDATE' and new.status = 'closed' and current_user = 'postgres' then
-    new.closed_at := coalesce(new.closed_at, now());
-    return new;
-  end if;
-
-  if tg_op = 'INSERT' then
-    if new.requester_id <> auth.uid()
-       or new.status <> 'pending'
-       or new.responded_at is not null
-       or new.closed_at is not null
-       or not public.can_chat_with(new.recipient_id) then
-      raise exception 'A chat invitation requires a mutual match and eligible adults';
-    end if;
-    return new;
-  end if;
-
-  if new.id <> old.id
-     or new.requester_id <> old.requester_id
-     or new.recipient_id <> old.recipient_id
-     or new.created_at <> old.created_at then
-    raise exception 'Conversation identity is immutable';
-  end if;
-
-  if new.status = old.status then
-    if new.responded_at is distinct from old.responded_at
-       or new.closed_at is distinct from old.closed_at then
-      raise exception 'Conversation timestamps are system-managed';
-    end if;
-    return new;
-  end if;
-
-  if old.status = 'pending' and new.status in ('active','declined') then
-    if auth.uid() <> old.recipient_id then
-      raise exception 'Only the recipient can accept or decline a chat invitation';
-    end if;
-    if not public.can_chat_with(old.requester_id) then
-      raise exception 'Chat eligibility has changed';
-    end if;
-    new.responded_at := now();
-    if new.status = 'declined' then new.closed_at := now(); end if;
-  elsif old.status = 'pending' and new.status = 'closed' then
-    if auth.uid() <> old.requester_id then
-      raise exception 'Only the requester can withdraw a pending invitation';
-    end if;
-    new.closed_at := now();
-  elsif old.status = 'active' and new.status = 'closed' then
-    if auth.uid() not in (old.requester_id, old.recipient_id) then
-      raise exception 'Only a conversation participant can close the chat';
-    end if;
-    new.closed_at := now();
-  else
-    raise exception 'Invalid chat conversation state transition';
-  end if;
-  return new;
-end;
-$$;
-
-create trigger chat_conversations_guard_state
-before insert or update on public.chat_conversations
-for each row execute function public.guard_chat_conversation_state();
-
-create or replace function public.close_chats_for_user()
-returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  target_user_id uuid;
+  session_row public.roulette_sessions%rowtype;
 begin
-  if tg_table_name = 'blocks' then
-    target_user_id := new.blocker_id;
-  elsif tg_table_name = 'profile_consents' then
-    target_user_id := new.user_id;
-  elsif tg_table_name = 'age_assurance' then
-    target_user_id := new.user_id;
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
   end if;
-
-  if target_user_id is not null then
-    update public.chat_conversations c
-       set status = 'closed', closed_at = now()
-     where c.status in ('pending','active')
-       and (c.requester_id = target_user_id or c.recipient_id = target_user_id)
-       and (
-         not public.is_age_verified(c.requester_id)
-         or not public.is_age_verified(c.recipient_id)
-         or not public.has_active_profile_consent(c.requester_id)
-         or not public.has_active_profile_consent(c.recipient_id)
-         or exists (
-           select 1 from public.blocks b
-           where (b.blocker_id = c.requester_id and b.blocked_id = c.recipient_id)
-              or (b.blocker_id = c.recipient_id and b.blocked_id = c.requester_id)
-         )
-       );
-  end if;
-  return new;
+  if session_row.status not in ('waiting','revealed') then return false; end if;
+  update public.roulette_sessions set status='cancelled',resolved_at=now() where id=target_session_id;
+  return true;
 end;
 $$;
 
-revoke all on function public.close_chats_for_user() from public, anon, authenticated;
+revoke all on function public.create_roulette_session(uuid,text) from public,anon;
+revoke all on function public.mark_roulette_ready(uuid) from public,anon;
+revoke all on function public.respond_roulette(uuid,text) from public,anon;
+revoke all on function public.cancel_roulette_session(uuid) from public,anon;
+grant execute on function public.create_roulette_session(uuid,text) to authenticated;
+grant execute on function public.mark_roulette_ready(uuid) to authenticated;
+grant execute on function public.respond_roulette(uuid,text) to authenticated;
+grant execute on function public.cancel_roulette_session(uuid) to authenticated;
 
-create trigger close_chats_after_block
-after insert on public.blocks
-for each row execute function public.close_chats_for_user();
 
-create trigger close_chats_after_consent_withdrawal
-after update of withdrawn_at on public.profile_consents
-for each row
-when (old.withdrawn_at is null and new.withdrawn_at is not null)
-execute function public.close_chats_for_user();
-
-create trigger close_chats_after_age_assurance_change
-after update of status, expires_at on public.age_assurance
-for each row
-execute function public.close_chats_for_user();
-
-create table public.chat_messages (
-  id uuid primary key default gen_random_uuid(),
-  conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
-  sender_id uuid not null references auth.users(id) on delete cascade,
-  body text not null,
-  created_at timestamptz not null default now(),
-  constraint chat_messages_body_length check (char_length(btrim(body)) between 1 and 3000)
-);
-
-create index chat_messages_conversation_idx
-  on public.chat_messages (conversation_id, created_at desc);
-
-create or replace function public.guard_chat_message_insert()
-returns trigger
+-- A participant can inspect only their own readiness/decision; the other party's
+-- private response is never exposed through direct table access.
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean, my_decision text)
 language plpgsql
+security definer
 set search_path = ''
 as $$
-declare
-  conversation_row public.chat_conversations%rowtype;
-  other_user_id uuid;
 begin
-  if new.sender_id <> auth.uid() then
-    raise exception 'Messages must be sent by the authenticated participant';
+  if auth.uid() is null or not exists (
+    select 1 from public.roulette_sessions s
+    where s.id = target_session_id
+      and public.is_relationship_participant(s.relationship_id)
+  ) then
+    raise exception 'Roulette session not found';
   end if;
-
-  select * into conversation_row
-  from public.chat_conversations c
-  where c.id = new.conversation_id
-  for update;
-
-  if not found or conversation_row.status <> 'active'
-     or auth.uid() not in (conversation_row.requester_id, conversation_row.recipient_id) then
-    raise exception 'An active chat conversation is required';
-  end if;
-
-  other_user_id := case
-    when auth.uid() = conversation_row.requester_id then conversation_row.recipient_id
-    else conversation_row.requester_id
-  end;
-
-  if not public.can_chat_with(other_user_id) then
-    raise exception 'Chat is unavailable because eligibility or consent changed';
-  end if;
-
-  new.created_at := now();
-  return new;
+  return query
+    select
+      exists(select 1 from public.roulette_ready rr where rr.session_id = target_session_id and rr.user_id = auth.uid()),
+      (select rp.decision from public.roulette_responses rp where rp.session_id = target_session_id and rp.user_id = auth.uid());
 end;
 $$;
 
-create trigger chat_messages_guard_insert
-before insert on public.chat_messages
-for each row execute function public.guard_chat_message_insert();
+revoke all on function public.get_my_roulette_state(uuid) from public,anon;
+grant execute on function public.get_my_roulette_state(uuid) to authenticated;
 
-alter table public.chat_conversations enable row level security;
-alter table public.chat_messages enable row level security;
 
-create policy "participants read their chat conversations"
-on public.chat_conversations for select to authenticated
-using (
-  (requester_id = auth.uid() or recipient_id = auth.uid())
-  and public.can_chat_with(case when requester_id = auth.uid() then recipient_id else requester_id end)
-);
-
-create policy "matched adults may request a chat"
-on public.chat_conversations for insert to authenticated
-with check (
-  requester_id = auth.uid()
-  and status = 'pending'
-  and public.can_chat_with(recipient_id)
-);
-
-create policy "participants may respond to or close a chat"
-on public.chat_conversations for update to authenticated
-using (requester_id = auth.uid() or recipient_id = auth.uid())
-with check (requester_id = auth.uid() or recipient_id = auth.uid());
-
-create policy "participants read active chat messages"
-on public.chat_messages for select to authenticated
-using (
-  exists (
-    select 1 from public.chat_conversations c
-    where c.id = conversation_id
-      and c.status = 'active'
-      and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
-      and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
-  )
-);
-
-create policy "participants send messages in active chats"
-on public.chat_messages for insert to authenticated
-with check (
-  sender_id = auth.uid()
-  and exists (
-    select 1 from public.chat_conversations c
-    where c.id = conversation_id
-      and c.status = 'active'
-      and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
-      and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
-  )
-);
-
-create policy "senders may delete their own chat messages"
-on public.chat_messages for delete to authenticated
-using (sender_id = auth.uid());
-
+-- Publish session state changes so both participants see the reveal and decisions live.
 do $$
 begin
   if not exists (
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
-      and tablename = 'chat_conversations'
+      and tablename = 'roulette_sessions'
   ) then
-    alter publication supabase_realtime add table public.chat_conversations;
-  end if;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime'
-      and schemaname = 'public'
-      and tablename = 'chat_messages'
-  ) then
-    alter publication supabase_realtime add table public.chat_messages;
+    alter publication supabase_realtime add table public.roulette_sessions;
   end if;
 end;
 $$;
 
-revoke all on public.chat_conversations, public.chat_messages from public, anon;
-grant select, insert, update on public.chat_conversations to authenticated;
-grant select, insert, delete on public.chat_messages to authenticated;
-
-comment on table public.chat_conversations is
-  'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
-comment on table public.chat_messages is
-  'Text-only private chat messages. Attachments, media, read receipts and moderation retention are not part of this initial implementation.';
-
+comment on table public.roulette_sessions is
+  'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
 
 -- ===== supabase/migrations/202612040013_match_chat.sql =====
 
@@ -1587,16 +1552,6 @@ for each row
 when (old.is_visible is distinct from new.is_visible)
 execute function public.close_chats_for_user();
 
-create trigger close_chats_after_unlike
-  after delete on public.likes
-  for each row execute function public.close_chats_for_user();
-
-create trigger close_chats_after_profile_hidden
-  after update of is_visible on public.profiles
-  for each row
-  when (old.is_visible is distinct from new.is_visible)
-  execute function public.close_chats_for_user();
-
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
@@ -1728,8 +1683,6 @@ comment on table public.chat_conversations is
   'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
 comment on table public.chat_messages is
   'Text-only private chat messages. Attachments, media, read receipts and moderation retention are not part of this initial implementation.';
-
-
 
 -- ===== supabase/migrations/202612040014_private_profile_preferences.sql =====
 
@@ -1899,3 +1852,1131 @@ comment on table public.profile_preference_consents is
 comment on table public.profile_preferences is
   'Private owner-only preference settings. Never expose through public profile, match, chat or AI APIs without a separately reviewed consent flow.';
 
+-- ===== supabase/migrations/202612050015_roulette_activity_quality.sql =====
+
+-- DOMINUS Roulette activity quality standard.
+-- Apply after 202612040012_shared_roulette.sql. Safe for existing development data.
+
+alter table public.roulette_activity_pool
+  add column completion_criteria text;
+
+alter table public.roulette_sessions
+  add column completion_criteria text;
+
+update public.roulette_activity_pool p
+set
+  description = v.description,
+  completion_criteria = v.completion_criteria
+from (values
+  ('Den fokuserede time',
+   'Sub gennemfører én på forhånd valgt praktisk opgave med fuld opmærksomhed. Opgavens omfang aftales før start; Dominant følger kun op som observatør, hvis det er ønsket.',
+   'Den aftalte opgave er udført, og Sub har meldt færdig. Hvis opgaven ikke kan afsluttes inden for 20 minutter, stoppes den og omfanget genforhandles.'),
+  ('Dagens struktur',
+   'Sub skriver en plan med præcis tre realistiske mål for dagen og deler den med Dominant.',
+   'Planen indeholder tre konkrete mål, og Sub har delt den.'),
+  ('Orden i detaljen',
+   'Sub organiserer ét lille, på forhånd afgrænset område, fx én skuffe eller én hylde.',
+   'Det valgte område er organiseret, og Sub har taget stilling til alle genstande i området. Maksimal varighed: 20 minutter.'),
+  ('Præcision',
+   'Sub gennemfører en på forhånd aftalt sekvens med fem ufarlige trin i den aftalte rækkefølge.',
+   'Alle fem trin er gennemført i korrekt rækkefølge, eller Sub har stoppet og meldt, hvilket trin der blev nået.'),
+  ('Rolig rutine',
+   'Sub gennemfører én selvvalgt, på forhånd aftalt aftenrutine og sender en kort afslutningsbesked.',
+   'Rutinen er gennemført, og afslutningsbeskeden er sendt. Rutinen må højst vare 15 minutter.'),
+  ('Dagens privilegium',
+   'Sub vælger frit én belønning fra en liste med tre muligheder, som begge allerede har godkendt, og modtager den.',
+   'Sub har valgt og modtaget én af de tre forhåndsgodkendte belønninger. Ingen valgmulighed må indebære pres eller økonomiske forpligtelser.'),
+  ('Anerkendelse',
+   'Sub skriver eller fortæller tre konkrete ting, som Sub er stolt af. Sub vælger selv, hvad der deles; Dominant lytter og anerkender.',
+   'Tre konkrete punkter er delt, eller Sub har valgt at holde dem private. Aktiviteten afsluttes efter højst 10 minutter.'),
+  ('Sanselig pause',
+   'Sub vælger én behagelig, ikke-seksuel pauseaktivitet fra en fælles forhåndsgodkendt liste og modtager pausen.',
+   'Sub har valgt og gennemført én aktivitet i 15 minutter eller afsluttet tidligere efter eget ønske.'),
+  ('Personlig playlist',
+   'Sub sammensætter en playlist med præcis fem numre til en ønsket stemning og deler den, hvis Sub har lyst.',
+   'Playlisten indeholder fem numre. Deling er frivillig og er ikke et krav for at afslutte opgaven.'),
+  ('En lille overraskelse',
+   'Sub vælger og gennemfører én lille positiv overraskelse for sig selv inden for et på forhånd aftalt budget på nul kroner.',
+   'Én overraskelse er valgt og gennemført. Der må ikke opstå køb, gæld eller økonomisk pres.'),
+  ('Komfortzone',
+   'Sub vælger én lille, frivillig udfordring fra en på forhånd aftalt liste og gennemfører den i eget tempo.',
+   'Sub har enten gennemført den valgte udfordring eller aktivt valgt at stoppe. Valget om at stoppe tæller som en gyldig afslutning.'),
+  ('Fokusprøven',
+   'Sub gennemfører en koncentrationsøvelse i ti minutter med notifikationer slået fra.',
+   'Ti minutters øvelse er gennemført, eller Sub har stoppet tidligere uden negative konsekvenser.'),
+  ('Modige ord',
+   'Sub formulerer ét ønske og én grænse tydeligt, mundtligt eller skriftligt. Sub bestemmer selv, om indholdet deles.',
+   'Ét ønske og én grænse er formuleret. Deling og uddybning er frivillig.'),
+  ('Tre forsøg',
+   'Sub øver én ufarlig færdighed tre gange og noterer én ting, der ændrede sig mellem første og tredje forsøg.',
+   'Tre forsøg er gennemført, og én observation er noteret.'),
+  ('Det lille initiativ',
+   'Sub planlægger én fælles aktivitet og opstiller præcis to mulige forslag, som begge frit kan afslå.',
+   'To konkrete forslag med forventet varighed er skrevet ned og præsenteret. Ingen af forslagene er automatisk accepteret.'),
+  ('En lille tjeneste',
+   'Sub udfører én praktisk tjeneste for Dominant, som på forhånd er ønsket, afgrænset og godkendt af Sub.',
+   'Den aftalte tjeneste er udført inden for 15 minutter. Hvis den viser sig større end aftalt, stoppes den og genforhandles.'),
+  ('Omsorg i praksis',
+   'Sub vælger og forbereder én lille gestus, fx en kop te eller kaffe, som Sub selv har lyst til at tilbyde.',
+   'Én gestus er forberedt og tilbudt. Modtageren kan frit takke nej, og Sub har ingen pligt til at gentage den.'),
+  ('Planlæg oplevelsen',
+   'Sub finder to konkrete forslag til en fælles oplevelse. Hvert forslag skal have en kort beskrivelse, varighed og forventet pris.',
+   'To forslag med beskrivelse, varighed og pris er skrevet ned. Ingen booking eller betaling foretages.'),
+  ('Et hjælpsomt øjeblik',
+   'Sub vælger én lille praktisk opgave, som Sub frivilligt vil udføre for Dominant, og aftaler omfanget først.',
+   'Den afgrænsede opgave er udført inden for 10 minutter, eller Sub har meldt fra før start.'),
+  ('Taknemmelighed',
+   'Sub skriver tre konkrete ting, Sub værdsætter ved relationen, og deler dem kun, hvis Sub ønsker det.',
+   'Tre punkter er skrevet. Deling er frivillig; opgaven kan afsluttes privat.'),
+  ('Tre refleksioner',
+   'Sub besvarer tre korte spørgsmål: Hvad gav tryghed? Hvad var sjovt? Hvad vil Sub justere næste gang?',
+   'Alle tre spørgsmål er besvaret privat eller delt efter eget valg. Maksimal varighed: 15 minutter.'),
+  ('Grænser og ønsker',
+   'Sub formulerer ét ønske, én grænse og ét spørgsmål om dynamikken. Sub bestemmer selv, hvad der deles.',
+   'Ét ønske, én grænse og ét spørgsmål er formuleret. Ingen af punkterne skal forhandles eller accepteres med det samme.'),
+  ('Tillidsbarometer',
+   'Sub giver dagens dynamik en score fra 1 til 5 og nævner én ting, der kunne løfte oplevelsen ét trin.',
+   'En score og ét muligt forbedringspunkt er noteret. Der kræves ingen bestemt score eller forklaring.'),
+  ('Nærvær',
+   'Sub vælger én rolig fælles aktivitet uden telefoner, fx musik, te eller en kort gåtur. Begge kan vælge en anden aktivitet.',
+   'Den valgte aktivitet er gennemført i op til 20 minutter, eller afsluttet tidligere efter ønske.'),
+  ('Eftertanke',
+   'Sub skriver tre linjer om én positiv oplevelse fra relationen. Sub bestemmer selv, om teksten deles.',
+   'Tre linjer er skrevet. Deling er frivillig, og teksten kan slettes efter eget ønske.'),
+  ('Bedst af tre',
+   'Sub vælger ét lille, ufarligt spil og gennemfører tre runder. Resultatet registreres som point eller sejre.',
+   'Præcis tre runder er gennemført, og resultatet er registreret.'),
+  ('Hukommelsesduel',
+   'Sub observerer fem hverdagsgenstande i 20 sekunder. Derefter nævner Sub så mange som muligt uden at se dem.',
+   'Sub har forsøgt at nævne alle fem genstande, og antallet af huskede genstande er registreret.'),
+  ('Kreativ på tid',
+   'Sub laver en lille tegning, tekst eller collage på ti minutter. Sub vælger selv format og deler kun resultatet, hvis ønsket.',
+   'Et kreativt udkast er lavet i op til ti minutter. Kvalitet bedømmes ikke; færdiggørelse eller frivilligt stop afslutter opgaven.'),
+  ('Quizzen',
+   'Sub besvarer fem på forhånd valgte spørgsmål om et fælles interesseområde. Hvert svar kan gives eller springes over.',
+   'Fem spørgsmål er forsøgt besvaret, og antal besvarede spørgsmål er registreret. Det er tilladt at springe over.'),
+  ('Mission mulig',
+   'Sub gennemfører én lille, ufarlig praktisk mission, som er beskrevet og afgrænset før start.',
+   'Den beskrevne mission er afsluttet inden for 15 minutter, eller Sub har stoppet og meldt status.'),
+  ('Overraskelsesmoment',
+   'Sub finder på én lille positiv overraskelse til Dominant inden for de fælles aftaler og uden køb eller økonomisk pres.',
+   'Én overraskelse er forberedt og tilbudt. Modtageren kan frit takke nej.'),
+  ('Vælg en stemning',
+   'Sub vælger én af tre fælles stemninger: rolig, legende eller fokuseret, og beskriver én aktivitet, der passer til valget.',
+   'Én stemning og én konkret aktivitet er valgt. Valget forpligter ikke den anden deltager.'),
+  ('Hemmelig detalje',
+   'Sub forbereder én lille, ufarlig detalje til næste møde, fx en seddel eller en playliste, uden at afsløre indholdet.',
+   'Én detalje er forberedt, og Sub har oplyst den forventede forberedelsestid. Ingen udgift er nødvendig.'),
+  ('Uventet spørgsmål',
+   'Sub stiller ét åbent spørgsmål, som kan starte en ny samtale. Begge må springe over eller svare senere.',
+   'Ét spørgsmål er stillet. Et svar er frivilligt og er ikke en betingelse for at afslutte aktiviteten.'),
+  ('Mini-eventyr',
+   'Sub foreslår én kort gåtur eller hjemmeaktivitet med to mulige ruter eller temaer.',
+   'To konkrete muligheder er beskrevet med forventet varighed. Aktiviteten gennemføres kun, hvis begge vælger den.')
+) as v(title, description, completion_criteria)
+where p.title = v.title;
+
+update public.roulette_sessions s
+set completion_criteria = p.completion_criteria
+from public.roulette_activity_pool p
+where s.activity_id = p.id
+  and s.completion_criteria is null;
+
+alter table public.roulette_activity_pool
+  alter column completion_criteria set not null,
+  add constraint roulette_activity_completion_length
+    check (char_length(completion_criteria) between 10 and 500);
+
+alter table public.roulette_sessions
+  add constraint roulette_session_completion_check
+  check (
+    (status = 'waiting' and completion_criteria is null)
+    or
+    (status in ('revealed','accepted','declined') and completion_criteria is not null)
+    or status = 'cancelled'
+  );
+
+create or replace function public.mark_roulette_ready(target_session_id uuid)
+returns table(session_status text, activity_title text, activity_description text, activity_duration integer, activity_intensity text, activity_mode text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  ready_count integer;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  select * into relationship_row from public.relationships r
+  where r.id = session_row.relationship_id for update;
+  if not found or relationship_row.status <> 'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+  if session_row.status <> 'waiting' then
+    return query select session_row.status,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.description else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.duration_minutes else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.intensity else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.mode else null end;
+    return;
+  end if;
+  insert into public.roulette_ready(session_id,user_id)
+  values(target_session_id,auth.uid()) on conflict do nothing;
+  select count(*) into ready_count from public.roulette_ready rr where rr.session_id = target_session_id;
+  if ready_count = 2 then
+    select * into chosen from public.roulette_activity_pool p
+    where p.category = session_row.category and p.active = true
+    order by random() limit 1;
+    if not found then raise exception 'No active roulette activities in this category'; end if;
+    update public.roulette_sessions s set
+      status='revealed',activity_id=chosen.id,title=chosen.title,description=chosen.description,
+      duration_minutes=chosen.duration_minutes,intensity=chosen.intensity,mode=chosen.mode,
+      completion_criteria=chosen.completion_criteria,
+      revealed_at=now()
+    where s.id=target_session_id returning * into session_row;
+  end if;
+  return query select session_row.status,
+    case when session_row.status='revealed' then session_row.title else null end,
+    case when session_row.status='revealed' then session_row.description else null end,
+    case when session_row.status='revealed' then session_row.duration_minutes else null end,
+    case when session_row.status='revealed' then session_row.intensity else null end,
+    case when session_row.status='revealed' then session_row.mode else null end;
+end;
+$$;
+
+comment on column public.roulette_activity_pool.completion_criteria is
+  'Concrete, measurable end condition for the submissive participant; must not require action by the Dominant.';
+comment on column public.roulette_sessions.completion_criteria is
+  'Snapshot of the activity completion criterion revealed to both participants.';
+
+-- ===== supabase/migrations/202612050016_roulette_cancelled_snapshot.sql =====
+
+-- Preserve completion criteria in cancelled sessions after a result was revealed.
+-- A waiting session has no activity snapshot; a cancelled session may or may not.
+
+alter table public.roulette_sessions
+  drop constraint if exists roulette_session_completion_check;
+
+alter table public.roulette_sessions
+  add constraint roulette_session_completion_check
+  check (
+    (status = 'waiting' and completion_criteria is null)
+    or
+    (status in ('revealed','accepted','declined') and completion_criteria is not null)
+    or status = 'cancelled'
+  );
+
+
+-- ===== supabase/migrations/202612050017_roulette_stop_after_accept.sql =====
+
+-- DOMINUS Roulette: participants can stop an already accepted activity at any time.
+-- An accepted round remains visible as active until either participant stops it.
+
+alter table public.roulette_sessions
+  drop constraint if exists roulette_sessions_status_check;
+
+alter table public.roulette_sessions
+  add constraint roulette_sessions_status_check
+  check (status in ('waiting','revealed','accepted','declined','cancelled','stopped'));
+
+create or replace function public.stop_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into session_row
+  from public.roulette_sessions s
+  where s.id = target_session_id
+  for update;
+
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+
+  if session_row.status <> 'accepted' then
+    raise exception 'Only an accepted activity can be stopped';
+  end if;
+
+  update public.roulette_sessions
+     set status = 'stopped', resolved_at = now()
+   where id = target_session_id;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.stop_roulette_session(uuid) from public, anon;
+grant execute on function public.stop_roulette_session(uuid) to authenticated;
+
+comment on function public.stop_roulette_session(uuid) is
+  'Either participant may stop an accepted Roulette activity at any time. Stopping is final and never triggers a penalty.';
+
+
+-- ===== supabase/migrations/202612050018_roulette_stopped_snapshot.sql =====
+
+-- Allow the terminal 'stopped' state to retain the revealed activity snapshot.
+alter table public.roulette_sessions
+  drop constraint if exists roulette_session_completion_check;
+
+alter table public.roulette_sessions
+  add constraint roulette_session_completion_check
+  check (
+    (status = 'waiting' and completion_criteria is null)
+    or
+    (status in ('revealed','accepted','declined','stopped') and completion_criteria is not null)
+    or status = 'cancelled'
+  );
+
+
+-- ===== supabase/migrations/202612050019_roulette_active_round_guard.sql =====
+
+-- Keep an accepted activity as the one active Roulette round for its relationship.
+-- Either participant may stop it through stop_roulette_session; only then may a new round begin.
+
+drop index if exists public.roulette_one_open_session_per_relationship;
+
+create unique index roulette_one_open_session_per_relationship
+  on public.roulette_sessions(relationship_id)
+  where status in ('waiting','revealed','accepted');
+
+comment on index public.roulette_one_open_session_per_relationship is
+  'At most one waiting, revealed or mutually accepted Roulette activity may exist per relationship.';
+
+-- ===== supabase/migrations/202612050020_report_moderation.sql =====
+
+-- DOMINUS report moderation: trusted moderator claims, audited decisions, no client-side role assignment.
+-- A moderator role must be assigned only through trusted Supabase admin/server tooling
+-- in auth.users.app_metadata. Never use user_metadata or a browser-controlled profile field.
+
+alter table public.reports
+  add column if not exists reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists resolution_note text;
+
+alter table public.reports
+  add constraint reports_resolution_note_length
+  check (resolution_note is null or char_length(resolution_note) <= 1000);
+
+create table public.report_moderation_events (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid not null references public.reports(id) on delete cascade,
+  moderator_id uuid not null references auth.users(id) on delete restrict,
+  previous_status text not null check (previous_status in ('received','reviewing','resolved','dismissed')),
+  new_status text not null check (new_status in ('received','reviewing','resolved','dismissed')),
+  note text,
+  created_at timestamptz not null default now(),
+  constraint moderation_event_note_length check (note is null or char_length(note) <= 1000)
+);
+
+create index report_moderation_events_report_idx
+  on public.report_moderation_events(report_id, created_at desc);
+
+alter table public.report_moderation_events enable row level security;
+
+create or replace function public.is_dom_moderator()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role' = 'moderator', false);
+$$;
+
+revoke all on function public.is_dom_moderator() from public, anon;
+grant execute on function public.is_dom_moderator() to authenticated;
+
+drop policy if exists "users read reports they submitted" on public.reports;
+create policy "reporters and moderators read reports"
+on public.reports for select to authenticated
+using (reporter_id = auth.uid() or public.is_dom_moderator());
+
+create policy "moderators read moderation audit"
+on public.report_moderation_events for select to authenticated
+using (public.is_dom_moderator());
+
+revoke all on public.report_moderation_events from public, anon, authenticated;
+grant select on public.report_moderation_events to authenticated;
+
+create or replace function public.moderate_report(
+  target_report_id uuid,
+  next_status text,
+  moderator_note text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  previous text;
+begin
+  if auth.uid() is null or not public.is_dom_moderator() then
+    raise exception 'Moderator access required' using errcode = '42501';
+  end if;
+
+  if next_status not in ('reviewing','resolved','dismissed') then
+    raise exception 'Unsupported moderation status' using errcode = '22023';
+  end if;
+
+  if moderator_note is not null and char_length(moderator_note) > 1000 then
+    raise exception 'Moderation note is too long' using errcode = '22023';
+  end if;
+
+  select status into previous
+  from public.reports
+  where id = target_report_id
+  for update;
+
+  if previous is null then
+    raise exception 'Report not found' using errcode = 'P0002';
+  end if;
+
+  if previous in ('resolved','dismissed') then
+    raise exception 'Closed reports cannot be changed' using errcode = '55000';
+  end if;
+
+  update public.reports
+  set status = next_status,
+      reviewed_by = auth.uid(),
+      reviewed_at = now(),
+      resolution_note = nullif(btrim(moderator_note),'')
+  where id = target_report_id;
+
+  insert into public.report_moderation_events
+    (report_id,moderator_id,previous_status,new_status,note)
+  values
+    (target_report_id,auth.uid(),previous,next_status,nullif(btrim(moderator_note),''));
+
+  return true;
+end;
+$$;
+
+revoke all on function public.moderate_report(uuid,text,text) from public, anon;
+grant execute on function public.moderate_report(uuid,text,text) to authenticated;
+
+comment on function public.is_dom_moderator() is
+  'Moderator authorization from trusted auth.users.app_metadata role claim; never client-editable user_metadata.';
+comment on function public.moderate_report(uuid,text,text) is
+  'Audited moderator-only report transition. Terminal states cannot be reopened.';
+
+-- ===== supabase/migrations/202612050021_direct_connect_invitations.sql =====
+-- Allow deliberate one-to-one Connect requests without requiring mutual likes.
+-- The recipient must have opted into visibility; can_view_profile checks current
+-- age assurance for both users, active profile consent and mutual block state.
+
+drop policy if exists "verified matched adults may invite" on public.relationships;
+
+create policy "verified adults may send direct invitations"
+on public.relationships for insert to authenticated
+with check (
+  initiator_id = auth.uid()
+  and status = 'pending'
+  and public.can_view_profile(invitee_id)
+);
+
+-- ===== supabase/migrations/202612050022_relationship_rulesets.sql =====
+-- Optional, consent-led rulesets for an active Dominant/submissive relationship.
+-- A ruleset is a proposal, not a unilateral source of authority. The recipient
+-- must read and explicitly accept it. Requesting changes or declining is always allowed.
+
+create table public.relationship_rulesets (
+  id uuid primary key default gen_random_uuid(),
+  relationship_id uuid not null references public.relationships(id) on delete cascade,
+  version integer not null check (version > 0),
+  created_by uuid not null references auth.users(id) on delete cascade,
+  assigned_to uuid not null references auth.users(id) on delete cascade,
+  title text not null default 'Fælles regelsæt',
+  answers jsonb not null,
+  document text not null,
+  status text not null default 'draft'
+    check (status in ('draft','proposed','changes_requested','accepted','declined','withdrawn')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  proposed_at timestamptz,
+  accepted_at timestamptz,
+  responded_at timestamptz,
+  constraint relationship_rulesets_pair_distinct check (created_by <> assigned_to),
+  constraint relationship_rulesets_title_length check (char_length(title) between 1 and 100),
+  constraint relationship_rulesets_document_length check (char_length(document) between 100 and 12000),
+  constraint relationship_rulesets_answers_shape check (
+    jsonb_typeof(answers) = 'object'
+    and answers ?& array['purpose','communication','expectations','boundaries','routines','responsibilities','privacy','checkins','review','stop_signal']
+    and (answers - array['purpose','communication','expectations','boundaries','routines','responsibilities','privacy','checkins','review','stop_signal']::text[]) = '{}'::jsonb
+    and char_length(answers->>'purpose') between 1 and 1000
+    and char_length(answers->>'communication') between 1 and 1000
+    and char_length(answers->>'expectations') between 1 and 1000
+    and char_length(answers->>'boundaries') between 1 and 1000
+    and char_length(answers->>'routines') between 1 and 1000
+    and char_length(answers->>'responsibilities') between 1 and 1000
+    and char_length(answers->>'privacy') between 1 and 1000
+    and char_length(answers->>'checkins') between 1 and 1000
+    and char_length(answers->>'review') between 1 and 1000
+    and char_length(answers->>'stop_signal') between 1 and 1000
+  ),
+  constraint relationship_rulesets_acceptance_time check (
+    (status = 'accepted' and accepted_at is not null)
+    or (status <> 'accepted' and accepted_at is null)
+  ),
+  constraint relationship_rulesets_response_time check (
+    (status in ('changes_requested','declined') and responded_at is not null)
+    or (status not in ('changes_requested','declined') and responded_at is null)
+  ),
+  constraint relationship_rulesets_proposal_time check (
+    (status in ('proposed','changes_requested','accepted','declined') and proposed_at is not null)
+    or (status in ('draft','withdrawn') and proposed_at is null)
+  ),
+  constraint relationship_rulesets_version_unique unique (relationship_id, version)
+);
+
+create index relationship_rulesets_relationship_idx
+  on public.relationship_rulesets (relationship_id, version desc);
+
+create or replace function public.guard_relationship_ruleset()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel_status text;
+  creator_role text;
+  recipient_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by <> auth.uid()
+       or new.status <> 'draft'
+       or new.proposed_at is not null
+       or new.accepted_at is not null
+       or new.responded_at is not null then
+      raise exception 'A ruleset draft must be created by its author';
+    end if;
+
+    select r.status into rel_status
+    from public.relationships r
+    where r.id = new.relationship_id
+      and (r.initiator_id = auth.uid() or r.invitee_id = auth.uid())
+      and (r.initiator_id = new.assigned_to or r.invitee_id = new.assigned_to)
+      and new.assigned_to <> auth.uid();
+
+    if rel_status is distinct from 'active' then
+      raise exception 'Rulesets require an active relationship and the other participant';
+    end if;
+
+    select p.role into creator_role from public.profiles p where p.id = new.created_by;
+    select p.role into recipient_role from public.profiles p where p.id = new.assigned_to;
+    if creator_role is distinct from 'dominant'
+       or recipient_role is null
+       or recipient_role not in ('sub','slave') then
+      raise exception 'A ruleset can only be proposed by a Dominant to a Sub or Slave profile';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.relationship_id <> old.relationship_id
+     or new.version <> old.version
+     or new.created_by <> old.created_by
+     or new.assigned_to <> old.assigned_to
+     or new.created_at <> old.created_at then
+    raise exception 'Ruleset identity is immutable';
+  end if;
+
+  if (new.title is distinct from old.title
+      or new.answers is distinct from old.answers
+      or new.document is distinct from old.document)
+     and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
+    raise exception 'Only the author may edit a draft or requested changes';
+  end if;
+
+  if new.status = old.status then
+    if new.proposed_at is distinct from old.proposed_at
+       or new.accepted_at is distinct from old.accepted_at
+       or new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset timestamps are system-managed';
+    end if;
+    new.updated_at := now();
+    return new;
+  end if;
+
+  if old.status = 'draft' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may submit or withdraw a ruleset';
+    end if;
+    if new.status = 'proposed' then new.proposed_at := now(); end if;
+  elsif old.status = 'proposed' and new.status in ('accepted','declined','changes_requested') then
+    if auth.uid() <> old.assigned_to then
+      raise exception 'Only the recipient may respond to a proposed ruleset';
+    end if;
+    if new.status = 'accepted' then
+      new.accepted_at := now();
+    else
+      new.responded_at := now();
+    end if;
+  elsif old.status = 'proposed' and new.status = 'withdrawn' then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may withdraw a proposed ruleset';
+    end if;
+    new.proposed_at := null;
+  elsif old.status = 'changes_requested' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may revise or withdraw a ruleset';
+    end if;
+    if new.status = 'proposed' then
+      new.proposed_at := now();
+      new.responded_at := null;
+    end if;
+  else
+    raise exception 'Invalid ruleset state transition';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create trigger relationship_rulesets_guard_state
+before insert or update on public.relationship_rulesets
+for each row execute function public.guard_relationship_ruleset();
+
+alter table public.relationship_rulesets enable row level security;
+
+create policy "participants read relationship rulesets"
+on public.relationship_rulesets for select to authenticated
+using (public.is_relationship_participant(relationship_id));
+
+create policy "participants create ruleset drafts"
+on public.relationship_rulesets for insert to authenticated
+with check (
+  created_by = auth.uid()
+  and assigned_to <> auth.uid()
+  and public.is_relationship_participant(relationship_id)
+);
+
+create policy "ruleset participants update proposal state"
+on public.relationship_rulesets for update to authenticated
+using (
+  public.is_relationship_participant(relationship_id)
+  and (created_by = auth.uid() or assigned_to = auth.uid())
+)
+with check (
+  public.is_relationship_participant(relationship_id)
+  and (created_by = auth.uid() or assigned_to = auth.uid())
+);
+
+revoke all on table public.relationship_rulesets from public, anon, authenticated;
+grant select, insert on table public.relationship_rulesets to authenticated;
+grant update (title, answers, document, status) on table public.relationship_rulesets to authenticated;
+revoke execute on function public.guard_relationship_ruleset() from public, anon, authenticated;
+
+comment on table public.relationship_rulesets is
+  'Optional, versioned ruleset proposal for an active Dominant/submissive relationship. The recipient must explicitly accept; it never overrides boundaries or stop rights.';
+
+-- ===== supabase/migrations/202612050023_context_aware_rulesets_roulette.sql =====
+
+-- Context-aware rulesets and Roulette: Remote vs in-person.
+-- Top-only physical sessions are visible only to the Dominant who created them.
+-- A top-only spin requires a previously accepted in-person ruleset that the
+-- recipient agreed could be hidden after acceptance. Shared Roulette remains usable
+-- without a ruleset; both participants still accept each revealed activity.
+
+alter table public.relationship_rulesets
+  add column if not exists mode text not null default 'remote'
+    check (mode in ('remote','in_person')),
+  add column if not exists concrete_rules jsonb not null default '{}'::jsonb,
+  add column if not exists hide_after_acceptance boolean not null default false;
+
+alter table public.relationship_rulesets
+  add constraint relationship_rulesets_concrete_rules_shape check (
+    concrete_rules = '{}'::jsonb
+    or (
+      jsonb_typeof(concrete_rules) = 'object'
+      and concrete_rules ?& array['greeting','form_of_address','posture','checkin','task_scope']
+      and (concrete_rules - array['greeting','form_of_address','posture','checkin','task_scope']::text[]) = '{}'::jsonb
+      and jsonb_typeof(concrete_rules->'greeting') = 'string'
+      and jsonb_typeof(concrete_rules->'form_of_address') = 'string'
+      and jsonb_typeof(concrete_rules->'posture') = 'string'
+      and jsonb_typeof(concrete_rules->'checkin') = 'string'
+      and jsonb_typeof(concrete_rules->'task_scope') = 'string'
+      and char_length(btrim(concrete_rules->>'greeting')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'form_of_address')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'posture')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'checkin')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'task_scope')) between 1 and 120
+    )
+  ),
+  add constraint relationship_rulesets_hide_only_physical check (
+    not hide_after_acceptance or mode = 'in_person'
+  );
+
+create or replace function public.guard_relationship_ruleset_context()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.mode not in ('remote','in_person')
+       or (new.hide_after_acceptance and new.mode <> 'in_person')
+       or (new.concrete_rules <> '{}'::jsonb and (
+         jsonb_typeof(new.concrete_rules) <> 'object'
+         or not (new.concrete_rules ?& array['greeting','form_of_address','posture','checkin','task_scope'])
+         or (new.concrete_rules - array['greeting','form_of_address','posture','checkin','task_scope']::text[]) <> '{}'::jsonb
+         or jsonb_typeof(new.concrete_rules->'greeting') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'form_of_address') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'posture') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'checkin') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'task_scope') <> 'string'
+         or char_length(btrim(new.concrete_rules->>'greeting')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'form_of_address')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'posture')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'checkin')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'task_scope')) not between 1 and 120
+       )) then
+      raise exception 'Invalid ruleset mode or concrete rules';
+    end if;
+    return new;
+  end if;
+
+  if new.mode is distinct from old.mode
+     or new.concrete_rules is distinct from old.concrete_rules then
+    if auth.uid() <> old.created_by or old.status not in ('draft','changes_requested') then
+      raise exception 'Only the author may edit context and concrete rules before resubmission';
+    end if;
+  end if;
+
+  if new.hide_after_acceptance is distinct from old.hide_after_acceptance then
+    if auth.uid() <> old.created_by
+       or old.status not in ('draft','changes_requested')
+       or old.mode <> 'in_person'
+       or new.mode <> 'in_person' then
+      raise exception 'Only the author may change physical post-acceptance visibility';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger relationship_rulesets_context_guard
+before insert or update on public.relationship_rulesets
+for each row execute function public.guard_relationship_ruleset_context();
+
+grant update (mode, concrete_rules, hide_after_acceptance) on public.relationship_rulesets to authenticated;
+
+drop policy if exists "participants read relationship rulesets" on public.relationship_rulesets;
+create policy "participants read visible relationship rulesets"
+on public.relationship_rulesets for select to authenticated
+using (
+  public.is_relationship_participant(relationship_id)
+  and (
+    status <> 'accepted'
+    or not hide_after_acceptance
+    or created_by = auth.uid()
+  )
+);
+
+alter table public.roulette_sessions
+  add column if not exists top_only_confirmed_by uuid references auth.users(id),
+  add column if not exists top_only_confirmed_at timestamptz,
+  add constraint roulette_top_only_confirmation_pair check (
+    (top_only_confirmed_by is null and top_only_confirmed_at is null)
+    or (display_mode = 'top_only' and top_only_confirmed_by = created_by and top_only_confirmed_at is not null)
+  );
+
+alter table public.roulette_sessions
+  add column if not exists interaction_mode text not null default 'remote'
+    check (interaction_mode in ('remote','in_person')),
+  add column if not exists display_mode text not null default 'shared'
+    check (display_mode in ('shared','top_only'));
+
+alter table public.roulette_sessions
+  add constraint roulette_top_only_is_physical check (
+    display_mode <> 'top_only' or interaction_mode = 'in_person'
+  );
+
+drop policy if exists "participants read their roulette sessions" on public.roulette_sessions;
+create policy "participants read shared or own private roulette sessions"
+on public.roulette_sessions for select to authenticated
+using (
+  public.is_relationship_participant(relationship_id)
+  and (display_mode = 'shared' or created_by = auth.uid())
+);
+
+revoke all on function public.create_roulette_session(uuid,text) from public,anon,authenticated;
+drop function if exists public.create_roulette_session(uuid,text);
+
+create or replace function public.create_roulette_session(
+  target_relationship_id uuid,
+  target_category text,
+  target_mode text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_session_id uuid;
+  rel public.relationships%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise')
+     or target_mode not in ('remote','in_person') then
+    raise exception 'Invalid Roulette category or context';
+  end if;
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  insert into public.roulette_sessions(relationship_id,created_by,category,interaction_mode,display_mode)
+  values(target_relationship_id,auth.uid(),target_category,target_mode,'shared')
+  returning id into new_session_id;
+  return new_session_id;
+end;
+$$;
+
+revoke all on function public.create_roulette_session(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
+
+create or replace function public.mark_roulette_ready(target_session_id uuid)
+returns table(session_status text, activity_title text, activity_description text, activity_duration integer, activity_intensity text, activity_mode text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  ready_count integer;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or session_row.display_mode <> 'shared' then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  select * into relationship_row from public.relationships r
+  where r.id = session_row.relationship_id for update;
+  if not found or relationship_row.status <> 'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+  if session_row.status <> 'waiting' then
+    return query select session_row.status,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.description else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.duration_minutes else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.intensity else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.mode else null end;
+    return;
+  end if;
+  insert into public.roulette_ready(session_id,user_id)
+  values(target_session_id,auth.uid()) on conflict do nothing;
+  select count(*) into ready_count from public.roulette_ready rr where rr.session_id = target_session_id;
+  if ready_count = 2 then
+    select * into chosen from public.roulette_activity_pool p
+    where p.category = session_row.category and p.active = true
+      and p.mode in (session_row.interaction_mode,'hybrid')
+    order by random() limit 1;
+    if not found then raise exception 'No active Roulette activities for this category and context'; end if;
+    update public.roulette_sessions s set
+      status='revealed',activity_id=chosen.id,title=chosen.title,description=chosen.description,
+      duration_minutes=chosen.duration_minutes,intensity=chosen.intensity,mode=chosen.mode,
+      completion_criteria=chosen.completion_criteria,revealed_at=now()
+    where s.id=target_session_id returning * into session_row;
+  end if;
+  return query select session_row.status,
+    case when session_row.status='revealed' then session_row.title else null end,
+    case when session_row.status='revealed' then session_row.description else null end,
+    case when session_row.status='revealed' then session_row.duration_minutes else null end,
+    case when session_row.status='revealed' then session_row.intensity else null end,
+    case when session_row.status='revealed' then session_row.mode else null end;
+end;
+$$;
+
+create or replace function public.create_top_only_roulette_session(
+  target_relationship_id uuid,
+  target_category text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  new_session_id uuid;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise') then
+    raise exception 'Invalid Roulette category';
+  end if;
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'dominant'
+  ) then
+    raise exception 'Only the Dominant may start a top-only physical round';
+  end if;
+  if not exists (
+    select 1 from public.relationship_rulesets rs
+    where rs.relationship_id = target_relationship_id
+      and rs.mode = 'in_person' and rs.status = 'accepted'
+      and rs.hide_after_acceptance = true
+      and rs.created_by = auth.uid()
+      and rs.version = (
+        select max(rs_latest.version) from public.relationship_rulesets rs_latest
+        where rs_latest.relationship_id = rs.relationship_id
+          and rs_latest.mode = 'in_person'
+      )
+  ) then
+    raise exception 'An accepted physical ruleset with top-only display must be in place';
+  end if;
+  select * into chosen from public.roulette_activity_pool p
+  where p.category = target_category and p.active = true
+    and p.mode in ('in_person','hybrid')
+  order by random() limit 1;
+  if not found then raise exception 'No physical Roulette activities in this category'; end if;
+  insert into public.roulette_sessions(
+    relationship_id,created_by,category,status,activity_id,title,description,
+    duration_minutes,intensity,mode,completion_criteria,revealed_at,resolved_at,
+    interaction_mode,display_mode
+  ) values (
+    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,chosen.title,
+    chosen.description,chosen.duration_minutes,chosen.intensity,chosen.mode,
+    chosen.completion_criteria,now(),null,'in_person','top_only'
+  ) returning id into new_session_id;
+  return new_session_id;
+end;
+$$;
+
+revoke all on function public.create_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.create_top_only_roulette_session(uuid,text) to authenticated;
+
+
+create or replace function public.confirm_top_only_roulette_session(
+  target_session_id uuid,
+  target_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  rel public.relationships%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then
+    raise exception 'Invalid decision';
+  end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or session_row.created_by <> auth.uid()
+     or session_row.display_mode <> 'top_only'
+     or session_row.interaction_mode <> 'in_person'
+     or session_row.status <> 'revealed'
+     or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='dominant') then
+    raise exception 'Private physical Roulette result not found';
+  end if;
+  select * into rel from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+  if not exists (
+    select 1 from public.relationship_rulesets rs
+    where rs.relationship_id=session_row.relationship_id
+      and rs.mode='in_person' and rs.status='accepted'
+      and rs.hide_after_acceptance=true and rs.created_by=auth.uid()
+      and rs.version = (
+        select max(rs_latest.version) from public.relationship_rulesets rs_latest
+        where rs_latest.relationship_id = rs.relationship_id
+          and rs_latest.mode = 'in_person'
+      )
+  ) then
+    raise exception 'The accepted physical ruleset no longer permits top-only display';
+  end if;
+  update public.roulette_sessions
+  set status=target_decision,
+      resolved_at=case when target_decision='declined' then now() else null end,
+      top_only_confirmed_by=case when target_decision='accepted' then auth.uid() else null end,
+      top_only_confirmed_at=case when target_decision='accepted' then now() else null end
+  where id=target_session_id;
+  return target_decision;
+end;
+$$;
+
+revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
+
+-- Keep top-only sessions outside the shared two-person response/cancel RPCs.
+create or replace function public.respond_roulette(target_session_id uuid, target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or session_row.display_mode <> 'shared'
+     or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
+  end if;
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+  if target_decision='declined' then
+    update public.roulette_sessions set status='declined',resolved_at=now() where id=target_session_id;
+    return 'declined';
+  end if;
+  select count(*) into accepted_count from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+  if accepted_count=2 then
+    update public.roulette_sessions set status='accepted',resolved_at=now() where id=target_session_id;
+    return 'accepted';
+  end if;
+  return 'awaiting_other';
+end;
+$$;
+
+create or replace function public.cancel_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status not in ('waiting','revealed') then return false; end if;
+  update public.roulette_sessions set status='cancelled',resolved_at=now() where id=target_session_id;
+  return true;
+end;
+$$;
+
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean, my_decision text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for share;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  return query select
+    exists(select 1 from public.roulette_ready rr where rr.session_id=target_session_id and rr.user_id=auth.uid()),
+    (select rp.decision from public.roulette_responses rp where rp.session_id=target_session_id and rp.user_id=auth.uid());
+end;
+$$;
+
+revoke all on function public.respond_roulette(uuid,text) from public,anon;
+revoke all on function public.cancel_roulette_session(uuid) from public,anon;
+revoke all on function public.get_my_roulette_state(uuid) from public,anon;
+grant execute on function public.respond_roulette(uuid,text) to authenticated;
+grant execute on function public.cancel_roulette_session(uuid) to authenticated;
+grant execute on function public.get_my_roulette_state(uuid) to authenticated;
+
+create or replace function public.stop_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode = 'top_only' and session_row.created_by <> auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status <> 'accepted' then
+    raise exception 'Only an accepted activity can be stopped';
+  end if;
+  update public.roulette_sessions set status='stopped',resolved_at=now()
+  where id=target_session_id;
+  return true;
+end;
+$$;
+
+revoke all on function public.stop_roulette_session(uuid) from public,anon;
+grant execute on function public.stop_roulette_session(uuid) to authenticated;
+
+comment on column public.roulette_sessions.interaction_mode is
+  'Context selected by the user: remote or in_person. The activity pool is filtered to this context or hybrid.';
+comment on column public.roulette_sessions.display_mode is
+  'shared requires the normal two-person ready/accept flow; top_only is a private physical session visible only to its Dominant creator.';

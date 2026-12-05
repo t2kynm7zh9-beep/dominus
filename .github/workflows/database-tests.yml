@@ -38,6 +38,8 @@ jobs:
           node --check roulette-ui.js
           node --check intelligence-ui.js
           node --check supabase-config.js
+          node --check sw.js
+          node --check moderation-ui.js
 
   intelligence-function-check:
     runs-on: ubuntu-latest

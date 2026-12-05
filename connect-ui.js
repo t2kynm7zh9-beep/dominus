@@ -52,7 +52,7 @@
     }
     user = sessionData.session?.user || null;
     if (!user) {
-      say("Log ind under Profil for at bruge CONNECT.");
+      say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
       cardMessage(profilesHost,"Log ind for at se profiler.");
       cardMessage(matchesHost,"Log ind for at se matches.");
       return;
@@ -117,7 +117,7 @@
       const actions = node("div","row");
       const like = button(liked.has(p.id) ? "Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "",() => sendLike(p.id));
       like.disabled = liked.has(p.id) || busy;
-      actions.append(like,button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      actions.append(like,button("Send Connect-anmodning","secondary",() => sendConnectInvitation(p.id)),button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
       card.append(actions);
       profilesHost.append(card);
     }
@@ -152,6 +152,20 @@
     liked.add(id);
     renderProfiles();
     say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
+    await refresh();
+  }
+
+  async function sendConnectInvitation(id) {
+    if (!user || busy) return;
+    if (!window.confirm("Send en Connect-anmodning til denne profil? Personen skal selv acceptere, før en relation bliver aktiv.")) return;
+    busy = true;
+    const {error} = await client.from("relationships").insert({initiator_id:user.id,invitee_id:id});
+    busy = false;
+    if (error) {
+      say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér aldersverifikation og profilens synlighed.", "error");
+      return;
+    }
+    say("Connect-anmodningen er sendt. Der opstår først en relation, hvis den anden person accepterer.", "success");
     await refresh();
   }
 

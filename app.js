@@ -1,13 +1,63 @@
-const profiles=[]; // Real profiles stay hidden until age assurance and consent are live.
-let liked=new Set();
-function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
-function showTab(id){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==id));document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===id))}
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-function renderProfiles(){
- const host=document.getElementById('profiles');
- if(!host) return;
- host.innerHTML='<div class="card muted">Der er endnu ingen offentlige profiler. Profilvisning åbner først, når aldersverifikation og samtykke er implementeret.</div>';
-}
-function like(){toast('Likes åbner, når sikker profilvisning er klar.')}
-renderProfiles();
-document.getElementById('premiumBtn')?.addEventListener('click',()=>toast('Premium-køb er ikke aktiveret i denne prototype'));document.getElementById('giftBtn')?.addEventListener('click',()=>document.getElementById('giftArea').innerHTML='<div class="notice">Gave: 12 måneders Premium til 299 kr. Modtageren aktiverer selv gaven. Betaling er ikke tilsluttet i denne demo.</div><button class="secondary full" onclick="toast(\'Gaveflow demonstreret\')">Fortsæt (demo)</button>');
+(() => {
+  const tabs = [...document.querySelectorAll('#tabs [role="tab"]')];
+  const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+  const toastHost = document.getElementById('toast');
+
+  function showTab(id, focus = false) {
+    const activeTab = tabs.find(tab => tab.dataset.tab === id);
+    const activePanel = panels.find(panel => panel.id === id);
+    if (!activeTab || !activePanel) return;
+
+    tabs.forEach(tab => {
+      const selected = tab === activeTab;
+      tab.classList.toggle('active', selected);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach(panel => panel.classList.toggle('hidden', panel !== activePanel));
+    if (focus) activeTab.focus();
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showTab(tab.dataset.tab));
+    tab.addEventListener('keydown', event => {
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      showTab(tabs[next].dataset.tab, true);
+    });
+  });
+
+  window.dominusToast = message => {
+    if (!toastHost) return;
+    toastHost.textContent = String(message);
+    toastHost.style.display = 'block';
+    window.clearTimeout(window.dominusToastTimer);
+    window.dominusToastTimer = window.setTimeout(() => {
+      toastHost.style.display = 'none';
+    }, 2600);
+  };
+
+  const giftButton = document.getElementById('giftBtn');
+  const giftArea = document.getElementById('giftArea');
+  giftButton?.addEventListener('click', () => {
+    if (!giftArea) return;
+    giftArea.replaceChildren();
+    const note = document.createElement('div');
+    note.className = 'notice';
+    note.textContent = 'Gavefunktionen er kun en visuel demo. Der oprettes ingen ordre, og der trækkes ingen betaling.';
+    giftArea.append(note);
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
+        // The app remains usable online if offline support cannot be installed.
+      });
+    });
+  }
+})();

@@ -220,16 +220,6 @@ for each row
 when (old.is_visible is distinct from new.is_visible)
 execute function public.close_chats_for_user();
 
-create trigger close_chats_after_unlike
-  after delete on public.likes
-  for each row execute function public.close_chats_for_user();
-
-create trigger close_chats_after_profile_hidden
-  after update of is_visible on public.profiles
-  for each row
-  when (old.is_visible is distinct from new.is_visible)
-  execute function public.close_chats_for_user();
-
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
@@ -328,10 +318,6 @@ with check (
   )
 );
 
-create policy "senders may delete their own chat messages"
-on public.chat_messages for delete to authenticated
-using (sender_id = auth.uid());
-
 do $$
 begin
   if not exists (
@@ -355,7 +341,7 @@ $$;
 
 revoke all on public.chat_conversations, public.chat_messages from public, anon;
 grant select, insert, update on public.chat_conversations to authenticated;
-grant select, insert, delete on public.chat_messages to authenticated;
+grant select, insert on public.chat_messages to authenticated;
 
 comment on table public.chat_conversations is
   'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
