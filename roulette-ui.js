@@ -2,6 +2,8 @@
   const client = window.dominusSupabase;
   const categoryHost = document.getElementById("categories");
   const relationshipSelect = document.getElementById("rouletteRelationship");
+  const contextSelect = document.getElementById("rouletteContext");
+  const displaySelect = document.getElementById("rouletteDisplayMode");
   const spinButton = document.getElementById("spin");
   const refreshButton = document.getElementById("rouletteRefresh");
   const statusHost = document.getElementById("rouletteStatus");
@@ -112,7 +114,7 @@
       return;
     }
     const {data,error} = await client.from("roulette_sessions")
-      .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,created_at,resolved_at")
+      .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at,resolved_at")
       .eq("relationship_id",relationshipId)
       .order("created_at",{ascending:false}).limit(20);
     if (error) {
@@ -171,7 +173,7 @@
     if (!relation) return;
     watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
-      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,created_at")
+      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at")
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
@@ -182,9 +184,9 @@
     activeSession = sessions?.[0] || null;
     await loadHistory(relationshipId);
     if (!activeSession) {
-      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kategori og opret runden.");
+      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning.");
       spinButton.disabled = false;
-      spinButton.textContent = "Opret fælles runde";
+      spinButton.textContent = displaySelect?.value === "top_only" ? "Spin privat (kun toppen)" : "Opret fælles runde";
       return;
     }
     spinButton.disabled = false;
@@ -212,7 +214,7 @@
       }
       const state = Array.isArray(personal) ? personal[0] : personal;
       if (activeSession.status === "accepted") {
-        say("Begge har accepteret. Aktiviteten er frivillig hele vejen – begge kan stoppe når som helst.","success");
+        say(activeSession.display_mode === "top_only" ? "Privat fysisk resultat – kun synligt på din enhed. Stop altid, hvis en af jer ønsker det." : "Begge har accepteret. Aktiviteten er frivillig hele vejen – begge kan stoppe når som helst.","success");
         renderAccepted(activeSession);
         spinButton.textContent = "Aktivitet i gang";
         spinButton.disabled = true;
@@ -254,7 +256,7 @@
     card.append(el("p","",session.description || ""));
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
-    card.append(el("div","notice","Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
+    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på Dominants enhed. Aktiviteten skal holde sig inden for det accepterede fysiske regelsæt. Et stop skal altid respekteres straks og udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
     card.append(button("Stop aktiviteten","secondary",stopSession));
     resultHost.append(card);
   }
@@ -278,21 +280,28 @@
     busy = true;
     spinButton.disabled = true;
     if (!activeSession) {
-      const {data,error} = await client.rpc("create_roulette_session",{
-        target_relationship_id:relationshipId,target_category:selected
-      });
-      if (error) {
-        busy = false; spinButton.disabled = false;
-        return say("Runden kunne ikke oprettes. Begge deltagere skal være aldersverificerede, og relationen skal være aktiv.","error");
+      const context=contextSelect?.value||"remote";
+      const topOnly=context==="in_person" && displaySelect?.value==="top_only";
+      const rpcName=topOnly?"create_top_only_roulette_session":"create_roulette_session";
+      const args=topOnly
+        ? {target_relationship_id:relationshipId,target_category:selected}
+        : {target_relationship_id:relationshipId,target_category:selected,target_mode:context};
+      const {data:sessionId,error}=await client.rpc(rpcName,args);
+      if(error){
+        busy=false;spinButton.disabled=false;
+        return say(topOnly
+          ? "Privat fysisk Roulette kræver et accepteret fysisk regelsæt, hvor modtageren på forhånd har accepteret, at visningen efter accept er forbeholdt toppen."
+          : "Runden kunne ikke oprettes. Der skal være en aktiv relation, aldersverifikation og et accepteret regelsæt for den valgte kontekst.","error");
       }
-      const sessionId = data;
-      if (wheel) { wheel.classList.remove("spinning"); void wheel.offsetWidth; wheel.classList.add("spinning"); }
-      const {error:readyError} = await client.rpc("mark_roulette_ready",{target_session_id:sessionId});
-      busy = false;
-      if (readyError) return say("Runden blev oprettet, men din Klar-status kunne ikke gemmes. Opdatér status.","error");
-      say("Du har oprettet runden og er markeret Klar. Nu skal den anden deltager også trykke Klar.");
-      await refresh();
-      return;
+      if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
+      if(topOnly){
+        busy=false;say("Det fysiske resultat er oprettet og vises kun på din enhed.","success");await refresh();return;
+      }
+      const {error:readyError}=await client.rpc("mark_roulette_ready",{target_session_id:sessionId});
+      busy=false;
+      if(readyError)return say("Runden blev oprettet, men din Klar-status kunne ikke gemmes. Opdatér status.","error");
+      say("Du er klar. Den anden deltager skal også markere sig klar, før resultatet afsløres.");
+      await refresh();return;
     }
     const {error} = await client.rpc("mark_roulette_ready",{target_session_id:activeSession.id});
     busy = false;
@@ -331,6 +340,9 @@
   }
 
   spinButton.addEventListener("click",createOrReady);
+  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.textContent=displaySelect?.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
+  displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.textContent=displaySelect.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
+  if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
   relationshipSelect.addEventListener("change",refresh);
   renderCategories();
