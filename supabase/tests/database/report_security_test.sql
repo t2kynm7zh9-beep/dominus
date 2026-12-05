@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(11);
 
 select extensions.ok(
   (select relrowsecurity from pg_class where oid='public.reports'::regclass),
@@ -57,14 +57,25 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  (select array_agg(enumlabel order by enumsortorder) from pg_enum
-   where enumtypid = (
-     select atttypid from pg_attribute
-     where attrelid='public.reports'::regclass and attname='status'
-   )) is null
-  and exists(select 1 from pg_constraint where conrelid='public.reports'::regclass
-    and conname like '%status%'),
-  'report status is constrained to the supported moderation states'
+  exists(select 1 from pg_constraint
+    where conrelid='public.reports'::regclass
+      and pg_get_constraintdef(oid) like '%received%'
+      and pg_get_constraintdef(oid) like '%reviewing%'
+      and pg_get_constraintdef(oid) like '%resolved%'
+      and pg_get_constraintdef(oid) like '%dismissed%'),
+  'report status is restricted to the supported moderation states'
+);
+
+select extensions.ok(
+  exists(select 1 from pg_constraint
+    where conrelid='public.reports'::regclass
+      and pg_get_constraintdef(oid) like '%fake_profile%'
+      and pg_get_constraintdef(oid) like '%harassment%'
+      and pg_get_constraintdef(oid) like '%underage_concern%'
+      and pg_get_constraintdef(oid) like '%non_consensual_content%'
+      and pg_get_constraintdef(oid) like '%spam%'
+      and pg_get_constraintdef(oid) like '%other%'),
+  'report categories are restricted to the documented choices'
 );
 
 select * from extensions.finish();
