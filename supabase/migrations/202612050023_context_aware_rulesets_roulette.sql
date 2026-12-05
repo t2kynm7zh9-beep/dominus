@@ -47,6 +47,16 @@ begin
          jsonb_typeof(new.concrete_rules) <> 'object'
          or not (new.concrete_rules ?& array['greeting','form_of_address','posture','checkin','task_scope'])
          or (new.concrete_rules - array['greeting','form_of_address','posture','checkin','task_scope']::text[]) <> '{}'::jsonb
+         or jsonb_typeof(new.concrete_rules->'greeting') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'form_of_address') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'posture') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'checkin') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'task_scope') <> 'string'
+         or char_length(btrim(new.concrete_rules->>'greeting')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'form_of_address')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'posture')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'checkin')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'task_scope')) not between 1 and 120
        )) then
       raise exception 'Invalid ruleset mode or concrete rules';
     end if;
