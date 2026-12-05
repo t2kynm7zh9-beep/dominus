@@ -18,8 +18,13 @@
   const loginBtn = document.getElementById("loginBtn");
   const logoutBtn = document.getElementById("logoutBtn");
   const resetBtn = document.getElementById("resetPasswordBtn");
+  const recoveryPanel = document.getElementById("passwordRecoveryPanel");
+  const recoveryForm = document.getElementById("passwordRecoveryForm");
+  const newPassword = document.getElementById("newPassword");
+  const confirmNewPassword = document.getElementById("confirmNewPassword");
+  const saveNewPasswordBtn = document.getElementById("saveNewPasswordBtn");
 
-  if (!form || !emailInput || !passwordInput || !ageCheck || !signupBtn || !loginBtn || !logoutBtn || !resetBtn) {
+  if (!form || !emailInput || !passwordInput || !ageCheck || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
     setStatus("Loginformularen kunne ikke indlæses korrekt. Genindlæs siden.", "error");
     return;
   }
@@ -42,12 +47,29 @@
     signupBtn.disabled = value;
     resetBtn.disabled = value;
     logoutBtn.disabled = value;
+    saveNewPasswordBtn.disabled = value;
   };
 
   const credentials = () => ({
     email: emailInput.value.trim(),
     password: passwordInput.value
   });
+
+  const showRecovery = () => {
+    recoveryPanel.classList.remove("hidden");
+    form.classList.add("hidden");
+    resetBtn.classList.add("hidden");
+    newPassword.focus();
+    setStatus("Linket er godkendt. Vælg en ny adgangskode.", "success");
+  };
+
+  const hideRecovery = () => {
+    recoveryPanel.classList.add("hidden");
+    form.classList.remove("hidden");
+    resetBtn.classList.remove("hidden");
+    newPassword.value = "";
+    confirmNewPassword.value = "";
+  };
 
   const showSession = session => {
     const signedIn = Boolean(session?.user);
@@ -74,7 +96,10 @@
     setStatus("Forbindelsen kunne ikke kontrolleres. Kontrollér din internetforbindelse.", "error");
   });
 
-  client.auth.onAuthStateChange((_event, session) => showSession(session));
+  client.auth.onAuthStateChange((event, session) => {
+    showSession(session);
+    if (event === "PASSWORD_RECOVERY") showRecovery();
+  });
 
   // Sign-in deliberately does not require the sign-up-only 18+ self-declaration.
   form.addEventListener("submit", async event => {
@@ -160,6 +185,35 @@
       else setStatus("Hvis adressen findes, er der sendt en e-mail med link til nulstilling.", "success");
     } catch {
       setStatus("Nulstillingsmailen kunne ikke sendes. Kontrollér forbindelsen.", "error");
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  recoveryForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy || !recoveryForm.reportValidity()) return;
+    if (newPassword.value.length < 12) return setStatus("Adgangskoden skal være mindst 12 tegn.", "error");
+    if (newPassword.value !== confirmNewPassword.value) {
+      setStatus("Adgangskoderne er ikke ens.", "error");
+      confirmNewPassword.focus();
+      return;
+    }
+    setBusy(true);
+    setStatus("Gemmer ny adgangskode…");
+    try {
+      const { error } = await client.auth.updateUser({ password: newPassword.value });
+      if (error) {
+        setStatus("Adgangskoden kunne ikke ændres. Åbn det nyeste nulstillingslink igen, og prøv på ny.", "error");
+      } else {
+        hideRecovery();
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setStatus("Din adgangskode er ændret. Du er logget ind.", "success");
+        const { data } = await client.auth.getSession();
+        showSession(data.session);
+      }
+    } catch {
+      setStatus("Adgangskoden kunne ikke ændres på grund af en forbindelsesfejl.", "error");
     } finally {
       setBusy(false);
     }
