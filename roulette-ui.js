@@ -430,7 +430,7 @@
     relationshipSelect.value=relationshipId;
     await updateDisplayAvailability();
     await refresh();
-    document.getElementById("tab-roulette")?.click();
+    window.dominusShowTab?.("roulette");
     return true;
   };
 
