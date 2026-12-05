@@ -131,6 +131,9 @@
     profileHead.append(avatar,identity);
     c.append(profileHead);
 
+    const chatPanel = el("section","connected-profile-panel");
+    chatPanel.hidden = true;
+    chatPanel.append(el("h4","section","Chat"));
     const rulesHost = el("section","connected-profile-panel ruleset-panel");
     rulesHost.hidden = true;
     const taskPanel = el("section","connected-profile-panel");
@@ -150,20 +153,20 @@
     };
     const dock = el("nav","connected-profile-dock");
     dock.setAttribute("aria-label","Funktioner for "+(person?.display_name || person?.handle || "relationen"));
-    const openPanel = (panel,other) => {
+    const openPanel = panel => {
       const shouldOpen=panel.hidden;
-      rulesHost.hidden=true;
-      taskPanel.hidden=true;
+      [chatPanel,rulesHost,taskPanel].forEach(item=>item.hidden=true);
       if(shouldOpen)panel.hidden=false;
       if(shouldOpen)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
     };
     dock.append(
-      iconButton("✉","Chat",()=>window.dominusOpenChatForUser?.(otherId)),
+      iconButton("✉","Chat",()=>{openPanel(chatPanel);window.dominusOpenChatForUser?.(otherId,chatPanel);}),
       iconButton("◉","Roulette",()=>window.dominusOpenRouletteForRelationship?.(r.id)),
-      iconButton("▤","Regler",()=>openPanel(rulesHost,taskPanel)),
-      iconButton("☷","Opgaver",()=>openPanel(taskPanel,rulesHost))
+      iconButton("▤","Regler",()=>openPanel(rulesHost)),
+      iconButton("☷","Opgaver",()=>openPanel(taskPanel)),
+      iconButton("✧","AI",()=>window.dominusShowTab?.("intelligence"))
     );
-    c.append(dock,rulesHost,taskPanel);
+    c.append(dock,chatPanel,rulesHost,taskPanel);
 
     const management = el("details","connected-profile-management");
     const summary = el("summary","","Relationsindstillinger");
