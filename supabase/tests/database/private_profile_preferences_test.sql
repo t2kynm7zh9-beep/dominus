@@ -14,15 +14,15 @@ select extensions.ok(
   'anonymous users cannot read private preferences'
 );
 select extensions.ok(
-  not has_table_privilege('authenticated','public.profile_preferences','select') = false,
+  has_table_privilege('authenticated','public.profile_preferences','select'),
   'authenticated role has table privilege, constrained by owner-only RLS'
 );
 select extensions.ok(
-  not has_table_privilege('authenticated','public.profile_preferences','delete') = false,
+  has_table_privilege('authenticated','public.profile_preferences','delete'),
   'authenticated users can delete their own preference row'
 );
 select extensions.ok(
-  not has_table_privilege('authenticated','public.profile_preference_consents','insert') = false,
+  has_table_privilege('authenticated','public.profile_preference_consents','insert'),
   'authenticated users can record consent subject to age-verification RLS'
 );
 select extensions.ok(
