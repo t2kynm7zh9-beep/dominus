@@ -36,9 +36,17 @@ involving intoxication or impaired consent. Do not ask for explicit sexual detai
 Keep suggestions non-graphic, avoid real names and identifying information.
 Make each participant's role and actions clear. Include preparation, a short sequence,
 a measurable end condition, a check-in and an aftercare/debrief step.
+When the selected roles include Sub or Slave, every task action must be centered on that
+submissive participant as the person performing or receiving the activity. Never describe
+the Dominant as the person carrying out the task. The Dominant may define an agreed
+framework, observe, offer feedback or provide a pre-approved reward, but the Sub/Slave
+remains the active subject of every task step. Do not invent a Sub/Slave role if none was selected.
+Every step must be concrete and measurable. State a clear completion_criteria that tells
+the participants exactly when the task is complete. A voluntary stop, decline or pause is
+always valid and never counts as failure or triggers a consequence.
 The task must be a proposal only, never an instruction that someone is obliged to perform.
 Return only a JSON object with keys:
-title, concept, roles, preparation, steps, duration, intensity, consent_check, stop_rule, debrief.
+title, concept, roles, preparation, steps, completion_criteria, duration, intensity, consent_check, stop_rule, debrief.
 roles and preparation are arrays of strings; steps is an array of 3 to 6 strings.
 All other values are strings. Keep the output concise and concrete.
 `;
@@ -52,13 +60,14 @@ const schema = {
     roles: { type: "array", items: { type: "string" } },
     preparation: { type: "array", items: { type: "string" } },
     steps: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 6 },
+    completion_criteria: { type: "string" },
     duration: { type: "string" },
     intensity: { type: "string" },
     consent_check: { type: "string" },
     stop_rule: { type: "string" },
     debrief: { type: "string" },
   },
-  required: ["title","concept","roles","preparation","steps","duration","intensity","consent_check","stop_rule","debrief"],
+  required: ["title","concept","roles","preparation","steps","completion_criteria","duration","intensity","consent_check","stop_rule","debrief"],
 };
 
 Deno.serve(async (req: Request) => {
@@ -194,6 +203,7 @@ Deno.serve(async (req: Request) => {
       scenario.preparation.every((x: unknown) => typeof x === "string" && x.length <= 300) &&
       Array.isArray(scenario.steps) && scenario.steps.length >= 3 && scenario.steps.length <= 6 &&
       scenario.steps.every((x: unknown) => typeof x === "string" && x.length <= 500) &&
+      typeof scenario.completion_criteria === "string" && scenario.completion_criteria.length >= 10 && scenario.completion_criteria.length <= 500 &&
       typeof scenario.duration === "string" && scenario.duration.length <= 80 &&
       typeof scenario.intensity === "string" && scenario.intensity.length <= 80 &&
       typeof scenario.consent_check === "string" && scenario.consent_check.length <= 800 &&
