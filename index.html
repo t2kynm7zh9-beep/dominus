@@ -8,11 +8,19 @@
 <header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill">CONCEPT BUILD 0.1</div></div><nav class="tabs" id="tabs"><button class="active" data-tab="connect">Connect</button><button data-tab="roulette">Roulette</button><button data-tab="intelligence">AI</button><button data-tab="dynamic">Dynamic</button><button data-tab="profile">Profil</button></nav></header>
 <main>
 <section id="connect" class="view"><div class="intro"><h1>Find your connection.</h1><div class="muted">Mød mennesker, der søger samme dynamik som dig.</div></div><div class="card">
-<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle eller by"></label>
+<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
+<div class="connect-filters">
+<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
+<label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
+<label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
+<label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
+</div>
+<div id="connectResultsCount" class="muted small" aria-live="polite"></div>
 <div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at se profiler.</div>
 </div>
 <div class="section">Profiler til dig</div><div id="profiles"></div>
 <div class="section">Dine matches</div><div id="matches"></div>
+<div class="section">Beskeder</div><div id="chatStatus" class="notice" role="status" aria-live="polite">Chat kræver gensidigt match og særskilt accept.</div><div class="section">Invitér et match</div><div id="chatMatchInvites"></div><div class="section">Invitationer og samtaler</div><div id="chatConversations"></div><div id="chatThread"></div>
 <div class="notice">Likes er kun interesse. Et match er ikke samtykke til chat eller aktiviteter. Blokering og rapportering er en del af sikkerhedsflowet, som fortsat er under udvikling.</div>
 <dialog id="reportDialog" class="report-dialog">
 <form id="reportForm" method="dialog">
@@ -23,14 +31,46 @@
 <div class="auth-actions"><button type="submit" id="reportSubmit">Send rapport</button><button type="button" class="secondary" id="reportCancel">Annuller</button></div>
 </form>
 </dialog></section>
-<section id="roulette" class="view hidden"><div class="intro"><h1>The Roulette</h1><div class="muted">Begge kan starte. Resultatet afsløres samtidigt.</div></div><div class="section">Vælg kategori</div><div class="grid" id="categories"></div><div class="card" style="text-align:center;margin-top:18px"><div class="pill" id="selectedCategory">DISCIPLIN</div><div class="wheel-wrap"><div class="wheel" id="wheel"><strong>SPIN</strong></div></div><div class="muted small">DOMINUS AI · Tilfældig aktivitet fra jeres pulje</div><button class="full" id="spin">⟳ &nbsp; SPIN THE WHEEL</button></div><div id="resultArea"></div><div class="notice">Alle forslag skal være inden for jeres aftaler. Begge kan afslå eller stoppe når som helst.</div></section>
+<section id="roulette" class="view hidden"><div class="intro"><h1>The Roulette</h1><div class="muted">En fælles overraskelse – først når begge er klar, afsløres aktiviteten.</div></div><div class="section">Vælg kategori</div><div class="grid" id="categories"></div><div class="card roulette-panel"><div class="section">Vælg relation</div><select id="rouletteRelationship" aria-label="Vælg aktiv relation"><option value="">Indlæser relationer…</option></select><div class="row"><button class="secondary" id="rouletteRefresh" type="button">Opdatér status</button><span id="selectedCategory" class="pill">DISCIPLIN</span></div><div class="wheel-wrap"><div class="wheel" id="wheel"><strong>SPIN</strong></div></div><p class="muted small">Resultatet vælges på serveren og vises først, når begge deltagere har trykket Klar.</p><button class="full" id="spin" type="button">Opret fælles runde</button><div id="rouletteStatus" class="notice" role="status" aria-live="polite">Log ind og vælg en aktiv relation for at bruge rouletten.</div><div id="resultArea"></div></div><div class="section">Seneste runder</div><div id="rouletteHistory"></div><div class="notice">Begge kan afslå eller stoppe. Et ja til at spinne er ikke et ja til den aktivitet, der kommer frem. Ingen aktivitet gennemføres uden to separate ja'er.</div></section>
 <section id="dynamic" class="view hidden">
 <div class="intro"><h1>Your Dynamic</h1><div class="muted">Relationer, aftaler og opgaver – med tydeligt samtykke fra begge parter.</div></div>
 <div id="dynamicStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
 <div class="card"><p class="muted small">En relation bliver først aktiv, når begge har sagt ja. Opgaver skal accepteres af modtageren, før de kan gennemføres. Begge kan afslå eller afslutte uden straf.</p></div>
 <div id="dynamicContent"></div>
 </section>
-<section id="intelligence" class="view hidden"><div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">AI-værktøjer til inspiration og udvikling af jeres dynamik.</div></div><div class="card"><span class="pill">PREMIUM · 29 KR./MD.</span><h2>Din personlige AI-assistent</h2><p class="muted">Få inspiration, scenarier og refleksionsøvelser baseret på præferencer og grænser, som I selv vælger at dele.</p><button class="full" id="premiumBtn">Udforsk Premium</button></div><div class="card"><h3>Eksempel på AI-værktøjer</h3><p>✦ Personlig inspiration</p><p>✦ Præference- og kompatibilitetsanalyse</p><p>✦ Opgave- og scenariegenerator</p><p>✦ Refleksion og relationsudvikling</p></div><div class="notice">Demoen genererer ikke endnu rigtige AI-svar. AI-forbindelse og sikker databehandling kommer i backend-fasen.</div></section>
+<section id="intelligence" class="view hidden">
+<div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">Kreative scenarier og refleksion – bygget omkring frivillighed og tydelige grænser.</div></div>
+<div class="card">
+<h3>AI-behandling og samtykke</h3>
+<p class="muted small">Før du bruger AI, skal du være aldersverificeret og særskilt acceptere, at dine indtastninger sendes til en ekstern AI-tjeneste for at generere et svar. Indtast ikke navne, kontaktoplysninger eller andre identificerende oplysninger.</p>
+<div id="intelligenceConsentStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
+<label class="auth-age"><input id="intelligenceConsentCheck" type="checkbox"> Jeg accepterer den beskrevne AI-behandling og forstår, at samtykket kan trækkes tilbage.</label>
+<button id="grantIntelligenceConsent" class="full">Giv AI-samtykke</button>
+<button id="withdrawIntelligenceConsent" class="secondary full hidden">Træk AI-samtykke tilbage</button>
+<p class="muted small">Samtykkeversion: intelligence-ai-v1. Teksten er en udviklingsversion og skal juridisk gennemgås. Appen gemmer ikke scenarier i sin egen database; leverandørens databehandling og eventuelle logning skal vurderes særskilt før lancering.</p>
+</div>
+<div class="card">
+<h3>Scenario Creator</h3>
+<p class="muted small">Lav et konkret forslag til 2–4 voksne deltagere. Et scenarie er kun inspiration – hver deltager skal selv acceptere netop dette forslag.</p>
+<div id="intelligenceFormStatus" class="notice">Log ind, gennemfør aldersverifikation og giv AI-samtykke for at fortsætte.</div>
+<form id="scenarioForm">
+<label>Tema eller idé<textarea id="scenarioTopic" rows="3" minlength="8" maxlength="700" required placeholder="Fx et strategisk spil med roller, små missioner og en fælles afslutning"></textarea></label>
+<label>Antal deltagere<select id="scenarioParticipants"><option value="2">2 deltagere</option><option value="3">3 deltagere</option><option value="4">4 deltagere</option></select></label>
+<div id="scenarioRoles">
+<label>Deltager 1<select class="scenario-role"><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
+<label>Deltager 2<select class="scenario-role"><option>Sub</option><option>Dominant</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
+<label class="hidden">Deltager 3<select class="scenario-role"><option>Switch</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Andet</option></select></label>
+<label class="hidden">Deltager 4<select class="scenario-role"><option>Andet</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option></select></label>
+</div>
+<label>Varighed<select id="scenarioDuration"><option>15 minutter</option><option selected>30 minutter</option><option>45 minutter</option><option>60 minutter</option></select></label>
+<label>Intensitet<select id="scenarioIntensity"><option>Lav</option><option>Moderat</option></select></label>
+<label>Stemning<input id="scenarioVibe" maxlength="100" value="Legende og fokuseret" required></label>
+<button type="submit" id="generateScenario" class="full" disabled>Generér scenarie</button>
+</form>
+<div id="scenarioResult" aria-live="polite"></div>
+</div>
+<div class="card"><span class="pill">PREMIUM · 29 KR./MD. · DEMO</span><p class="muted small">Pris og abonnement er ikke aktiveret. Ingen betaling opkræves i denne prototype.</p></div>
+</section>
 <section id="profile" class="view hidden"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Profil, privatliv og abonnement.</div></div><div class="card auth-card">
 <h3>DOMINUS-konto</h3>
 <p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
@@ -60,6 +100,51 @@
 <p class="muted small">Samtykketeksten er en udviklingsversion og skal juridisk gennemgås før offentlig lancering. Samtykke er frivilligt og kan trækkes tilbage.</p>
 <button type="submit" id="saveProfileBtn" class="full">Gem profil</button>
 </form>
-</div><div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
+</div>
+<div class="card" id="privatePreferencesCard">
+<h3>Private præferencer</h3>
+<p class="muted small">Dette er dine egne indstillinger – ikke en offentlig del af profilen. De bruges ikke til matching eller AI i denne version. Du bestemmer selv, om du vil registrere dem.</p>
+<div id="privatePreferencesStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<div id="privatePreferencesConsentPanel">
+<label class="auth-age"><input id="privatePreferencesConsentCheck" type="checkbox"> Jeg giver særskilt samtykke til, at DOMINUS gemmer mine private præferencer til senere brug i min egen konto. Jeg kan trække samtykket tilbage, hvorefter oplysningerne slettes.</label>
+<button type="button" id="grantPrivatePreferencesConsent" class="full">Giv samtykke til private præferencer</button>
+</div>
+<form id="privatePreferencesForm">
+<h4>Hvad søger du?</h4>
+<div class="preference-options">
+<label><input type="checkbox" name="connection_goals" value="relationship"> Relation</label>
+<label><input type="checkbox" name="connection_goals" value="friendship"> Venskab</label>
+<label><input type="checkbox" name="connection_goals" value="community"> Fællesskab</label>
+<label><input type="checkbox" name="connection_goals" value="long_term_dynamic"> Langvarig dynamik</label>
+<label><input type="checkbox" name="connection_goals" value="exploration"> Udforskning</label>
+<label><input type="checkbox" name="connection_goals" value="not_sure"> Ikke afklaret</label>
+</div>
+<h4>Hvilke rammer foretrækker du?</h4>
+<div class="preference-options">
+<label><input type="checkbox" name="interaction_modes" value="online"> Online</label>
+<label><input type="checkbox" name="interaction_modes" value="in_person"> Fysisk møde</label>
+<label><input type="checkbox" name="interaction_modes" value="hybrid"> Begge dele</label>
+</div>
+<h4>Interesseområder</h4>
+<div class="preference-options">
+<label><input type="checkbox" name="interest_themes" value="communication"> Kommunikation</label>
+<label><input type="checkbox" name="interest_themes" value="trust"> Tillid</label>
+<label><input type="checkbox" name="interest_themes" value="structure"> Struktur</label>
+<label><input type="checkbox" name="interest_themes" value="service"> Service</label>
+<label><input type="checkbox" name="interest_themes" value="rituals"> Ritualer</label>
+<label><input type="checkbox" name="interest_themes" value="games"> Spil og leg</label>
+<label><input type="checkbox" name="interest_themes" value="creativity"> Kreativitet</label>
+<label><input type="checkbox" name="interest_themes" value="learning"> Læring</label>
+<label><input type="checkbox" name="interest_themes" value="care"> Omsorg</label>
+<label><input type="checkbox" name="interest_themes" value="leadership"> Lederskab</label>
+<label><input type="checkbox" name="interest_themes" value="collaboration"> Samarbejde</label>
+</div>
+<label>Kommunikationsstil<select id="preferenceCommunication" name="communication_style"><option value="not_set">Ikke valgt</option><option value="direct">Direkte</option><option value="thoughtful">Eftertænksom</option><option value="structured">Struktureret</option><option value="spontaneous">Spontan</option></select></label>
+<button type="submit" id="savePrivatePreferences" class="full">Gem private præferencer</button>
+<button type="button" id="withdrawPrivatePreferencesConsent" class="secondary full">Træk samtykke tilbage og slet præferencer</button>
+</form>
+<p class="muted small">Del ikke navne, kontaktoplysninger eller detaljer, der kan identificere dig eller andre. Dette modul er adskilt fra den offentlige profil.</p>
+</div>
+<div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="navbottom"><span>◆ &nbsp; CONNECT</span><span>✦ &nbsp; DISCOVER</span><span>◈ &nbsp; DYNAMIC</span></div><div class="footer">DOMINUS · CONCEPT BUILD · NOT A LIVE SERVICE</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>

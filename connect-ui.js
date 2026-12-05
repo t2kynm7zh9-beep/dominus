@@ -4,6 +4,11 @@
   const profilesHost = document.getElementById("profiles");
   const matchesHost = document.getElementById("matches");
   const search = document.getElementById("connectSearch");
+  const roleFilter = document.getElementById("connectRoleFilter");
+  const cityFilter = document.getElementById("connectCityFilter");
+  const sortFilter = document.getElementById("connectSort");
+  const hideLikedFilter = document.getElementById("connectHideLiked");
+  const resultsCount = document.getElementById("connectResultsCount");
   const reportDialog = document.getElementById("reportDialog");
   const reportForm = document.getElementById("reportForm");
   const reportCategory = document.getElementById("reportCategory");
@@ -85,9 +90,23 @@
   function renderProfiles() {
     profilesHost.replaceChildren();
     const term = (search?.value || "").trim().toLocaleLowerCase("da");
-    const rows = profiles.filter(p => [p.handle,p.display_name,p.role,p.city,p.bio].filter(Boolean).join(" ").toLocaleLowerCase("da").includes(term));
+    const role = roleFilter?.value || "";
+    const city = (cityFilter?.value || "").trim().toLocaleLowerCase("da");
+    let rows = profiles.filter(p => {
+      const haystack = [p.handle,p.display_name,p.role,p.city,p.bio].filter(Boolean).join(" ").toLocaleLowerCase("da");
+      return (!term || haystack.includes(term))
+        && (!role || p.role === role)
+        && (!city || (p.city || "").toLocaleLowerCase("da").includes(city))
+        && (!hideLikedFilter?.checked || !liked.has(p.id));
+    });
+    if (sortFilter?.value === "name") {
+      rows.sort((a,b) => (a.display_name || a.handle || "").localeCompare(b.display_name || b.handle || "", "da"));
+    } else {
+      rows.sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    }
+    if (resultsCount) resultsCount.textContent = rows.length + (rows.length === 1 ? " profil" : " profiler") + " matcher dine filtre.";
     if (!rows.length) {
-      cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher din søgning." : "Der er endnu ingen profiler, som er synlige for dig.");
+      cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher dine filtre." : "Der er endnu ingen profiler, som er synlige for dig.");
       return;
     }
     for (const p of rows) {
@@ -182,6 +201,10 @@
   });
 
   search?.addEventListener("input",renderProfiles);
+  roleFilter?.addEventListener("change",renderProfiles);
+  cityFilter?.addEventListener("input",renderProfiles);
+  sortFilter?.addEventListener("change",renderProfiles);
+  hideLikedFilter?.addEventListener("change",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
     user = session?.user || null;
     window.setTimeout(() => { refresh(); setupProfileEditor(); },0);

@@ -19,3 +19,6 @@ enabled = false
 
 [analytics]
 enabled = false
+
+[functions.intelligence-scenario]
+verify_jwt = true
