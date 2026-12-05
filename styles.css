@@ -187,3 +187,21 @@ input:focus-visible,
 .solo-activity-card h2{font-size:21px}
 .solo-activity-card .notice{margin:12px 0}
 @media(max-width:480px){.solo-roulette-controls{grid-template-columns:1fr}.solo-actions button{min-width:100%}}
+
+
+/* Connected profile hub: compact Tinder-inspired icon dock */
+.connected-profile-card{padding:14px;overflow:hidden}
+.connected-profile-head{display:flex;align-items:center;gap:12px;min-width:0}
+.connected-profile-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#574154,#2b2330);border:1px solid var(--line);font-size:24px;font-weight:750;color:var(--gold)}
+.connected-profile-identity{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.connected-profile-identity strong{font-size:17px;overflow-wrap:anywhere}
+.connected-profile-dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px -2px 2px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.profile-action-icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:54px;padding:5px 2px;border:0;border-radius:12px;background:transparent;color:var(--cream);font-weight:500}
+.profile-action-icon:hover,.profile-action-icon:focus-visible{background:var(--panel2);outline:2px solid var(--gold);outline-offset:1px}
+.profile-action-glyph{font-size:22px;line-height:1.1;color:var(--gold)}
+.profile-action-icon small{font-size:10px;color:var(--muted);font-weight:600}
+.connected-profile-panel{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
+.connected-profile-panel[hidden]{display:none}
+.connected-profile-management{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.connected-profile-management summary{cursor:pointer;color:var(--muted);font-size:12px;padding:6px 0}
+.connected-profile-management button{width:100%;margin-top:7px}
