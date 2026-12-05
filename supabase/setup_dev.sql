@@ -1990,9 +1990,10 @@ alter table public.roulette_activity_pool
 alter table public.roulette_sessions
   add constraint roulette_session_completion_check
   check (
-    (status in ('waiting','cancelled') and completion_criteria is null)
+    (status = 'waiting' and completion_criteria is null)
     or
     (status in ('revealed','accepted','declined') and completion_criteria is not null)
+    or status = 'cancelled'
   );
 
 create or replace function public.mark_roulette_ready(target_session_id uuid)
