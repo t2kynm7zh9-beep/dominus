@@ -13,7 +13,7 @@ Migration `202612040010_dynamic_relationships_tasks.sql` introduces two-person r
 
 Only the invitee can accept or decline. Only the initiator can cancel a pending invitation. Either participant can pause, resume or end an active relationship. Database triggers enforce state transitions and system timestamps.
 
-Invitations require a mutual CONNECT match and current age assurance for both profiles. An active relationship is not consent to every task or activity.
+Invitations can be sent from a mutual CONNECT match or directly from a visible profile. Direct requests do not require mutual likes, but the recipient must have opted into visibility and both accounts must pass current age assurance and block checks. Only the invitee can activate the relationship by accepting. An active relationship is not consent to every task or activity.
 
 ## Task states
 
