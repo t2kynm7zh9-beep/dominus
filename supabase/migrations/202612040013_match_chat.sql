@@ -53,8 +53,9 @@ create table public.chat_conversations (
   closed_at timestamptz,
   constraint chat_conversations_no_self check (requester_id <> recipient_id),
   constraint chat_conversations_response_time check (
-    (status in ('pending','closed') and responded_at is null)
+    (status = 'pending' and responded_at is null)
     or (status in ('active','declined') and responded_at is not null)
+    or status = 'closed'
   ),
   constraint chat_conversations_closed_time check (
     (status in ('closed','declined') and closed_at is not null)
@@ -209,13 +210,8 @@ with check (
 
 create policy "participants may respond to or close a chat"
 on public.chat_conversations for update to authenticated
-using (
-  (requester_id = auth.uid() or recipient_id = auth.uid())
-  and public.can_chat_with(case when requester_id = auth.uid() then recipient_id else requester_id end)
-)
-with check (
-  (requester_id = auth.uid() or recipient_id = auth.uid())
-);
+using (requester_id = auth.uid() or recipient_id = auth.uid())
+with check (requester_id = auth.uid() or recipient_id = auth.uid());
 
 create policy "participants read active chat messages"
 on public.chat_messages for select to authenticated
