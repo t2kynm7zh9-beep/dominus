@@ -420,6 +420,20 @@
   relationshipSelect.addEventListener("change",async()=>{await updateDisplayAvailability();await refresh();});
   renderCategories();
 
+  window.dominusOpenRouletteForRelationship = async relationshipId => {
+    if (!user) await init();
+    const option=[...relationshipSelect.options].find(item=>item.value===relationshipId);
+    if (!option) {
+      say("Roulette kræver en aktiv relation.");
+      return false;
+    }
+    relationshipSelect.value=relationshipId;
+    await updateDisplayAvailability();
+    await refresh();
+    document.getElementById("tab-roulette")?.click();
+    return true;
+  };
+
   async function init() {
     if (!client) return say("Supabase er ikke konfigureret.");
     const {data,error} = await client.auth.getSession();
