@@ -110,13 +110,12 @@ begin
     raise exception 'Only the author may edit a draft or requested changes';
   end if;
 
-  if new.proposed_at is distinct from old.proposed_at
-     or new.accepted_at is distinct from old.accepted_at
-     or new.responded_at is distinct from old.responded_at then
-    raise exception 'Ruleset timestamps are system-managed';
-  end if;
-
   if new.status = old.status then
+    if new.proposed_at is distinct from old.proposed_at
+       or new.accepted_at is distinct from old.accepted_at
+       or new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset timestamps are system-managed';
+    end if;
     new.updated_at := now();
     return new;
   end if;
@@ -134,6 +133,10 @@ begin
       new.accepted_at := now();
     else
       new.responded_at := now();
+    end if;
+  elsif old.status = 'proposed' and new.status = 'withdrawn' then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may withdraw a proposed ruleset';
     end if;
   elsif old.status = 'changes_requested' and new.status in ('proposed','withdrawn') then
     if auth.uid() <> old.created_by then
