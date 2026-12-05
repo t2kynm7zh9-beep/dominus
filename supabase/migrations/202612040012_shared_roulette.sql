@@ -277,7 +277,7 @@ returns table(is_ready boolean, my_decision text)
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null or not exists (
     select 1 from public.roulette_sessions s
@@ -291,7 +291,7 @@ begin
       exists(select 1 from public.roulette_ready rr where rr.session_id = target_session_id and rr.user_id = auth.uid()),
       (select rp.decision from public.roulette_responses rp where rp.session_id = target_session_id and rp.user_id = auth.uid());
 end;
-$;
+$$;
 
 revoke all on function public.get_my_roulette_state(uuid) from public,anon;
 grant execute on function public.get_my_roulette_state(uuid) to authenticated;
