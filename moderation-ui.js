@@ -58,6 +58,20 @@
         say("Ingen rapporter i den valgte visning.");
         return;
       }
+      const reportIds = data.map(report => report.id);
+      const {data:auditRows,error:auditError} = await client
+        .from("report_moderation_events")
+        .select("report_id,moderator_id,previous_status,new_status,note,created_at")
+        .in("report_id",reportIds)
+        .order("created_at",{ascending:true});
+      const auditByReport = new Map();
+      if (!auditError) {
+        for (const event of auditRows || []) {
+          const events = auditByReport.get(event.report_id) || [];
+          events.push(event);
+          auditByReport.set(event.report_id,events);
+        }
+      }
       for (const report of data) {
         const card = node("article","card moderator-report");
         const heading = node("h4","", report.category.replaceAll("_"," "));
@@ -109,7 +123,24 @@
           say("Afgørelsen er gemt i revisionssporet.");
           await loadReports();
         });
-        card.append(heading,meta,ids,details,form);
+        card.append(heading,meta,ids,details);
+        const events = auditByReport.get(report.id) || [];
+        if (events.length) {
+          const history = node("details","moderator-audit");
+          history.append(node("summary","","Revisionsspor (" + events.length + ")"));
+          for (const event of events) {
+            const eventLine = node("p","small muted",
+              statusLabel(event.previous_status) + " → " + statusLabel(event.new_status) +
+              " · " + date(event.created_at) + " · Moderator " + shortId(event.moderator_id) +
+              (event.note ? " · " + event.note : "")
+            );
+            history.append(eventLine);
+          }
+          card.append(history);
+        } else if (auditError) {
+          card.append(node("p","small muted","Revisionssporet kunne ikke indlæses."));
+        }
+        card.append(form);
         list.append(card);
       }
       say(data.length + " rapport(er) indlæst. Viser højst 100 ad gangen.");
