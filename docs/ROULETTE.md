@@ -1,6 +1,6 @@
 # Shared Roulette
 
-Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql` and `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql` and `202612050018_roulette_stopped_snapshot.sql`.
+Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql` and `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql` and `202612050018_roulette_stopped_snapshot.sql` and `202612050019_roulette_active_round_guard.sql`.
 
 ## User flow
 1. A participant chooses an active DYNAMIC relationship and one of seven activity categories.
@@ -8,7 +8,7 @@ Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_
 3. The second participant opens Roulette, refreshes the status and independently marks ready.
 4. Only after both readiness records exist does the database select one active curated activity and reveal it to both participants.
 5. Each participant submits their own accept/decline decision. The activity becomes accepted only after both accept. A single decline ends the round.
-6. Either participant can cancel an open round or stop an accepted activity at any time. A stopped activity remains in history with a neutral status. A new round can be started after the previous round is resolved.
+6. Either participant can cancel an open round or stop an accepted activity at any time. A stopped activity remains in history with a neutral status. A new round can be started after the previous round is declined, cancelled or stopped. An accepted activity remains the active round until it is stopped.
 
 The word “spin” is a shared reveal, not consent to perform the result. Consent is collected separately for every revealed activity. A revealed result includes a concrete completion criterion; choosing to decline or stop (including after acceptance) never counts as failure and never triggers a consequence.
 
