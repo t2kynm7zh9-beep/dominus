@@ -143,7 +143,6 @@ async function startVerification(req: Request, origin: string | null): Promise<R
   try {
     const provider = providerConfig();
     const callback = new URL("/age-verification-callback.html", appOrigin);
-    callback.searchParams.set("state", state);
 
     const createUrl = new URL("/api/v1/oidc/create", provider.apiBase);
     createUrl.searchParams.set("RedirectUri", callback.toString());
@@ -161,7 +160,7 @@ async function startVerification(req: Request, origin: string | null): Promise<R
     const redirectUrl = (await response.text()).trim();
     const parsedRedirect = new URL(redirectUrl);
     if (parsedRedirect.protocol !== "https:") throw new Error("Provider returned a non-HTTPS URL.");
-    return json({ url: parsedRedirect.toString() }, 200, origin);
+    return json({ url: parsedRedirect.toString(), state }, 200, origin);
   } catch {
     await admin.from("age_assurance_attempts").delete().eq("state_hash", stateHash);
     return json({ error: "Forbindelsen til UNQVerify fejlede. Prøv igen senere." }, 502, origin);
