@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert";
-import { parseScenarioRequest } from "./scenario-validation.ts";
+import { parseScenarioOutput, parseScenarioRequest } from "./scenario-validation.ts";
 
-const valid = {
+const validRequest = {
   topic: "En rolig struktureret aften med tydelige aftaler",
   participants: 2,
   roles: ["Dominant", "Sub"],
@@ -10,37 +10,84 @@ const valid = {
   vibe: "Rolig og fokuseret",
 };
 
+const validOutput = {
+  title: "En aftale med tydelig afslutning",
+  concept: "Et kort og frivilligt forløb med klare forventninger.",
+  roles: ["Dominant", "Sub"],
+  preparation: ["Aftal stopord og rammer."],
+  steps: ["Sub læser aftalen højt.", "Sub gennemfører den valgte opgave.", "Sub bekræfter afslutningen."],
+  completion_criteria: "Forløbet er afsluttet, når alle tre trin er gennemført eller frivilligt stoppet.",
+  duration: "30 minutter",
+  intensity: "Lav",
+  consent_check: "Begge bekræfter frivilligt deltagelse inden start.",
+  stop_rule: "Begge kan stoppe eller holde pause når som helst.",
+  debrief: "Tal sammen om oplevelsen og eventuelle ændringer.",
+};
+
 Deno.test("accepts a complete valid scenario request", () => {
-  assertEquals(parseScenarioRequest(valid), valid);
+  assertEquals(parseScenarioRequest(validRequest), validRequest);
 });
 
 Deno.test("rejects non-string role values instead of silently filtering them", () => {
-  assertEquals(parseScenarioRequest({ ...valid, roles: ["Dominant", 7] }), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, roles: ["Dominant", 7] }), null);
 });
 
 Deno.test("rejects additional roles beyond the participant count", () => {
-  assertEquals(parseScenarioRequest({ ...valid, roles: ["Dominant", "Sub", "Switch"] }), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, roles: ["Dominant", "Sub", "Switch"] }), null);
 });
 
 Deno.test("rejects participant and role count mismatches", () => {
-  assertEquals(parseScenarioRequest({ ...valid, participants: 3 }), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, participants: 3 }), null);
 });
 
 Deno.test("rejects unknown roles", () => {
-  assertEquals(parseScenarioRequest({ ...valid, roles: ["Dominant", "Admin"] }), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, roles: ["Dominant", "Admin"] }), null);
 });
 
 Deno.test("rejects malformed optional settings instead of silently defaulting them", () => {
-  assertEquals(parseScenarioRequest({ ...valid, vibe: 42 }), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, vibe: 42 }), null);
 });
 
 Deno.test("supports documented defaults only when optional fields are omitted", () => {
   assertEquals(
-    parseScenarioRequest({ topic: valid.topic, participants: 2, roles: valid.roles }),
-    { ...valid, duration: "30 minutter", intensity: "Lav", vibe: "Legende og fokuseret" },
+    parseScenarioRequest({ topic: validRequest.topic, participants: 2, roles: validRequest.roles }),
+    { ...validRequest, duration: "30 minutter", intensity: "Lav", vibe: "Legende og fokuseret" },
   );
 });
 
 Deno.test("rejects non-object JSON values", () => {
   assertEquals(parseScenarioRequest(["not", "an", "object"]), null);
+});
+
+Deno.test("accepts a complete valid model response", () => {
+  assertEquals(parseScenarioOutput(validOutput, validRequest), validOutput);
+});
+
+Deno.test("rejects model responses that add or reorder participant roles", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, roles: ["Sub", "Dominant"] }, validRequest), null);
+});
+
+Deno.test("rejects model responses with a different duration or intensity", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, duration: "60 minutter" }, validRequest), null);
+  assertEquals(parseScenarioOutput({ ...validOutput, intensity: "Moderat" }, validRequest), null);
+});
+
+Deno.test("rejects too few or too many steps", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, steps: ["Kun et trin"] }, validRequest), null);
+  assertEquals(parseScenarioOutput({ ...validOutput, steps: [...validOutput.steps, "Ekstra trin", "Ekstra trin", "Ekstra trin", "Ekstra trin"] }, validRequest), null);
+});
+
+Deno.test("rejects empty consent, stop and debrief safeguards", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, consent_check: "" }, validRequest), null);
+  assertEquals(parseScenarioOutput({ ...validOutput, stop_rule: " " }, validRequest), null);
+  assertEquals(parseScenarioOutput({ ...validOutput, debrief: "" }, validRequest), null);
+});
+
+Deno.test("rejects an unclear completion criterion", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, completion_criteria: "Done" }, validRequest), null);
+});
+
+Deno.test("rejects malformed step and preparation entries", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, steps: ["Ok", 4, "Ok"] }, validRequest), null);
+  assertEquals(parseScenarioOutput({ ...validOutput, preparation: [" ".repeat(1)] }, validRequest), null);
 });
