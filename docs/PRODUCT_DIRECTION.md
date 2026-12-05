@@ -188,3 +188,27 @@ Suggested mobile layout:
 6. The Roulette view includes a visible Remote / Physical switch and category selection; the wheel itself is the spin target.
 
 Keep the interface responsive and accessible. The wheel must support tap/click and keyboard activation. On Remote rounds, both participants see the same server-selected result and synchronized state, not independent local random outcomes.
+
+
+## 15. Icon-first profile actions (Tinder-inspired)
+
+The connected profile must keep the person and profile image as the visual focus. Do not use large, full-width feature buttons for Chat, Roulette, Rules or Tasks on the profile screen.
+
+Instead, use a compact bottom action dock with small, recognizable icons and short labels (or accessible labels on icon-only controls):
+- Chat
+- Roulette
+- Rules
+- Tasks
+
+Design requirements:
+- Keep the action dock visually light, restrained and consistent with the profile aesthetic.
+- Use equal-sized tap targets with generous invisible hit areas, not oversized visual buttons. Aim for at least 44x44 CSS px touch targets.
+- Use simple, consistent line icons; avoid emoji as the primary icon system.
+- Provide accessible names, keyboard focus, and clear pressed/selected states.
+- Show a subtle unread badge for chat and a restrained pending indicator for rules/tasks when relevant.
+- Do not display actions that the current connection state or permissions do not allow; explain locked features without exposing private data.
+- Tapping an icon opens the corresponding focused view within that same connection, with an unobtrusive back affordance to the connected profile.
+- The profile image and identity remain dominant; avoid stacking large cards or multiple call-to-action buttons over the photo.
+- On small screens, respect safe-area insets and avoid covering profile content with the dock.
+
+The global app navigation should be similarly restrained. The profile action dock is the primary way to reach relationship tools, rather than a collection of large buttons or unrelated global feature tabs.
