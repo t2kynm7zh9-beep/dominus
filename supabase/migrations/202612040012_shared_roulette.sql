@@ -298,5 +298,20 @@ $$;
 revoke all on function public.get_my_roulette_state(uuid) from public,anon;
 grant execute on function public.get_my_roulette_state(uuid) to authenticated;
 
+
+-- Publish session state changes so both participants see the reveal and decisions live.
+do $
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'roulette_sessions'
+  ) then
+    alter publication supabase_realtime add table public.roulette_sessions;
+  end if;
+end;
+$;
+
 comment on table public.roulette_sessions is
   'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
