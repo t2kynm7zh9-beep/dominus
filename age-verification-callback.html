@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17131b">
 <meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
 <title>DOMINUS · Alderskontrol</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -22,9 +23,11 @@
 (() => {
   const status = document.getElementById("ageCallbackStatus");
   const params = new URLSearchParams(window.location.search);
-  const jwt = params.get("jwt") || "";
-  const state = params.get("state") || "";
-  // Remove the signed token and state from the visible URL immediately.
+  const jwtFromUrl = params.get("jwt") || "";
+  const state = sessionStorage.getItem("dominus_age_state") || "";
+  if (jwtFromUrl) sessionStorage.setItem("dominus_age_jwt", jwtFromUrl);
+  const jwt = jwtFromUrl || sessionStorage.getItem("dominus_age_jwt") || "";
+  // Remove the signed token from the visible URL immediately; retain it only in this tab for retry on network failure.
   window.history.replaceState({}, document.title, window.location.pathname);
 
   const show = (message, kind = "") => {
@@ -57,6 +60,8 @@
         show(result.error || "Alderskontrollen kunne ikke gennemføres. Start igen fra DOMINUS.", "error");
         return;
       }
+      sessionStorage.removeItem("dominus_age_state");
+      sessionStorage.removeItem("dominus_age_jwt");
       if (result.verified) {
         show("Alderskontrollen er gennemført. Du sendes tilbage til DOMINUS…", "success");
         window.location.replace("/?age=verified");
@@ -65,7 +70,7 @@
         window.location.replace("/?age=failed");
       }
     } catch {
-      show("Forbindelsen blev afbrudt. Gå tilbage til DOMINUS og start igen.", "error");
+      show("Forbindelsen blev afbrudt. Genindlæs siden for at prøve at sende det signerede resultat igen.", "error");
     }
   }
   complete();
