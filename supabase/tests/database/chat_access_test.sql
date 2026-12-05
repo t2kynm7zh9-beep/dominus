@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(18);
 
 select extensions.ok(
   (select bool_and(rowsecurity) from pg_tables
@@ -43,9 +43,9 @@ select extensions.ok(
   'authenticated users can send messages subject to active-chat RLS'
 );
 select extensions.ok(
-  has_table_privilege('authenticated','public.chat_messages','delete')
+  not has_table_privilege('authenticated','public.chat_messages','delete')
   and not has_table_privilege('authenticated','public.chat_messages','update'),
-  'senders may delete their own messages but cannot edit them'
+  'chat messages cannot be edited or deleted by participants'
 );
 select extensions.ok(
   has_function_privilege('authenticated','public.can_chat_with(uuid)','execute')
@@ -77,6 +77,12 @@ select extensions.ok(
   and exists(select 1 from pg_trigger where tgrelid='public.chat_conversations'::regclass
     and tgname='chat_conversations_guard_state' and not tgisinternal),
   'database triggers enforce sender identity and conversation state transitions'
+);
+
+select extensions.ok(
+  not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='chat_messages' and cmd='DELETE'),
+  'no participant DELETE policy exists for chat messages'
 );
 
 select * from extensions.finish();
