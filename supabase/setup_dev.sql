@@ -2158,7 +2158,7 @@ create unique index roulette_one_open_session_per_relationship
 comment on index public.roulette_one_open_session_per_relationship is
   'At most one waiting, revealed or mutually accepted Roulette activity may exist per relationship.';
 
--- ===== supabase/migrations/202612050001_report_moderation.sql =====
+-- ===== supabase/migrations/202612050020_report_moderation.sql =====
 
 -- DOMINUS report moderation: trusted moderator claims, audited decisions, no client-side role assignment.
 -- A moderator role must be assigned only through trusted Supabase admin/server tooling
