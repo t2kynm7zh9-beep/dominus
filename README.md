@@ -4,7 +4,7 @@ DOMINUS is a privacy-first adult BDSM connection and relationship-tools concept 
 
 ## Repository status
 
-**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so CONNECT discovery remains locked. Chat UI, private preferences and discovery filters are implemented on the development branch; AI provider integration and payment processing are not live.
+**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. However, trusted age assurance is not integrated, the Intelligence Edge Function is not deployed, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
 
 ## Product direction
 
@@ -31,9 +31,18 @@ The onboarding principle is minimum necessary data: account access is separate f
 
 The DYNAMIC schema and workflow are described in [docs/DYNAMIC_RELATIONSHIPS_TASKS.md](docs/DYNAMIC_RELATIONSHIPS_TASKS.md). The shared Roulette flow is described in [docs/ROULETTE.md](docs/ROULETTE.md). The Intelligence workflow is described in [docs/INTELLIGENCE_SCENARIO_CREATOR.md](docs/INTELLIGENCE_SCENARIO_CREATOR.md).
 
-Migrations 010–023 cover DYNAMIC relationships/tasks, AI consent/quota, shared and context-aware Roulette, CONNECT chat, private profile preferences, measurable Roulette activity criteria and audited report moderation. They are included in the empty-project bootstrap. For the existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Migration 014 adds owner-only preferences with separate consent and automatic deletion on withdrawal. Migrations 015–016 add concrete completion criteria to the Roulette activity pool and preserve the activity snapshot if a round is cancelled. Migrations 017–018 let either participant stop an accepted activity and preserve its history. Migration 019 prevents overlapping rounds while an accepted activity remains active. Migration 020 adds trusted moderator authorization, audited report decisions and the restricted review panel. Migration 021 allows an age-verified user to send a direct Connect invitation to a profile that has opted into visibility, without requiring mutual likes. Migration 022 adds optional, versioned relationship rulesets. Migration 023 separates Remote and physical rulesets, generates concrete selectable rules, and adds a private physical Roulette mode that requires prior acceptance of the visibility choice.
+Migrations 010–027 cover DYNAMIC relationships/tasks and rulesets, AI consent/quota, shared and context-aware Roulette, CONNECT chat, private profile preferences, measurable Roulette activity criteria, audited report moderation, least-privilege function grants, and RLS performance optimization. They are included in the empty-project bootstrap. For an existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Migration 014 adds owner-only preferences with separate consent and automatic deletion on withdrawal. Migrations 015–019 add concrete Roulette completion criteria, preserve round history, permit either participant to stop an accepted activity, and prevent overlapping active rounds. Migration 020 adds trusted moderator authorization, audited report decisions and the restricted review panel. Migration 021 allows an age-verified user to send a direct Connect invitation to a profile that has opted into visibility, without requiring mutual likes. Migration 022 adds optional, versioned relationship rulesets. Migration 023 separates Remote and physical rulesets, generates concrete selectable rules, and adds a private physical Roulette mode that requires prior acceptance of the visibility choice. Migrations 024–026 restrict direct execution of internal trigger functions. Migration 027 optimizes `auth.uid()` evaluation in RLS policies without changing their intended access rules.
 
-## Development notes
+## Staging validation (5 December 2026)
+
+- Separate Supabase staging project: 20 public tables and 27 applied migrations.
+- Latest recorded GitHub Actions validation: all 3 jobs passed (database, Intelligence type-check/validation, and frontend syntax).
+- Database suite: 208 pgTAP checks across 16 files, all passing.
+- Migration 027 is applied to staging only.
+- No Intelligence Edge Function is deployed yet. AI generation therefore remains unavailable until the function and its server-side provider secret are deployed safely.
+- CI success is not a substitute for two-account browser testing, independent security review, age assurance, privacy/legal review, deletion/retention operations, or production readiness.
+
+
 
 See [docs/FOUNDATION.md](docs/FOUNDATION.md) for the backend/data foundation plan and security constraints.
 
