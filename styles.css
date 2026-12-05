@@ -80,3 +80,11 @@
 #privatePreferencesConsentPanel input{margin-top:5px}
 #withdrawPrivatePreferencesConsent{margin-top:9px}
 @media(max-width:420px){.preference-options{grid-template-columns:1fr}}
+
+/* CONNECT discovery filters */
+.connect-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.connect-filters label{min-width:0}
+.connect-filters .connect-checkbox{display:flex;align-items:center;gap:8px;font-size:13px}
+.connect-filters .connect-checkbox input{width:auto;accent-color:var(--gold)}
+#connectResultsCount{margin:10px 2px}
+@media(max-width:480px){.connect-filters{grid-template-columns:1fr}}
