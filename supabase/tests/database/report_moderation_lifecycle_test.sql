@@ -44,7 +44,7 @@ select extensions.is(
 
 -- A non-moderator must not be able to invoke the moderation RPC.
 select extensions.throws_ok(
-  $ select public.moderate_report('62000000-0000-4000-8000-000000000001','reviewing','Unauthorized attempt') $,
+  'select public.moderate_report(''62000000-0000-4000-8000-000000000001'',''reviewing'',''Unauthorized attempt'')',
   '42501',
   'Moderator access required',
   'ordinary users cannot change report moderation status through the RPC'
