@@ -3,8 +3,8 @@
   const statusHost = document.getElementById("chatStatus");
   const conversationsHost = document.getElementById("chatConversations");
   const threadHost = document.getElementById("chatThread");
-  const matchesHost = document.getElementById("matches");
-  if (!statusHost || !conversationsHost || !threadHost || !client) return;
+  const invitesHost = document.getElementById("chatMatchInvites");
+  if (!statusHost || !invitesHost || !conversationsHost || !threadHost || !client) return;
 
   let user = null;
   let matches = [];
@@ -102,20 +102,26 @@
   }
 
   function renderMatches() {
-    if (!matchesHost) return;
-    const old = matchesHost.querySelectorAll(".chat-invite-action");
-    old.forEach(x => x.remove());
+    invitesHost.replaceChildren();
+    if (!matches.length) {
+      invitesHost.append(el("div","card muted","Dine gensidige matches vises her, når I begge har vist interesse."));
+      return;
+    }
     for (const match of matches) {
-      const row = Array.from(matchesHost.children).find(card => card.textContent.includes(match.display_name || match.handle || "\u0000"));
-      if (!row) continue;
-      const existing = conversations.find(c => pair(c) === [user.id,match.match_user_id].sort().join(":") && ["pending","active"].includes(c.status));
-      const action = el("div","chat-invite-action");
-      if (existing) {
-        action.append(el("p","small muted",existing.status === "active" ? "Chat er åben." : existing.requester_id === user.id ? "Chatinvitation sendt." : "Du har en chatinvitation."));
+      const card = el("article","card chat-invite-card");
+      card.append(el("h3","",match.display_name || match.handle || "DOMINUS-medlem"));
+      card.append(el("div","small muted","@" + (match.handle || "medlem") + (match.role ? " · " + match.role : "") + (match.city ? " · " + match.city : "")));
+      const existing = conversations.find(c =>
+        pair(c) === [user.id,match.match_user_id].sort().join(":") &&
+        ["pending","active"].includes(c.status)
+      );
+      if (!existing) {
+        card.append(button("Invitér til chat","",() => invite(match.match_user_id)));
       } else {
-        action.append(button("Invitér til chat","secondary",() => invite(match.match_user_id)));
+        card.append(el("p","small muted",existing.status === "active" ? "I har allerede en åben samtale." :
+          existing.requester_id === user.id ? "Din invitation afventer svar." : "Du har en invitation, der afventer dit svar."));
       }
-      row.append(action);
+      invitesHost.append(card);
     }
   }
 
