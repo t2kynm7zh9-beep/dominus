@@ -121,3 +121,41 @@ input:focus-visible,
     transition-duration:.01ms!important;
   }
 }
+
+
+/* Restricted report moderation panel */
+.moderator-report h4{
+  margin:0 0 6px;
+  color:var(--gold);
+  text-transform:capitalize;
+}
+.moderator-report-form{
+  border-top:1px solid var(--line);
+  margin-top:12px;
+  padding-top:10px;
+}
+.moderator-report-form label{
+  display:block;
+  margin:10px 0;
+}
+.moderator-report-form select,
+.moderator-report-form textarea{
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  background:var(--panel2);
+  color:var(--cream);
+  border:1px solid var(--line);
+}
+.moderator-report-form textarea{resize:vertical}
+.moderator-report-form button{width:100%;margin-top:8px}
+.moderator-audit{
+  margin:12px 0;
+  padding:10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel2);
+}
+.moderator-audit summary{cursor:pointer;color:var(--gold);font-weight:700}
+.moderator-audit p{overflow-wrap:anywhere}
+#moderatorStatus.error{border:1px solid #b66b6b;color:#ffd2d2}
