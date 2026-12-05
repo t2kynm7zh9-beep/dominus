@@ -5,7 +5,7 @@ drop policy if exists "verified adults may send direct invitations" on public.re
 create policy "visible verified adults may send direct invitations"
 on public.relationships for insert to authenticated
 with check (
-  initiator_id = auth.uid()
+  initiator_id = (select auth.uid())
   and status = 'pending'
   and public.can_create_own_profile()
   and exists (
