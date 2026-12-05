@@ -1,4 +1,4 @@
-const CACHE = "dominus-shell-v10";
+const CACHE = "dominus-shell-v11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const ASSETS = [
   "./roulette-ui.js",
   "./intelligence-ui.js",
   "./moderation-ui.js",
+  "./solo-preview.js",
   "./supabase-config.js",
   "./manifest.webmanifest",
   "./icon-180.png",
