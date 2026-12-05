@@ -25,7 +25,7 @@ Seven categories are seeded with 35 reviewed, low-intensity starter activities: 
 - Both clients subscribe to realtime session changes. A manual refresh remains available if a client disconnects.
 
 ## Development setup
-The Roulette Roulette migrations are appended to `supabase/setup_dev.sql` for a new empty development database. For the existing Supabase project, apply migrations 012 and 015–019 incrementally, after migrations 010, 011, 013 and 014 are installed. Never rerun the full bootstrap against an existing project.
+The Roulette Roulette migrations are appended to `supabase/setup_dev.sql` for a new empty development database. For the existing Supabase project, apply migrations 012 and 015–019 incrementally, after migrations 010, 011, 013 and 014 are installed. Report moderation is migration 020; direct Connect requests are migration 021. Never rerun the full bootstrap against an existing project.
 
 ## Remaining work
 Realtime session updates and the accepted-round guard are implemented on this branch. A report-moderation panel and audited moderator workflow are now implemented on this branch. Before public use, add stale-round expiry/cleanup, define the operational moderation and escalation process, complete activity-pool governance, two-account end-to-end testing, and independent security review. Trusted age assurance is not yet integrated in the live product. Do not use real member data until that work is complete.
