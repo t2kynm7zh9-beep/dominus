@@ -133,3 +133,58 @@ The ruleset should define which language is allowed, which words or themes are p
 8. Add configurable tone and boundaries, then validate every generated/curated activity against them.
 
 This is a working product direction. Do not weaken existing consent, age-assurance, moderation or security gates to make a demo appear complete.
+
+
+## 11. Connected profile is the home for relationship features
+
+The central navigation principle is: **all relationship-specific functionality lives under the profile of the person the user has Connected with.** CONNECT, DYNAMIC, Roulette, chat, rulesets and tasks remain distinct capabilities in the product, but should not feel like separate disconnected destinations.
+
+A user can browse and discover profiles before connecting. Once a connection is mutually accepted, opening that person's profile becomes the relationship home. The profile should have a clean, mobile-first bottom action area or compact tab row for the relevant tools.
+
+The connected profile should expose:
+- **Overview:** profile image, alias, agreed role pairing (or "undetermined"), connection state and a concise relationship summary.
+- **Chat:** the private conversation for this connection, with existing invitation/acceptance rules where required.
+- **Rules:** all accepted rulesets for this connection, with separate Remote and physical versions, current version, history and the ability to propose changes.
+- **Roulette:** the shared Roulette for this connection, with Remote / physical context, category, shared wheel animation, synchronized result, separate readiness and separate acceptance.
+- **Tasks / DYNAMIC:** relationship invitations, accepted role agreement, proposed/accepted tasks, status, completion and stop controls.
+- **Settings / safety:** pause or end connection, block, report, manage permissions and withdraw relevant consent.
+
+Only show a feature when the relationship state and permissions allow it. For example, an unconnected profile must not show private chat or shared Roulette controls. A match alone must not silently activate a relationship or ruleset. A connected pair may still have an undetermined role pairing until both explicitly accept a role proposal.
+
+## 12. Preserve existing capabilities; simplify the experience
+
+The redesign is a navigation and experience simplification, not a feature reduction. The following capabilities remain part of DOMINUS:
+- CONNECT profiles, discovery, ordinary private likes, mutual matches, role-intent proposals and counterproposals.
+- Private Connect-code requests for people who already know one another, with explicit recipient acceptance.
+- DYNAMIC relationship lifecycle, role agreement, pause/resume/end, and task proposal/accept/decline/complete/stop.
+- Ruleset questionnaire, initiated by either participant, with explicit recipient acceptance and version history.
+- Separate Remote and physical rulesets on the same connection.
+- Shared Roulette categories, curated activity library, readiness, synchronized reveal, individual accept/decline, history and stop.
+- Action-plus-modifiers activity construction, where the core action is required and optional settings can add clothing, duration, agreed accessories, location, difficulty and tone.
+- Configurable language tone, including neutral, strict and vulgar/humiliating styles only when explicitly agreed in advance.
+- INTELLIGENCE scenario creation with separate AI-processing consent, age-assurance checks, output validation and usage limits.
+- Private chat, blocking, reporting and moderation workflows.
+- Profile privacy, explicit profile-publication consent and private preferences.
+
+The interface should make these capabilities easier to find rather than remove them. Avoid duplicating the same relationship action in multiple global sections. Global navigation should focus on a small number of destinations such as Discover, Connections, and the user's own Profile; opening a connection reveals its relationship-specific tools.
+
+## 13. Relationship overview for multiple connections
+
+The Connections screen should be a compact, Tinder-like list or card stack. Each connection should appear once and be grouped or filterable by the mutually agreed role pairing:
+- Slaves / submissives
+- Dominants / Tops
+- Undetermined
+
+A person with an unconfirmed role proposal remains under Undetermined until both accept the same pairing. Search and filters should allow the user to switch between all connections and each group. Opening any item leads to that person's connected-profile hub.
+
+## 14. Connected profile information architecture
+
+Suggested mobile layout:
+1. Full-screen profile image / cover with alias, short bio and agreed role label.
+2. A small connection status and context indicator.
+3. Bottom actions: Chat, Roulette, Rules, Tasks. Keep icons and labels clear, avoid dense menus.
+4. Each action opens a focused view within the same connection, with a persistent way back to the profile.
+5. The Rules view includes a visible Remote / Physical switch; both sets can coexist.
+6. The Roulette view includes a visible Remote / Physical switch and category selection; the wheel itself is the spin target.
+
+Keep the interface responsive and accessible. The wheel must support tap/click and keyboard activation. On Remote rounds, both participants see the same server-selected result and synchronized state, not independent local random outcomes.
