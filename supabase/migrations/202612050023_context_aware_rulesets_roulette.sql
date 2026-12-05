@@ -1,7 +1,8 @@
 -- Context-aware rulesets and Roulette: Remote vs in-person.
 -- Top-only physical sessions are visible only to the Dominant who created them.
 -- A top-only spin requires a previously accepted in-person ruleset that the
--- recipient agreed could be hidden after acceptance.
+-- recipient agreed could be hidden after acceptance. Shared Roulette remains usable
+-- without a ruleset; both participants still accept each revealed activity.
 
 alter table public.relationship_rulesets
   add column if not exists mode text not null default 'remote'
@@ -56,7 +57,7 @@ begin
 
   if new.hide_after_acceptance is distinct from old.hide_after_acceptance then
     if auth.uid() <> old.created_by
-       or old.status <> 'accepted'
+       or old.status not in ('draft','changes_requested','accepted')
        or old.mode <> 'in_person'
        or new.mode <> 'in_person' then
       raise exception 'Only the author may change physical post-acceptance visibility';
@@ -134,13 +135,6 @@ begin
   if not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id) then
     raise exception 'Both participants must have current age assurance';
-  end if;
-  if not exists (
-    select 1 from public.relationship_rulesets rs
-    where rs.relationship_id = target_relationship_id
-      and rs.mode = target_mode and rs.status = 'accepted'
-  ) then
-    raise exception 'An accepted ruleset for this context is required before Roulette';
   end if;
   insert into public.roulette_sessions(relationship_id,created_by,category,interaction_mode,display_mode)
   values(target_relationship_id,auth.uid(),target_category,target_mode,'shared')
