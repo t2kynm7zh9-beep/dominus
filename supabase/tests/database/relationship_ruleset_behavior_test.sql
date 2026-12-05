@@ -147,6 +147,7 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='active'
 where id='72000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 
 select extensions.is(
  public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted'),
