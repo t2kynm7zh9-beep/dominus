@@ -4,7 +4,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 ## Repository status
 
-**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so profile creation and discovery remain locked. Chat, AI connection and payment processing are not live.
+**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so profile creation and discovery remain locked. Trusted age verification is not integrated, so CONNECT discovery remains locked. The chat UI and database migration are in development; AI provider integration and payment processing are not live.
 
 ## Files
 
@@ -13,6 +13,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 - `app.js` — prototype interactions
 - `auth-ui.js` — Supabase email authentication UI
 - `connect-ui.js` — gated profile editor, CONNECT discovery, likes, matches, blocking and reporting
+- `chat-ui.js` — mutual-match chat invitations, acceptance, private messages and realtime updates
 - `dynamic-ui.js` — relationship invitations, active/paused relationships and consensual task workflow
 - `roulette-ui.js` — shared Roulette with readiness, separate accept/decline and round history
 - `intelligence-ui.js` — separate AI-processing consent and Scenario Creator
@@ -23,7 +24,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 The DYNAMIC schema and workflow are described in [docs/DYNAMIC_RELATIONSHIPS_TASKS.md](docs/DYNAMIC_RELATIONSHIPS_TASKS.md). The shared Roulette flow is described in [docs/ROULETTE.md](docs/ROULETTE.md). The Intelligence workflow is described in [docs/INTELLIGENCE_SCENARIO_CREATOR.md](docs/INTELLIGENCE_SCENARIO_CREATOR.md).
 
-Migrations 010–012 cover DYNAMIC relationships/tasks, AI consent/quota and shared Roulette. They are included in the empty-project bootstrap. For the existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap.
+Migrations 010–013 cover DYNAMIC relationships/tasks, AI consent/quota, shared Roulette and CONNECT chat. They are included in the empty-project bootstrap. For the existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Chat migration 013 must be applied after 012.
 
 ## Development notes
 
