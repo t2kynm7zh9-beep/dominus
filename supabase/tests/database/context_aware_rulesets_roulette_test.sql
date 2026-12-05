@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(30);
+select extensions.plan(32);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -35,5 +35,7 @@ select extensions.ok(position('created_by <> auth.uid()' in pg_get_functiondef('
 
 select extensions.ok(has_function_privilege('authenticated','public.stop_active_top_only_roulette_session(uuid)','execute') and not has_function_privilege('anon','public.stop_active_top_only_roulette_session(uuid)','execute'),'either authenticated relationship participant can invoke the private-session stop control');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.stop_active_top_only_roulette_session(uuid)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'private-session stop control is security definer with an empty search_path');
+select extensions.ok(not has_function_privilege('anon','public.guard_relationship_ruleset_context()','execute'),'anonymous users cannot invoke the internal ruleset trigger function directly');
+select extensions.ok(not has_function_privilege('authenticated','public.guard_relationship_ruleset_context()','execute'),'signed-in users cannot invoke the internal ruleset trigger function directly');
 select * from extensions.finish();
 rollback;
