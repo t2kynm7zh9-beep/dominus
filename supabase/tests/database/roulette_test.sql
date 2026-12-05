@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(14);
+select extensions.plan(15);
 
 select extensions.ok(
   (select bool_and(rowsecurity) from pg_tables
@@ -61,6 +61,11 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_indexes where schemaname='public' and indexname='roulette_one_open_session_per_relationship'),
   'only one waiting or revealed round can exist per relationship'
+);
+select extensions.ok(
+  exists(select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='roulette_sessions'),
+  'session changes are published for realtime clients'
 );
 
 select * from extensions.finish();
