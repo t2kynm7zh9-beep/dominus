@@ -297,7 +297,7 @@
         busy=false;spinButton.disabled=false;
         return say(topOnly
           ? "Privat fysisk Roulette kræver et accepteret fysisk regelsæt, hvor modtageren på forhånd har accepteret, at visningen efter accept er forbeholdt toppen."
-          : "Runden kunne ikke oprettes. Der skal være en aktiv relation, aldersverifikation og et accepteret regelsæt for den valgte kontekst.","error");
+          : "Runden kunne ikke oprettes. Kontrollér aktiv relation, aldersverifikation og at der findes aktiviteter i den valgte kontekst.","error");
       }
       if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
       if(topOnly){
