@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(17);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -11,6 +11,8 @@ select extensions.ok(exists(select 1 from information_schema.columns where table
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='display_mode'),'roulette sessions store their display privacy');
 select extensions.ok(exists(select 1 from pg_policies where schemaname='public' and tablename='roulette_sessions' and cmd='SELECT' and qual like '%display_mode%'),'top-only Roulette sessions are private at row level');
 select extensions.ok(has_function_privilege('authenticated','public.create_roulette_session(uuid,text,text)','execute'),'authenticated users can create shared context-specific rounds');
+select extensions.ok(not has_function_privilege('anon','public.create_roulette_session(uuid,text,text)','execute'),'anonymous users cannot create shared Roulette rounds');
+select extensions.ok(to_regprocedure('public.create_roulette_session(uuid,text)') is null,'the old context-free Roulette RPC is removed');
 select extensions.ok(has_function_privilege('authenticated','public.create_top_only_roulette_session(uuid,text)','execute'),'authenticated users can call the guarded top-only RPC');
 select extensions.ok(not has_function_privilege('anon','public.create_top_only_roulette_session(uuid,text)','execute'),'anonymous users cannot start top-only rounds');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.create_top_only_roulette_session(uuid,text)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'top-only session creation is security definer with an empty search_path');
