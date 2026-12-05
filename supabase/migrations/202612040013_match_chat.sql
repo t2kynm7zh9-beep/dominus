@@ -81,6 +81,13 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Trusted SECURITY DEFINER cleanup triggers may close chats after an eligibility
+  -- change. Ordinary clients cannot impersonate the postgres execution role.
+  if tg_op = 'UPDATE' and new.status = 'closed' and current_user = 'postgres' then
+    new.closed_at := coalesce(new.closed_at, now());
+    return new;
+  end if;
+
   if tg_op = 'INSERT' then
     if new.requester_id <> auth.uid()
        or new.status <> 'pending'
@@ -136,6 +143,61 @@ $$;
 create trigger chat_conversations_guard_state
 before insert or update on public.chat_conversations
 for each row execute function public.guard_chat_conversation_state();
+
+create or replace function public.close_chats_for_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  target_user_id uuid;
+begin
+  if tg_table_name = 'blocks' then
+    target_user_id := new.blocker_id;
+  elsif tg_table_name = 'profile_consents' then
+    target_user_id := new.user_id;
+  elsif tg_table_name = 'age_assurance' then
+    target_user_id := new.user_id;
+  end if;
+
+  if target_user_id is not null then
+    update public.chat_conversations c
+       set status = 'closed', closed_at = now()
+     where c.status in ('pending','active')
+       and (c.requester_id = target_user_id or c.recipient_id = target_user_id)
+       and (
+         not public.is_age_verified(c.requester_id)
+         or not public.is_age_verified(c.recipient_id)
+         or not public.has_active_profile_consent(c.requester_id)
+         or not public.has_active_profile_consent(c.recipient_id)
+         or exists (
+           select 1 from public.blocks b
+           where (b.blocker_id = c.requester_id and b.blocked_id = c.recipient_id)
+              or (b.blocker_id = c.recipient_id and b.blocked_id = c.requester_id)
+         )
+       );
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.close_chats_for_user() from public, anon, authenticated;
+
+create trigger close_chats_after_block
+after insert on public.blocks
+for each row execute function public.close_chats_for_user();
+
+create trigger close_chats_after_consent_withdrawal
+after update of withdrawn_at on public.profile_consents
+for each row
+when (old.withdrawn_at is null and new.withdrawn_at is not null)
+execute function public.close_chats_for_user();
+
+create trigger close_chats_after_age_assurance_change
+after update of status, expires_at on public.age_assurance
+for each row
+execute function public.close_chats_for_user();
 
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
