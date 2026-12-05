@@ -220,16 +220,6 @@ for each row
 when (old.is_visible is distinct from new.is_visible)
 execute function public.close_chats_for_user();
 
-create trigger close_chats_after_unlike
-  after delete on public.likes
-  for each row execute function public.close_chats_for_user();
-
-create trigger close_chats_after_profile_hidden
-  after update of is_visible on public.profiles
-  for each row
-  when (old.is_visible is distinct from new.is_visible)
-  execute function public.close_chats_for_user();
-
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
