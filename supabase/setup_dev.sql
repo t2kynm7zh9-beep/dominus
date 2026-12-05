@@ -1542,6 +1542,8 @@ begin
          or not public.is_age_verified(c.recipient_id)
          or not public.has_active_profile_consent(c.requester_id)
          or not public.has_active_profile_consent(c.recipient_id)
+         or not exists (select 1 from public.profiles p where p.id = c.requester_id and p.is_visible = true)
+         or not exists (select 1 from public.profiles p where p.id = c.recipient_id and p.is_visible = true)
          or exists (
            select 1 from public.blocks b
            where (b.blocker_id = c.requester_id and b.blocked_id = c.recipient_id)
@@ -1568,6 +1570,16 @@ execute function public.close_chats_for_user();
 create trigger close_chats_after_age_assurance_change
 after update of status, expires_at on public.age_assurance
 for each row
+execute function public.close_chats_for_user();
+
+create trigger close_chats_after_unlike
+after delete on public.likes
+for each row execute function public.close_chats_for_user();
+
+create trigger close_chats_after_profile_hidden
+after update of is_visible on public.profiles
+for each row
+when (old.is_visible is distinct from new.is_visible)
 execute function public.close_chats_for_user();
 
 create trigger close_chats_after_unlike
