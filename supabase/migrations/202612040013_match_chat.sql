@@ -177,6 +177,11 @@ begin
          or not public.has_active_profile_consent(c.recipient_id)
          or not exists (select 1 from public.profiles p where p.id = c.requester_id and p.is_visible = true)
          or not exists (select 1 from public.profiles p where p.id = c.recipient_id and p.is_visible = true)
+         or not exists (
+           select 1 from public.likes a
+           join public.likes b on b.sender_id = a.recipient_id and b.recipient_id = a.sender_id
+           where a.sender_id = c.requester_id and a.recipient_id = c.recipient_id
+         )
          or exists (
            select 1 from public.blocks b
            where (b.blocker_id = c.requester_id and b.blocked_id = c.recipient_id)
@@ -283,10 +288,7 @@ alter table public.chat_messages enable row level security;
 
 create policy "participants read their chat conversations"
 on public.chat_conversations for select to authenticated
-using (
-  (requester_id = auth.uid() or recipient_id = auth.uid())
-  and public.can_chat_with(case when requester_id = auth.uid() then recipient_id else requester_id end)
-);
+using (requester_id = auth.uid() or recipient_id = auth.uid());
 
 create policy "matched adults may request a chat"
 on public.chat_conversations for insert to authenticated
