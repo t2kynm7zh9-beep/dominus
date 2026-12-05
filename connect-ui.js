@@ -52,7 +52,7 @@
     }
     user = sessionData.session?.user || null;
     if (!user) {
-      say("Log ind under Profil for at bruge CONNECT.");
+      say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
       cardMessage(profilesHost,"Log ind for at se profiler.");
       cardMessage(matchesHost,"Log ind for at se matches.");
       return;
