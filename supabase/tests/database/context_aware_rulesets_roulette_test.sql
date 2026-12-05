@@ -1,11 +1,14 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(20);
+select extensions.plan(23);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
 select extensions.ok(exists(select 1 from pg_trigger where tgrelid='public.relationship_rulesets'::regclass and tgname='relationship_rulesets_context_guard' and not tgisinternal),'ruleset context is validated by a trigger');
+select extensions.ok(exists(select 1 from pg_constraint where conrelid='public.relationship_rulesets'::regclass and conname='relationship_rulesets_concrete_rules_shape'),'concrete rules have a strict structured shape');
+select extensions.ok(exists(select 1 from pg_constraint where conrelid='public.relationship_rulesets'::regclass and conname='relationship_rulesets_hide_only_physical'),'only physical rulesets may be hidden after acceptance');
+select extensions.ok(exists(select 1 from pg_constraint where conrelid='public.roulette_sessions'::regclass and conname='roulette_top_only_is_physical'),'top-only Roulette sessions must be physical');
 select extensions.ok(exists(select 1 from pg_policies where schemaname='public' and tablename='relationship_rulesets' and cmd='SELECT' and qual like '%hide_after_acceptance%'),'accepted top-only physical rulesets are hidden from the recipient');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='interaction_mode'),'roulette sessions store their context');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='display_mode'),'roulette sessions store their display privacy');
