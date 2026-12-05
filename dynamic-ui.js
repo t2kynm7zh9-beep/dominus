@@ -193,7 +193,7 @@
   const RULE_OPTIONS = {
     greeting: {
       remote:["Skriftlig hilsen med aftalt tiltale","Hilsen ved videoopkald","Kort verbal hilsen","Ingen fast hilsen"],
-      in_person:["Kysser fødder","Bukker","Nejer","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]
+      in_person:["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]
     },
     form_of_address:["Herskerinden/Herskeren","Fornavn","Aftalt titel"],
     posture:{
