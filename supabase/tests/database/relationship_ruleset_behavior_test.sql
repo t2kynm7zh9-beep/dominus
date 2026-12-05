@@ -138,8 +138,8 @@ update public.relationships set status='paused'
 where id='72000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationship_rulesets set status='accepted'
-   where id='73000000-0000-4000-8000-000000000001'$,
+ $fn$update public.relationship_rulesets set status='accepted'
+   where id='73000000-0000-4000-8000-000000000001'$fn$,
  'P0001',
  'Rulesets can only be accepted in an active, age-verified relationship',
  'recipient cannot bypass acceptance checks with a direct table update while paused'
