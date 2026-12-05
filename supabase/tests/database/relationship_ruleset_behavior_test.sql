@@ -69,8 +69,8 @@ insert into public.relationship_rulesets(
    "stop_signal":"Either person can stop immediately"
  }'::jsonb,
  'DOMINUS test ruleset document. This document contains the required details for a valid ruleset and is only a fixture for database behavior tests.',
- 'proposed',
- now(),
+ 'draft',
+ null,
  'in_person',
  '{
    "greeting":"A greeting chosen together",
@@ -81,6 +81,9 @@ insert into public.relationship_rulesets(
  }'::jsonb,
  true
 );
+
+update public.relationship_rulesets set status='proposed'
+where id='73000000-0000-4000-8000-000000000001';
 
 select extensions.is(
  (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
