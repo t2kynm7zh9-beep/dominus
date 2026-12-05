@@ -1526,6 +1526,10 @@ begin
     target_user_id := new.user_id;
   elsif tg_table_name = 'age_assurance' then
     target_user_id := new.user_id;
+  elsif tg_table_name = 'likes' then
+    target_user_id := old.sender_id;
+  elsif tg_table_name = 'profiles' then
+    target_user_id := new.id;
   end if;
 
   if target_user_id is not null then
@@ -1565,6 +1569,16 @@ create trigger close_chats_after_age_assurance_change
 after update of status, expires_at on public.age_assurance
 for each row
 execute function public.close_chats_for_user();
+
+create trigger close_chats_after_unlike
+  after delete on public.likes
+  for each row execute function public.close_chats_for_user();
+
+create trigger close_chats_after_profile_hidden
+  after update of is_visible on public.profiles
+  for each row
+  when (old.is_visible is distinct from new.is_visible)
+  execute function public.close_chats_for_user();
 
 create table public.chat_messages (
   id uuid primary key default gen_random_uuid(),
