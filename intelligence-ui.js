@@ -86,15 +86,6 @@
       return;
     }
 
-    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
-    if (ageError || ageAllowed !== true) {
-      setStatus(status, "AI kræver uafhængig aldersverifikation. En 18+-erklæring er ikke tilstrækkelig.");
-      setStatus(formStatus, "Scenario Creator er låst, indtil aldersverifikation er gennemført.");
-      grantButton.disabled = true;
-      withdrawButton.classList.add("hidden");
-      return;
-    }
-
     const { data: consents, error: consentError } = await client.from("ai_processing_consents")
       .select("id,policy_version,granted_at")
       .eq("user_id", currentUser.id)
@@ -109,6 +100,22 @@
       return;
     }
     activeConsent = consents?.[0] || null;
+    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (ageError || ageAllowed !== true) {
+      consentCheck.checked = !!activeConsent;
+      consentCheck.disabled = !!activeConsent;
+      grantButton.disabled = true;
+      if (activeConsent) {
+        withdrawButton.classList.remove("hidden");
+        setStatus(status, "Aldersverifikation er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
+      } else {
+        withdrawButton.classList.add("hidden");
+        setStatus(status, "AI kræver uafhængig aldersverifikation. En 18+-erklæring er ikke tilstrækkelig.");
+      }
+      setStatus(formStatus, "Scenario Creator er låst, indtil aldersverifikation er gennemført.");
+      return;
+    }
+
     if (activeConsent) {
       consentCheck.checked = true;
       consentCheck.disabled = true;
