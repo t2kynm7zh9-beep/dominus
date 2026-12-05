@@ -32,6 +32,7 @@ jobs:
           node --check app.js
           node --check auth-ui.js
           node --check connect-ui.js
+          node --check chat-ui.js
           node --check dynamic-ui.js
           node --check roulette-ui.js
           node --check intelligence-ui.js
