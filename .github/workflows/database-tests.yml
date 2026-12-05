@@ -31,6 +31,7 @@ jobs:
         run: |
           node --check app.js
           node --check auth-ui.js
+          node --check age-assurance-ui.js
           node --check connect-ui.js
           node --check profile-preferences.js
           node --check chat-ui.js
