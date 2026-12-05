@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 select extensions.ok(
   (select count(*) = 2 and bool_and(rowsecurity)
@@ -59,6 +59,14 @@ select extensions.ok(
    where conrelid='public.profile_preferences'::regclass
    and conname='profile_preferences_themes_allowed'),
   'interest themes are restricted to the approved set'
+);
+
+select extensions.ok(
+  exists(select 1 from pg_indexes
+   where schemaname='public'
+   and indexname='profile_preference_consents_one_active_idx'
+   and indexdef ilike '%where (withdrawn_at IS NULL)%'),
+  'only one active private-preference consent can exist per user'
 );
 
 select * from extensions.finish();
