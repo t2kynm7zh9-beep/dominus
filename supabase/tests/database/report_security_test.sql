@@ -31,14 +31,14 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_policies where schemaname='public'
     and tablename='reports' and cmd='INSERT'
-    and with_check like '%reporter_id = auth.uid()%'),
+    and with_check ~* 'reporter_id[[:space:]]*=[[:space:]]*[(][[:space:]]*select[[:space:]]+auth[.]uid'),
   'a report must be submitted as the authenticated reporter'
 );
 
 select extensions.ok(
   exists(select 1 from pg_policies where schemaname='public'
     and tablename='reports' and cmd='SELECT'
-    and qual like '%reporter_id = auth.uid()%'),
+    and qual ~* 'reporter_id[[:space:]]*=[[:space:]]*[(][[:space:]]*select[[:space:]]+auth[.]uid'),
   'reporters can only read reports they submitted'
 );
 
