@@ -1,4 +1,4 @@
-const CACHE = 'dominus-shell-v6';
+const CACHE = 'dominus-shell-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './app.js',
   './auth-ui.js',
   './connect-ui.js',
+  './profile-preferences.js',
   './chat-ui.js',
   './dynamic-ui.js',
   './roulette-ui.js',
