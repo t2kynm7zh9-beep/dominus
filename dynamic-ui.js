@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, relationships = [], matches = [], selectedRelationship = null, busy = false;
+  let user = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, busy = false;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -53,6 +53,13 @@
     }
     relationships = relResult.data || [];
     matches = matchResult.error ? [] : (matchResult.data || []);
+    const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
+    if (otherIds.length) {
+      const peopleResult = await client.from("profiles").select("id,handle,display_name,role,city").in("id",otherIds);
+      visibleProfiles = peopleResult.error ? [] : (peopleResult.data || []);
+    } else {
+      visibleProfiles = [];
+    }
     render();
   }
 
@@ -65,7 +72,7 @@
     host.append(el("h3","section","Invitationer til dig"));
     if (!invitations.length) card("Du har ingen afventende invitationer.");
     invitations.forEach(r => {
-      const sender = matches.find(m => m.match_user_id === r.initiator_id);
+      const sender = matches.find(m => m.match_user_id === r.initiator_id) || visibleProfiles.find(p => p.id === r.initiator_id);
       const c = el("div","card");
       c.append(el("strong","",sender?.display_name || sender?.handle || "DOMINUS-medlem"));
       c.append(el("p","muted","En relation kræver et aktivt ja fra begge. Du kan acceptere eller afslå uden forklaring."));
@@ -78,7 +85,7 @@
     host.append(el("h3","section","Dine invitationer"));
     if (!sent.length) card("Du har ingen afventende invitationer sendt.");
     sent.forEach(r => {
-      const target = matches.find(m => m.match_user_id === r.invitee_id);
+      const target = matches.find(m => m.match_user_id === r.invitee_id) || visibleProfiles.find(p => p.id === r.invitee_id);
       const c = el("div","card");
       c.append(el("strong","",target?.display_name || target?.handle || "DOMINUS-medlem"));
       c.append(el("p","muted","Afventer den anden parts frivillige svar."));
@@ -110,7 +117,7 @@
 
   function renderRelationship(r) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-    const person = matches.find(m => m.match_user_id === otherId);
+    const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
     const c = el("div","card");
     c.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
     c.append(el("div","pill",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
