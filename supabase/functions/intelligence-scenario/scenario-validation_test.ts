@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert";
-import { parseScenarioOutput, parseScenarioRequest } from "./scenario-validation.ts";
+import { parseScenarioOutput, parseScenarioRequest, type ScenarioOutput, type ScenarioRequest } from "./scenario-validation.ts";
 
-const validRequest = {
+const validRequest: ScenarioRequest = {
   topic: "En rolig struktureret aften med tydelige aftaler",
   participants: 2,
   roles: ["Dominant", "Sub"],
@@ -10,7 +10,7 @@ const validRequest = {
   vibe: "Rolig og fokuseret",
 };
 
-const validOutput = {
+const validOutput: ScenarioOutput = {
   title: "En aftale med tydelig afslutning",
   concept: "Et kort og frivilligt forløb med klare forventninger.",
   roles: ["Dominant", "Sub"],
