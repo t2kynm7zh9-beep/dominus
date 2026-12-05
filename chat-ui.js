@@ -71,6 +71,7 @@
       matches = [];
       conversations = [];
       selectedId = null;
+      invitesHost.replaceChildren();
       conversationsHost.replaceChildren();
       threadHost.replaceChildren();
       say("Log ind for at bruge chat. Chat kræver gensidigt match og særskilt accept.");
@@ -247,6 +248,7 @@
       selectedId = null;
       conversations = [];
       matches = [];
+      invitesHost.replaceChildren();
       conversationsHost.replaceChildren();
       threadHost.replaceChildren();
     }
