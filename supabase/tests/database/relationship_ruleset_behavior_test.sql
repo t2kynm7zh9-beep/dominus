@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(11);
+select extensions.plan(12);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -132,6 +132,22 @@ select extensions.throws_ok(
  'RPC rejects unsupported response values'
 );
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+-- Direct PostgREST updates must enforce the same active relationship and age checks.
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
+where id='72000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $update public.relationship_rulesets set status='accepted'
+   where id='73000000-0000-4000-8000-000000000001'$,
+ 'P0001',
+ 'Rulesets can only be accepted in an active, age-verified relationship',
+ 'recipient cannot bypass acceptance checks with a direct table update while paused'
+);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='active'
+where id='72000000-0000-4000-8000-000000000001';
+
 select extensions.is(
  public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted'),
  'accepted',
