@@ -186,6 +186,50 @@
     await refresh();
   }
 
+  async function blockFromChat(targetId) {
+    if (!user || busy || !window.confirm("Blokér denne bruger? I skjules for hinanden, og den åbne samtale lukkes.")) return;
+    busy = true;
+    try {
+      const {error} = await client.from("blocks").insert({blocker_id:user.id,blocked_id:targetId});
+      if (error && error.code !== "23505") {
+        say("Brugeren kunne ikke blokeres. Prøv igen senere.",true);
+        return;
+      }
+      selectedId = null;
+      say("Brugeren er blokeret, og samtalen er lukket.");
+      await refresh();
+    } catch {
+      say("Blokeringen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function submitChatReport(targetId, category, details, dialog, submitButton) {
+    if (!user || busy) return;
+    busy = true;
+    submitButton.disabled = true;
+    try {
+      const {error} = await client.from("reports").insert({
+        reporter_id:user.id,
+        reported_user_id:targetId,
+        category,
+        details:details.trim() || null
+      });
+      if (error) {
+        say("Rapporten kunne ikke sendes. Prøv igen senere.",true);
+        return;
+      }
+      dialog.close();
+      say("Tak. Rapporten er sendt til gennemgang.");
+    } catch {
+      say("Rapporten kunne ikke sendes på grund af en forbindelsesfejl.",true);
+    } finally {
+      busy = false;
+      submitButton.disabled = false;
+    }
+  }
+
   async function loadThread(id) {
     const c = conversations.find(x => x.id === id && x.status === "active");
     if (!c || !user) {
@@ -196,6 +240,47 @@
     threadHost.replaceChildren();
     const card = el("section","card chat-thread");
     card.append(el("h3","", "Chat med " + personName(otherId(c))));
+    const safetyActions = el("div","chat-actions");
+    const reportDialog = el("dialog","report-dialog");
+    const reportForm = el("form","");
+    const reportTitle = el("h3","","Rapportér bruger");
+    const reportHint = el("p","small muted","Vælg den kategori, der bedst beskriver hændelsen. Ved akut fare skal du kontakte relevante myndigheder.");
+    const categoryLabel = el("label","","Kategori");
+    const category = el("select","");
+    category.required = true;
+    for (const [value,label] of [["fake_profile","Falsk profil"],["harassment","Chikane"],["underage_concern","Mistanke om mindreårig"],["non_consensual_content","Ikke-samtykkende indhold"],["spam","Spam"],["other","Andet"]]) {
+      const option = el("option","",label);
+      option.value = value;
+      category.append(option);
+    }
+    categoryLabel.append(category);
+    const detailsLabel = el("label","","Beskrivelse (valgfri)");
+    const details = el("textarea","");
+    details.maxLength = 3000;
+    details.rows = 4;
+    details.placeholder = "Beskriv kort, hvad der er sket.";
+    detailsLabel.append(details);
+    const dialogActions = el("div","chat-actions");
+    const sendReport = button("Send rapport","",() => {});
+    sendReport.type = "submit";
+    const cancelReport = button("Annuller","secondary",() => reportDialog.close());
+    dialogActions.append(sendReport,cancelReport);
+    reportForm.append(reportTitle,reportHint,categoryLabel,detailsLabel,dialogActions);
+    reportDialog.append(reportForm);
+    reportForm.addEventListener("submit",event => {
+      event.preventDefault();
+      if (!reportForm.reportValidity()) return;
+      submitChatReport(otherId(c),category.value,details.value,reportDialog,sendReport);
+    });
+    safetyActions.append(
+      button("Rapportér","secondary",() => {
+        reportForm.reset();
+        if (typeof reportDialog.showModal === "function") reportDialog.showModal();
+        else say("Rapportering understøttes ikke i denne browser.",true);
+      }),
+      button("Blokér","secondary",() => blockFromChat(otherId(c)))
+    );
+    card.append(safetyActions,reportDialog);
     if (error) {
       card.append(el("p","muted","Beskederne kunne ikke indlæses. Adgangen kan være ændret."));
       threadHost.append(card);
