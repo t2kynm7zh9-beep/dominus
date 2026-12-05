@@ -33,7 +33,20 @@ jobs:
           node --check auth-ui.js
           node --check connect-ui.js
           node --check dynamic-ui.js
+          node --check intelligence-ui.js
           node --check supabase-config.js
+
+  intelligence-function-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Intelligence Edge Function
+        run: deno check supabase/functions/intelligence-scenario/index.ts
 
   database-tests:
     runs-on: ubuntu-latest
