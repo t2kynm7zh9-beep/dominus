@@ -205,3 +205,11 @@ input:focus-visible,
 .connected-profile-management{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .connected-profile-management summary{cursor:pointer;color:var(--muted);font-size:12px;padding:6px 0}
 .connected-profile-management button{width:100%;margin-top:7px}
+
+/* Relationship-first navigation: three calm global destinations. */
+.main-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.main-nav button{min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;font-size:13px}
+.main-nav button span{font-size:17px;color:var(--gold)}
+.feature-back{margin:0 0 8px;padding:5px 0;background:transparent;color:var(--muted);font-size:12px}
+.connected-profile-dock{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:360px){.main-nav button{font-size:12px;gap:4px}.profile-action-icon small{font-size:9px}}
