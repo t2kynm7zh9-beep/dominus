@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(7);
+select extensions.plan(11);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -105,6 +105,32 @@ select extensions.is(
  'unrelated account cannot read another relationship ruleset'
 );
 
+select extensions.ok(
+ has_function_privilege('authenticated','public.respond_relationship_ruleset(uuid,text)','execute')
+ and not has_function_privilege('anon','public.respond_relationship_ruleset(uuid,text)','execute'),
+ 'only authenticated users can invoke the ruleset response RPC'
+);
+select extensions.ok(
+ exists (
+   select 1 from pg_proc
+   where oid='public.respond_relationship_ruleset(uuid,text)'::regprocedure
+     and prosecdef
+     and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']
+ ),
+ 'ruleset response RPC is security definer with an empty search_path'
+);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted')$,
+ 'Proposed ruleset not found',
+ 'unassigned account cannot accept another user’s proposal'
+);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','invalid')$,
+ 'Invalid ruleset response',
+ 'RPC rejects unsupported response values'
+);
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select extensions.is(
  public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted'),
