@@ -24,6 +24,8 @@
   let relationships = [];
   let activeSession = null;
   let busy = false;
+  let realtimeChannel = null;
+  let realtimeRelationshipId = null;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -132,6 +134,24 @@
     return ({waiting:"Afventer at begge er klar",revealed:"Afventer jeres svar",accepted:"Begge har accepteret",declined:"Afslået",cancelled:"Annulleret"})[status] || status;
   }
 
+  function watchRelationship(relationshipId) {
+    if (!client || realtimeRelationshipId === relationshipId) return;
+    if (realtimeChannel) client.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+    realtimeRelationshipId = relationshipId || null;
+    if (!relationshipId) return;
+    realtimeChannel = client.channel("roulette-" + relationshipId)
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "roulette_sessions",
+        filter: "relationship_id=eq." + relationshipId
+      }, () => {
+        if (!busy && relationshipSelect.value === relationshipId) refresh();
+      })
+      .subscribe();
+  }
+
   async function refresh() {
     if (!client || !user) {
       say("Log ind for at bruge rouletten.");
@@ -147,6 +167,7 @@
     }
     const relation = relationships.find(r => r.id === relationshipId);
     if (!relation) return;
+    watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
       .select("id,relationship_id,created_by,category,status,title,description,duration_minutes,intensity,mode,created_at")
       .eq("relationship_id",relationshipId)
