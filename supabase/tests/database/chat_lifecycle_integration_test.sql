@@ -1,0 +1,119 @@
+begin;
+
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+
+select extensions.plan(12);
+
+-- Synthetic accounts and verified profiles; all fixture data is rolled back.
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('60000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'chat-a@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('60000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'chat-b@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('60000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'chat-c@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now());
+
+insert into public.age_assurance (user_id, provider, status, verified_at)
+values
+  ('60000000-0000-4000-8000-000000000001', 'test-fixture', 'verified', now()),
+  ('60000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now());
+
+insert into public.profile_consents (user_id, purpose, consent_text_version)
+values
+  ('60000000-0000-4000-8000-000000000001', 'sensitive_profile', 'chat-test-v1'),
+  ('60000000-0000-4000-8000-000000000002', 'sensitive_profile', 'chat-test-v1');
+
+insert into public.profiles (id, handle, display_name, role, city, is_visible)
+values
+  ('60000000-0000-4000-8000-000000000001', 'chat_a_test', 'Chat A', 'dominant', 'Aalborg', true),
+  ('60000000-0000-4000-8000-000000000002', 'chat_b_test', 'Chat B', 'sub', 'Aarhus', true),
+  ('60000000-0000-4000-8000-000000000003', 'chat_c_test', 'Chat C', 'switch', 'Odense', true);
+
+insert into public.likes (sender_id, recipient_id)
+values
+  ('60000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000002'),
+  ('60000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+
+-- A can initiate only because both adults are verified, consenting and mutually matched.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+select extensions.ok(public.can_chat_with('60000000-0000-4000-8000-000000000002'), 'eligible mutual-match users pass chat eligibility');
+insert into public.chat_conversations (id, requester_id, recipient_id)
+values (
+  '70000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000002'
+);
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  'pending',
+  'chat invitation starts pending'
+);
+
+-- A third account cannot inspect the invitation.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
+select extensions.is(
+  (select count(*)::int from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  0,
+  'non-participant cannot read a chat invitation'
+);
+
+-- Only recipient B accepts; after acceptance B can send and A can read.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
+update public.chat_conversations set status='active'
+where id='70000000-0000-4000-8000-000000000001';
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  'active',
+  'recipient can accept a pending chat invitation'
+);
+select extensions.ok(
+  (select responded_at is not null from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  'acceptance timestamp is managed by the database'
+);
+insert into public.chat_messages (conversation_id, sender_id, body)
+values ('70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002','Testbesked fra B');
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  1,
+  'recipient can send a message after acceptance'
+);
+
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  1,
+  'the other participant can read messages in an active chat'
+);
+
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  0,
+  'non-participant cannot read chat messages'
+);
+
+-- Blocking either participant closes the chat and revokes message visibility.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+insert into public.blocks (blocker_id, blocked_id)
+values ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002');
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  'closed',
+  'blocking a participant automatically closes the active chat'
+);
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  0,
+  'closed chat messages are no longer visible to participants'
+);
+select extensions.ok(
+  not public.can_chat_with('60000000-0000-4000-8000-000000000002'),
+  'blocking removes chat eligibility immediately'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
