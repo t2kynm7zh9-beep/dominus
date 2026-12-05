@@ -15,6 +15,10 @@ create table public.profile_preference_consents (
 create index profile_preference_consents_active_idx
   on public.profile_preference_consents (user_id, withdrawn_at);
 
+create unique index profile_preference_consents_one_active_idx
+  on public.profile_preference_consents (user_id)
+  where withdrawn_at is null;
+
 create table public.profile_preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
   connection_goals text[] not null default '{}'::text[],
