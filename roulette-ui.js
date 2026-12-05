@@ -235,7 +235,13 @@
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele") + " · Intensitet: " + (session.intensity === "low" ? "Lav" : "Moderat")));
     card.append(el("div","notice","Et ja til at spinne er ikke et ja til aktiviteten. Begge skal acceptere separat, og begge kan altid stoppe."));
-    if (myDecision) {
+    if (session.display_mode === "top_only") {
+      card.append(el("div","notice","Dette er et forslag – ikke et automatisk ja. Beskriv aktiviteten præcist, og få et tydeligt mundtligt ja, før du bekræfter. Et nej afslutter runden uden konsekvens."));
+      const actions=el("div","row");
+      actions.append(button("Bekræft mundtligt ja","",()=>confirmTopOnly("accepted")));
+      actions.append(button("Afslå","secondary",()=>confirmTopOnly("declined")));
+      card.append(actions);
+    } else if (myDecision) {
       card.append(el("p","small muted",myDecision === "accepted" ? "Du har accepteret. Vi venter på den anden deltagers svar." : "Du har afslået denne aktivitet."));
       card.append(button("Opdatér status","secondary",refresh));
     } else {
@@ -310,6 +316,20 @@
       return say("Din Klar-status kunne ikke gemmes. Kontrollér, at relationen stadig er aktiv.","error");
     }
     if (wheel) { wheel.classList.remove("spinning"); void wheel.offsetWidth; wheel.classList.add("spinning"); }
+    await refresh();
+  }
+
+  async function confirmTopOnly(decision) {
+    if(!activeSession || activeSession.display_mode!=="top_only" || busy)return;
+    const prompt=decision==="accepted"
+      ? "Har du beskrevet aktiviteten præcist og fået et tydeligt mundtligt ja? Bekræft kun, hvis svaret er ja."
+      : "Afslå det private forslag? Det afsluttes uden konsekvens.";
+    if(!window.confirm(prompt))return;
+    busy=true;
+    const {error}=await client.rpc("confirm_top_only_roulette_session",{target_session_id:activeSession.id,target_decision:decision});
+    busy=false;
+    if(error)return say("Det private resultat kunne ikke opdateres.","error");
+    say(decision==="accepted"?"Det mundtlige ja er bekræftet. Stop straks, hvis et stop-signal gives.":"Forslaget er afslået. Ingen konsekvens.","success");
     await refresh();
   }
 
