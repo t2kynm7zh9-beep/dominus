@@ -2489,6 +2489,7 @@ comment on table public.relationship_rulesets is
   'Optional, versioned ruleset proposal for an active Dominant/submissive relationship. The recipient must explicitly accept; it never overrides boundaries or stop rights.';
 
 -- ===== supabase/migrations/202612050023_context_aware_rulesets_roulette.sql =====
+
 -- Context-aware rulesets and Roulette: Remote vs in-person.
 -- Top-only physical sessions are visible only to the Dominant who created them.
 -- A top-only spin requires a previously accepted in-person ruleset that the
@@ -2538,6 +2539,16 @@ begin
          jsonb_typeof(new.concrete_rules) <> 'object'
          or not (new.concrete_rules ?& array['greeting','form_of_address','posture','checkin','task_scope'])
          or (new.concrete_rules - array['greeting','form_of_address','posture','checkin','task_scope']::text[]) <> '{}'::jsonb
+         or jsonb_typeof(new.concrete_rules->'greeting') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'form_of_address') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'posture') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'checkin') <> 'string'
+         or jsonb_typeof(new.concrete_rules->'task_scope') <> 'string'
+         or char_length(btrim(new.concrete_rules->>'greeting')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'form_of_address')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'posture')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'checkin')) not between 1 and 120
+         or char_length(btrim(new.concrete_rules->>'task_scope')) not between 1 and 120
        )) then
       raise exception 'Invalid ruleset mode or concrete rules';
     end if;
@@ -2779,6 +2790,7 @@ set search_path = ''
 as $$
 declare
   session_row public.roulette_sessions%rowtype;
+  rel public.relationships%rowtype;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if target_decision not in ('accepted','declined') then
@@ -2793,8 +2805,25 @@ begin
      or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='dominant') then
     raise exception 'Private physical Roulette result not found';
   end if;
+  select * into rel from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+  if not exists (
+    select 1 from public.relationship_rulesets rs
+    where rs.relationship_id=session_row.relationship_id
+      and rs.mode='in_person' and rs.status='accepted'
+      and rs.hide_after_acceptance=true and rs.created_by=auth.uid()
+  ) then
+    raise exception 'The accepted physical ruleset no longer permits top-only display';
+  end if;
   update public.roulette_sessions
-  set status=target_decision,resolved_at=now()
+  set status=target_decision,
+      resolved_at=case when target_decision='declined' then now() else null end
   where id=target_session_id;
   return target_decision;
 end;
@@ -2802,6 +2831,103 @@ $$;
 
 revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
 grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
+
+-- Keep top-only sessions outside the shared two-person response/cancel RPCs.
+create or replace function public.respond_roulette(target_session_id uuid, target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or session_row.display_mode <> 'shared'
+     or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
+  end if;
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+  if target_decision='declined' then
+    update public.roulette_sessions set status='declined',resolved_at=now() where id=target_session_id;
+    return 'declined';
+  end if;
+  select count(*) into accepted_count from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+  if accepted_count=2 then
+    update public.roulette_sessions set status='accepted',resolved_at=now() where id=target_session_id;
+    return 'accepted';
+  end if;
+  return 'awaiting_other';
+end;
+$$;
+
+create or replace function public.cancel_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status not in ('waiting','revealed') then return false; end if;
+  update public.roulette_sessions set status='cancelled',resolved_at=now() where id=target_session_id;
+  return true;
+end;
+$$;
+
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean, my_decision text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for share;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  return query select
+    exists(select 1 from public.roulette_ready rr where rr.session_id=target_session_id and rr.user_id=auth.uid()),
+    (select rp.decision from public.roulette_responses rp where rp.session_id=target_session_id and rp.user_id=auth.uid());
+end;
+$$;
+
+revoke all on function public.respond_roulette(uuid,text) from public,anon;
+revoke all on function public.cancel_roulette_session(uuid) from public,anon;
+revoke all on function public.get_my_roulette_state(uuid) from public,anon;
+grant execute on function public.respond_roulette(uuid,text) to authenticated;
+grant execute on function public.cancel_roulette_session(uuid) to authenticated;
+grant execute on function public.get_my_roulette_state(uuid) to authenticated;
 
 create or replace function public.stop_roulette_session(target_session_id uuid)
 returns boolean
@@ -2835,4 +2961,3 @@ comment on column public.roulette_sessions.interaction_mode is
   'Context selected by the user: remote or in_person. The activity pool is filtered to this context or hybrid.';
 comment on column public.roulette_sessions.display_mode is
   'shared requires the normal two-person ready/accept flow; top_only is a private physical session visible only to its Dominant creator.';
-
