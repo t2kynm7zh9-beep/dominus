@@ -333,6 +333,22 @@
     list.scrollTop = list.scrollHeight;
   }
 
+  window.dominusOpenChatForUser = async targetId => {
+    if (!user) await refresh();
+    const conversation = conversations.find(c => otherId(c) === targetId && c.status === "active");
+    document.getElementById("tab-connect")?.click();
+    if (conversation) {
+      selectedId = conversation.id;
+      await loadThread(conversation.id);
+      renderConversations();
+      conversationsHost.scrollIntoView({behavior:"smooth",block:"start"});
+      return true;
+    }
+    invitesHost.scrollIntoView({behavior:"smooth",block:"start"});
+    say("Chat åbnes, når en chatinvitation er accepteret.");
+    return false;
+  };
+
   client.auth.onAuthStateChange((_event,session) => {
     user = session?.user || null;
     if (!user) {
