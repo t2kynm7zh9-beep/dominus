@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(16);
+select extensions.plan(17);
 
 select extensions.ok(
   (select bool_and(rowsecurity) from pg_tables
@@ -70,6 +70,14 @@ select extensions.ok(
 );
 select extensions.ok(exists(select 1 from pg_trigger where tgname='close_chats_after_unlike' and not tgisinternal),'unlike closes open chat');
 select extensions.ok(exists(select 1 from pg_trigger where tgname='close_chats_after_profile_hidden' and not tgisinternal),'hiding a profile closes open chat');
+
+select extensions.ok(
+  exists(select 1 from pg_trigger where tgrelid='public.chat_messages'::regclass
+    and tgname='chat_messages_guard_insert' and not tgisinternal)
+  and exists(select 1 from pg_trigger where tgrelid='public.chat_conversations'::regclass
+    and tgname='chat_conversations_guard_state' and not tgisinternal),
+  'database triggers enforce sender identity and conversation state transitions'
+);
 
 select * from extensions.finish();
 rollback;
