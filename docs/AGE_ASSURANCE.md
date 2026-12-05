@@ -5,8 +5,8 @@ The development integration uses UNQVerify's documented custom API flow with a M
 ## Flow
 1. A signed-in user starts `age-assurance/start`. The Edge Function validates the Supabase user JWT and checks the account is not already age-verified.
 2. The server creates a random 256-bit state value, stores only its SHA-256 hash in `age_assurance_attempts`, and gives UNQVerify a callback URL on the Vercel staging domain.
-3. UNQVerify returns the browser to `age-verification-callback.html` with its signed JWT and the state value.
-4. The callback page immediately removes the JWT and state from the visible URL and posts them to `age-assurance/complete`.
+3. UNQVerify returns the browser to `age-verification-callback.html` with its signed JWT. Its documented callback contract returns only `jwt`; DOMINUS therefore retains the one-time state in the originating tab's `sessionStorage`.
+4. The callback page immediately removes the JWT from the visible URL, retrieves the one-time state from that tab's `sessionStorage`, and posts both to `age-assurance/complete`.
 5. The Edge Function validates the RS256 signature against the environment-specific JWKS, issuer, expiration, age-result claims, and single-use state before writing `age_assurance`.
 
 The age-attempt table is inaccessible to browser roles. The function is configured with `verify_jwt = false` only because the external provider callback cannot carry a Supabase user JWT. The `start` route manually validates the user's bearer token; the `complete` route requires a valid provider JWT and an unexpired, account-bound, one-time state.
