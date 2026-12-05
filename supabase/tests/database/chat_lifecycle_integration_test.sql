@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(12);
+select extensions.plan(11);
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
