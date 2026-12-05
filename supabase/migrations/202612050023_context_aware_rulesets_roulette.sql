@@ -488,3 +488,38 @@ comment on column public.roulette_sessions.interaction_mode is
   'Context selected by the user: remote or in_person. The activity pool is filtered to this context or hybrid.';
 comment on column public.roulette_sessions.display_mode is
   'shared requires the normal two-person ready/accept flow; top_only is a private physical session visible only to its Dominant creator.';
+
+
+-- Let the non-viewing participant stop a private physical activity without
+-- revealing its identifier or contents to that participant.
+create or replace function public.stop_active_top_only_roulette_session(target_relationship_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not public.is_relationship_participant(target_relationship_id) then
+    raise exception 'Active relationship not found';
+  end if;
+  select * into session_row
+  from public.roulette_sessions s
+  where s.relationship_id = target_relationship_id
+    and s.display_mode = 'top_only'
+    and s.status = 'accepted'
+  order by s.created_at desc
+  limit 1
+  for update;
+  if not found then return false; end if;
+  update public.roulette_sessions
+  set status = 'stopped', resolved_at = now()
+  where id = session_row.id;
+  return true;
+end;
+$$;
+
+revoke all on function public.stop_active_top_only_roulette_session(uuid) from public,anon;
+grant execute on function public.stop_active_top_only_roulette_session(uuid) to authenticated;
