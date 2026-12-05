@@ -121,7 +121,7 @@ insert into public.relationship_rulesets(
  '{"greeting":"A greeting chosen together","form_of_address":"An agreed title","posture":"No required posture","checkin":"A verbal check-in","task_scope":"Only individually accepted activities"}'::jsonb,
  true
 );
-update public.relationship_rulesets set status='proposed',proposed_at=now()
+update public.relationship_rulesets set status='proposed'
 where id='83000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
