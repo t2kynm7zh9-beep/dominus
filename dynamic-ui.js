@@ -330,8 +330,10 @@
     if(busy)return;
     const promptText=nextStatus==="accepted"?"Accepter dette regelsæt? Det bliver en fælles aftale, men kan altid ændres eller stoppes.":nextStatus==="changes_requested"?"Bed om ændringer? Du kan altid afslå i stedet.":nextStatus==="declined"?"Afslå regelsættet?":"Træk forslaget tilbage?";
     if(!window.confirm(promptText))return;
-    busy=true;const {error}=await client.from("relationship_rulesets").update({status:nextStatus}).eq("id",id);busy=false;
-    if(error){say("Regelsættets status kunne ikke ændres.","error");return;}
+    busy=true;
+    const {data,error}=await client.rpc("respond_relationship_ruleset",{target_ruleset_id:id,target_response:nextStatus});
+    busy=false;
+    if(error||data!==nextStatus){say("Regelsættets status kunne ikke ændres. Kontrollér, at forslaget stadig afventer dit svar.","error");return;}
     say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");await load();
   }
 
