@@ -55,6 +55,8 @@
         if (pill) pill.textContent = name.toUpperCase();
         renderCategories();
       });
+      b.setAttribute("aria-pressed", selected === id ? "true" : "false");
+      b.setAttribute("aria-label", name + ": " + description);
       b.append(el("span","emoji",icon),el("b","",name),el("small","",description));
       categoryHost.append(b);
     });
@@ -142,7 +144,7 @@
     if (!relationshipId) return;
     realtimeChannel = client.channel("roulette-" + relationshipId)
       .on("postgres_changes", {
-        event: "UPDATE",
+        event: "*",
         schema: "public",
         table: "roulette_sessions",
         filter: "relationship_id=eq." + relationshipId
