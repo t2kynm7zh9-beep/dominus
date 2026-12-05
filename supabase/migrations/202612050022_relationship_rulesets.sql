@@ -88,6 +88,7 @@ begin
     select p.role into creator_role from public.profiles p where p.id = new.created_by;
     select p.role into recipient_role from public.profiles p where p.id = new.assigned_to;
     if creator_role is distinct from 'dominant'
+       or recipient_role is null
        or recipient_role not in ('sub','slave') then
       raise exception 'A ruleset can only be proposed by a Dominant to a Sub or Slave profile';
     end if;
@@ -138,6 +139,7 @@ begin
     if auth.uid() <> old.created_by then
       raise exception 'Only the author may withdraw a proposed ruleset';
     end if;
+    new.proposed_at := null;
   elsif old.status = 'changes_requested' and new.status in ('proposed','withdrawn') then
     if auth.uid() <> old.created_by then
       raise exception 'Only the author may revise or withdraw a ruleset';
