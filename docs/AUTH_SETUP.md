@@ -5,7 +5,7 @@ This branch adds browser-based Supabase Auth to the static prototype.
 ## Included
 - Supabase JavaScript v2 loaded from jsDelivr.
 - Browser client initialized with the project's URL and publishable key.
-- Email/password sign-in, sign-up, sign-out, session persistence and password-reset request.
+- Email/password sign-in, sign-up, sign-out, session persistence, password-reset email and authenticated password update after the recovery link is opened.
 - 18+ self-declaration required only for new account registration (not for existing-user sign-in).
 
 ## Security boundaries
@@ -21,8 +21,9 @@ This branch adds browser-based Supabase Auth to the static prototype.
 2. Keep email confirmation enabled.
 3. Configure SMTP/custom email delivery before public launch.
 4. Configure password policy and rate limits appropriate for production.
-5. Test sign-up, email confirmation, sign-in, sign-out and password reset with a test address.
-6. Review Auth logs and ensure no service-role key has been exposed.
+5. Add the exact recovery redirect URL to the allowed Redirect URLs list (the current page URL is used by the client).
+6. Test sign-up, email confirmation, sign-in, sign-out, password-reset email delivery and completing the password change with a test address.
+7. Review Auth logs and ensure no service-role key has been exposed.
 
 The project URL and publishable key in supabase-config.js are public browser configuration, not secrets. RLS and least-privilege database grants remain mandatory.
 
