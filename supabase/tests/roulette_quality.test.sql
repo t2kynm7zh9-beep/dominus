@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(7);
 
 select has_table('public', 'roulette_activity_pool', 'Roulette activity pool exists');
 
@@ -40,6 +40,24 @@ select ok(
       )
   ),
   'No starter activity makes the Dominant the task performer'
+);
+
+select ok(
+  exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and tablename = 'roulette_sessions'
+      and indexname = 'roulette_one_open_session_per_relationship'
+      and indexdef like '%accepted%'
+  ),
+  'A mutually accepted activity remains the relationship active round'
+);
+
+select has_function(
+  'public',
+  'stop_roulette_session',
+  array['uuid'],
+  'Either participant can stop an accepted activity'
 );
 
 select * from finish();
