@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(34);
+select extensions.plan(36);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -90,6 +90,9 @@ select extensions.ok(
   (select coalesce(proconfig, '{}'::text[]) @> array['search_path=""'] from pg_proc where oid='public.set_updated_at()'::regprocedure),
   'updated-at trigger has an empty search_path'
 );
+
+select extensions.ok(not has_function_privilege('anon','public.guard_chat_conversation_state()','execute') and not has_function_privilege('authenticated','public.guard_chat_conversation_state()','execute'),'chat conversation trigger cannot be invoked directly by browser roles');
+select extensions.ok(not has_function_privilege('anon','public.guard_chat_message_insert()','execute') and not has_function_privilege('authenticated','public.guard_chat_message_insert()','execute'),'chat message trigger cannot be invoked directly by browser roles');
 
 select * from extensions.finish();
 rollback;
