@@ -196,7 +196,10 @@
       in_person:["Kysser fødder","Bukker","Nejer","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]
     },
     form_of_address:["Herskerinden/Herskeren","Fornavn","Aftalt titel"],
-    posture:["Står oprejst","Bukker/nejer ved hilsen","Afventer besked om position","Ingen fast regel"],
+    posture:{
+      remote:["Bruger aftalt tiltale i skriftlig eller mundtlig kontakt","Er tilgængelig ved aftalt videoopkald","Ingen fast regel"],
+      in_person:["Står oprejst ved hilsen","Bukker eller nejer ved hilsen","Afventer aftalt signal om position","Ingen fast regel"]
+    },
     checkin:["Svar straks, når det er muligt","Svar inden for aftalt tidsrum","Aftalt kort status ved dagens start/slut","Ingen fast svartid"],
     task_scope:["Kun konkrete opgaver, der er beskrevet i regelsættet","Kun opgaver fra godkendte kategorier","Opgaver aftales enkeltvis","Ingen opgaver uden særskilt accept"]
   };
@@ -271,7 +274,7 @@
     const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title|| (mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
     const rules={};
     Object.entries(RULE_OPTIONS).forEach(([key,options])=>{
-      const choices=key==="greeting"?options[mode]:options;
+      const choices=Array.isArray(options)?options:options[mode];
       const label=el("label","",RULE_LABELS[key]);
       const select=el("select");
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
