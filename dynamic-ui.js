@@ -257,7 +257,7 @@
       host.append(btn("Træk forslaget tilbage","secondary",()=>respondRuleset(latest.id,"withdrawn")));
     }else if(latest.status==="accepted"){
       if(latest.hide_after_acceptance && latest.created_by===user.id){
-        host.append(el("p","small muted","<PRIVATE_PERSON> kan ikke længere se dette regelsæt i sin app. Det er kun synligt på din enhed."));
+        host.append(el("p","small muted","Modtageren kan ikke længere se dette regelsæt i sin app. Det er kun synligt på din enhed."));
       }else if(latest.created_by===user.id && mode==="in_person"){
         host.append(btn("Skjul regelsættet for modtageren","secondary",()=>setRulesetVisibility(latest.id,true)));
       }
@@ -324,12 +324,6 @@
       say("Forslaget er sendt. Det er først gældende efter modtagerens accept.","success");await load();
     });
     return form;
-  }
-  async function setRulesetVisibility(id,hide){
-    if(!window.confirm(hide?"Skjul det accepterede fysiske regelsæt for modtageren?":""))return;
-    const {error}=await client.from("relationship_rulesets").update({hide_after_acceptance:hide}).eq("id",id);
-    if(error){say("Visningen kunne ikke ændres.","error");return;}
-    await load();
   }
   async function respondRuleset(id,nextStatus){
     if(busy)return;
