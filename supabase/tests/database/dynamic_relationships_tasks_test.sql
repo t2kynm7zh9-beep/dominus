@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(7);
+select extensions.plan(18);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -112,6 +112,56 @@ select extensions.ok(
   and has_table_privilege('authenticated','public.relationships','select')
   and not has_table_privilege('anon','public.relationships','select'),
   'DYNAMIC grants are limited to authenticated users'
+);
+
+
+-- Invitation decline and cancellation are limited to the correct participant.
+reset role;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+insert into public.relationships (id,initiator_id,invitee_id) values
+ ('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+insert into public.relationships (id,initiator_id,invitee_id) values
+ ('30000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $update public.relationships set status='declined' where id='30000000-0000-4000-8000-000000000002'$,
+ 'P0001','Only the invitee can decline a relationship invitation',
+ 'initiator cannot decline own invitation'
+);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+update public.relationships set status='declined' where id='30000000-0000-4000-8000-000000000002';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000002'),'declined','invitee can decline pending invitation');
+select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000002'),'decline sets end timestamp');
+
+select extensions.throws_ok(
+ $update public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003'$,
+ 'P0001','Only the initiator can cancel a pending invitation',
+ 'invitee cannot cancel another user invitation'
+);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancelled','initiator can cancel pending invitation');
+select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancellation sets end timestamp');
+
+-- Either participant may pause, resume, and end an active relationship.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused' where id='30000000-0000-4000-8000-000000000001';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','participant can pause active relationship');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'active','other participant can resume paused relationship');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='ended' where id='30000000-0000-4000-8000-000000000001';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'ended','participant can end active relationship');
+select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000001'),'ending sets end timestamp');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$,
+ 'P0001','Invalid relationship state transition',
+ 'ended relationship cannot be reactivated'
 );
 
 reset role;
