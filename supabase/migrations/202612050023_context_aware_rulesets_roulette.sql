@@ -268,6 +268,7 @@ begin
     where rs.relationship_id = target_relationship_id
       and rs.mode = 'in_person' and rs.status = 'accepted'
       and rs.hide_after_acceptance = true
+      and rs.concrete_rules <> '{}'::jsonb
       and rs.created_by = auth.uid()
       and rs.version = (
         select max(rs_latest.version) from public.relationship_rulesets rs_latest
@@ -337,7 +338,7 @@ begin
     select 1 from public.relationship_rulesets rs
     where rs.relationship_id=session_row.relationship_id
       and rs.mode='in_person' and rs.status='accepted'
-      and rs.hide_after_acceptance=true and rs.created_by=auth.uid()
+      and rs.hide_after_acceptance=true and rs.concrete_rules <> '{}'::jsonb and rs.created_by=auth.uid()
       and rs.version = (
         select max(rs_latest.version) from public.relationship_rulesets rs_latest
         where rs_latest.relationship_id = rs.relationship_id
