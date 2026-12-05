@@ -1185,6 +1185,14 @@ begin
   if not found or not public.is_relationship_participant(session_row.relationship_id) then
     raise exception 'Roulette session not found';
   end if;
+  if not exists (
+    select 1 from public.relationships r
+    where r.id = session_row.relationship_id and r.status = 'active'
+      and public.is_age_verified(r.initiator_id)
+      and public.is_age_verified(r.invitee_id)
+  ) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
   if session_row.status <> 'waiting' then
     return query select session_row.status,
       case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
@@ -1235,6 +1243,14 @@ begin
     raise exception 'Roulette session not found';
   end if;
   if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  if target_decision = 'accepted' and not exists (
+    select 1 from public.relationships r
+    where r.id = session_row.relationship_id and r.status = 'active'
+      and public.is_age_verified(r.initiator_id)
+      and public.is_age_verified(r.invitee_id)
+  ) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
   insert into public.roulette_responses(session_id,user_id,decision)
   values(target_session_id,auth.uid(),target_decision);
   if target_decision='declined' then
@@ -1280,6 +1296,33 @@ grant execute on function public.create_roulette_session(uuid,text) to authentic
 grant execute on function public.mark_roulette_ready(uuid) to authenticated;
 grant execute on function public.respond_roulette(uuid,text) to authenticated;
 grant execute on function public.cancel_roulette_session(uuid) to authenticated;
+
+
+-- A participant can inspect only their own readiness/decision; the other party's
+-- private response is never exposed through direct table access.
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean, my_decision text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.roulette_sessions s
+    where s.id = target_session_id
+      and public.is_relationship_participant(s.relationship_id)
+  ) then
+    raise exception 'Roulette session not found';
+  end if;
+  return query
+    select
+      exists(select 1 from public.roulette_ready rr where rr.session_id = target_session_id and rr.user_id = auth.uid()),
+      (select rp.decision from public.roulette_responses rp where rp.session_id = target_session_id and rp.user_id = auth.uid());
+end;
+$$;
+
+revoke all on function public.get_my_roulette_state(uuid) from public,anon;
+grant execute on function public.get_my_roulette_state(uuid) to authenticated;
 
 comment on table public.roulette_sessions is
   'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
