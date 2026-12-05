@@ -104,8 +104,19 @@ Deno.serve(async (req: Request) => {
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
   if (userError || !userData.user) return json({ error: "Your session is not valid. Sign in again." }, 401, origin);
 
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (contentLength > 10000) return json({ error: "Request is too large." }, 413, origin);
+  if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json." }, 415, origin);
+  }
+
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return json({ error: "Invalid JSON request." }, 400, origin); }
+  try {
+    body = await req.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body");
+  } catch {
+    return json({ error: "Invalid JSON request." }, 400, origin);
+  }
 
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   const allowedRoles = new Set(["Dominant", "Sub", "Slave", "Switch", "Andet"]);
@@ -175,13 +186,19 @@ Deno.serve(async (req: Request) => {
 
     let scenario: Record<string, unknown>;
     try { scenario = JSON.parse(outputText); } catch { return json({ error: "The scenario could not be validated." }, 502, origin); }
-    const valid = typeof scenario.title === "string" &&
-      typeof scenario.concept === "string" &&
-      Array.isArray(scenario.roles) && Array.isArray(scenario.preparation) &&
-      Array.isArray(scenario.steps) && scenario.steps.length >= 3 &&
-      typeof scenario.consent_check === "string" &&
-      typeof scenario.stop_rule === "string" &&
-      typeof scenario.debrief === "string";
+    const valid = typeof scenario.title === "string" && scenario.title.length <= 120 &&
+      typeof scenario.concept === "string" && scenario.concept.length <= 1200 &&
+      Array.isArray(scenario.roles) && scenario.roles.length === participants &&
+      scenario.roles.every((x: unknown) => typeof x === "string" && x.length <= 200) &&
+      Array.isArray(scenario.preparation) && scenario.preparation.length <= 10 &&
+      scenario.preparation.every((x: unknown) => typeof x === "string" && x.length <= 300) &&
+      Array.isArray(scenario.steps) && scenario.steps.length >= 3 && scenario.steps.length <= 6 &&
+      scenario.steps.every((x: unknown) => typeof x === "string" && x.length <= 500) &&
+      typeof scenario.duration === "string" && scenario.duration.length <= 80 &&
+      typeof scenario.intensity === "string" && scenario.intensity.length <= 80 &&
+      typeof scenario.consent_check === "string" && scenario.consent_check.length <= 800 &&
+      typeof scenario.stop_rule === "string" && scenario.stop_rule.length <= 800 &&
+      typeof scenario.debrief === "string" && scenario.debrief.length <= 800;
     if (!valid) return json({ error: "The scenario could not be validated." }, 502, origin);
 
     return json({ scenario }, 200, origin);
