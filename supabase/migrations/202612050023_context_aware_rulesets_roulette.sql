@@ -102,18 +102,18 @@ using (
 );
 
 alter table public.roulette_sessions
+  add column if not exists interaction_mode text not null default 'remote'
+    check (interaction_mode in ('remote','in_person')),
+  add column if not exists display_mode text not null default 'shared'
+    check (display_mode in ('shared','top_only'));
+
+alter table public.roulette_sessions
   add column if not exists top_only_confirmed_by uuid references auth.users(id),
   add column if not exists top_only_confirmed_at timestamptz,
   add constraint roulette_top_only_confirmation_pair check (
     (top_only_confirmed_by is null and top_only_confirmed_at is null)
     or (display_mode = 'top_only' and top_only_confirmed_by = created_by and top_only_confirmed_at is not null)
   );
-
-alter table public.roulette_sessions
-  add column if not exists interaction_mode text not null default 'remote'
-    check (interaction_mode in ('remote','in_person')),
-  add column if not exists display_mode text not null default 'shared'
-    check (display_mode in ('shared','top_only'));
 
 alter table public.roulette_sessions
   add constraint roulette_top_only_is_physical check (
