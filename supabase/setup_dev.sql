@@ -2754,6 +2754,11 @@ begin
       and rs.mode = 'in_person' and rs.status = 'accepted'
       and rs.hide_after_acceptance = true
       and rs.created_by = auth.uid()
+      and rs.version = (
+        select max(rs_latest.version) from public.relationship_rulesets rs_latest
+        where rs_latest.relationship_id = rs.relationship_id
+          and rs_latest.mode = 'in_person'
+      )
   ) then
     raise exception 'An accepted physical ruleset with top-only display must be in place';
   end if;
@@ -2818,6 +2823,11 @@ begin
     where rs.relationship_id=session_row.relationship_id
       and rs.mode='in_person' and rs.status='accepted'
       and rs.hide_after_acceptance=true and rs.created_by=auth.uid()
+      and rs.version = (
+        select max(rs_latest.version) from public.relationship_rulesets rs_latest
+        where rs_latest.relationship_id = rs.relationship_id
+          and rs_latest.mode = 'in_person'
+      )
   ) then
     raise exception 'The accepted physical ruleset no longer permits top-only display';
   end if;
