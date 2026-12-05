@@ -195,7 +195,7 @@
       remote:["Skriftlig hilsen med aftalt tiltale","Hilsen ved videoopkald","Kort verbal hilsen","Ingen fast hilsen"],
       in_person:["Kysser fødder","Bukker","Nejer","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]
     },
-    form_of_address:["Herskerinden/Herskeren","Fornavn","Aftalt titel","Andet – beskriv i fritekst"],
+    form_of_address:["Herskerinden/Herskeren","Fornavn","Aftalt titel"],
     posture:["Står oprejst","Bukker/nejer ved hilsen","Afventer besked om position","Ingen fast regel"],
     checkin:["Svar straks, når det er muligt","Svar inden for aftalt tidsrum","Aftalt kort status ved dagens start/slut","Ingen fast svartid"],
     task_scope:["Kun konkrete opgaver, der er beskrevet i regelsættet","Kun opgaver fra godkendte kategorier","Opgaver aftales enkeltvis","Ingen opgaver uden særskilt accept"]
