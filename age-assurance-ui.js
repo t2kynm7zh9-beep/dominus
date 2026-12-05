@@ -65,7 +65,7 @@
     say("Forbereder MitID-alderkontrollen…");
     try {
       const { data, error } = await client.functions.invoke("age-assurance/start", { body: {} });
-      if (error || (!data?.url && data?.alreadyVerified !== true)) {
+      if (error || (!data?.url && data?.alreadyVerified !== true) || (data?.url && !/^[a-f0-9]{64}$/.test(data.state || ""))) {
         say(data?.error || "MitID-alderkontrollen kunne ikke startes. Prøv igen.", "error");
         busy = false;
         startButton.disabled = false;
@@ -78,8 +78,10 @@
       }
       const redirect = new URL(data.url);
       if (redirect.protocol !== "https:") throw new Error("Unsafe provider redirect");
+      sessionStorage.setItem("dominus_age_state", data.state);
       window.location.assign(redirect.toString());
     } catch {
+      sessionStorage.removeItem("dominus_age_state");
       busy = false;
       startButton.disabled = false;
       say("Forbindelsen til MitID fejlede. Kontrollér netværket, og prøv igen.", "error");
