@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17131b">
+<meta name="robots" content="noindex,nofollow">
+<title>DOMINUS · Alderskontrol</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="shell" style="padding:24px 18px;min-height:100vh">
+  <div class="brand">DOMINUS</div>
+  <section class="card" aria-live="polite">
+    <h1>Alderskontrol</h1>
+    <p id="ageCallbackStatus" class="notice">Kontrollerer det signerede resultat fra UNQVerify…</p>
+    <a class="secondary" href="/" id="ageReturnLink">Tilbage til DOMINUS</a>
+  </section>
+</main>
+<script src="supabase-config.js"></script>
+<script>
+(() => {
+  const status = document.getElementById("ageCallbackStatus");
+  const params = new URLSearchParams(window.location.search);
+  const jwt = params.get("jwt") || "";
+  const state = params.get("state") || "";
+  // Remove the signed token and state from the visible URL immediately.
+  window.history.replaceState({}, document.title, window.location.pathname);
+
+  const show = (message, kind = "") => {
+    status.textContent = message;
+    status.className = "notice" + (kind ? " " + kind : "");
+  };
+
+  async function complete() {
+    const config = window.DOMINUS_SUPABASE_CONFIG;
+    if (!jwt || !/^[a-f0-9]{64}$/.test(state)) {
+      show("Returdata mangler. Gå tilbage til DOMINUS og start alderskontrollen igen.", "error");
+      return;
+    }
+    if (!config?.url || !config?.publishableKey) {
+      show("DOMINUS kunne ikke indlæse sin sikre forbindelse. Prøv igen senere.", "error");
+      return;
+    }
+    try {
+      const response = await fetch(config.url + "/functions/v1/age-assurance/complete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": config.publishableKey
+        },
+        body: JSON.stringify({ jwt, state }),
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result.verified !== "boolean") {
+        show(result.error || "Alderskontrollen kunne ikke gennemføres. Start igen fra DOMINUS.", "error");
+        return;
+      }
+      if (result.verified) {
+        show("Alderskontrollen er gennemført. Du sendes tilbage til DOMINUS…", "success");
+        window.location.replace("/?age=verified");
+      } else {
+        show("Alderskravet på 18 år er ikke opfyldt. Du sendes tilbage til DOMINUS…", "error");
+        window.location.replace("/?age=failed");
+      }
+    } catch {
+      show("Forbindelsen blev afbrudt. Gå tilbage til DOMINUS og start igen.", "error");
+    }
+  }
+  complete();
+})();
+</script>
+</body>
+</html>
