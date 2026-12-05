@@ -2,7 +2,7 @@
 // Requires a valid Supabase user JWT, server-recorded age assurance,
 // separate AI-processing consent, and an atomic daily quota check.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { parseScenarioRequest } from "./scenario-validation.ts";
+import { parseScenarioOutput, parseScenarioRequest } from "./scenario-validation.ts";
 
 const allowedOrigins = new Set([
   "https://dominus-g0so.netlify.app",
@@ -207,22 +207,10 @@ Deno.serve(async (req: Request) => {
       .join("\n");
     if (!outputText) return json({ error: "No scenario was returned. Please try again." }, 502, origin);
 
-    let scenario: Record<string, unknown>;
-    try { scenario = JSON.parse(outputText); } catch { return json({ error: "The scenario could not be validated." }, 502, origin); }
-    const valid = typeof scenario.title === "string" && scenario.title.length <= 120 &&
-      typeof scenario.concept === "string" && scenario.concept.length <= 1200 &&
-      Array.isArray(scenario.roles) && scenario.roles.length === participants &&
-      scenario.roles.every((x: unknown, index: number) => typeof x === "string" && x === roles[index]) &&
-      Array.isArray(scenario.preparation) && scenario.preparation.length <= 10 &&
-      scenario.preparation.every((x: unknown) => typeof x === "string" && x.length <= 300) &&
-      Array.isArray(scenario.steps) && scenario.steps.length >= 3 && scenario.steps.length <= 6 &&
-      scenario.steps.every((x: unknown) => typeof x === "string" && x.length <= 500) &&
-      typeof scenario.completion_criteria === "string" && scenario.completion_criteria.length >= 10 && scenario.completion_criteria.length <= 500 &&
-      scenario.duration === duration && scenario.intensity === intensity &&
-      typeof scenario.consent_check === "string" && scenario.consent_check.length <= 800 &&
-      typeof scenario.stop_rule === "string" && scenario.stop_rule.length <= 800 &&
-      typeof scenario.debrief === "string" && scenario.debrief.length <= 800;
-    if (!valid) return json({ error: "The scenario could not be validated." }, 502, origin);
+    let rawScenario: unknown;
+    try { rawScenario = JSON.parse(outputText); } catch { return json({ error: "The scenario could not be validated." }, 502, origin); }
+    const scenario = parseScenarioOutput(rawScenario, parsed);
+    if (!scenario) return json({ error: "The scenario could not be validated." }, 502, origin);
 
     return json({ scenario }, 200, origin);
   } catch {
