@@ -13,6 +13,7 @@
   let busy = false;
   let channel = null;
   let loading = false;
+  let threadLoadSequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -233,10 +234,16 @@
   async function loadThread(id) {
     const c = conversations.find(x => x.id === id && x.status === "active");
     if (!c || !user) {
+      threadLoadSequence++;
       renderEmptyThread();
       return;
     }
+    // Prevent a delayed response from an earlier selection or logged-out session
+    // from replacing the currently selected conversation or exposing stale content.
+    const requestSequence = ++threadLoadSequence;
+    const requestedUserId = user.id;
     const {data,error} = await client.from("chat_messages").select("id,sender_id,body,created_at").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
+    if (requestSequence !== threadLoadSequence || !user || user.id !== requestedUserId || selectedId !== id) return;
     threadHost.replaceChildren();
     const card = el("section","card chat-thread");
     card.append(el("h3","", "Chat med " + personName(otherId(c))));
@@ -331,6 +338,7 @@
     if (!user) {
       stopRealtime();
       selectedId = null;
+      threadLoadSequence++;
       conversations = [];
       matches = [];
       invitesHost.replaceChildren();
