@@ -130,7 +130,7 @@ insert into public.relationships (id,initiator_id,invitee_id) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $update public.relationships set status='declined' where id='30000000-0000-4000-8000-000000000002'$,
+ $fn$ public.relationships set status='declined' where id='30000000-0000-4000-8000-000000000002'$fn$,
  'P0001','Only the invitee can decline a relationship invitation',
  'initiator cannot decline own invitation'
 );
@@ -140,7 +140,7 @@ select extensions.is((select status from public.relationships where id='30000000
 select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000002'),'decline sets end timestamp');
 
 select extensions.throws_ok(
- $update public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003'$,
+ $fn$ public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003'$fn$,
  'P0001','Only the initiator can cancel a pending invitation',
  'invitee cannot cancel another user invitation'
 );
@@ -162,7 +162,7 @@ select extensions.is((select status from public.relationships where id='30000000
 select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000001'),'ending sets end timestamp');
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$,
+ $fn$ public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$fn$,
  'P0001','Invalid relationship state transition',
  'ended relationship cannot be reactivated'
 );
