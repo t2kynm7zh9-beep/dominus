@@ -2275,3 +2275,18 @@ comment on function public.is_dom_moderator() is
   'Moderator authorization from trusted auth.users.app_metadata role claim; never client-editable user_metadata.';
 comment on function public.moderate_report(uuid,text,text) is
   'Audited moderator-only report transition. Terminal states cannot be reopened.';
+
+-- ===== supabase/migrations/202612050021_direct_connect_invitations.sql =====
+-- Allow deliberate one-to-one Connect requests without requiring mutual likes.
+-- The recipient must have opted into visibility; can_view_profile checks current
+-- age assurance for both users, active profile consent and mutual block state.
+
+drop policy if exists "verified matched adults may invite" on public.relationships;
+
+create policy "verified adults may send direct invitations"
+on public.relationships for insert to authenticated
+with check (
+  initiator_id = auth.uid()
+  and status = 'pending'
+  and public.can_view_profile(invitee_id)
+);
