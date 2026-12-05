@@ -88,3 +88,36 @@
 .connect-filters .connect-checkbox input{width:auto;accent-color:var(--gold)}
 #connectResultsCount{margin:10px 2px}
 @media(max-width:480px){.connect-filters{grid-template-columns:1fr}}
+
+
+/* Roulette and shared interaction accessibility polish */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible{
+  outline:3px solid var(--gold);
+  outline-offset:3px;
+}
+.category{
+  transition:transform .16s ease,border-color .16s ease,background .16s ease;
+}
+.category:hover{
+  transform:translateY(-2px);
+  border-color:var(--gold);
+}
+.category:active{
+  transform:translateY(0);
+}
+#rouletteStatus[aria-live="polite"]{
+  min-height:46px;
+}
+@media (prefers-reduced-motion: reduce){
+  *,
+  *::before,
+  *::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
