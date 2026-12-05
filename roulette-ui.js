@@ -110,7 +110,7 @@
       return;
     }
     const {data,error} = await client.from("roulette_sessions")
-      .select("id,category,status,title,description,duration_minutes,intensity,mode,created_at,resolved_at")
+      .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,created_at,resolved_at")
       .eq("relationship_id",relationshipId)
       .order("created_at",{ascending:false}).limit(20);
     if (error) {
@@ -125,7 +125,7 @@
       const card = el("div","card roulette-history-item");
       card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
       card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + statusLabel(s.status)));
-      if (s.title) card.append(el("p","muted",s.description || ""));
+      if (s.title) { card.append(el("p","muted",s.description || "")); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + s.completion_criteria)); }
       historyHost.append(card);
     });
   }
@@ -169,7 +169,7 @@
     if (!relation) return;
     watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
-      .select("id,relationship_id,created_by,category,status,title,description,duration_minutes,intensity,mode,created_at")
+      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,created_at")
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed"])
       .order("created_at",{ascending:false}).limit(1);
@@ -221,6 +221,7 @@
     card.append(el("span","pill","RESULTAT · " + categoryLabel(session.category).toUpperCase()));
     card.append(el("h2","",session.title || "Aktivitet"));
     card.append(el("p","",session.description || ""));
+    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele") + " · Intensitet: " + (session.intensity === "low" ? "Lav" : "Moderat")));
     card.append(el("div","notice","Et ja til at spinne er ikke et ja til aktiviteten. Begge skal acceptere separat, og begge kan altid stoppe."));
     if (myDecision) {
