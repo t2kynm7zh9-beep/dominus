@@ -161,7 +161,6 @@ $$;
 
 revoke all on function public.create_roulette_session(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
-grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
 
 create or replace function public.mark_roulette_ready(target_session_id uuid)
 returns table(session_status text, activity_title text, activity_description text, activity_duration integer, activity_intensity text, activity_mode text)
