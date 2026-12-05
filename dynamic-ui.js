@@ -122,7 +122,7 @@
     const taskHost = el("div","dynamic-tasks");
     c.append(taskHost);
     host.append(c);
-    loadTasks(r.id,taskHost);
+    loadTasks(r.id,taskHost,r.status === 'active');
     if (r.status === "active") {
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
@@ -167,7 +167,7 @@
     }
   }
 
-  async function loadTasks(relationshipId, target) {
+  async function loadTasks(relationshipId, target, relationshipActive) {
     target.replaceChildren();
     const {data,error} = await client.from("relationship_tasks")
       .select("id,created_by,assigned_to,title,description,mode,intensity,status,due_at,created_at")
@@ -182,12 +182,12 @@
       if (task.description) item.append(el("p","muted",task.description));
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
-      if (task.status === "proposed" && task.assigned_to === user.id) {
+      if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
         actions.append(btn("Acceptér", "", () => updateTask(task.id,"accepted",relationshipId,target)));
         actions.append(btn("Afslå","secondary",() => updateTask(task.id,"declined",relationshipId,target)));
       }
       if (task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
-      if (task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target)));
+      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target)));
       if (task.status === "accepted") actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
       if (actions.childNodes.length) item.append(actions);
       target.append(item);
@@ -200,7 +200,7 @@
     const {error} = await client.from("relationship_tasks").update({status:state}).eq("id",id);
     busy = false;
     if (error) say("Opgavens status kunne ikke ændres. Kontrollér deltagernes rettigheder.","error");
-    else { say("Opgaven er opdateret.","success"); await loadTasks(relationshipId,target); }
+    else { say("Opgaven er opdateret.","success"); await loadTasks(relationshipId,target,true); }
   }
 
   async function invite(inviteeId) {
