@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(6);
+select extensions.plan(7);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -113,18 +113,17 @@ select extensions.is(
 );
 
 select extensions.is(
- (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
- 'accepted',
- 'accepted ruleset state is stored after recipient response'
-);
-
-select extensions.is(
  (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  0,
  'recipient cannot read a physical ruleset after agreeing to top-only visibility'
 );
 
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'accepted',
+ 'accepted ruleset state is stored after recipient response'
+);
 select extensions.is(
  (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  1,
