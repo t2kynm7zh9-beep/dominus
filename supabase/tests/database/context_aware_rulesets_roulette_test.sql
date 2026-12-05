@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(23);
+select extensions.plan(25);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -21,6 +21,8 @@ select extensions.ok(not has_function_privilege('anon','public.create_top_only_r
 select extensions.ok(exists(select 1 from pg_proc where oid='public.create_top_only_roulette_session(uuid,text)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'top-only session creation is security definer with an empty search_path');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.mark_roulette_ready(uuid)'::regprocedure and prosecdef),'shared roulette reveal remains server-controlled');
 select extensions.ok(has_function_privilege('authenticated','public.confirm_top_only_roulette_session(uuid,text)','execute'),'Dominant can confirm a top-only result after obtaining verbal acceptance');
+select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='top_only_confirmed_by'),'top-only verbal confirmation records the confirming Dominant');
+select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='top_only_confirmed_at'),'top-only verbal confirmation records its timestamp');
 select extensions.ok(not has_function_privilege('anon','public.confirm_top_only_roulette_session(uuid,text)','execute'),'anonymous users cannot confirm a top-only result');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.respond_roulette(uuid,text)'::regprocedure and prosecdef),'shared response RPC is guarded server-side');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.cancel_roulette_session(uuid)'::regprocedure and prosecdef),'session cancellation is guarded server-side');
