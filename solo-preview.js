@@ -1,5 +1,18 @@
 // DOMINUS solo preview: entirely client-side; no account, network writes, or persistence.
 (() => {
+  const profileTab = document.getElementById("tab-profile");
+  const rouletteTab = document.getElementById("tab-roulette");
+  document.getElementById("openSoloProfile")?.addEventListener("click", () => {
+    profileTab?.click();
+    document.getElementById("soloProfileDemo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("soloProfileHandle")?.focus({ preventScroll: true });
+  });
+  document.getElementById("openSoloRoulette")?.addEventListener("click", () => {
+    rouletteTab?.click();
+    document.getElementById("soloRouletteDemo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("soloRouletteCategory")?.focus({ preventScroll: true });
+  });
+
   const roleLabels = {
     dominant: "Dominant",
     sub: "Sub",
@@ -479,6 +492,8 @@
     }
     let next = choices.filter(item => item.title !== previousTitle);
     if (!next.length) next = choices;
+    const wheel = document.getElementById("wheel");
+    if (wheel) { wheel.classList.remove("spinning"); void wheel.offsetWidth; wheel.classList.add("spinning"); }
     currentActivity = next[Math.floor(Math.random() * next.length)];
     previousTitle = currentActivity.title;
     state = "revealed";
