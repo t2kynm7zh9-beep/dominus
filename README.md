@@ -13,9 +13,12 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 - `app.js` — prototype interactions
 - `auth-ui.js` — Supabase email authentication UI
 - `connect-ui.js` — gated profile editor, CONNECT discovery, likes, matches, blocking and reporting
+- `dynamic-ui.js` — relationship invitations, active/paused relationships and consensual task workflow
 - `supabase-config.js` — public browser configuration (publishable key only)
 - `docs/AUTH_SETUP.md` — authentication setup and security boundaries
 - `manifest.webmanifest`, `sw.js` — installable web-app shell
+
+The DYNAMIC schema and workflow are described in [docs/DYNAMIC_RELATIONSHIPS_TASKS.md](docs/DYNAMIC_RELATIONSHIPS_TASKS.md). The DYNAMIC migration is included in the empty-project bootstrap, but must be applied incrementally to an existing project.
 
 ## Development notes
 
