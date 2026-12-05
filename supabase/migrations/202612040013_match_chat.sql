@@ -149,7 +149,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   target_user_id uuid;
 begin
@@ -180,7 +180,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.close_chats_for_user() from public, anon, authenticated;
 
