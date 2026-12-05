@@ -1,0 +1,130 @@
+begin;
+
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+
+select extensions.plan(6);
+
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('71000000-0000-4000-8000-000000000001','authenticated','authenticated','ruleset-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('71000000-0000-4000-8000-000000000002','authenticated','authenticated','ruleset-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('71000000-0000-4000-8000-000000000003','authenticated','authenticated','ruleset-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('71000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('71000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('71000000-0000-4000-8000-000000000001','sensitive_profile','ruleset-test-v1'),
+ ('71000000-0000-4000-8000-000000000002','sensitive_profile','ruleset-test-v1');
+
+insert into public.profiles(id,handle,display_name,role,city,is_visible)
+values
+ ('71000000-0000-4000-8000-000000000001','ruleset_dom_test','Ruleset Dominant','dominant','Aalborg',true),
+ ('71000000-0000-4000-8000-000000000002','ruleset_sub_test','Ruleset Sub','sub','Aarhus',true);
+
+insert into public.likes(sender_id,recipient_id)
+values
+ ('71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002'),
+ ('71000000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+
+insert into public.relationships(id,initiator_id,invitee_id)
+values ('72000000-0000-4000-8000-000000000001',
+        '71000000-0000-4000-8000-000000000001',
+        '71000000-0000-4000-8000-000000000002');
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='72000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,concrete_rules,hide_after_acceptance
+) values (
+ '73000000-0000-4000-8000-000000000001',
+ '72000000-0000-4000-8000-000000000001',
+ 1,
+ '71000000-0000-4000-8000-000000000001',
+ '71000000-0000-4000-8000-000000000002',
+ 'Physical ruleset test',
+ '{
+   "purpose":"A mutually agreed test purpose",
+   "communication":"Clear and respectful communication",
+   "expectations":"No assumed obligations",
+   "boundaries":"No activity beyond explicit agreement",
+   "routines":"A mutually agreed routine",
+   "responsibilities":"Each person owns their own choices",
+   "privacy":"Do not share private details",
+   "checkins":"Check in before and after",
+   "review":"Review together regularly",
+   "stop_signal":"Either person can stop immediately"
+ }'::jsonb,
+ 'DOMINUS test ruleset document. This document contains the required details for a valid ruleset and is only a fixture for database behavior tests.',
+ 'proposed',
+ now(),
+ 'in_person',
+ '{
+   "greeting":"A greeting chosen together",
+   "form_of_address":"An agreed title",
+   "posture":"No required posture",
+   "checkin":"A verbal check-in",
+   "task_scope":"Only individually accepted activities"
+ }'::jsonb,
+ true
+);
+
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'proposed',
+ 'author can submit a physical ruleset proposal'
+);
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 1,
+ 'recipient can read the proposal before accepting it'
+);
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 0,
+ 'unrelated account cannot read another relationship ruleset'
+);
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+update public.relationship_rulesets set status='accepted'
+where id='73000000-0000-4000-8000-000000000001';
+
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'accepted',
+ 'only the assigned recipient can accept the ruleset'
+);
+
+select extensions.is(
+ (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 0,
+ 'recipient cannot read a physical ruleset after agreeing to top-only visibility'
+);
+
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 1,
+ 'author retains access to the accepted top-only ruleset'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
