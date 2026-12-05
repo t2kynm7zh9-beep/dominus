@@ -31,7 +31,7 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_policies where schemaname='public'
     and tablename='reports' and cmd='INSERT'
-    and with_check ~* 'reporter_id[[:space:]]*=[[:space:]]*[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)][[:space:]]+as[[:space:]]+uid[[:space:]]*[(][[:space:]]*[)][[:space:]]+as[[:space:]]+uid'),
+    and with_check ~* 'reporter_id[[:space:]]*=[[:space:]]*[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)][[:space:]]+as[[:space:]]+uid'),
   'a report must be submitted as the authenticated reporter'
 );
 
