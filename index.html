@@ -7,7 +7,33 @@
 <body><div class="shell">
 <header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect">Connect</button><button type="button" role="tab" id="tab-roulette" aria-controls="roulette" aria-selected="false" tabindex="-1" data-tab="roulette">Roulette</button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence">AI</button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic">Dynamic</button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile">Profil</button></nav></header>
 <main>
-<section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0"><div class="intro"><h1>Find your connection.</h1><div class="muted">Mød mennesker, der søger samme dynamik som dig.</div></div><div class="card">
+<section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
+<div class="intro"><h1>Start med det, du søger.</h1><div class="muted">Udforsk DOMINUS' værktøjer. Opret en konto for at bruge de personlige funktioner – du bestemmer selv, om du vil være synlig for andre.</div></div>
+<div class="card">
+<h3>Ny som Top? Start her.</h3>
+<p class="muted small">En god dynamik begynder ikke med kontrol, men med tydelige aftaler, tillid og ansvar. Denne korte guide kan læses uden konto.</p>
+<details class="guide-details"><summary>1. Lær personen at kende før rollen</summary><p>Tal om forventninger, motivation, erfaring og hvad I hver især ønsker at få ud af dynamikken. En rolle er ikke en tilladelse til at antage noget om den anden.</p></details>
+<details class="guide-details"><summary>2. Aftal grænser og stopmuligheder</summary><p>Tal konkret om ja, nej og måske. Aftal et stopord og et pausesignal, hvis det er relevant. Et stop skal altid respekteres med det samme – uden diskussion eller straf.</p></details>
+<details class="guide-details"><summary>3. Begynd enkelt og lavt</summary><p>Vælg en overskuelig aktivitet, som alle forstår og har sagt ja til. Aftal varighed, rammer og hvordan I afslutter. Øg ikke intensiteten, før I har talt om erfaringen.</p></details>
+<details class="guide-details"><summary>4. Følg op undervejs</summary><p>Spørg ind, vær opmærksom på både ord og signaler, og giv plads til at ændre mening. Samtykke er løbende – ikke en engangsaftale.</p></details>
+<details class="guide-details"><summary>5. Afslut med omsorg og refleksion</summary><p>Tal om, hvad der fungerede, hvad der ikke gjorde, og hvad I har brug for bagefter. Aftal opfølgning, og brug erfaringerne til at justere jeres fælles rammer.</p></details>
+<p class="muted small">Guiden er generel inspiration – ikke en erstatning for dialog, relevant oplæring eller professionel rådgivning ved særlige risici.</p>
+</div>
+<div class="card auth-card" id="accountAccessCard">
+<h3>DOMINUS-konto</h3>
+<p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
+<div id="authStatus" class="notice" role="status" aria-live="polite">Kontrollerer forbindelsen til DOMINUS…</div>
+<form id="authForm">
+<label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
+<label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
+<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Ved oprettelse bekræfter jeg, at jeg er fyldt 18 år.</label>
+<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
+<div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
+</form>
+<div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
+<div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
+</div>
+<div class="card">
 <label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
 <div class="connect-filters">
 <label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
@@ -71,21 +97,7 @@
 </div>
 <div class="card"><span class="pill">PREMIUM · 29 KR./MD. · DEMO</span><p class="muted small">Pris og abonnement er ikke aktiveret. Ingen betaling opkræves i denne prototype.</p></div>
 </section>
-<section id="profile" class="view hidden" role="tabpanel" aria-labelledby="tab-profile" tabindex="0"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Profil, privatliv og abonnement.</div></div><div class="card auth-card">
-<h3>DOMINUS-konto</h3>
-<p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
-<div id="authStatus" class="notice" role="status" aria-live="polite">Kontrollerer forbindelsen til DOMINUS…</div>
-<form id="authForm">
-<label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
-<label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
-<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Ved oprettelse bekræfter jeg, at jeg er fyldt 18 år.</label>
-<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
-<div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
-</form>
-<div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
-<div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
-</div>
-
+<section id="profile" class="view hidden" role="tabpanel" aria-labelledby="tab-profile" tabindex="0"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Dine private indstillinger og præferencer.</div></div>
 <div class="card" id="profileEditorCard">
 <h3>Opret eller redigér profil</h3>
 <p class="muted small">Du kan oprette en privat profil efter aldersverifikation. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
