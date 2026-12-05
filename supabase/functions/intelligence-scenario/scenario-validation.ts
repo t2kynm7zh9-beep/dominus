@@ -11,9 +11,30 @@ export interface ScenarioRequest {
   vibe: string;
 }
 
+export interface ScenarioOutput {
+  title: string;
+  concept: string;
+  roles: string[];
+  preparation: string[];
+  steps: string[];
+  completion_criteria: string;
+  duration: ScenarioDuration;
+  intensity: ScenarioIntensity;
+  consent_check: string;
+  stop_rule: string;
+  debrief: string;
+}
+
 const allowedRoles = new Set<ScenarioRole>(["Dominant", "Sub", "Slave", "Switch", "Andet"]);
 const allowedDurations = new Set<ScenarioDuration>(["15 minutter", "30 minutter", "45 minutter", "60 minutter"]);
 const allowedIntensities = new Set<ScenarioIntensity>(["Lav", "Moderat"]);
+
+const isText = (value: unknown, min: number, max: number): value is string =>
+  typeof value === "string" && value.trim().length >= min && value.length <= max;
+
+const isTextArray = (value: unknown, minItems: number, maxItems: number, maxLength: number): value is string[] =>
+  Array.isArray(value) && value.length >= minItems && value.length <= maxItems &&
+  value.every(item => isText(item, 1, maxLength));
 
 /** Strictly validates untrusted JSON without silently dropping or rewriting user fields. */
 export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
@@ -47,4 +68,22 @@ export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
     intensity: intensity as ScenarioIntensity,
     vibe: vibe.trim(),
   };
+}
+
+/** Validates model output again before it can be returned to the browser. */
+export function parseScenarioOutput(value: unknown, request: ScenarioRequest): ScenarioOutput | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+
+  if (!isText(item.title, 1, 120) || !isText(item.concept, 1, 1200)) return null;
+  if (!Array.isArray(item.roles) || item.roles.length !== request.participants ||
+      !item.roles.every((role, index) => role === request.roles[index])) return null;
+  if (!isTextArray(item.preparation, 0, 10, 300) || !isTextArray(item.steps, 3, 6, 500)) return null;
+  if (!isText(item.completion_criteria, 10, 500)) return null;
+  if (item.duration !== request.duration || item.intensity !== request.intensity) return null;
+  if (!isText(item.consent_check, 10, 800) ||
+      !isText(item.stop_rule, 10, 800) ||
+      !isText(item.debrief, 10, 800)) return null;
+
+  return item as unknown as ScenarioOutput;
 }
