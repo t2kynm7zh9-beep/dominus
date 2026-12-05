@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(28);
+select extensions.plan(30);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -32,5 +32,8 @@ select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_fun
 select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'top-only confirmation rechecks that concrete physical rules remain in force');
 
 select extensions.ok(position('created_by <> auth.uid()' in pg_get_functiondef('public.stop_roulette_session(uuid)'::regprocedure)) = 0,'either relationship participant can stop an accepted top-only activity');
+
+select extensions.ok(has_function_privilege('authenticated','public.stop_active_top_only_roulette_session(uuid)','execute') and not has_function_privilege('anon','public.stop_active_top_only_roulette_session(uuid)','execute'),'either authenticated relationship participant can invoke the private-session stop control');
+select extensions.ok(exists(select 1 from pg_proc where oid='public.stop_active_top_only_roulette_session(uuid)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'private-session stop control is security definer with an empty search_path');
 select * from extensions.finish();
 rollback;
