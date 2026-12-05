@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set([
   "https://dominus-g0so.netlify.app",
+  "https://staging--dominus-g0so.netlify.app",
   "http://localhost:8888",
   "http://127.0.0.1:8888",
 ]);
