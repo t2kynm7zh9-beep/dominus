@@ -27,9 +27,15 @@
 <label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
 <label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
 <label class="auth-age"><input id="ageDeclaration" type="checkbox"> Ved oprettelse bekræfter jeg, at jeg er fyldt 18 år.</label>
-<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
+<p class="muted small">Dette er kun en egen-erklæring. Uafhængig MitID-alderverifikation kræves særskilt, før beskyttede funktioner kan bruges.</p>
 <div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
 </form>
+<div id="ageAssurancePanel" class="card">
+  <h4>Uafhængig aldersverifikation · 18+</h4>
+  <p id="ageAssuranceStatus" class="notice" role="status" aria-live="polite">Aldersverifikation kontrolleres…</p>
+  <button type="button" id="startAgeAssurance" class="full">Start MitID-alderkontrol</button>
+  <p class="muted small">Alderskontrollen udføres via UNQVerify. DOMINUS gemmer kun resultatet og tidspunktet – ikke MitID-oplysninger eller det signerede token.</p>
+</div>
 <div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
 <div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
 </div>
@@ -167,4 +173,4 @@
 </section>
 <div class="card"><h3>Giv Premium i gave</h3><p class="muted">En fremtidig gavefunktion. Ingen betaling eller abonnement er aktiveret.</p><div class="pill">DEMO · IKKE AKTIV</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="age-assurance-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
