@@ -1176,6 +1176,7 @@ set search_path = ''
 as $$
 declare
   session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
   ready_count integer;
   chosen public.roulette_activity_pool%rowtype;
 begin
@@ -1185,12 +1186,11 @@ begin
   if not found or not public.is_relationship_participant(session_row.relationship_id) then
     raise exception 'Roulette session not found';
   end if;
-  if not exists (
-    select 1 from public.relationships r
-    where r.id = session_row.relationship_id and r.status = 'active'
-      and public.is_age_verified(r.initiator_id)
-      and public.is_age_verified(r.invitee_id)
-  ) then
+  select * into relationship_row from public.relationships r
+  where r.id = session_row.relationship_id for update;
+  if not found or relationship_row.status <> 'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
     raise exception 'Both verified adults must remain in an active relationship';
   end if;
   if session_row.status <> 'waiting' then
@@ -1233,6 +1233,7 @@ set search_path = ''
 as $$
 declare
   session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
   accepted_count integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -1243,13 +1244,14 @@ begin
     raise exception 'Roulette session not found';
   end if;
   if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
-  if target_decision = 'accepted' and not exists (
-    select 1 from public.relationships r
-    where r.id = session_row.relationship_id and r.status = 'active'
-      and public.is_age_verified(r.initiator_id)
-      and public.is_age_verified(r.invitee_id)
-  ) then
-    raise exception 'Both verified adults must remain in an active relationship';
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
   end if;
   insert into public.roulette_responses(session_id,user_id,decision)
   values(target_session_id,auth.uid(),target_decision);
@@ -1323,6 +1325,21 @@ $$;
 
 revoke all on function public.get_my_roulette_state(uuid) from public,anon;
 grant execute on function public.get_my_roulette_state(uuid) to authenticated;
+
+
+-- Publish session state changes so both participants see the reveal and decisions live.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'roulette_sessions'
+  ) then
+    alter publication supabase_realtime add table public.roulette_sessions;
+  end if;
+end;
+$$;
 
 comment on table public.roulette_sessions is
   'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
