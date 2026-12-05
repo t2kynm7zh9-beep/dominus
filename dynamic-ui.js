@@ -126,7 +126,6 @@
     if (r.status === "active") {
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
-      form.innerHTML = "";
       const titleLabel = el("label","","Opgave");
       const title = el("input");
       title.required = true; title.maxLength = 120; title.placeholder = "Kort og konkret opgave";
