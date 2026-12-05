@@ -37,6 +37,8 @@ declare
   recent_attempts integer;
 begin
   if p_user_id is null
+     or p_state_hash is null
+     or p_expires_at is null
      or p_state_hash !~ '^[0-9a-f]{64}$'
      or p_expires_at <= now()
      or p_expires_at > now() + interval '16 minutes' then
