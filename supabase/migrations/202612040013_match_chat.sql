@@ -318,10 +318,6 @@ with check (
   )
 );
 
-create policy "senders may delete their own chat messages"
-on public.chat_messages for delete to authenticated
-using (sender_id = auth.uid());
-
 do $$
 begin
   if not exists (
@@ -345,7 +341,7 @@ $$;
 
 revoke all on public.chat_conversations, public.chat_messages from public, anon;
 grant select, insert, update on public.chat_conversations to authenticated;
-grant select, insert, delete on public.chat_messages to authenticated;
+grant select, insert on public.chat_messages to authenticated;
 
 comment on table public.chat_conversations is
   'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
