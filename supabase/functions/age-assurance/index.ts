@@ -116,29 +116,17 @@ async function startVerification(req: Request, origin: string | null): Promise<R
   if (alreadyVerified === true) return json({ alreadyVerified: true }, 200, origin);
 
   const now = new Date();
-  const recent = new Date(now.getTime() - 60_000).toISOString();
-  const { count, error: rateError } = await admin.from("age_assurance_attempts")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userData.user.id)
-    .gte("created_at", recent);
-  if (rateError) return json({ error: "Alderskontrollen kunne ikke startes. Prøv igen." }, 503, origin);
-  if ((count || 0) >= 3) return json({ error: "Vent et minut, før du starter et nyt alderscheck." }, 429, origin);
-
   const state = hex(crypto.getRandomValues(new Uint8Array(32)));
   const stateHash = await sha256(state);
   const expiresAt = new Date(now.getTime() + 15 * 60_000).toISOString();
 
-  const { error: cleanupError } = await admin.from("age_assurance_attempts")
-    .delete()
-    .or(`user_id.eq.${userData.user.id},expires_at.lt.${now.toISOString()}`);
-  if (cleanupError) return json({ error: "Alderskontrollen kunne ikke klargøres." }, 503, origin);
-
-  const { error: insertError } = await admin.from("age_assurance_attempts").insert({
-    user_id: userData.user.id,
-    state_hash: stateHash,
-    expires_at: expiresAt,
+  const { data: attemptCreated, error: attemptCreateError } = await admin.rpc("create_age_assurance_attempt", {
+    p_user_id: userData.user.id,
+    p_state_hash: stateHash,
+    p_expires_at: expiresAt,
   });
-  if (insertError) return json({ error: "Alderskontrollen kunne ikke klargøres." }, 503, origin);
+  if (attemptCreateError) return json({ error: "Alderskontrollen kunne ikke klargøres." }, 503, origin);
+  if (attemptCreated !== true) return json({ error: "Vent et minut, før du starter et nyt alderscheck." }, 429, origin);
 
   try {
     const provider = providerConfig();
