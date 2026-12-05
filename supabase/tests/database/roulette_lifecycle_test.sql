@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(20);
+select extensions.plan(26);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -178,6 +178,55 @@ select extensions.ok(
  (select completion_criteria is not null and title is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
  'stopped private activity retains its result snapshot'
 );
+
+
+select extensions.throws_ok(
+ $select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','invalid')$,
+ 'P0001',
+ 'Invalid Roulette category or context',
+ 'shared Roulette rejects unsupported interaction contexts'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','in_person') is not null,
+ 'participant can create a shared in-person round'
+);
+select extensions.is(
+ (select interaction_mode from public.roulette_sessions
+  where relationship_id='82000000-0000-4000-8000-000000000001'
+    and display_mode='shared' and status='waiting'
+  order by created_at desc limit 1),
+ 'in_person',
+ 'shared round stores the selected in-person context'
+);
+select extensions.is(
+ (select session_status from public.mark_roulette_ready(
+  (select id from public.roulette_sessions
+   where relationship_id='82000000-0000-4000-8000-000000000001'
+     and display_mode='shared' and status='waiting'
+   order by created_at desc limit 1))),
+ 'waiting',
+ 'in-person round remains hidden after the first readiness response'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select session_status from public.mark_roulette_ready(
+  (select id from public.roulette_sessions
+   where relationship_id='82000000-0000-4000-8000-000000000001'
+     and display_mode='shared' and status='waiting'
+   order by created_at desc limit 1))),
+ 'revealed',
+ 'in-person round reveals only after both participants are ready'
+);
+select extensions.ok(
+ (select mode in ('in_person','hybrid') from public.roulette_sessions
+  where relationship_id='82000000-0000-4000-8000-000000000001'
+    and display_mode='shared' and status='revealed'
+  order by created_at desc limit 1),
+ 'in-person shared round only selects a physical or hybrid activity'
+);
+
 
 reset role;
 select * from extensions.finish();
