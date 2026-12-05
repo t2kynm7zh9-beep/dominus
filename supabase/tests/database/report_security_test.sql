@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(11);
+select extensions.plan(10);
 
 select extensions.ok(
   (select relrowsecurity from pg_class where oid='public.reports'::regclass),
