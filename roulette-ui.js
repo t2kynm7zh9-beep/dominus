@@ -1,0 +1,300 @@
+(() => {
+  const client = window.dominusSupabase;
+  const categoryHost = document.getElementById("categories");
+  const relationshipSelect = document.getElementById("rouletteRelationship");
+  const spinButton = document.getElementById("spin");
+  const refreshButton = document.getElementById("rouletteRefresh");
+  const statusHost = document.getElementById("rouletteStatus");
+  const resultHost = document.getElementById("resultArea");
+  const historyHost = document.getElementById("rouletteHistory");
+  const wheel = document.getElementById("wheel");
+  if (!categoryHost || !relationshipSelect || !spinButton || !statusHost) return;
+
+  const categories = [
+    ["discipline","♛","Disciplin","Struktur og udfordringer"],
+    ["reward","🎁","Belønning","Forkælelse og privilegier"],
+    ["challenge","🔥","Udfordring","Mod og selvkontrol"],
+    ["service","♡","Service","Omsorg og tjeneste"],
+    ["mental","◉","Mental","Fokus og refleksion"],
+    ["competition","🏆","Konkurrence","Spil og små konkurrencer"],
+    ["surprise","✦","Overraskelse","Et uventet forslag"]
+  ];
+  let selected = "discipline";
+  let user = null;
+  let relationships = [];
+  let activeSession = null;
+  let busy = false;
+
+  const el = (tag, cls, value) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (value !== undefined) n.textContent = value;
+    return n;
+  };
+  const button = (label, cls, action) => {
+    const b = el("button", cls, label);
+    b.type = "button";
+    b.addEventListener("click", action);
+    return b;
+  };
+  const say = (message, kind = "") => {
+    statusHost.textContent = message;
+    statusHost.className = "notice" + (kind ? " " + kind : "");
+  };
+  const categoryLabel = id => categories.find(c => c[0] === id)?.[2] || id;
+  const relationLabel = r => r.otherName || "Aktiv relation";
+
+  function renderCategories() {
+    categoryHost.replaceChildren();
+    categories.forEach(([id, icon, name, description]) => {
+      const b = button("", "category" + (selected === id ? " selected" : ""), () => {
+        selected = id;
+        const pill = document.getElementById("selectedCategory");
+        if (pill) pill.textContent = name.toUpperCase();
+        renderCategories();
+      });
+      b.append(el("span","emoji",icon),el("b","",name),el("small","",description));
+      categoryHost.append(b);
+    });
+    const pill = document.getElementById("selectedCategory");
+    if (pill) pill.textContent = categoryLabel(selected).toUpperCase();
+  }
+
+  async function loadRelationships() {
+    relationshipSelect.replaceChildren();
+    const placeholder = el("option","","Vælg en aktiv relation");
+    placeholder.value = "";
+    relationshipSelect.append(placeholder);
+    if (!client || !user) return;
+    const {data,error} = await client.from("relationships")
+      .select("id,initiator_id,invitee_id,status")
+      .eq("status","active")
+      .order("accepted_at",{ascending:false});
+    if (error) {
+      say("Aktive relationer kunne ikke hentes. Kontrollér DYNAMIC-migrationen.","error");
+      return;
+    }
+    relationships = data || [];
+    const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
+    let profiles = [];
+    if (otherIds.length) {
+      const result = await client.from("profiles").select("id,handle,display_name").in("id",otherIds);
+      profiles = result.data || [];
+    }
+    relationships = relationships.map(r => {
+      const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
+      const profile = profiles.find(p => p.id === otherId);
+      return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
+    });
+    relationships.forEach(r => {
+      const option = el("option","",relationLabel(r));
+      option.value = r.id;
+      relationshipSelect.append(option);
+    });
+    if (relationships.length) {
+      relationshipSelect.value = relationships[0].id;
+      await refresh();
+    } else {
+      say("Du har ingen aktive relationer endnu. Opret først en relation under DYNAMIC.");
+      resultHost.replaceChildren();
+      historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
+    }
+  }
+
+  async function loadHistory(relationshipId) {
+    historyHost.replaceChildren();
+    if (!relationshipId || !user) {
+      historyHost.append(el("p","small muted","Vælg en relation for at se historikken."));
+      return;
+    }
+    const {data,error} = await client.from("roulette_sessions")
+      .select("id,category,status,title,description,duration_minutes,intensity,mode,created_at,resolved_at")
+      .eq("relationship_id",relationshipId)
+      .order("created_at",{ascending:false}).limit(20);
+    if (error) {
+      historyHost.append(el("p","small muted","Historikken kunne ikke hentes."));
+      return;
+    }
+    if (!data?.length) {
+      historyHost.append(el("p","small muted","Ingen tidligere runder i denne relation."));
+      return;
+    }
+    data.forEach(s => {
+      const card = el("div","card roulette-history-item");
+      card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
+      card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + statusLabel(s.status)));
+      if (s.title) card.append(el("p","muted",s.description || ""));
+      historyHost.append(card);
+    });
+  }
+
+  function statusLabel(status) {
+    return ({waiting:"Afventer at begge er klar",revealed:"Afventer jeres svar",accepted:"Begge har accepteret",declined:"Afslået",cancelled:"Annulleret"})[status] || status;
+  }
+
+  async function refresh() {
+    if (!client || !user) {
+      say("Log ind for at bruge rouletten.");
+      return;
+    }
+    const relationshipId = relationshipSelect.value;
+    resultHost.replaceChildren();
+    if (!relationshipId) {
+      activeSession = null;
+      say("Vælg en aktiv relation.");
+      await loadHistory("");
+      return;
+    }
+    const relation = relationships.find(r => r.id === relationshipId);
+    if (!relation) return;
+    const {data: sessions,error} = await client.from("roulette_sessions")
+      .select("id,relationship_id,created_by,category,status,title,description,duration_minutes,intensity,mode,created_at")
+      .eq("relationship_id",relationshipId)
+      .in("status",["waiting","revealed"])
+      .order("created_at",{ascending:false}).limit(1);
+    if (error) {
+      say("Roulette-databasen er ikke klar. Installer migration 012.","error");
+      return;
+    }
+    activeSession = sessions?.[0] || null;
+    await loadHistory(relationshipId);
+    if (!activeSession) {
+      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kategori og opret runden.");
+      spinButton.disabled = false;
+      spinButton.textContent = "Opret fælles runde";
+      return;
+    }
+    spinButton.disabled = false;
+    if (activeSession.status === "waiting") {
+      const {data: personal,error: personalError} = await client.rpc("get_my_roulette_state",{target_session_id:activeSession.id});
+      if (personalError) {
+        say("Din status kunne ikke hentes. Prøv at opdatere.","error");
+        return;
+      }
+      const state = Array.isArray(personal) ? personal[0] : personal;
+      if (state?.is_ready) {
+        say("Du er klar. Vi venter på, at den anden deltager også trykker Klar.");
+        spinButton.textContent = "Du er klar – vent på den anden";
+        spinButton.disabled = true;
+      } else {
+        say("En fælles runde er oprettet. Tryk Klar, når du er parat. Resultatet afsløres først, når begge er klar.");
+        spinButton.textContent = "Jeg er klar";
+      }
+      resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
+    } else {
+      const {data: personal,error: personalError} = await client.rpc("get_my_roulette_state",{target_session_id:activeSession.id});
+      if (personalError) {
+        say("Din svarstatus kunne ikke hentes. Prøv at opdatere.","error");
+        return;
+      }
+      const state = Array.isArray(personal) ? personal[0] : personal;
+      say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
+      renderRevealed(activeSession,state?.my_decision || null);
+      spinButton.textContent = "Opdatér runde";
+    }
+  }
+
+  function renderRevealed(session,myDecision) {
+    resultHost.replaceChildren();
+    const card = el("div","card result scenario-result");
+    card.append(el("span","pill","RESULTAT · " + categoryLabel(session.category).toUpperCase()));
+    card.append(el("h2","",session.title || "Aktivitet"));
+    card.append(el("p","",session.description || ""));
+    card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele") + " · Intensitet: " + (session.intensity === "low" ? "Lav" : "Moderat")));
+    card.append(el("div","notice","Et ja til at spinne er ikke et ja til aktiviteten. Begge skal acceptere separat, og begge kan altid stoppe."));
+    if (myDecision) {
+      card.append(el("p","small muted",myDecision === "accepted" ? "Du har accepteret. Vi venter på den anden deltagers svar." : "Du har afslået denne aktivitet."));
+      card.append(button("Opdatér status","secondary",refresh));
+    } else {
+      const actions = el("div","row");
+      actions.append(button("Acceptér","",() => respond("accepted")));
+      actions.append(button("Afslå","secondary",() => respond("declined")));
+      card.append(actions);
+    }
+    card.append(button("Annullér runden","secondary",cancelSession));
+    resultHost.append(card);
+  }
+
+  async function createOrReady() {
+    if (!client || !user || busy) return;
+    const relationshipId = relationshipSelect.value;
+    if (!relationshipId) return say("Vælg først en aktiv relation.");
+    busy = true;
+    spinButton.disabled = true;
+    if (!activeSession) {
+      const {data,error} = await client.rpc("create_roulette_session",{
+        target_relationship_id:relationshipId,target_category:selected
+      });
+      if (error) {
+        busy = false; spinButton.disabled = false;
+        return say("Runden kunne ikke oprettes. Begge deltagere skal være aldersverificerede, og relationen skal være aktiv.","error");
+      }
+      const sessionId = data;
+      if (wheel) { wheel.classList.remove("spinning"); void wheel.offsetWidth; wheel.classList.add("spinning"); }
+      const {error:readyError} = await client.rpc("mark_roulette_ready",{target_session_id:sessionId});
+      busy = false;
+      if (readyError) return say("Runden blev oprettet, men din Klar-status kunne ikke gemmes. Opdatér status.","error");
+      say("Du har oprettet runden og er markeret Klar. Nu skal den anden deltager også trykke Klar.");
+      await refresh();
+      return;
+    }
+    const {error} = await client.rpc("mark_roulette_ready",{target_session_id:activeSession.id});
+    busy = false;
+    if (error) {
+      spinButton.disabled = false;
+      return say("Din Klar-status kunne ikke gemmes. Kontrollér, at relationen stadig er aktiv.","error");
+    }
+    if (wheel) { wheel.classList.remove("spinning"); void wheel.offsetWidth; wheel.classList.add("spinning"); }
+    await refresh();
+  }
+
+  async function respond(decision) {
+    if (!activeSession || busy) return;
+    busy = true;
+    const {data,error} = await client.rpc("respond_roulette",{
+      target_session_id:activeSession.id,target_decision:decision
+    });
+    busy = false;
+    if (error) return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
+    if (data === "accepted") say("Begge har accepteret aktiviteten. I kan stadig stoppe når som helst.","success");
+    else if (data === "awaiting_other") say("Dit ja er registreret. Vi venter på den anden deltagers svar.");
+    else say("Aktiviteten er afslået. Ingen skal gennemføre den.");
+    await refresh();
+  }
+
+  async function cancelSession() {
+    if (!activeSession || busy) return;
+    if (!window.confirm("Annullér denne roulette-runde?")) return;
+    busy = true;
+    const {error} = await client.rpc("cancel_roulette_session",{target_session_id:activeSession.id});
+    busy = false;
+    if (error) return say("Runden kunne ikke annulleres.","error");
+    activeSession = null;
+    say("Runden er annulleret.");
+    await refresh();
+  }
+
+  spinButton.addEventListener("click",createOrReady);
+  refreshButton?.addEventListener("click",refresh);
+  relationshipSelect.addEventListener("change",refresh);
+  renderCategories();
+
+  async function init() {
+    if (!client) return say("Supabase er ikke konfigureret.");
+    const {data,error} = await client.auth.getSession();
+    if (error) return say("Loginstatus kunne ikke kontrolleres.");
+    user = data.session?.user || null;
+    if (!user) {
+      say("Log ind for at bruge rouletten.");
+      relationshipSelect.replaceChildren(el("option","","Log ind for at se relationer"));
+      return;
+    }
+    await loadRelationships();
+  }
+
+  client?.auth.onAuthStateChange((_event,session) => {
+    user = session?.user || null;
+    window.setTimeout(() => user ? loadRelationships() : init(),0);
+  });
+  init();
+})();
