@@ -469,8 +469,7 @@ begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into session_row from public.roulette_sessions s
   where s.id = target_session_id for update;
-  if not found or not public.is_relationship_participant(session_row.relationship_id)
-     or (session_row.display_mode = 'top_only' and session_row.created_by <> auth.uid()) then
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
     raise exception 'Roulette session not found';
   end if;
   if session_row.status <> 'accepted' then
