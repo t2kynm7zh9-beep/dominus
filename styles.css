@@ -33,3 +33,12 @@
 .report-dialog::backdrop{background:#0009}
 .report-dialog form{margin:0}
 .report-dialog textarea{width:100%}
+
+
+.scenario-result ul{padding-left:22px}
+.scenario-result li{margin:7px 0;color:var(--cream)}
+#scenarioRoles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#scenarioRoles label{min-width:0}
+#scenarioRoles select{width:100%}
+@media(max-width:420px){#scenarioRoles{grid-template-columns:1fr}}
+#intelligenceConsentStatus,#intelligenceFormStatus{overflow-wrap:anywhere}
