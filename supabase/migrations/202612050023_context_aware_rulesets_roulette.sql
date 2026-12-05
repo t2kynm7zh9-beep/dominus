@@ -288,6 +288,7 @@ set search_path = ''
 as $$
 declare
   session_row public.roulette_sessions%rowtype;
+  rel public.relationships%rowtype;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if target_decision not in ('accepted','declined') then
@@ -302,8 +303,25 @@ begin
      or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='dominant') then
     raise exception 'Private physical Roulette result not found';
   end if;
+  select * into rel from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+  if not exists (
+    select 1 from public.relationship_rulesets rs
+    where rs.relationship_id=session_row.relationship_id
+      and rs.mode='in_person' and rs.status='accepted'
+      and rs.hide_after_acceptance=true and rs.created_by=auth.uid()
+  ) then
+    raise exception 'The accepted physical ruleset no longer permits top-only display';
+  end if;
   update public.roulette_sessions
-  set status=target_decision,resolved_at=now()
+  set status=target_decision,
+      resolved_at=case when target_decision='declined' then now() else null end
   where id=target_session_id;
   return target_decision;
 end;
