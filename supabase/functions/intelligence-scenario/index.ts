@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
   const apiKey = req.headers.get("apikey");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  const model = Deno.env.get("OPENAI_MODEL") || "gpt-6.2-astra";
+  const model = Deno.env.get("OPENAI_MODEL");
 
   let publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const publishableMap = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     try { publishableKey = JSON.parse(publishableMap).default || publishableKey; } catch { /* use legacy fallback */ }
   }
 
-  if (!supabaseUrl || !publishableKey || !openAiKey) {
+  if (!supabaseUrl || !publishableKey || !openAiKey || !model) {
     return json({ error: "Intelligence is not configured on the server." }, 503, origin);
   }
   if (!authorization?.startsWith("Bearer ") || !apiKey) {
@@ -108,15 +108,17 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON request." }, 400, origin); }
 
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
+  const allowedRoles = new Set(["Dominant", "Sub", "Slave", "Switch", "Andet"]);
   const roles = Array.isArray(body.roles) ? body.roles.filter((x): x is string => typeof x === "string").slice(0, 4) : [];
+  const allParticipantsConsented = body.allParticipantsConsented === true;
   const participants = Number(body.participants);
   const duration = typeof body.duration === "string" ? body.duration : "30 minutter";
   const intensity = typeof body.intensity === "string" ? body.intensity : "Lav";
   const vibe = typeof body.vibe === "string" ? body.vibe.trim() : "Legende og fokuseret";
 
-  if (topic.length < 8 || topic.length > 700 || participants < 2 || participants > 4 ||
+  if (!allParticipantsConsented || topic.length < 8 || topic.length > 700 || participants < 2 || participants > 4 ||
       !Number.isInteger(participants) || roles.length !== participants ||
-      roles.some(role => role.length > 40) || !["15 minutter","30 minutter","45 minutter","60 minutter"].includes(duration) ||
+      roles.some(role => !allowedRoles.has(role)) || !["15 minutter","30 minutter","45 minutter","60 minutter"].includes(duration) ||
       !["Lav","Moderat"].includes(intensity) || vibe.length > 100) {
     return json({ error: "Check the scenario fields and try again." }, 400, origin);
   }
