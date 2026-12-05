@@ -37,6 +37,8 @@ involving intoxication or impaired consent. Do not ask for explicit sexual detai
 Keep suggestions non-graphic, avoid real names and identifying information.
 Make each participant's role and actions clear. Include preparation, a short sequence,
 a measurable end condition, a check-in and an aftercare/debrief step.
+Return the roles array as exactly the selected role names, in the same order, with no added roles.
+Return duration and intensity exactly as selected by the user.
 When the selected roles include Sub or Slave, every task action must be centered on that
 submissive participant as the person performing or receiving the activity. Never describe
 the Dominant as the person carrying out the task. The Dominant may define an agreed
@@ -122,7 +124,28 @@ Deno.serve(async (req: Request) => {
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    // Enforce the limit while streaming; Content-Length may be omitted or forged.
+    if (!req.body) throw new Error("Missing body");
+    const reader = req.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > 10000) {
+        await reader.cancel();
+        return json({ error: "Request is too large." }, 413, origin);
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    body = JSON.parse(new TextDecoder().decode(bytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body");
   } catch {
     return json({ error: "Invalid JSON request." }, 400, origin);
@@ -199,14 +222,13 @@ Deno.serve(async (req: Request) => {
     const valid = typeof scenario.title === "string" && scenario.title.length <= 120 &&
       typeof scenario.concept === "string" && scenario.concept.length <= 1200 &&
       Array.isArray(scenario.roles) && scenario.roles.length === participants &&
-      scenario.roles.every((x: unknown) => typeof x === "string" && x.length <= 200) &&
+      scenario.roles.every((x: unknown, index: number) => typeof x === "string" && x === roles[index]) &&
       Array.isArray(scenario.preparation) && scenario.preparation.length <= 10 &&
       scenario.preparation.every((x: unknown) => typeof x === "string" && x.length <= 300) &&
       Array.isArray(scenario.steps) && scenario.steps.length >= 3 && scenario.steps.length <= 6 &&
       scenario.steps.every((x: unknown) => typeof x === "string" && x.length <= 500) &&
       typeof scenario.completion_criteria === "string" && scenario.completion_criteria.length >= 10 && scenario.completion_criteria.length <= 500 &&
-      typeof scenario.duration === "string" && scenario.duration.length <= 80 &&
-      typeof scenario.intensity === "string" && scenario.intensity.length <= 80 &&
+      scenario.duration === duration && scenario.intensity === intensity &&
       typeof scenario.consent_check === "string" && scenario.consent_check.length <= 800 &&
       typeof scenario.stop_rule === "string" && scenario.stop_rule.length <= 800 &&
       typeof scenario.debrief === "string" && scenario.debrief.length <= 800;
