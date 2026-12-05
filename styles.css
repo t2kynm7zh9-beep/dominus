@@ -166,3 +166,24 @@ input:focus-visible,
 .guide-details summary{cursor:pointer;font-weight:650;line-height:1.45}
 .guide-details summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:4px}
 .guide-details p{margin:.65rem 0 0;line-height:1.6}
+
+
+/* Solo preview: local-only profile and Roulette simulation */
+.solo-launch-card{border-color:var(--gold)}
+.solo-launch-card h3,.solo-profile-demo h3,.solo-roulette-demo h3{margin:8px 0}
+.solo-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.solo-actions button{flex:1;min-width:130px}
+.solo-profile-demo form{margin-top:12px}
+.solo-profile-demo .auth-age{display:flex;align-items:flex-start;gap:9px}
+.solo-profile-demo .auth-age input{width:auto;margin-top:5px}
+.solo-profile-card,.solo-activity-card{border:1px solid var(--line);border-radius:14px;background:var(--panel2);padding:16px;margin-top:14px}
+.solo-profile-card h3,.solo-activity-card h2{color:var(--gold);margin:10px 0 4px}
+.solo-handle,.solo-role{margin:4px 0;color:var(--muted)}
+.solo-roulette-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.solo-roulette-controls label{min-width:0}
+.solo-roulette-demo select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
+#soloRouletteStatus{margin-top:12px;min-height:44px}
+#soloRouletteResult{margin-top:12px}
+.solo-activity-card h2{font-size:21px}
+.solo-activity-card .notice{margin:12px 0}
+@media(max-width:480px){.solo-roulette-controls{grid-template-columns:1fr}.solo-actions button{min-width:100%}}
