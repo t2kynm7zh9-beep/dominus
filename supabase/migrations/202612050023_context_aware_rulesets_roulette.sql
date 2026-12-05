@@ -17,11 +17,16 @@ alter table public.relationship_rulesets
       jsonb_typeof(concrete_rules) = 'object'
       and concrete_rules ?& array['greeting','form_of_address','posture','checkin','task_scope']
       and (concrete_rules - array['greeting','form_of_address','posture','checkin','task_scope']::text[]) = '{}'::jsonb
-      and char_length(concrete_rules->>'greeting') between 1 and 120
-      and char_length(concrete_rules->>'form_of_address') between 1 and 120
-      and char_length(concrete_rules->>'posture') between 1 and 120
-      and char_length(concrete_rules->>'checkin') between 1 and 120
-      and char_length(concrete_rules->>'task_scope') between 1 and 120
+      and jsonb_typeof(concrete_rules->'greeting') = 'string'
+      and jsonb_typeof(concrete_rules->'form_of_address') = 'string'
+      and jsonb_typeof(concrete_rules->'posture') = 'string'
+      and jsonb_typeof(concrete_rules->'checkin') = 'string'
+      and jsonb_typeof(concrete_rules->'task_scope') = 'string'
+      and char_length(btrim(concrete_rules->>'greeting')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'form_of_address')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'posture')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'checkin')) between 1 and 120
+      and char_length(btrim(concrete_rules->>'task_scope')) between 1 and 120
     )
   ),
   add constraint relationship_rulesets_hide_only_physical check (
@@ -57,7 +62,7 @@ begin
 
   if new.hide_after_acceptance is distinct from old.hide_after_acceptance then
     if auth.uid() <> old.created_by
-       or old.status not in ('draft','changes_requested','accepted')
+       or old.status not in ('draft','changes_requested')
        or old.mode <> 'in_person'
        or new.mode <> 'in_person' then
       raise exception 'Only the author may change physical post-acceptance visibility';
@@ -106,6 +111,7 @@ using (
 );
 
 revoke all on function public.create_roulette_session(uuid,text) from public,anon,authenticated;
+drop function if exists public.create_roulette_session(uuid,text);
 
 create or replace function public.create_roulette_session(
   target_relationship_id uuid,
@@ -141,9 +147,10 @@ begin
   returning id into new_session_id;
   return new_session_id;
 end;
-$$;
+$;
 
-revoke all on function public.create_roulette_session(uuid,text,text) from public,anon;
+revoke all on function public.create_roulette_session(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
 grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
 
 create or replace function public.mark_roulette_ready(target_session_id uuid)
