@@ -200,8 +200,8 @@
       remote:["Bruger aftalt tiltale i skriftlig eller mundtlig kontakt","Er tilgængelig ved aftalt videoopkald","Ingen fast regel"],
       in_person:["Står oprejst ved hilsen","Bukker eller nejer ved hilsen","Afventer aftalt signal om position","Ingen fast regel"]
     },
-    checkin:["Svar straks, når det er muligt","Svar inden for aftalt tidsrum","Aftalt kort status ved dagens start/slut","Ingen fast svartid"],
-    task_scope:["Kun konkrete opgaver, der er beskrevet i regelsættet","Kun opgaver fra godkendte kategorier","Opgaver aftales enkeltvis","Ingen opgaver uden særskilt accept"]
+    checkin:{remote:["Svar inden for aftalt tidsrum i chat","Aftalt kort status ved dagens start og slut","Meld tydeligt, når du ikke er tilgængelig","Ingen fast svartid"],in_person:["Giv en kort verbal status ved ankomst og afgang","Aftalt kort status under samvær","Meld tydeligt, når du har brug for en pause","Ingen fast statusregel"]},
+    task_scope:{remote:["Kun konkrete beskeder, digitale opgaver og aftalte videoaktiviteter","Kun opgaver fra godkendte Remote-kategorier","Opgaver aftales enkeltvis i chat eller opkald","Ingen opgaver uden særskilt accept"],in_person:["Kun konkrete fysiske opgaver, der er beskrevet i regelsættet","Kun fysisk service og praktiske opgaver, som er aftalt på forhånd","Fysiske opgaver aftales enkeltvis, før de påbegyndes","Ingen fysisk opgave uden særskilt accept"]}
   };
   const RULE_LABELS = {
     greeting:"Hilsen",
