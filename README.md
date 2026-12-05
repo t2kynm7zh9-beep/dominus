@@ -35,11 +35,11 @@ Migrations 010–027 cover DYNAMIC relationships/tasks and rulesets, AI consent/
 
 ## Staging validation (5 December 2026)
 
-- Separate Supabase staging project: 20 public tables and 27 applied migrations.
+- Separate Supabase staging project: 20 public tables and 29 applied migrations.
 - Latest recorded GitHub Actions validation: all 3 jobs passed (database, Intelligence type-check/validation, and frontend syntax).
-- Database suite: 208 pgTAP checks across 16 files, all passing.
-- Migration 027 is applied to staging only.
-- No Intelligence Edge Function is deployed yet. AI generation therefore remains unavailable until the function and its server-side provider secret are deployed safely.
+- Database suite: 219 pgTAP checks across 17 files, all passing.
+- Migrations 027–029 are applied to staging only. They optimize RLS evaluation and add a restricted response RPC for relationship rulesets, including revalidation of age assurance at acceptance.
+- No Intelligence Edge Function is deployed yet. Its scenario validation tests and type-check pass in CI, but live generation is not available. AI generation therefore remains unavailable until the function and its server-side provider secret are deployed safely.
 - CI success is not a substitute for two-account browser testing, independent security review, age assurance, privacy/legal review, deletion/retention operations, or production readiness.
 
 
