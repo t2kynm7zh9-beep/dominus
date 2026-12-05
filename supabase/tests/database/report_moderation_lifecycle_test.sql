@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(10);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -40,6 +40,14 @@ select extensions.is(
   (select count(*)::int from public.reports where id='62000000-0000-4000-8000-000000000001'),
   0,
   'reported user cannot read another users report'
+);
+
+-- A non-moderator must not be able to invoke the moderation RPC.
+select extensions.throws_ok(
+  $ select public.moderate_report('62000000-0000-4000-8000-000000000001','reviewing','Unauthorized attempt') $,
+  '42501',
+  'Moderator access required',
+  'ordinary users cannot change report moderation status through the RPC'
 );
 
 -- Moderator can read and transition the report using the audited RPC.
