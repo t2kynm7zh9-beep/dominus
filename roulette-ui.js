@@ -154,7 +154,9 @@
     data.forEach(s => {
       const card = el("div","card roulette-history-item");
       card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
-      card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + statusLabel(s.status)));
+      const contextLabel=s.interaction_mode==="in_person"?"Fysisk":"Remote";
+      const visibilityLabel=s.display_mode==="top_only"?" · Kun toppen":" · Fælles visning";
+      card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + contextLabel + visibilityLabel + " · " + statusLabel(s.status)));
       if (s.title) { card.append(el("p","muted",s.description || "")); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + s.completion_criteria)); }
       historyHost.append(card);
     });
@@ -288,8 +290,8 @@
     card.append(el("p","",session.description || ""));
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
-    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på Dominants enhed. Aktiviteten skal holde sig inden for det accepterede fysiske regelsæt. Et stop skal altid respekteres straks og udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
-    card.append(button("Stop aktiviteten","secondary",stopSession));
+    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på Dominants enhed. Aktiviteten skal holde sig inden for det accepterede fysiske regelsæt. Hvis slaven siger stop eller beder om pause, skal du registrere stoppet her med det samme. Slaven behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
+    card.append(button(session.display_mode === "top_only" ? "Registrér stop / mundtligt stop" : "Stop aktiviteten","secondary",stopSession));
     resultHost.append(card);
   }
 
