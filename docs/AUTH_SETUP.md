@@ -6,7 +6,7 @@ This branch adds browser-based Supabase Auth to the static prototype.
 - Supabase JavaScript v2 loaded from jsDelivr.
 - Browser client initialized with the project's URL and publishable key.
 - Email/password sign-in, sign-up, sign-out, session persistence and password-reset request.
-- Required 18+ self-declaration at the account form.
+- 18+ self-declaration required only for new account registration (not for existing-user sign-in).
 
 ## Security boundaries
 - Only the Supabase publishable key is in browser code. Never add a secret/service-role key, database password, provider token or private credential.
