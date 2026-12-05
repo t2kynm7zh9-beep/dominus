@@ -340,6 +340,103 @@ $$;
 revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
 grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
 
+-- Keep top-only sessions outside the shared two-person response/cancel RPCs.
+create or replace function public.respond_roulette(target_session_id uuid, target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or session_row.display_mode <> 'shared'
+     or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  if session_row.status <> 'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
+  end if;
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+  if target_decision='declined' then
+    update public.roulette_sessions set status='declined',resolved_at=now() where id=target_session_id;
+    return 'declined';
+  end if;
+  select count(*) into accepted_count from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+  if accepted_count=2 then
+    update public.roulette_sessions set status='accepted',resolved_at=now() where id=target_session_id;
+    return 'accepted';
+  end if;
+  return 'awaiting_other';
+end;
+$$;
+
+create or replace function public.cancel_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status not in ('waiting','revealed') then return false; end if;
+  update public.roulette_sessions set status='cancelled',resolved_at=now() where id=target_session_id;
+  return true;
+end;
+$$;
+
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean, my_decision text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for share;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or (session_row.display_mode='top_only' and session_row.created_by<>auth.uid()) then
+    raise exception 'Roulette session not found';
+  end if;
+  return query select
+    exists(select 1 from public.roulette_ready rr where rr.session_id=target_session_id and rr.user_id=auth.uid()),
+    (select rp.decision from public.roulette_responses rp where rp.session_id=target_session_id and rp.user_id=auth.uid());
+end;
+$$;
+
+revoke all on function public.respond_roulette(uuid,text) from public,anon;
+revoke all on function public.cancel_roulette_session(uuid) from public,anon;
+revoke all on function public.get_my_roulette_state(uuid) from public,anon;
+grant execute on function public.respond_roulette(uuid,text) to authenticated;
+grant execute on function public.cancel_roulette_session(uuid) to authenticated;
+grant execute on function public.get_my_roulette_state(uuid) to authenticated;
+
 create or replace function public.stop_roulette_session(target_session_id uuid)
 returns boolean
 language plpgsql
