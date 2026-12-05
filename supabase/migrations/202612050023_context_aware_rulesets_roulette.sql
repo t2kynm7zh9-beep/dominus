@@ -278,7 +278,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   session_row public.roulette_sessions%rowtype;
 begin
@@ -300,7 +300,7 @@ begin
   where id=target_session_id;
   return target_decision;
 end;
-$;
+$$;
 
 revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
 grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
