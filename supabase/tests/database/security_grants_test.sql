@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(36);
+select extensions.plan(39);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -93,6 +93,27 @@ select extensions.ok(
 
 select extensions.ok(not has_function_privilege('anon','public.guard_chat_conversation_state()','execute') and not has_function_privilege('authenticated','public.guard_chat_conversation_state()','execute'),'chat conversation trigger cannot be invoked directly by browser roles');
 select extensions.ok(not has_function_privilege('anon','public.guard_chat_message_insert()','execute') and not has_function_privilege('authenticated','public.guard_chat_message_insert()','execute'),'chat message trigger cannot be invoked directly by browser roles');
+
+select extensions.ok(
+  (select count(*) = 5 from pg_trigger where not tgisinternal and tgname in (
+    'close_chats_after_block',
+    'close_chats_after_consent_withdrawal',
+    'close_chats_after_age_assurance_change',
+    'close_chats_after_unlike',
+    'close_chats_after_profile_hidden'
+  )),
+  'all five eligibility and safety events automatically close affected chats'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.close_chats_for_user()','execute')
+  and not has_function_privilege('authenticated','public.close_chats_for_user()','execute'),
+  'automatic chat closure helper cannot be called directly by browser roles'
+);
+select extensions.ok(
+  (select prosecdef and coalesce(proconfig, '{}'::text[]) @> array['search_path=""']
+   from pg_proc where oid='public.close_chats_for_user()'::regprocedure),
+  'automatic chat closure helper is SECURITY DEFINER with an empty search_path'
+);
 
 select * from extensions.finish();
 rollback;
