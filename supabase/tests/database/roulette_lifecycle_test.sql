@@ -114,7 +114,7 @@ insert into public.relationship_rulesets(
  '81000000-0000-4000-8000-000000000002',
  'Physical ruleset for Roulette lifecycle test',
  '{"purpose":"A mutually agreed test purpose","communication":"Clear and respectful communication","expectations":"No assumed obligations","boundaries":"No activity beyond explicit agreement","routines":"A mutually agreed routine","responsibilities":"Each person owns their own choices","privacy":"Do not share private details","checkins":"Check in before and after","review":"Review together regularly","stop_signal":"Either person can stop immediately"}'::jsonb,
- 'Automated test fixture for a concrete physical ruleset. It is not a real agreement.',
+ 'Automated test fixture for a concrete physical ruleset. This text satisfies the document length constraint and is not a real agreement.',
  'draft',
  null,
  'in_person',
