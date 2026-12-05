@@ -120,19 +120,61 @@
   function renderRelationship(r) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
-    const c = el("div","card");
-    c.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
-    c.append(el("div","pill",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
-    const actions = el("div","row");
-    if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
-    if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
-    actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
-    c.append(actions);
+    const c = el("article","card connected-profile-card");
+    const profileHead = el("div","connected-profile-head");
+    const avatar = el("div","connected-profile-avatar",((person?.display_name || person?.handle || "D").trim().charAt(0) || "D").toUpperCase());
+    avatar.setAttribute("aria-hidden","true");
+    const identity = el("div","connected-profile-identity");
+    identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
+    identity.append(el("div","small muted","@" + (person?.handle || "forbundet") + (person?.role ? " · " + roleName(person.role) : "")));
+    identity.append(el("span","pill",r.status === "active" ? "CONNECTED" : "SAT PÅ PAUSE"));
+    profileHead.append(avatar,identity);
+    c.append(profileHead);
+
+    const rulesHost = el("section","connected-profile-panel ruleset-panel");
+    rulesHost.hidden = true;
+    const taskPanel = el("section","connected-profile-panel");
+    taskPanel.hidden = true;
+    taskPanel.append(el("h4","section","Opgaver"));
     const taskHost = el("div","dynamic-tasks");
-    c.append(taskHost);
+    taskPanel.append(taskHost);
+
+    const iconButton = (glyph,label,action) => {
+      const item = btn("", "profile-action-icon", action);
+      item.setAttribute("aria-label",label);
+      item.title=label;
+      const symbol=el("span","profile-action-glyph",glyph);
+      symbol.setAttribute("aria-hidden","true");
+      item.append(symbol,el("small","",label));
+      return item;
+    };
+    const dock = el("nav","connected-profile-dock");
+    dock.setAttribute("aria-label","Funktioner for "+(person?.display_name || person?.handle || "relationen"));
+    const openPanel = (panel,other) => {
+      const shouldOpen=panel.hidden;
+      rulesHost.hidden=true;
+      taskPanel.hidden=true;
+      if(shouldOpen)panel.hidden=false;
+      if(shouldOpen)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    };
+    dock.append(
+      iconButton("✉","Chat",()=>window.dominusOpenChatForUser?.(otherId)),
+      iconButton("◉","Roulette",()=>window.dominusOpenRouletteForRelationship?.(r.id)),
+      iconButton("▤","Regler",()=>openPanel(rulesHost,taskPanel)),
+      iconButton("☷","Opgaver",()=>openPanel(taskPanel,rulesHost))
+    );
+    c.append(dock,rulesHost,taskPanel);
+
+    const management = el("details","connected-profile-management");
+    const summary = el("summary","","Relationsindstillinger");
+    management.append(summary);
+    if (r.status === "active") management.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
+    if (r.status === "paused") management.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
+    management.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
+    c.append(management);
     host.append(c);
     loadTasks(r.id,taskHost,r.status === 'active');
-    if (r.status === "active") renderRuleset(r,person,otherId,c);
+    if (r.status === "active") renderRuleset(r,person,otherId,rulesHost);
     if (r.status === "active") {
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
