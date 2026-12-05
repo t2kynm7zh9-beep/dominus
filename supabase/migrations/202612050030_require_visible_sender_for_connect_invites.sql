@@ -11,7 +11,7 @@ with check (
   and exists (
     select 1
     from public.profiles own_profile
-    where own_profile.id = auth.uid()
+    where own_profile.id = (select auth.uid())
       and own_profile.is_visible = true
   )
   and public.can_view_profile(invitee_id)
