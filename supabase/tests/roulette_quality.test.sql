@@ -25,6 +25,15 @@ select ok(
   not exists (
     select 1 from public.roulette_activity_pool
     where active = true
+      and description not like 'Sub %'
+  ),
+  'Every starter activity places Sub at the centre of the task description'
+);
+
+select ok(
+  not exists (
+    select 1 from public.roulette_activity_pool
+    where active = true
       and (
         description ~* '(^|[^[:alpha:]])(Dominant|Dom)([^[:alpha:]]|$).{0,50}(perform|do|carry out|complete|execute)'
         or completion_criteria ~* '(^|[^[:alpha:]])(Dominant|Dom)([^[:alpha:]]|$).{0,50}(perform|do|carry out|complete|execute)'
