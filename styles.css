@@ -42,3 +42,17 @@
 #scenarioRoles select{width:100%}
 @media(max-width:420px){#scenarioRoles{grid-template-columns:1fr}}
 #intelligenceConsentStatus,#intelligenceFormStatus{overflow-wrap:anywhere}
+
+
+.roulette-panel{margin-top:16px}
+.roulette-panel .section{margin-top:4px}
+.roulette-panel .row{align-items:center;margin:8px 0}
+.roulette-panel .row button{flex:1}
+#rouletteStatus{margin-top:12px;overflow-wrap:anywhere}
+#rouletteHistory .card{margin:8px 0}
+.roulette-history-item p{margin-bottom:0}
+#rouletteRelationship{width:100%}
+#resultArea .result{border-color:var(--gold)}
+#resultArea .row{margin-top:12px}
+#resultArea .row button{min-width:0}
+@media(max-width:420px){#resultArea .row{flex-direction:column}#resultArea .row button{width:100%}}
