@@ -8,7 +8,14 @@
 <header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill">CONCEPT BUILD 0.1</div></div><nav class="tabs" id="tabs"><button class="active" data-tab="connect">Connect</button><button data-tab="roulette">Roulette</button><button data-tab="intelligence">AI</button><button data-tab="dynamic">Dynamic</button><button data-tab="profile">Profil</button></nav></header>
 <main>
 <section id="connect" class="view"><div class="intro"><h1>Find your connection.</h1><div class="muted">Mød mennesker, der søger samme dynamik som dig.</div></div><div class="card">
-<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle eller by"></label>
+<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
+<div class="connect-filters">
+<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
+<label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
+<label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
+<label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
+</div>
+<div id="connectResultsCount" class="muted small" aria-live="polite"></div>
 <div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at se profiler.</div>
 </div>
 <div class="section">Profiler til dig</div><div id="profiles"></div>
