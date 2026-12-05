@@ -30,3 +30,10 @@ Tasks can only be created in an active relationship. A task cannot be accepted o
 The initial task record stores title, description, due date, mode and intensity. It does not store proof media, chat, private preference data, payments, or Findom flows. No automatic task execution exists. Consent to a relationship is not blanket consent to an activity; each task requires separate acceptance.
 
 The initial UI is a development interface. Its task text, status and consent wording require legal/product review and accessibility/usability testing before launch.
+
+
+## Separate Remote and physical rulesets
+
+Migration 023 separates rulesets into Remote and in-person contexts. Each context has concrete selectable rules for greeting, form of address, posture, check-ins and task scope, alongside written purpose, expectations, boundaries, privacy and stop arrangements. The resulting document is shown to the recipient for review and explicit acceptance.
+
+For physical rulesets only, the author may choose in the proposal that the accepted ruleset is visible only to the Dominant afterward. The recipient sees this choice before accepting. Once submitted, this visibility choice cannot be changed. It never bypasses prior acceptance or the right to stop.
