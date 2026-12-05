@@ -1,4 +1,4 @@
-const CACHE = 'dominus-shell-v4';
+const CACHE = 'dominus-shell-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './auth-ui.js',
   './connect-ui.js',
   './dynamic-ui.js',
+  './roulette-ui.js',
   './intelligence-ui.js',
   './supabase-config.js',
   './manifest.webmanifest',
