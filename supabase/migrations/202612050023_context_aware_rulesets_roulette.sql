@@ -147,7 +147,7 @@ begin
   returning id into new_session_id;
   return new_session_id;
 end;
-$;
+$$;
 
 revoke all on function public.create_roulette_session(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
