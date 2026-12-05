@@ -106,13 +106,16 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
-update public.relationship_rulesets set status='accepted'
-where id='73000000-0000-4000-8000-000000000001';
+select extensions.is(
+ public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted'),
+ 'accepted',
+ 'assigned recipient accepts through the guarded response RPC'
+);
 
 select extensions.is(
  (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  'accepted',
- 'only the assigned recipient can accept the ruleset'
+ 'accepted ruleset state is stored after recipient response'
 );
 
 select extensions.is(
