@@ -1,6 +1,6 @@
-// DOMINUS browser configuration.
-// The publishable key is designed for browser use. Never put a secret/service-role key here.
+// DOMINUS staging browser configuration.
+// This publishable key is intended for browser use. Never put a secret/service-role key here.
 window.DOMINUS_SUPABASE_CONFIG = Object.freeze({
-  url: "https://vskmjcvgkbujcvnlvtvi.supabase.co",
-  publishableKey: "sb_publishable_M_nUoWcbxPEsv9uP8e7Lrg_MFj6jON-"
+  url: "https://utbuyvkivhedzbvbgvvg.supabase.co",
+  publishableKey: "sb_publishable_5zBdvchKzkehJ2Dd0pzahw_TTHR3i0e"
 });
