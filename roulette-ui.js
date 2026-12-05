@@ -315,6 +315,16 @@
 
   client?.auth.onAuthStateChange((_event,session) => {
     user = session?.user || null;
+    if (!user && realtimeChannel) {
+      client.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      realtimeRelationshipId = null;
+      activeSession = null;
+      relationships = [];
+      relationshipSelect.replaceChildren(el("option","","Log ind for at se relationer"));
+      resultHost.replaceChildren();
+      historyHost.replaceChildren();
+    }
     window.setTimeout(() => user ? loadRelationships() : init(),0);
   });
   init();
