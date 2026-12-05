@@ -121,13 +121,13 @@ select extensions.ok(
 );
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted')$,
+ $$select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','accepted')$$,
  'Proposed ruleset not found',
  'unassigned account cannot accept another user’s proposal'
 );
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','invalid')$,
+ $$select public.respond_relationship_ruleset('73000000-0000-4000-8000-000000000001','invalid')$$,
  'Invalid ruleset response',
  'RPC rejects unsupported response values'
 );
