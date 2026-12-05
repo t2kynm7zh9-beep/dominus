@@ -36,3 +36,8 @@ Realtime session updates and the accepted-round guard are implemented on this br
 Migration 023 adds a context selector. Shared Remote rounds only draw from Remote or hybrid activities; shared physical rounds only draw from physical or hybrid activities. Both participants still mark ready and separately accept the revealed activity. Shared Roulette remains available without a ruleset.
 
 A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when an accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
+
+
+## Context and privacy modes
+
+Roulette distinguishes Remote from in-person activities. Physical top-only rounds require a previously accepted physical ruleset that explicitly permits private display. The Dominant must obtain clear verbal acceptance of each revealed activity and can register a spoken stop from their own device; stopping is immediate and never causes a penalty.
