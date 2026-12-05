@@ -2594,6 +2594,14 @@ using (
 );
 
 alter table public.roulette_sessions
+  add column if not exists top_only_confirmed_by uuid references auth.users(id),
+  add column if not exists top_only_confirmed_at timestamptz,
+  add constraint roulette_top_only_confirmation_pair check (
+    (top_only_confirmed_by is null and top_only_confirmed_at is null)
+    or (display_mode = 'top_only' and top_only_confirmed_by = created_by and top_only_confirmed_at is not null)
+  );
+
+alter table public.roulette_sessions
   add column if not exists interaction_mode text not null default 'remote'
     check (interaction_mode in ('remote','in_person')),
   add column if not exists display_mode text not null default 'shared'
@@ -2652,7 +2660,6 @@ end;
 $$;
 
 revoke all on function public.create_roulette_session(uuid,text,text) from public,anon,authenticated;
-grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
 grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
 
 create or replace function public.mark_roulette_ready(target_session_id uuid)
@@ -2833,7 +2840,9 @@ begin
   end if;
   update public.roulette_sessions
   set status=target_decision,
-      resolved_at=case when target_decision='declined' then now() else null end
+      resolved_at=case when target_decision='declined' then now() else null end,
+      top_only_confirmed_by=case when target_decision='accepted' then auth.uid() else null end,
+      top_only_confirmed_at=case when target_decision='accepted' then now() else null end
   where id=target_session_id;
   return target_decision;
 end;
