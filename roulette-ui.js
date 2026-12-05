@@ -133,7 +133,7 @@
   }
 
   function statusLabel(status) {
-    return ({waiting:"Afventer at begge er klar",revealed:"Afventer jeres svar",accepted:"Begge har accepteret",declined:"Afslået",cancelled:"Annulleret"})[status] || status;
+    return ({waiting:"Afventer at begge er klar",revealed:"Afventer jeres svar",accepted:"Aktivitet accepteret",declined:"Afslået",cancelled:"Annulleret",stopped:"Stoppet af en deltager"})[status] || status;
   }
 
   function watchRelationship(relationshipId) {
@@ -173,7 +173,7 @@
     const {data: sessions,error} = await client.from("roulette_sessions")
       .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,created_at")
       .eq("relationship_id",relationshipId)
-      .in("status",["waiting","revealed"])
+      .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
     if (error) {
       say("Roulette-databasen er ikke klar. Installer migration 012.","error");
@@ -211,9 +211,16 @@
         return;
       }
       const state = Array.isArray(personal) ? personal[0] : personal;
-      say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
-      renderRevealed(activeSession,state?.my_decision || null);
-      spinButton.textContent = "Opdatér runde";
+      if (activeSession.status === "accepted") {
+        say("Begge har accepteret. Aktiviteten er frivillig hele vejen – begge kan stoppe når som helst.","success");
+        renderAccepted(activeSession);
+        spinButton.textContent = "Aktivitet i gang";
+        spinButton.disabled = true;
+      } else {
+        say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
+        renderRevealed(activeSession,state?.my_decision || null);
+        spinButton.textContent = "Opdatér runde";
+      }
     }
   }
 
@@ -237,6 +244,31 @@
     }
     card.append(button("Annullér runden","secondary",cancelSession));
     resultHost.append(card);
+  }
+
+  function renderAccepted(session) {
+    resultHost.replaceChildren();
+    const card = el("div","card result scenario-result");
+    card.append(el("span","pill","AKTIVITET · " + categoryLabel(session.category).toUpperCase()));
+    card.append(el("h2","",session.title || "Aktivitet"));
+    card.append(el("p","",session.description || ""));
+    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
+    card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
+    card.append(el("div","notice","Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
+    card.append(button("Stop aktiviteten","secondary",stopSession));
+    resultHost.append(card);
+  }
+
+  async function stopSession() {
+    if (!activeSession || busy || activeSession.status !== "accepted") return;
+    if (!window.confirm("Stop aktiviteten nu? Det er altid helt i orden at stoppe.")) return;
+    busy = true;
+    const {error} = await client.rpc("stop_roulette_session",{target_session_id:activeSession.id});
+    busy = false;
+    if (error) return say("Aktiviteten kunne ikke stoppes. Prøv at opdatere status.","error");
+    activeSession = null;
+    say("Aktiviteten er stoppet. Tak fordi I passer på jeres grænser.");
+    await refresh();
   }
 
   async function createOrReady() {
