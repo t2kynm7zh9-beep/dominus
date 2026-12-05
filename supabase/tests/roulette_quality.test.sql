@@ -35,8 +35,8 @@ select ok(
     select 1 from public.roulette_activity_pool
     where active = true
       and (
-        description ~* '\\m(Dominant|Dom)\\M.{0,50}\\m(perform|do|carry out|complete|execute)\\M'
-        or completion_criteria ~* '\\m(Dominant|Dom)\\M.{0,50}\\m(perform|do|carry out|complete|execute)\\M'
+        description ~* '\m(Dominant|Dom)\\M.{0,50}\m(perform|do|carry out|complete|execute)\\M'
+        or completion_criteria ~* '\m(Dominant|Dom)\\M.{0,50}\m(perform|do|carry out|complete|execute)\\M'
       )
   ),
   'No starter activity makes the Dominant the task performer'
