@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 
-  const { data: userData, error: userError } = await supabase.auth.getUser();
+  const { data: userData, error: userError } = await supabase.auth.getUser(authorization.slice(7));
   if (userError || !userData.user) return json({ error: "Your session is not valid. Sign in again." }, 401, origin);
 
   let body: Record<string, unknown>;
