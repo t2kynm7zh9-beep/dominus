@@ -181,7 +181,7 @@ select extensions.ok(
 
 
 select extensions.throws_ok(
- $select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','invalid')$,
+ $fn$select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','invalid')$fn$,
  'P0001',
  'Invalid Roulette category or context',
  'shared Roulette rejects unsupported interaction contexts'
