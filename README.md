@@ -4,7 +4,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 ## Repository status
 
-**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so profile creation and discovery remain locked. Trusted age verification is not integrated, so CONNECT discovery remains locked. The chat UI and database migration are in development; AI provider integration and payment processing are not live.
+**Development prototype — not a live service.** Supabase email authentication and a gated CONNECT client are implemented on feature branches. The live Netlify site still uses the default branch. Trusted age verification is not integrated, so CONNECT discovery remains locked. Chat UI and database migration are implemented on the development branch; AI provider integration and payment processing are not live.
 
 ## Files
 
