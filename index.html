@@ -146,6 +146,13 @@
 </form>
 <p class="muted small">Del ikke navne, kontaktoplysninger eller detaljer, der kan identificere dig eller andre. Dette modul er adskilt fra den offentlige profil.</p>
 </div>
+<section class="card hidden" id="moderatorPanel" aria-labelledby="moderatorPanelTitle">
+<h3 id="moderatorPanelTitle">Moderation · rapporter</h3>
+<p class="muted small">Kun autoriserede moderatorer kan se sager. Alle statusændringer registreres i revisionssporet.</p>
+<div class="row"><label>Statusfilter<select id="moderatorStatusFilter"><option value="open">Åbne sager</option><option value="all">Alle sager</option><option value="received">Modtaget</option><option value="reviewing">Under behandling</option><option value="resolved">Afsluttet</option><option value="dismissed">Afvist</option></select></label><button type="button" class="secondary" id="moderatorRefresh">Opdatér</button></div>
+<div id="moderatorStatus" class="notice" role="status" aria-live="polite">Kontrollerer moderatoradgang…</div>
+<div id="moderatorReports" aria-live="polite"></div>
+</section>
 <div class="card"><h3>Giv Premium i gave</h3><p class="muted">En fremtidig gavefunktion. Ingen betaling eller abonnement er aktiveret.</p><div class="pill">DEMO · IKKE AKTIV</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script></body></html>
