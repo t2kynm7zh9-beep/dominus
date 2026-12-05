@@ -52,6 +52,8 @@
     listSection("Roller", scenario.roles);
     listSection("Forberedelse", scenario.preparation);
     listSection("Forløb", scenario.steps);
+    card.append(node("h4", "section", "Afslutningskriterium"));
+    card.append(node("p", "", scenario.completion_criteria || "Afslut aktiviteten, når det aftalte forløb er gennemført. Stop eller pause er altid gyldigt."));
     card.append(node("p", "small muted", "Varighed: " + scenario.duration + " · Intensitet: " + scenario.intensity));
     card.append(node("h4", "section", "Samtykke og grænser"));
     card.append(node("p", "", scenario.consent_check));
