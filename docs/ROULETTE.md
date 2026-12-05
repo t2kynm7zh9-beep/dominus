@@ -22,7 +22,7 @@ Seven categories are seeded with 35 reviewed, low-intensity starter activities: 
 - The activity pool is not directly readable or writable by browser clients.
 - Database functions enforce participant identity, active relationship state and mutual acceptance.
 - A pause/end or expired age assurance prevents new readiness and acceptance.
-- The app currently refreshes status on demand; real-time notifications are a later enhancement.
+- Both clients subscribe to realtime session changes. A manual refresh remains available if a client disconnects.
 
 ## Development setup
 The migration is appended to `supabase/setup_dev.sql` for a new empty development database. For the existing Supabase project, apply migration 012 incrementally only after migrations 010 and 011 are installed. Never rerun the full bootstrap against an existing project.
