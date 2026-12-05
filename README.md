@@ -25,7 +25,7 @@ DOMINUS is an AI-first adult BDSM connection and relationship-tools concept buil
 
 The DYNAMIC schema and workflow are described in [docs/DYNAMIC_RELATIONSHIPS_TASKS.md](docs/DYNAMIC_RELATIONSHIPS_TASKS.md). The shared Roulette flow is described in [docs/ROULETTE.md](docs/ROULETTE.md). The Intelligence workflow is described in [docs/INTELLIGENCE_SCENARIO_CREATOR.md](docs/INTELLIGENCE_SCENARIO_CREATOR.md).
 
-Migrations 010–014 cover DYNAMIC relationships/tasks, AI consent/quota, shared Roulette, CONNECT chat and private profile preferences. They are included in the empty-project bootstrap. For the existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Migration 014 adds owner-only preferences with separate consent and automatic deletion on withdrawal.
+Migrations 010–016 cover DYNAMIC relationships/tasks, AI consent/quota, shared Roulette, CONNECT chat, private profile preferences and measurable Roulette activity criteria. They are included in the empty-project bootstrap. For the existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Migration 014 adds owner-only preferences with separate consent and automatic deletion on withdrawal. Migrations 015–016 add concrete completion criteria to the Roulette activity pool and preserve the activity snapshot if a revealed round is cancelled.
 
 ## Development notes
 
