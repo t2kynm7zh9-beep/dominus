@@ -159,3 +159,10 @@ input:focus-visible,
 .moderator-audit summary{cursor:pointer;color:var(--gold);font-weight:700}
 .moderator-audit p{overflow-wrap:anywhere}
 #moderatorStatus.error{border:1px solid #b66b6b;color:#ffd2d2}
+
+
+/* Public onboarding guide */
+.guide-details{border-top:1px solid var(--border,rgba(255,255,255,.12));padding:.85rem 0}
+.guide-details summary{cursor:pointer;font-weight:650;line-height:1.45}
+.guide-details summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:4px}
+.guide-details p{margin:.65rem 0 0;line-height:1.6}
