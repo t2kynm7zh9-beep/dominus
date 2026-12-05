@@ -29,3 +29,10 @@ The Roulette Roulette migrations are appended to `supabase/setup_dev.sql` for a 
 
 ## Remaining work
 Realtime session updates and the accepted-round guard are implemented on this branch. A report-moderation panel and audited moderator workflow are now implemented on this branch. Before public use, add stale-round expiry/cleanup, define the operational moderation and escalation process, complete activity-pool governance, two-account end-to-end testing, and independent security review. Trusted age assurance is not yet integrated in the live product. Do not use real member data until that work is complete.
+
+
+## Context-specific and top-only physical Roulette
+
+Migration 023 adds a context selector. Shared Remote rounds only draw from Remote or hybrid activities; shared physical rounds only draw from physical or hybrid activities. Both participants still mark ready and separately accept the revealed activity. Shared Roulette remains available without a ruleset.
+
+A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when an accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
