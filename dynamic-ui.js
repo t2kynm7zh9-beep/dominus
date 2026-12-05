@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, busy = false;
+  let user = null, ownRole = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, busy = false;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -42,9 +42,10 @@
       return;
     }
 
-    const [relResult,matchResult] = await Promise.all([
+    const [relResult,matchResult,ownProfileResult] = await Promise.all([
       client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at").order("created_at",{ascending:false}).limit(100),
-      client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100)
+      client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100),
+      client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
     if (relResult.error) {
       say("Relationer kunne ikke hentes. Kontrollér, at DYNAMIC-databasemigrationen er installeret.","error");
@@ -53,6 +54,7 @@
     }
     relationships = relResult.data || [];
     matches = matchResult.error ? [] : (matchResult.data || []);
+    ownRole = ownProfileResult.data?.role || null;
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
       const peopleResult = await client.from("profiles").select("id,handle,display_name,role,city").in("id",otherIds);
@@ -130,6 +132,7 @@
     c.append(taskHost);
     host.append(c);
     loadTasks(r.id,taskHost,r.status === 'active');
+    if (r.status === "active") renderRuleset(r,person,otherId,c);
     if (r.status === "active") {
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
@@ -172,6 +175,140 @@
       });
       c.append(form);
     }
+  }
+
+
+  const RULESET_QUESTIONS = [
+    ["purpose","Formål og retning","Hvad ønsker I, at jeres dynamik skal give jer? Hvilke fælles værdier skal være styrende?"],
+    ["communication","Kommunikation","Hvordan ønsker I at tale sammen, give beskeder og håndtere uenighed?"],
+    ["expectations","Forventninger","Hvilke forventninger har I til hinanden – og hvad er udtrykkeligt ikke en forventning?"],
+    ["boundaries","Grænser og ønsker","Hvilke grænser, forbehold og ønsker skal respekteres? Hvad kræver en særskilt aftale?"],
+    ["routines","Rutiner og struktur","Er der frivillige rutiner eller aftaler i hverdagen, som I ønsker at afprøve?"],
+    ["responsibilities","Ansvar og opgaver","Hvilke ansvarsområder eller opgaver ønsker I at aftale? Beskriv dem konkret og realistisk."],
+    ["privacy","Privatliv og diskretion","Hvad må deles, gemmes eller omtales – og hvad skal forblive privat?"],
+    ["checkins","Trivsel og kontakt","Hvordan og hvor ofte vil I følge op på trivsel, behov og om aftalerne stadig fungerer?"],
+    ["review","Evaluering og ændringer","Hvornår og hvordan vil I gennemgå eller ændre regelsættet?"],
+    ["stop_signal","Pause og stop","Hvordan siger en af jer pause eller stop? Et stop skal altid respekteres straks og aldrig udløse straf."]
+  ];
+
+  function buildRulesetDocument(answers) {
+    const sections = RULESET_QUESTIONS.map(([key,label]) => label.toUpperCase()+"\n"+answers[key].trim());
+    return "DOMINUS · FORSLAG TIL FÆLLES REGELSÆT\n\nDette dokument er et forslag, udarbejdet på baggrund af svarene i spørgeskemaet. Det er frivilligt og får først status som fælles aftale, når modtageren har læst og accepteret det.\n\n"+sections.join("\n\n")+"\n\nVIGTIGT OM SAMTYKKE\nDette regelsæt erstatter aldrig løbende samtykke. Begge kan sige nej, ændre mening, bede om pause eller afslutte en aktivitet. Et stop skal respekteres straks og må aldrig udløse straf. Ingen formulering her giver automatisk samtykke til nye aktiviteter.";
+  }
+
+  async function renderRuleset(relationship, person, otherId, relationshipCard) {
+    const rulesHost = el("div","ruleset-panel");
+    relationshipCard.append(rulesHost);
+    rulesHost.append(el("h4","section","Regelsæt (valgfrit)"));
+    rulesHost.append(el("p","small muted","Et regelsæt er et frivilligt forslag. Det bliver først en fælles aftale, når modtageren har læst og accepteret det."));
+    const {data,error} = await client.from("relationship_rulesets")
+      .select("id,version,created_by,assigned_to,title,answers,document,status,created_at,proposed_at,accepted_at,responded_at")
+      .eq("relationship_id",relationship.id).order("version",{ascending:false}).limit(10);
+    if(error){rulesHost.append(el("p","small muted","Regelsæt er ikke tilgængelige endnu. Kontrollér, at migration 022 er installeret."));return;}
+    const latest = data?.[0] || null;
+    if(latest){
+      const label = {draft:"Kladde",proposed:"Afventer din accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status] || latest.status;
+      rulesHost.append(el("div","pill","Version "+latest.version+" · "+label));
+      rulesHost.append(el("h4","",latest.title));
+      if(latest.created_by === user.id && ["draft","changes_requested"].includes(latest.status)){
+        rulesHost.append(el("p","small muted",latest.status==="draft"?"Din kladde er ikke sendt endnu.":"Modtageren har bedt om ændringer. Du kan tilpasse svarene og sende forslaget igen."));
+        rulesHost.append(createRulesetForm(relationship,otherId,latest));
+      } else {
+        rulesHost.append(el("pre","ruleset-document",latest.document));
+        if(latest.status==="proposed" && latest.assigned_to===user.id){
+          const actions=el("div","row");
+          actions.append(btn("Acceptér regelsættet","",()=>respondRuleset(latest.id,"accepted")));
+          actions.append(btn("Bed om ændringer","secondary",()=>respondRuleset(latest.id,"changes_requested")));
+          actions.append(btn("Afslå","secondary",()=>respondRuleset(latest.id,"declined")));
+          rulesHost.append(actions);
+        } else if(latest.status==="proposed" && latest.created_by===user.id){
+          rulesHost.append(el("p","small muted","Forslaget er sendt og afventer, at modtageren læser og tager stilling."));
+          rulesHost.append(btn("Træk forslaget tilbage","secondary",()=>respondRuleset(latest.id,"withdrawn")));
+        } else if(latest.status==="accepted"){
+          rulesHost.append(el("p","small muted","Begge kan altid bede om at ændre eller stoppe en aftale. En ny version kræver en ny accept."));
+          if(latest.created_by===user.id) rulesHost.append(createRulesetFormButton(relationship,otherId,rulesHost));
+        } else if(latest.status==="declined" || latest.status==="withdrawn"){
+          rulesHost.append(el("p","small muted","Dette forslag er afsluttet. Et nyt regelsæt kan oprettes som en ny version."));
+          if(latest.created_by===user.id) rulesHost.append(createRulesetFormButton(relationship,otherId,rulesHost));
+        }
+      }
+    } else if(ownRole==="dominant" && ["sub","slave"].includes(person?.role)){
+      rulesHost.append(el("p","small muted","Besvar spørgsmålene, så samler DOMINUS dine svar i et læsbart forslag, som den anden part kan gennemgå og acceptere eller afslå."));
+      rulesHost.append(createRulesetForm(relationship,otherId,null));
+    } else if(ownRole==="sub" || ownRole==="slave"){
+      rulesHost.append(el("p","small muted","Den anden part kan vælge at udarbejde et regelsæt. Det er helt frivilligt."));
+    } else {
+      rulesHost.append(el("p","small muted","Et regelsæt kan oprettes, når en Dominant og en Sub/Slave har en aktiv relation."));
+    }
+  }
+
+  function createRulesetFormButton(relationship,otherId,hostNode){
+    const wrapper=el("div","ruleset-new-version");
+    wrapper.append(btn("Foreslå ny version","secondary",()=>{
+      wrapper.replaceWith(createRulesetForm(relationship,otherId,null));
+    }));
+    return wrapper;
+  }
+
+  function createRulesetForm(relationship,otherId,existing){
+    const form=document.createElement("form");
+    form.className="ruleset-form";
+    const titleLabel=el("label","","Titel på regelsættet");
+    const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title||"Fælles regelsæt";titleLabel.append(title);form.append(titleLabel);
+    const fields={};
+    RULESET_QUESTIONS.forEach(([key,label,help])=>{
+      const wrap=el("label","",label);
+      wrap.append(el("span","small muted",help));
+      const input=document.createElement("textarea");
+      input.required=true;input.maxLength=1000;input.rows=3;
+      input.value=existing?.answers?.[key]||"";
+      input.placeholder="Skriv jeres ønskede aftale eller princip…";
+      wrap.append(input);form.append(wrap);fields[key]=input;
+    });
+    const preview=btn("Vis forslag","secondary",()=>{
+      if(!form.reportValidity())return;
+      const answers=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+      const previewNode=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(answers));
+      const old=form.querySelector(".ruleset-preview");if(old)old.remove();
+      form.append(previewNode);
+    });
+    const submit=el("button","",existing?.status==="changes_requested"?"Send revideret forslag":"Send regelsæt til gennemgang");
+    submit.type="submit";
+    form.append(preview,submit);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()||busy)return;
+      const answers=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+      const documentText=buildRulesetDocument(answers);
+      busy=true;submit.disabled=true;
+      let result;
+      if(existing){
+        result=await client.from("relationship_rulesets").update({title:title.value.trim(),answers,document:documentText,status:"proposed"}).eq("id",existing.id);
+      }else{
+        const {data:versions,error:versionError}=await client.from("relationship_rulesets").select("version").eq("relationship_id",relationship.id).order("version",{ascending:false}).limit(1);
+        if(versionError){busy=false;submit.disabled=false;say("Versionshistorikken kunne ikke hentes.","error");return;}
+        const version=(versions?.[0]?.version||0)+1;
+        const inserted=await client.from("relationship_rulesets").insert({relationship_id:relationship.id,version,created_by:user.id,assigned_to:otherId,title:title.value.trim(),answers,document:documentText});
+        result=inserted.error?inserted:await client.from("relationship_rulesets").update({status:"proposed"}).eq("relationship_id",relationship.id).eq("version",version);
+      }
+      busy=false;submit.disabled=false;
+      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér, at relationen stadig er aktiv og migration 022 er installeret.","error");return;}
+      say("Regelsættet er sendt til gennemgang. Det er ikke aktivt, før modtageren accepterer.","success");
+      await load();
+    });
+    return form;
+  }
+
+  async function respondRuleset(id,nextStatus){
+    if(busy)return;
+    const promptText=nextStatus==="accepted"?"Accepter dette regelsæt? Det bliver en fælles aftale, men kan altid ændres eller stoppes.":nextStatus==="changes_requested"?"Bed om ændringer? Du kan altid afslå i stedet.":nextStatus==="declined"?"Afslå regelsættet?":"Træk forslaget tilbage?";
+    if(!window.confirm(promptText))return;
+    busy=true;
+    const {error}=await client.from("relationship_rulesets").update({status:nextStatus}).eq("id",id);
+    busy=false;
+    if(error){say("Regelsættets status kunne ikke ændres.","error");return;}
+    say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");
+    await load();
   }
 
   async function loadTasks(relationshipId, target, relationshipActive) {
