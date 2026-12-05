@@ -54,6 +54,8 @@ jobs:
         run: |
           deno check supabase/functions/intelligence-scenario/index.ts
           deno test supabase/functions/intelligence-scenario/scenario-validation_test.ts
+          deno check supabase/functions/age-assurance/index.ts
+          deno test supabase/functions/age-assurance/age-assurance-validation_test.ts
 
   database-tests:
     runs-on: ubuntu-latest
