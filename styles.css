@@ -56,3 +56,15 @@
 #resultArea .row{margin-top:12px}
 #resultArea .row button{min-width:0}
 @media(max-width:420px){#resultArea .row{flex-direction:column}#resultArea .row button{width:100%}}
+
+/* CONNECT private chat */
+#chatMatchInvites .card,#chatConversations .card,#chatThread .card{margin:10px 0}
+#chatThread .chat-message-list{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#chatThread .chat-message{max-width:92%;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);overflow-wrap:anywhere}
+#chatThread .chat-message.own{align-self:flex-end;border-color:var(--gold)}
+#chatThread .chat-message .small{margin-top:5px}
+#chatThread .chat-thread-form textarea{width:100%;min-height:84px;resize:vertical}
+#chatThread .chat-thread-form button{width:100%;margin-top:8px}
+.chat-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chat-actions button{flex:1;min-width:120px}
+.chat-invite-card h3{margin-bottom:4px}
