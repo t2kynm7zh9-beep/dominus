@@ -23,6 +23,8 @@
   ];
   let selected = "discipline";
   let user = null;
+  let ownRole = null;
+  let topOnlyAllowed = false;
   let relationships = [];
   let activeSession = null;
   let busy = false;
@@ -82,11 +84,14 @@
     }
     relationships = data || [];
     const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
-    let profiles = [];
-    if (otherIds.length) {
-      const result = await client.from("profiles").select("id,handle,display_name").in("id",otherIds);
-      profiles = result.data || [];
-    }
+    const [ownProfileResult,peopleResult] = await Promise.all([
+      client.from("profiles").select("role").eq("id",user.id).maybeSingle(),
+      otherIds.length
+        ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
+        : Promise.resolve({data:[]})
+    ]);
+    ownRole = ownProfileResult.data?.role || null;
+    const profiles = peopleResult.data || [];
     relationships = relationships.map(r => {
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
       const profile = profiles.find(p => p.id === otherId);
@@ -99,12 +104,33 @@
     });
     if (relationships.length) {
       relationshipSelect.value = relationships[0].id;
+      await updateDisplayAvailability();
       await refresh();
     } else {
       say("Du har ingen aktive relationer endnu. Opret først en relation under DYNAMIC.");
       resultHost.replaceChildren();
       historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
     }
+  }
+
+  async function updateDisplayAvailability() {
+    topOnlyAllowed = false;
+    const option = displaySelect?.querySelector('option[value="top_only"]');
+    if (!option) return;
+    const relationshipId = relationshipSelect.value;
+    if (ownRole === "dominant" && relationshipId && user) {
+      const {data,error} = await client.from("relationship_rulesets")
+        .select("version,status,hide_after_acceptance,created_by")
+        .eq("relationship_id",relationshipId).eq("mode","in_person")
+        .order("version",{ascending:false}).limit(1).maybeSingle();
+      topOnlyAllowed = !error && data?.status === "accepted"
+        && data.hide_after_acceptance === true && data.created_by === user.id;
+    }
+    option.hidden = !topOnlyAllowed;
+    if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
+    if (contextSelect?.value === "remote") displaySelect.value = "shared";
+    if (!activeSession) spinButton.textContent = displaySelect.value === "top_only"
+      ? "Spin privat (kun toppen)" : "Opret fælles runde";
   }
 
   async function loadHistory(relationshipId) {
@@ -364,7 +390,7 @@
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.textContent=displaySelect.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
-  relationshipSelect.addEventListener("change",refresh);
+  relationshipSelect.addEventListener("change",async()=>{await updateDisplayAvailability();await refresh();});
   renderCategories();
 
   async function init() {
