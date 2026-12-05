@@ -30,7 +30,39 @@
 <div class="card"><p class="muted small">En relation bliver først aktiv, når begge har sagt ja. Opgaver skal accepteres af modtageren, før de kan gennemføres. Begge kan afslå eller afslutte uden straf.</p></div>
 <div id="dynamicContent"></div>
 </section>
-<section id="intelligence" class="view hidden"><div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">AI-værktøjer til inspiration og udvikling af jeres dynamik.</div></div><div class="card"><span class="pill">PREMIUM · 29 KR./MD.</span><h2>Din personlige AI-assistent</h2><p class="muted">Få inspiration, scenarier og refleksionsøvelser baseret på præferencer og grænser, som I selv vælger at dele.</p><button class="full" id="premiumBtn">Udforsk Premium</button></div><div class="card"><h3>Eksempel på AI-værktøjer</h3><p>✦ Personlig inspiration</p><p>✦ Præference- og kompatibilitetsanalyse</p><p>✦ Opgave- og scenariegenerator</p><p>✦ Refleksion og relationsudvikling</p></div><div class="notice">Demoen genererer ikke endnu rigtige AI-svar. AI-forbindelse og sikker databehandling kommer i backend-fasen.</div></section>
+<section id="intelligence" class="view hidden">
+<div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">Kreative scenarier og refleksion – bygget omkring frivillighed og tydelige grænser.</div></div>
+<div class="card">
+<h3>AI-behandling og samtykke</h3>
+<p class="muted small">Før du bruger AI, skal du være aldersverificeret og særskilt acceptere, at dine indtastninger sendes til en ekstern AI-tjeneste for at generere et svar. Indtast ikke navne, kontaktoplysninger eller andre identificerende oplysninger.</p>
+<div id="intelligenceConsentStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
+<label class="auth-age"><input id="intelligenceConsentCheck" type="checkbox"> Jeg accepterer den beskrevne AI-behandling og forstår, at samtykket kan trækkes tilbage.</label>
+<button id="grantIntelligenceConsent" class="full">Giv AI-samtykke</button>
+<button id="withdrawIntelligenceConsent" class="secondary full hidden">Træk AI-samtykke tilbage</button>
+<p class="muted small">Samtykkeversion: intelligence-ai-v1. Teksten er en udviklingsversion og skal juridisk gennemgås. Appen gemmer ikke scenarier i sin egen database; leverandørens databehandling og eventuelle logning skal vurderes særskilt før lancering.</p>
+</div>
+<div class="card">
+<h3>Scenario Creator</h3>
+<p class="muted small">Lav et konkret forslag til 2–4 voksne deltagere. Et scenarie er kun inspiration – hver deltager skal selv acceptere netop dette forslag.</p>
+<div id="intelligenceFormStatus" class="notice">Log ind, gennemfør aldersverifikation og giv AI-samtykke for at fortsætte.</div>
+<form id="scenarioForm">
+<label>Tema eller idé<textarea id="scenarioTopic" rows="3" minlength="8" maxlength="700" required placeholder="Fx et strategisk spil med roller, små missioner og en fælles afslutning"></textarea></label>
+<label>Antal deltagere<select id="scenarioParticipants"><option value="2">2 deltagere</option><option value="3">3 deltagere</option><option value="4">4 deltagere</option></select></label>
+<div id="scenarioRoles">
+<label>Deltager 1<select class="scenario-role"><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
+<label>Deltager 2<select class="scenario-role"><option>Sub</option><option>Dominant</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
+<label class="hidden">Deltager 3<select class="scenario-role"><option>Switch</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Andet</option></select></label>
+<label class="hidden">Deltager 4<select class="scenario-role"><option>Andet</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option></select></label>
+</div>
+<label>Varighed<select id="scenarioDuration"><option>15 minutter</option><option selected>30 minutter</option><option>45 minutter</option><option>60 minutter</option></select></label>
+<label>Intensitet<select id="scenarioIntensity"><option>Lav</option><option>Moderat</option></select></label>
+<label>Stemning<input id="scenarioVibe" maxlength="100" value="Legende og fokuseret" required></label>
+<button type="submit" id="generateScenario" class="full" disabled>Generér scenarie</button>
+</form>
+<div id="scenarioResult" aria-live="polite"></div>
+</div>
+<div class="card"><span class="pill">PREMIUM · 29 KR./MD. · DEMO</span><p class="muted small">Pris og abonnement er ikke aktiveret. Ingen betaling opkræves i denne prototype.</p></div>
+</section>
 <section id="profile" class="view hidden"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Profil, privatliv og abonnement.</div></div><div class="card auth-card">
 <h3>DOMINUS-konto</h3>
 <p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
@@ -62,4 +94,4 @@
 </form>
 </div><div class="card"><h3>Giv Premium i gave</h3><p class="muted">Sub kan købe et abonnement til sin Dominant.</p><div class="pill">12 MÅNEDER · 299 KR. (DEMO)</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="navbottom"><span>◆ &nbsp; CONNECT</span><span>✦ &nbsp; DISCOVER</span><span>◈ &nbsp; DYNAMIC</span></div><div class="footer">DOMINUS · CONCEPT BUILD · NOT A LIVE SERVICE</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script></body></html>
