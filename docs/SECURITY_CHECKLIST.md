@@ -1,56 +1,46 @@
 # DOMINUS — security and release checklist
 
-This checklist is a release gate, not evidence that the checks have already passed.
+This is a release gate. A checked box must be supported by a repeatable test or operational evidence; source code alone is not proof of safe operation.
 
-## Database migration review
+## Current staging controls observed
 
-- [ ] Review all SQL migrations with a PostgreSQL/Supabase security specialist.
-- [ ] Apply migrations to a disposable EU-region development project, never production first.
-- [ ] Confirm RLS is enabled on every table containing user or moderation data.
-- [ ] Confirm no anonymous role can read profiles, consent, verification, blocks, likes, or reports.
-- [ ] Confirm age-assurance rows cannot be inserted or edited from the browser client.
-- [ ] Confirm helper functions have fixed search paths and only intended EXECUTE grants.
-- [ ] Confirm a profile cannot be created or made visible before server-verified age assurance and active explicit consent.
-- [ ] Confirm withdrawing consent hides the profile and removes it from discovery immediately.
-- [ ] Confirm either direction of a block prevents discovery and likes.
-- [ ] Confirm users cannot read another user's private consent, age-assurance, block, or report records.
-- [ ] Confirm report status and moderation fields cannot be changed by the reporting user.
-- [ ] Confirm handles and profile text are length-limited and safely rendered as text, never trusted HTML.
+- RLS is enabled on the core profile, consent, relationship, ruleset, request and Roulette tables inspected in staging.
+- The browser uses a publishable Supabase key; privileged AI credentials are held server-side.
+- The Intelligence Edge Function requires JWT verification and checks age assurance, separate AI consent and a server-side daily quota.
+- Relationship, task, chat, ruleset and Roulette state transitions use database policies/triggers/RPCs.
+- The database schema includes blocks, reports and moderation lifecycle tables.
+- These observations are not an independent security audit and do not prove every policy or edge case is correct.
 
-## Required two-account access tests
+## Required before public launch
 
-Use separate test accounts A and B, plus an unauthenticated browser.
+- [ ] Select and integrate a trusted age-assurance provider with signed callbacks, expiry and replay protection.
+- [ ] Review all SQL migrations and SECURITY DEFINER functions with a PostgreSQL/Supabase security specialist.
+- [ ] Verify RLS is enabled on every sensitive table and no anonymous role can read user data.
+- [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
+- [ ] Test withdrawn consent, expired age assurance, both directions of blocking, paused/ended relationships and stale sessions.
+- [ ] Test chat invitations, closure, message access and abuse controls.
+- [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
+- [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
+- [ ] Define retention, account deletion, data export, backups, restore and incident response.
+- [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
+- [ ] Review AI provider data controls, retention/logging and processor terms.
+- [ ] Complete accessibility and mobile end-to-end review.
+- [ ] Obtain independent security review and documented release approval.
 
-| Test | Expected result |
-|---|---|
-| Anonymous reads profiles | Denied |
-| A creates profile without verified age | Denied |
-| A creates profile without explicit consent | Denied |
-| Verified + consenting A creates hidden profile | Allowed |
-| A makes own profile visible | Allowed only while age verification and consent remain valid |
-| B views visible eligible A | Allowed |
-| B views hidden A | Denied |
-| A blocks B | B cannot discover A or send a like to A |
-| B blocks A | A cannot discover B or send a like to B |
-| B reads A's consent or verification record | Denied |
-| A reads B's report | Denied |
-| A submits report about B | Allowed |
-| A changes report moderation status | Denied |
-| Consent withdrawn | A profile becomes unavailable in discovery |
-| Expired age assurance | A profile cannot remain discoverable |
+## Two-account test matrix
 
-## Server-side work required before any public beta
+Use independent accounts A and B plus an unauthenticated browser:
+- Anonymous access to private profile, consent, chat, task and relationship records is denied.
+- A cannot create/publish a profile without current trusted age assurance and active profile consent.
+- B sees A only when A is visible, eligible and not blocked in either direction.
+- A cannot read B's private consent, age-assurance or report records.
+- A cannot alter moderation outcomes or another user's state.
+- A match does not grant chat access until a chat invitation is accepted.
+- Either participant can close chat, pause/end a relationship or stop an accepted Roulette activity.
+- A task or ruleset proposal is not active until the assigned recipient explicitly accepts it.
+- Decline, withdrawal or stop does not trigger a penalty or consequence.
+- Withdrawn AI consent blocks further generation immediately.
 
-- [ ] Choose and contract an age-assurance provider. Verify callback signatures server-side.
-- [ ] Implement signup, login, account recovery, email verification, and session revocation.
-- [ ] Add rate limits and abuse detection to signup, profile edits, likes, and reports.
-- [ ] Build a restricted moderation console with audited staff access.
-- [ ] Define retention, account deletion, backups, restore tests, and incident response.
-- [ ] Add monitoring for credential stuffing, scraping, spam, harassment, and suspected underage accounts.
-- [ ] Add privacy notices, consent text/versioning, data export and deletion workflows.
-- [ ] Complete DPIA and legal review before processing special-category data.
-- [ ] Review app-store, hosting, payment, and content-provider terms before selecting integrations.
+## Operational release gates
 
-## Explicit non-goals for this release
-
-No chat, image/video upload, intimate media, AI preference inference, remote tasks, Findom, or payments. These need separate designs and reviews. Never place service-role credentials or provider secrets in frontend files.
+Do not invite real users until age assurance, legal/DPIA, moderation, rate limiting, retention/deletion, incident response, backups/restore, monitoring, accessibility, two-account E2E and independent security review are complete.

@@ -3,7 +3,7 @@
   const panels = [...document.querySelectorAll('[role="tabpanel"]')];
   const toastHost = document.getElementById('toast');
 
-  function showTab(id, focus = false) {
+  function showTab(id, focus = false, updateHistory = false) {
     const activeTab = tabs.find(tab => tab.dataset.tab === id);
     const activePanel = panels.find(panel => panel.id === id);
     if (!activeTab || !activePanel) return;
@@ -14,12 +14,28 @@
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
     });
-    panels.forEach(panel => panel.classList.toggle('hidden', panel !== activePanel));
+    panels.forEach(panel => {
+      const selected = panel === activePanel;
+      panel.classList.toggle('hidden', !selected);
+      panel.setAttribute('aria-hidden', String(!selected));
+    });
+    if (updateHistory && window.location.hash !== '#' + id) {
+      window.history.pushState({ dominusTab: id }, '', '#' + id);
+    }
+    const label = activeTab.querySelector('.tab-label')?.textContent?.trim();
+    document.title = label ? 'DOMINUS — ' + label : 'DOMINUS';
     if (focus) activeTab.focus();
   }
 
+  const initialTab = window.location.hash.slice(1);
+  showTab(panels.some(panel => panel.id === initialTab) ? initialTab : 'connect');
+  window.addEventListener('popstate', () => {
+    const requestedTab = window.location.hash.slice(1);
+    showTab(panels.some(panel => panel.id === requestedTab) ? requestedTab : 'connect');
+  });
+
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => showTab(tab.dataset.tab));
+    tab.addEventListener('click', () => showTab(tab.dataset.tab, false, true));
     tab.addEventListener('keydown', event => {
       let next = index;
       if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
@@ -28,7 +44,7 @@
       else if (event.key === 'End') next = tabs.length - 1;
       else return;
       event.preventDefault();
-      showTab(tabs[next].dataset.tab, true);
+      showTab(tabs[next].dataset.tab, true, true);
     });
   });
 
@@ -41,17 +57,6 @@
       toastHost.style.display = 'none';
     }, 2600);
   };
-
-  const giftButton = document.getElementById('giftBtn');
-  const giftArea = document.getElementById('giftArea');
-  giftButton?.addEventListener('click', () => {
-    if (!giftArea) return;
-    giftArea.replaceChildren();
-    const note = document.createElement('div');
-    note.className = 'notice';
-    note.textContent = 'Gavefunktionen er kun en visuel demo. Der oprettes ingen ordre, og der trækkes ingen betaling.';
-    giftArea.append(note);
-  });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

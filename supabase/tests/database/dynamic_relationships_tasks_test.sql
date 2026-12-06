@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(18);
+select extensions.plan(22);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -40,11 +40,13 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 
-insert into public.relationships (id, initiator_id, invitee_id)
+insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
 values (
   '30000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000001',
-  '20000000-0000-4000-8000-000000000002'
+  '20000000-0000-4000-8000-000000000002',
+  'dominant',
+  'slave'
 );
 
 select extensions.is(
@@ -61,7 +63,8 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
-update public.relationships set status='active'
+update public.relationships
+set status='active', invitee_relation_role='sub'
 where id='30000000-0000-4000-8000-000000000001';
 
 select extensions.is(
@@ -70,6 +73,29 @@ select extensions.is(
   'invitee can accept relationship'
 );
 
+select extensions.is(
+  (select initiator_relation_role from public.relationships where id='30000000-0000-4000-8000-000000000001'),
+  'dominant',
+  'initiator role proposal remains unchanged when invitee accepts'
+);
+select extensions.is(
+  (select invitee_relation_role from public.relationships where id='30000000-0000-4000-8000-000000000001'),
+  'sub',
+  'invitee can choose their complementary role while accepting'
+);
+select extensions.throws_ok(
+  $fn$update public.relationships set initiator_relation_role='slave' where id='30000000-0000-4000-8000-000000000001'$fn$,
+  'P0001','Only the invitee may set the final role pairing while accepting',
+  'invitee cannot change the initiator role'
+);
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select extensions.throws_ok(
+  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity)
+      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low')$fn$,
+  'P0001','Only the relationship Dominant can assign a task to its Sub or Slave',
+  'a submissive participant cannot create a task for the relationship Dominant'
+);
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
   id, relationship_id, created_by, assigned_to, title, description, mode, intensity
@@ -141,7 +167,7 @@ select extensions.ok((select ended_at is not null from public.relationships wher
 
 select extensions.throws_ok(
  $fn$update public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003'$fn$,
- 'P0001','Only the initiator can cancel a pending invitation',
+ 'P0001','Only the initiator can cancel a pending relationship invitation',
  'invitee cannot cancel another user invitation'
 );
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);

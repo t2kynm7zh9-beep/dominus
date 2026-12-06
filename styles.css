@@ -166,3 +166,176 @@ input:focus-visible,
 .guide-details summary{cursor:pointer;font-weight:650;line-height:1.45}
 .guide-details summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:4px}
 .guide-details p{margin:.65rem 0 0;line-height:1.6}
+
+
+/* CONNECT discovery – mobile-first, Tinder-inspired profile cards */
+.connect-hero{padding:10px 2px 6px}
+.eyebrow{display:block;color:var(--gold);font-size:10px;font-weight:800;letter-spacing:2.4px;margin-bottom:8px}
+.connect-hero h1{font-size:clamp(28px,7vw,38px);letter-spacing:-.7px;line-height:1.12}
+.connect-hero .muted{max-width:34rem;margin-top:8px}
+.discover-card{padding:0;overflow:hidden;border-radius:24px;border-color:#554452;background:#211a25;max-width:560px;margin:16px auto 22px;box-shadow:0 18px 48px #08060b55}
+.discover-card-visual{position:relative;min-height:clamp(300px,54vh,470px);display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#78566d 0,#493347 38%,#2b2230 72%,#1d1822 100%)}
+.discover-card-visual:before,.discover-card-visual:after{content:"";position:absolute;border:1px solid #f1e6d922;border-radius:50%;width:72%;aspect-ratio:1;transform:rotate(-18deg)}
+.discover-card-visual:after{width:96%;transform:rotate(28deg)}
+.discover-initials{font-family:Georgia,serif;font-size:clamp(100px,28vw,170px);font-weight:500;line-height:1;color:#f1e6d9d9;text-shadow:0 8px 40px #120d16aa}
+.discover-role{position:absolute;left:18px;bottom:16px;padding:7px 12px;border:1px solid #f1e6d955;border-radius:99px;background:#17131bbf;color:var(--cream);font-size:12px;font-weight:700;backdrop-filter:blur(8px)}
+.discover-card-body{padding:18px}
+.discover-card-body h2{margin:0 0 2px;font-size:26px;letter-spacing:-.4px}
+.discover-bio{margin:12px 0 16px;color:#e3d8e2;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.discover-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.discover-actions button{min-height:48px;border-radius:15px}
+.discover-actions .discover-like{background:var(--gold);color:#211923}
+.discover-actions .discover-connect{border-color:#8a6e88;color:#f1e6d9}
+.discover-more{margin-top:12px;color:var(--muted);font-size:12px}
+.discover-more summary{cursor:pointer;list-style:none;text-align:center;padding:8px}
+.discover-more summary::-webkit-details-marker{display:none}
+.discover-more summary:after{content:"＋";margin-left:7px;color:var(--gold)}
+.discover-more[open] summary:after{content:"−"}
+.discover-secondary-actions{display:flex;justify-content:center;gap:10px;padding-top:8px}
+.discover-secondary-actions button{font-size:12px;padding:8px 12px}
+#profiles .card:not(.discover-card){max-width:560px;margin-inline:auto}
+
+/* Private profile image preview – browser memory only, never uploaded */
+.own-profile-preview{margin:16px 0 20px}
+.own-profile-preview-card{overflow:hidden;border:1px solid var(--line);border-radius:20px;background:#211a25}
+.own-profile-preview-visual{height:clamp(210px,42vh,330px);position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#78566d 0,#493347 42%,#211a25 100%)}
+.own-profile-preview-image{width:100%;height:100%;object-fit:cover;display:block}
+.own-profile-preview-placeholder{font-size:12px;letter-spacing:3px;color:#f1e6d9a8;border:1px dashed #f1e6d955;border-radius:14px;padding:18px 24px}
+.own-profile-preview-identity{padding:15px 17px}
+.own-profile-preview-identity h3{margin:0 0 3px;font-size:22px}
+.own-profile-preview-identity p{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.photo-picker{display:block;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--cream);font-weight:650}
+.photo-picker input{display:block;width:100%;margin:10px 0 0;color:var(--muted);font-size:12px}
+#wheel.wheel{appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0;cursor:pointer;color:var(--gold);touch-action:manipulation;transition:filter .2s,transform .2s}
+#wheel.wheel:hover{filter:brightness(1.12);transform:scale(1.025)}
+#wheel.wheel:active{transform:scale(.98)}
+#wheel.wheel span{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+#wheel.wheel:focus-visible{outline:3px solid var(--cream);outline-offset:5px}
+@media(max-width:480px){
+  .discover-card-visual{min-height:clamp(300px,50vh,420px)}
+  .discover-card-body{padding:16px}
+  .discover-card-body h2{font-size:24px}
+}
+
+
+/* Native-app feel: compact shell and persistent mobile navigation */
+:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{min-height:100dvh;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.shell{min-height:100dvh}
+.topline{margin-bottom:12px}
+.brand{font-size:25px;letter-spacing:3.5px}
+.tabs button{transition:background .18s ease,color .18s ease,transform .18s ease}
+.tabs button:active{transform:scale(.97)}
+.tab-icon{display:none}
+.guide-card{padding:0;overflow:hidden}
+.guide-card>summary,.filter-details>summary{list-style:none;cursor:pointer;position:relative;padding:14px 42px 14px 15px;font-weight:700;color:var(--cream)}
+.guide-card>summary::-webkit-details-marker,.filter-details>summary::-webkit-details-marker{display:none}
+.guide-card>summary:after,.filter-details>summary:after{content:"＋";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.guide-card[open]>summary:after,.filter-details[open]>summary:after{content:"−"}
+.guide-title,.guide-subtitle{display:block}
+.guide-title{font-size:14px}
+.guide-subtitle{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.guide-content{padding:0 15px 14px}
+.guide-content h3{margin-top:0}
+.filter-details{margin-top:12px;border-top:1px solid var(--line)}
+.filter-details>summary{padding:10px 28px 8px 0;font-size:13px;color:var(--gold)}
+.filter-details>summary:after{right:4px}
+.connect-filters{padding-top:4px}
+.discover-card{margin-top:12px}
+.notice{line-height:1.55}
+.footer{padding-bottom:calc(18px + var(--safe-bottom))}
+@media(max-width:640px){
+  header{padding:10px 15px 11px}
+  .topline{margin:0;min-height:38px}
+  .brand{font-size:21px;letter-spacing:3px}
+  .tag{display:none}
+  #appSessionStatus{font-size:10px;padding:4px 8px}
+  .tabs{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px 8px calc(7px + var(--safe-bottom));border-top:1px solid var(--line);background:#211923f5;backdrop-filter:blur(18px);box-shadow:0 -8px 30px #08060b55;z-index:20;overflow:visible}
+  .tabs button,.tabs button:not(.active),.tabs button.active{min-width:0;flex:initial;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px 4px;border-radius:12px;font-size:10px;line-height:1.1;white-space:nowrap}
+  .tabs button:not(.active){background:transparent;color:var(--muted)}
+  .tabs button.active{background:#493445;color:var(--gold)}
+  .tab-icon{display:block;font-size:19px;line-height:1.1;font-weight:500}
+  .tab-label{display:block;font-size:10px}
+  main{padding:16px 13px calc(100px + var(--safe-bottom))}
+  .intro h1{font-size:25px}
+  .connect-hero h1{font-size:30px}
+  .card{border-radius:16px;padding:13px}
+  .discover-card{padding:0}
+  .wheel{width:176px;height:176px}
+  .footer{padding-bottom:calc(18px + var(--safe-bottom))}
+}
+@media(min-width:641px){
+  .tabs{align-items:center}
+  .tab-label{display:inline}
+  .shell{box-shadow:0 0 70px #08060b55}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .tabs button{transition:none}
+}
+
+
+/* DYNAMIC category filters and compact CONNECT messaging */
+.relationship-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+.relationship-filter-bar button{min-width:0;padding:10px 6px;font-size:12px;border-radius:12px;white-space:nowrap}
+.relationship-filter-bar button.filter-active{background:var(--gold);color:#211923;border-color:var(--gold)}
+.relationship-group{margin:12px 0 20px}
+.relationship-group>.section{margin:12px 2px 8px}
+.connect-accordion{padding:0;overflow:hidden}
+.connect-accordion>summary{list-style:none;cursor:pointer;position:relative;padding:14px 42px 14px 15px}
+.connect-accordion>summary::-webkit-details-marker{display:none}
+.connect-accordion>summary:after{content:"＋";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.connect-accordion[open]>summary:after{content:"−"}
+.connect-accordion-content{padding:0 14px 14px;border-top:1px solid var(--line)}
+.chat-accordion .section{margin:14px 0 8px}
+#chatThread .chat-message-list{max-height:min(48vh,420px);overscroll-behavior:contain}
+#chatThread .chat-thread-form textarea{min-height:70px}
+@media(max-width:480px){
+ .relationship-filter-bar{gap:5px}
+ .relationship-filter-bar button{font-size:11px;padding:9px 3px}
+ .relationship-summary{padding:13px}
+ .relationship-identity strong{font-size:15px}
+ .chat-accordion>summary{padding:13px}
+}
+
+
+/* DYNAMIC task editor – clear hierarchy and mobile-friendly controls */
+.task-create-accordion{overflow:hidden}
+.task-create-accordion>summary{list-style:none;cursor:pointer;position:relative;padding:14px 40px 14px 15px}
+.task-create-accordion>summary::-webkit-details-marker{display:none}
+.task-create-accordion>summary:after{content:"＋";position:absolute;right:15px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.task-create-accordion[open]>summary:after{content:"−"}
+.dynamic-task-form{display:grid;gap:3px;padding:14px;border-top:1px solid var(--line)}
+.dynamic-task-form label{display:block;margin:7px 0;color:var(--cream);font-size:13px;font-weight:650}
+.dynamic-task-form input,.dynamic-task-form select,.dynamic-task-form textarea{display:block;width:100%;margin:7px 0 12px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#17131b;color:var(--cream);font:inherit;font-weight:400}
+.dynamic-task-form textarea{min-height:84px;resize:vertical}
+.dynamic-task-form input::placeholder,.dynamic-task-form textarea::placeholder{color:#958997}
+.dynamic-task-form .task-options-heading{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.dynamic-task-form [hidden]{display:none!important}
+.dynamic-task-form button[type=submit]{width:100%;min-height:48px;margin-top:8px}
+.dynamic-task-form .task-consent-note{padding:10px 12px;border-left:2px solid var(--gold);background:#2b2330;border-radius:0 10px 10px 0}
+@media(max-width:480px){.dynamic-task-form{padding:12px}.dynamic-task-form input,.dynamic-task-form select,.dynamic-task-form textarea{font-size:16px}}
+
+
+/* Task cards keep the completion criterion and optional parameters easy to scan */
+.task-card{display:grid;gap:8px}
+.task-card .task-title{font-size:15px;line-height:1.45}
+.task-card .task-description{margin:0;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
+.task-card .small{line-height:1.5}
+
+
+/* Role preference dialogs – shared CONNECT and DYNAMIC interaction */
+.role-picker-dialog{width:min(92vw,440px);max-width:440px;border:1px solid var(--gold);border-radius:20px;padding:22px;background:var(--panel);color:var(--cream);box-shadow:0 24px 80px #0009}
+.role-picker-dialog::backdrop{background:#09070bd9;backdrop-filter:blur(5px)}
+.role-picker-form h3{margin:0 0 6px;color:var(--gold);font-size:20px}
+.role-picker-form p{margin:0 0 18px}
+.role-picker-form label,.role-choice-label{display:block;color:var(--cream);font-size:13px;font-weight:650}
+.role-picker-select,.role-choice-select{width:100%;min-height:48px;margin:8px 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#17131b;color:var(--cream)}
+.role-picker-form .row{display:flex;gap:10px;margin-top:8px}
+.role-picker-form .row button{flex:1;min-height:46px}
+.role-choice-label{margin:12px 0}
+.relationship-card .relationship-identity .small{display:block;line-height:1.5}
+@media(max-width:480px){.role-picker-dialog{padding:18px}.role-picker-form .row{gap:8px}}

@@ -21,7 +21,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Dominant",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
+  const roleName = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
   const card = (message) => host.append(el("div","card muted",message));
 
   async function load() {
@@ -43,7 +43,7 @@
     }
 
     const [relResult,matchResult,ownProfileResult] = await Promise.all([
-      client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at").order("created_at",{ascending:false}).limit(100),
+      client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100),
       client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100),
       client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
@@ -65,6 +65,32 @@
     render();
   }
 
+  let relationshipFilter = "all";
+  function relationshipRoles(r) {
+    return r.initiator_id === user.id
+      ? {mine:r.initiator_relation_role||"undefined",other:r.invitee_relation_role||"undefined"}
+      : {mine:r.invitee_relation_role||"undefined",other:r.initiator_relation_role||"undefined"};
+  }
+  function relationshipCategory(r) {
+    const roles=relationshipRoles(r);
+    if (roles.mine==="dominant" && ["sub","slave"].includes(roles.other)) return "slave";
+    if (["sub","slave"].includes(roles.mine) && roles.other==="dominant") return "dominant";
+    return "undefined";
+  }
+  function rolePairForInviteeChoice(choice, proposedInitiatorRole) {
+    if (choice==="undefined") return {initiator_relation_role:"undefined",invitee_relation_role:"undefined"};
+    if (choice==="dominant") return {
+      initiator_relation_role:["sub","slave"].includes(proposedInitiatorRole)
+        ? proposedInitiatorRole
+        : "slave",
+      invitee_relation_role:"dominant"
+    };
+    return {initiator_relation_role:"dominant",invitee_relation_role:choice};
+  }
+  function rolePairLabel(initiatorRole,inviteeRole) {
+    if (!initiatorRole || initiatorRole==="undefined") return "Ubestemt";
+    return roleName(initiatorRole)+" → "+roleName(inviteeRole);
+  }
   function render() {
     host.replaceChildren();
     const invitations = relationships.filter(r => r.status === "pending" && r.invitee_id === user.id);
@@ -77,9 +103,27 @@
       const sender = matches.find(m => m.match_user_id === r.initiator_id) || visibleProfiles.find(p => p.id === r.initiator_id);
       const c = el("div","card");
       c.append(el("strong","",sender?.display_name || sender?.handle || "DOMINUS-medlem"));
-      c.append(el("p","muted","En relation kræver et aktivt ja fra begge. Du kan acceptere eller afslå uden forklaring."));
+      const proposedInitiatorRole=r.initiator_relation_role||"undefined";
+      const proposedInviteeRole=r.invitee_relation_role||"undefined";
+      c.append(el("p","small muted","Rolleforslag: "+rolePairLabel(proposedInitiatorRole,proposedInviteeRole)));
+      c.append(el("p","muted","Du bestemmer selv, om du vil acceptere, og du kan ændre rollefordelingen inden accept."));
+      const roleLabel=el("label","role-choice-label","Din rolle i relationen");
+      const roleChoice=el("select","role-choice-select");
+      const compatibleChoices=[
+        ["undefined","Ubestemt – ingen roller aftalt"],
+        ["dominant","Hersker/herskerinde"],
+        ["sub","Sub"],
+        ["slave","Slave"]
+      ];
+      compatibleChoices.forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
+      const suggested=proposedInviteeRole!=="undefined"
+        ? proposedInviteeRole
+        : proposedInitiatorRole==="dominant"?"slave"
+          : ["sub","slave"].includes(proposedInitiatorRole)?"dominant":"undefined";
+      roleChoice.value=suggested;
+      roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
-      actions.append(btn("Acceptér", "", () => updateRelationship(r.id,"active")));
+      actions.append(btn("Acceptér", "", () => updateRelationship(r.id,"active",rolePairForInviteeChoice(roleChoice.value,proposedInitiatorRole))));
       actions.append(btn("Afslå","secondary",() => updateRelationship(r.id,"declined")));
       c.append(actions); host.append(c);
     });
@@ -95,9 +139,38 @@
       host.append(c);
     });
 
-    host.append(el("h3","section","Aktive relationer"));
-    if (!active.length) card("Ingen aktive relationer endnu. Du kan invitere en person, du har et gensidigt match med.");
-    active.forEach(r => renderRelationship(r));
+    host.append(el("h3","section","Dine relationer"));
+    if (!active.length) {
+      card("Dine accepterede relationer vises her. Du kan invitere en person fra dine matches nedenfor.");
+    } else {
+      const filters = el("div","relationship-filter-bar");
+      [["all","Alle"],["slave","Slaver"],["dominant","Herskere"],["undefined","Ubestemt"]].forEach(([value,label]) => {
+        const control=btn(label,relationshipFilter===value?"filter-active":"secondary",()=>{
+          relationshipFilter=value;
+          render();
+        });
+        control.setAttribute("aria-pressed",String(relationshipFilter===value));
+        filters.append(control);
+      });
+      host.append(filters);
+      const groups=[
+        ["slave","Slaver"],
+        ["dominant","Herskere"],
+        ["undefined","Ubestemt"]
+      ];
+      groups.forEach(([key,label])=>{
+        const group=active.filter(r=>relationshipCategory(r)===key);
+        if(relationshipFilter!=="all" && relationshipFilter!==key)return;
+        if(!group.length)return;
+        const section=el("section","relationship-group");
+        section.append(el("h4","section",label+" · "+group.length));
+        group.forEach(r=>renderRelationship(r,section));
+        host.append(section);
+      });
+      if(relationshipFilter!=="all" && !active.some(r=>relationshipCategory(r)===relationshipFilter)){
+        card("Der er ingen relationer i denne kategori endnu.");
+      }
+    }
 
     host.append(el("h3","section","Invitér fra dine matches"));
     const eligibleMatches = matches.filter(m => !relationships.some(r =>
@@ -117,67 +190,207 @@
     say("DYNAMIC er klar. Alle relationer og opgaver er frivillige og kan afslås eller stoppes.");
   }
 
-  function renderRelationship(r) {
+  function renderRelationship(r,target=host) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
-    const c = el("div","card");
-    c.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
-    c.append(el("div","pill",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
-    const actions = el("div","row");
+    const relationship = el("details","card relationship-card");
+    const heading = el("summary","relationship-summary");
+    const identity = el("div","relationship-identity");
+    identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
+    const assignedRoles=relationshipRoles(r);
+    const ownRelationRole=assignedRoles.mine;
+    const partnerRelationRole=assignedRoles.other;
+    identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
+    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
+    relationship.append(heading);
+    const body = el("div","relationship-body");
+    const actions = el("div","row relationship-actions");
     if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
-    c.append(actions);
+    body.append(actions);
+
+    const tasks = el("details","dynamic-accordion");
+    const tasksHeading = el("summary","");
+    tasksHeading.append(el("strong","","Opgaver"),el("span","small muted","Se og håndtér opgaver"));
     const taskHost = el("div","dynamic-tasks");
-    c.append(taskHost);
-    host.append(c);
-    loadTasks(r.id,taskHost,r.status === 'active');
-    if (r.status === "active") renderRuleset(r,person,otherId,c);
-    if (r.status === "active") {
+    tasks.append(tasksHeading,taskHost);
+    body.append(tasks);
+
+    const submissiveAssigneeId = ownRelationRole === "dominant" && ["sub","slave"].includes(partnerRelationRole)
+      ? otherId : null;
+    if (r.status === "active" && submissiveAssigneeId) {
+      const propose = el("details","dynamic-accordion task-create-accordion");
+      const proposeHeading = el("summary","");
+      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til slaven og kræver accept"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
-      const titleLabel = el("label","","Opgave");
-      const title = el("input");
-      title.required = true; title.maxLength = 120; title.placeholder = "Kort og konkret opgave";
-      titleLabel.append(title);
-      const descLabel = el("label","","Beskrivelse (valgfri)");
+      const actionLabel = el("label","","Konkret handling · obligatorisk");
+      const action = el("select");
+      [
+        ["","Vælg handling"],
+        ["Slaven skal vaske gulvet i det aftalte rum","Vaske gulvet"],
+        ["Slaven skal rede sengen og lægge sengetøjet pænt på plads","Rede sengen"],
+        ["Slaven skal folde det aftalte tøj og lægge det på plads","Folde tøj"],
+        ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
+        ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"],
+        ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
+        ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
+      ].forEach(([v,t]) => { const o=el("option","",t);o.value=v;action.append(o); });
+      action.required=true;
+      actionLabel.append(action);
+      const customLabel=el("label","","Beskriv den konkrete handling");
+      const customAction=el("input");
+      customAction.maxLength=100;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
+      customLabel.append(customAction);
+      customLabel.hidden=true;
+      const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
+      action.addEventListener("change",syncCustomAction);
+      form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
+      const completionLabel=el("label","","Hvornår er opgaven gennemført? · obligatorisk");
+      const completion=el("input");
+      completion.required=true;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
+      completionLabel.append(completion);
+      const optionsHeading=el("p","small muted task-options-heading","Valgfrie tilvalg – handlingen ovenfor ændres ikke");
+      const outfitLabel=el("label","","Påklædning (valgfrit)");
+      const outfit=el("input");outfit.maxLength=120;outfit.placeholder="Fx aftalt stuepigekostume";
+      outfitLabel.append(outfit);
+      const equipmentLabel=el("label","","Remedier (valgfrit)");
+      const equipment=el("input");equipment.maxLength=120;equipment.placeholder="Fx handsker eller et aftalt hjælpemiddel";
+      equipmentLabel.append(equipment);
+      const durationLabel=el("label","","Tidsramme (valgfri)");
+      const duration=el("select");
+      [["","Ingen fast tidsramme"],["15","15 minutter"],["30","30 minutter"],["45","45 minutter"],["60","1 time"],["90","1 time og 30 minutter"],["120","2 timer"]].forEach(([v,t])=>{const o=el("option","",t);o.value=v;duration.append(o);});
+      durationLabel.append(duration);
+      const descLabel = el("label","","Supplerende instruktioner (valgfrit)");
       const desc = el("textarea");
-      desc.maxLength = 3000; desc.rows = 3; descLabel.append(desc);
-      const modeLabel = el("label","","Format");
+      desc.maxLength = 1500; desc.rows = 3; desc.placeholder = "Tilføj kun oplysninger, der er nødvendige for at udføre opgaven sikkert og tydeligt.";
+      descLabel.append(desc);
+      const modeLabel = el("label","","Hvor gælder opgaven?");
       const mode = el("select");
       [["remote","På afstand"],["in_person","Fysisk møde"],["hybrid","Begge dele"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;mode.append(o); });
       modeLabel.append(mode);
       const intensityLabel = el("label","","Intensitet");
       const intensity = el("select");
-      [["low","Lav"],["moderate","Moderat"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
+      [["low","Rolig"],["moderate","Mellem"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
       intensityLabel.append(intensity);
       const dueLabel = el("label","","Frist (valgfri)");
       const due = el("input"); due.type="datetime-local"; dueLabel.append(due);
-      const assigneeLabel = el("label","","Tildel til");
-      const assignee = el("select");
-      const option = el("option","", "Den anden part"); option.value=otherId; assignee.append(option);
-      assigneeLabel.append(assignee);
-      const submit = el("button","","Foreslå opgave"); submit.type="submit";
-      form.append(titleLabel,descLabel,modeLabel,intensityLabel,dueLabel,assigneeLabel,submit);
+      const consentNote=el("p","small muted","Opgaven er kun et forslag. Modtageren skal acceptere den særskilt, før den udføres, og kan altid afslå eller stoppe.");
+      const submit = el("button","","Send opgave til accept"); submit.type="submit";
+      form.append(actionLabel,customLabel,completionLabel,optionsHeading,outfitLabel,equipmentLabel,durationLabel,descLabel,modeLabel,intensityLabel,dueLabel,consentNote,submit);
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (!form.reportValidity() || busy) return;
         busy = true; submit.disabled = true;
         const {error} = await client.from("relationship_tasks").insert({
-          relationship_id:r.id, created_by:user.id, assigned_to:otherId,
-          title:title.value.trim(), description:desc.value.trim() || null,
+          relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
+          title:(action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" ? "Slaven skal "+customAction.value.trim() : action.value),
+          description:[
+            "Gennemførelseskriterium: "+completion.value.trim(),
+            outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
+            equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
+            duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
+            desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
+          ].filter(Boolean).join("\n\n"),
           mode:mode.value, intensity:intensity.value,
           due_at:due.value ? new Date(due.value).toISOString() : null
         });
         busy = false; submit.disabled = false;
         if (error) say("Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv.","error");
-        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); loadTasks(r.id,taskHost); }
+        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); form.reset(); propose.open=false; loadTasks(r.id,taskHost,true); }
       });
-      c.append(form);
+      propose.append(proposeHeading,form);
+      body.append(propose);
+    } else if (r.status === "active") {
+      const isSubmissive=["sub","slave"].includes(ownRelationRole);
+      body.append(el("p","small muted",isSubmissive && partnerRelationRole==="dominant" ? "Opgaver, som din hersker foreslår til dig, vises her. Du bestemmer selv, om du vil acceptere dem." : "Opgaver kan foreslås, når relationen har en hersker og en Sub/Slave."));
     }
+    const rules = el("details","dynamic-accordion ruleset-panel");
+    const rulesHeading = el("summary","");
+    rulesHeading.append(el("strong","","Regelsæt"),el("span","small muted","Remote og fysisk – hver for sig"));
+    const rulesContent = el("div","ruleset-content");
+    rules.append(rulesHeading,rulesContent);
+    body.append(rules);
+    relationship.append(body);
+    target.append(relationship);
+    loadTasks(r.id,taskHost,r.status === "active");
+    if (r.status === "active") renderRuleset(r,person,otherId,rulesContent);
+    else rulesContent.append(el("p","small muted","Genoptag relationen for at administrere regelsættet."));
   }
 
 
+  const RULESET_BANKS = {
+    in_person: [
+      ["physical_greeting","Hilsen","Hvordan skal Sub/Slave hilse på Dominant?",["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]],
+      ["physical_arrival","Hjemkomst","Hvordan skal Sub/Slave modtage Dominant ved hjemkomst?",["Går i møde","Afventer ved indgangen","Bruger aftalt hilsen","Afventer instruktion","Ingen fast rutine"]],
+      ["physical_farewell","Afsked","Hvordan skal Sub/Slave tage fysisk afsked?",["Bukker eller nejer","Aftalt verbal afsked","Kysser hånd efter udtrykkeligt ja","Almindelig afsked","Ingen fast rutine"]],
+      ["physical_public_greeting","Offentligt","Hvordan gælder hilsereglen foran andre?",["Samme hilsen som privat","Diskret hilsen","Kun efter konkret aftale","Almindelig social hilsen"]],
+      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale Dominant?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["physical_interrupt","Afbrydelser","Må Sub/Slave afbryde Dominant?",["Kun ved akut behov","Beder først om ordet","Ved praktisk behov","Frit","Ingen fast regel"]],
+      ["physical_response","Svarform","Hvordan skal Sub/Slave svare på spørgsmål?",["Kort og præcist","Uddybende","Med aftalt tiltale","Almindeligt og respektfuldt"]],
+      ["physical_leave_room","Forlade rummet","Skal Sub/Slave give besked før rummet forlades?",["Altid","Ved bestemte situationer","Kun ved fælles aktiviteter","Nej"]],
+      ["physical_position","Position","Hvordan placerer Sub/Slave sig, når Dominant sidder?",["Sidder ved siden af","Sidder på en aftalt plads","Sidder på gulvet efter aftale","Afventer instruktion","Ingen fast regel"]],
+      ["physical_standing","Stående","Hvordan står Sub/Slave ved samtale?",["Almindelig afslappet stilling","Hænder samlet foran","Hænder bag ryggen","Aftalt position","Ingen fast regel"]],
+      ["physical_eye_contact","Øjenkontakt","Hvilken regel gælder for øjenkontakt?",["Fri øjenkontakt","Øjenkontakt under samtale","Afventer invitation","Ingen fast regel"]],
+      ["physical_positions","Positioner","Skal bestemte positioner kunne aftales?",["Ja, navngivne positioner","Kun enkelte positioner","Kun efter konkret anmodning","Nej"]],
+      ["physical_clothing_authority","Påklædning","Hvordan træffes beslutning om påklædning?",["Sub/Slave vælger selv","Fælles beslutning","Dominant foreslår inden for aftalte rammer","Ingen fast regel"]],
+      ["physical_dresscode","Dresscode","Skal der være en dresscode ved fysisk samvær?",["Bestemt farve","Bestemt stil","Aftalte beklædningsdele","Lejlighedsbestemt dresscode","Ingen dresscode"]],
+      ["physical_grooming","Fremtoning","Hvilke aftaler ønskes om personlig fremtoning?",["Hygiejne og pleje","Hår og grooming","Fælles aftalte standarder","Ingen særlige krav"]],
+      ["physical_daily_tasks","Daglige opgaver","Hvilke praktiske opgaver kan indgå?",["Oprydning","Rengøring","Madlavning","Servering","Praktiske ærinder","Ingen faste opgaver"]],
+      ["physical_meals","Måltider","Hvordan foregår fælles måltider?",["Almindelig spisning sammen","Aftalt siddeplads","Sub/Slave hjælper med servering","Fælles aftalt rutine","Ingen fast regel"]],
+      ["physical_morning","Morgenrutine","Skal der være et fysisk morgenritual?",["Aftalt morgenhilsen","Klargøring af fælles område","Kort fælles status","Ingen morgenrutine"]],
+      ["physical_evening","Aftenrutine","Skal der være et fysisk aftenritual?",["Aftalt afslutningshilsen","Klargøring til næste dag","Kort fælles status","Ingen aftenrutine"]],
+      ["physical_schedule","Tidspunkter","Skal opgaver have faste tidspunkter?",["Faste tidspunkter","Fleksible tidsrum","Aftales fra gang til gang","Ingen tidsplan"]],
+      ["physical_task_delivery","Opgaveformidling","Hvordan gives fysiske opgaver?",["Mundtligt","Skriftligt i DOMINUS","Fælles planlægning","Anden aftalt metode"]],
+      ["physical_task_ack","Bekræftelse","Skal Sub/Slave bekræfte forståelsen af en opgave?",["Altid","Ved større opgaver","Ved uklare opgaver","Nej"]],
+      ["physical_task_report","Afslutning","Hvordan meldes en opgave færdig?",["Mundtligt","Skriftligt i DOMINUS","Kort status med gennemførelseskriterium","Ingen fast rapportering"]],
+      ["physical_task_problem","Forhindringer","Hvad gør Sub/Slave, hvis en opgave ikke kan udføres?",["Giver straks besked","Foreslår nyt tidspunkt","Foreslår et alternativ","Beder om afklaring"]],
+      ["physical_private_ritual","Privat ritual","Skal der være ritualer, når I er alene?",["Faste aftalte ritualer","Kun ved særlige lejligheder","Ritualer aftales fra gang til gang","Ingen ritualer"]],
+      ["physical_guests","Gæster","Hvordan gælder regler ved gæster?",["Ingen synlige regler","Diskrete ritualer","Kun efter fælles forhåndsaftale","Almindelig social adfærd"]],
+      ["physical_session_end","Afslutning","Hvordan afsluttes fysisk samvær eller en session?",["Verbal afslutning","Aftalt hilsen","Fælles evaluering","Fælles afslutningsritual","Ingen fast rutine"]],
+      ["physical_stop_signal","Stop","Hvordan kan en aktivitet stoppes?",["Aftalt stopord","Tydelig håndbevægelse","Begge dele","Stop via DOMINUS"]],
+      ["physical_nonverbal_signal","Ikke-verbal signal","Hvilket signal bruges, hvis Sub/Slave ikke kan tale?",["Aftalt håndsignal","Aftalt genstand/signal","Aktiviteten stoppes ved tvivl","Aftales før aktiviteten"]],
+      ["physical_aftercare","Efter omsorg","Hvordan følger I op efter fysisk samvær?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
+    ],
+    remote: [
+      ["remote_first_message","Første hilsen","Hvordan indleder Sub/Slave dagens første besked?",["Aftalt titel og hilsen","Fast morgenhilsen","Kort status på dagen","Afventer Dominants besked","Ingen fast hilsen"]],
+      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave Dominant digitalt?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["remote_conversation_end","Afslutning","Hvordan afsluttes en digital samtale?",["Aftalt afslutningshilsen","Tak og aftalt titel","Almindeligt farvel","Ingen fast regel"]],
+      ["remote_arrival","Hjemkomst","Skal Sub/Slave give besked, når vedkommende er kommet hjem?",["Altid","På bestemte dage","Kun efter konkret anmodning","Nej"]],
+      ["remote_reply_time","Svartid","Hvilken forventning gælder for almindelige beskeder?",["Så snart det er praktisk muligt","Inden for 15 minutter når tilgængelig","Inden for 30 minutter når tilgængelig","Inden for 1 time når tilgængelig","Individuelt aftalt","Ingen fast svartid"]],
+      ["remote_unavailable","Utilgængelig","Skal Sub/Slave melde, når vedkommende ikke er tilgængelig?",["Altid","Ved længere fravær","Kun ved aftalte check-ins","Nej"]],
+      ["remote_online_hours","Onlinetid","Skal der være faste tidsrum for online tilgængelighed?",["Morgen","Eftermiddag","Aften","Flere aftalte tidsrum","Ingen faste tidsrum"]],
+      ["remote_missed_message","Ubesvaret besked","Hvordan håndteres beskeder, der ikke kan besvares straks?",["Svar når det bliver muligt","Oplys forventet svartid","Forklar kort ved næste check-in","Ingen fast procedure"]],
+      ["remote_daily_report","Daglig rapport","Skal Sub/Slave sende en daglig statusrapport?",["Hver morgen","Hver aften","Morgen og aften","Bestemte dage","Ingen daglig rapport"]],
+      ["remote_report_content","Rapportindhold","Hvad skal en statusrapport indeholde?",["Dagens planer","Udførte opgaver","Humør og trivsel","Praktiske udfordringer","Behov for støtte","Aftalt kombination"]],
+      ["remote_report_format","Rapportform","Hvordan afleveres statusrapporten?",["Almindelig besked","Fast skabelon i DOMINUS","Lyd besked","Andet aftalt format"]],
+      ["remote_task_report","Opgaverapport","Skal Sub/Slave rapportere, når en digital opgave er udført?",["Altid","Kun bestemte opgaver","Kun efter anmodning","Nej"]],
+      ["remote_morning_ritual","Morgenritual","Hvilket online morgenritual ønskes?",["Morgenhilsen","Bekræftelse af dagens planer","Gennemgang af opgaver","Ingen morgenrutine"]],
+      ["remote_evening_ritual","Aftenritual","Hvilket online aftenritual ønskes?",["Aftenrapport","Beskrivelse af dagens oplevelse","Bekræftelse af næste dags planer","Afslutningshilsen","Ingen aftenrutine"]],
+      ["remote_checkins","Check-ins","Hvor ofte ønskes faste check-ins?",["Dagligt","Flere gange om ugen","Ugentligt","Fleksibelt efter behov","Ingen faste check-ins"]],
+      ["remote_message_style","Beskedform","Skal en bestemt tiltaleform bruges i beskeder?",["I alle beskeder","Ved bestemte lejligheder","Kun i særlige samtaler","Nej"]],
+      ["remote_task_channel","Opgavekanal","Hvordan modtages digitale opgaver?",["Via DOMINUS","Direkte i chat","Mundtligt via opkald","Flere aftalte kanaler"]],
+      ["remote_task_accept","Opgaveaccept","Hvordan bekræftes en opgave?",["Acceptér i DOMINUS","Skriftlig bekræftelse","Mundtlig bekræftelse","Anden aftalt metode"]],
+      ["remote_task_proof","Dokumentation","Hvordan dokumenteres gennemførte opgaver?",["Skriftlig tilbagemelding","Dokument eller fil","Billede kun efter konkret accept","Ingen dokumentation"]],
+      ["remote_task_deadline","Frist","Hvordan fastsættes frister for digitale opgaver?",["Konkret frist på hver opgave","Aftalte standardfrister","Fleksibelt efter aftale","Ingen faste frister"]],
+      ["remote_task_blocked","Forhindringer","Hvad gør Sub/Slave, hvis en digital opgave ikke kan gennemføres?",["Giver besked inden fristen","Foreslår nyt tidspunkt","Forklarer udfordringen","Anmoder om ændring eller annullering"]],
+      ["remote_video_rules","Videosamtaler","Skal der gælde særlige regler under videosamtaler?",["Aftalt tiltaleform","Aftalt kameravinkel eller placering","Fast indledning","Ingen særlige regler"]],
+      ["remote_video_schedule","Videosamtaler tid","Hvordan planlægges videosamtaler?",["Faste tidspunkter","Efter konkret aftale","Kun når begge er ledige","Ingen faste videosamtaler"]],
+      ["remote_profile_status","Digital profil","Skal der være regler for profilbillede eller statusbesked?",["Fælles aftalte ændringer","Kun efter konkret anmodning og accept","Ingen særlige regler"]],
+      ["remote_phone_periods","Telefonbrug","Skal der være aftaler om telefonbrug i bestemte perioder?",["Aftalte perioder uden distraktioner","Kun under bestemte onlineaktiviteter","Ingen særlige regler"]],
+      ["remote_shared_time","Fælles online tid","Hvor ofte ønskes fælles online stunder?",["Dagligt","Flere gange om ugen","Ugentligt","Efter behov"]],
+      ["remote_activity_format","Online aktiviteter","Hvordan planlægges fælles online aktiviteter?",["Fælles aftalt plan","Konkrete forslag, der accepteres særskilt","Begge kan foreslå aktiviteter","Ingen fast plan"]],
+      ["remote_video_ritual","Video-ritual","Skal der være ritualer under videosamtaler?",["Faste aftalte ritualer","Kun efter konkret aftale","Ingen ritualer"]],
+      ["remote_activity_review","Aktivitetsfeedback","Skal Sub/Slave give tilbagemelding efter en online aktivitet?",["Altid","Efter bestemte aktiviteter","Kun efter anmodning","Nej"]],
+      ["remote_stop_signal","Stop","Hvordan stoppes en online aktivitet?",["Aftalt stopord","Tydelig besked","Afbrydelse af opkaldet","Flere af ovenstående"]],
+      ["remote_silent_signal","Ikke-verbal stop","Hvilket signal bruges, hvis Sub/Slave ikke kan tale?",["Aftalt håndsignal","Aftalt digitalt signal","Afbrydelse betyder stop","Aftales før aktiviteten"]],
+      ["remote_media_requests","Billeder og video","Hvordan håndteres anmodninger om billeder eller video?",["Kun efter konkret accept hver gang","Kun inden for særskilt aftalte rammer","Ingen anmodninger","Nej"]],
+      ["remote_availability_limits","Tilgængelighedsgrænser","Hvordan afgrænses digital tilgængelighed?",["Kun inden for aftalte tidsrum","Altid med mulighed for pause","Ingen forventning om konstant tilgængelighed","Individuelt aftalte rammer"]],
+      ["remote_privacy","Privatliv","Hvordan håndteres private beskeder og dokumentation?",["Ingen lagring","Kun med begge parters accept","Kun i aftalte adgangsbegrænsede områder","Sletning efter aftalt periode"]],
+      ["remote_aftercare","Efter omsorg","Hvordan følger I op efter en online aktivitet?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
+    ]
+  };
   const RULESET_QUESTIONS = [
     ["purpose","Formål","Hvad skal denne del af dynamikken give jer?"],
     ["communication","Kommunikation","Hvordan gives beskeder, og hvordan melder slaven tilbage?"],
@@ -210,13 +423,24 @@
     checkin:"Svar og status",
     task_scope:"Opgaver og rammer"
   };
-  function buildRulesetDocument(answers, rules, mode, hideAfterAcceptance) {
+  function buildRulesetDocument(answers = {}, rules = {}, mode, hideAfterAcceptance, structuredRules = []) {
     const context = mode === "remote" ? "REMOTE · PÅ AFSTAND" : "FYSISK · SAMME STED";
-    const concrete = Object.entries(rules).map(([key,value]) => RULE_LABELS[key].toUpperCase()+"\n"+value);
-    const notes = RULESET_QUESTIONS.map(([key,label]) => label.toUpperCase()+"\n"+answers[key].trim());
-    return "DOMINUS · FORSLAG TIL REGELSÆT\n"+context+"\n\n"+(mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\n\n" : "")+
-      "KONKRETE REGLER\n"+concrete.join("\n\n")+"\n\nAFTALEGRUNDLAG\n"+notes.join("\n\n")+
-      "\n\nSAMTYKKE OG STOP\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
+    const concrete = Object.entries(rules)
+      .filter(([,value]) => typeof value === "string" && value.trim() && value !== "Ingen særskilt regel aftalt")
+      .map(([key,value]) => (RULE_LABELS[key] || key).toUpperCase()+"\\n"+value.trim());
+    const notes = RULESET_QUESTIONS.map(([key,label]) => {
+      const value = typeof answers[key] === "string" ? answers[key].trim() : "";
+      return label.toUpperCase()+"\\n"+(value || "Ingen særskilt aftale angivet");
+    });
+    const selected = Array.isArray(structuredRules)
+      ? structuredRules.filter(rule => rule && typeof rule.label === "string" && typeof rule.value === "string" && rule.value.trim())
+      : [];
+    return "DOMINUS · FORSLAG TIL REGELSÆT\\n"+context+"\\n\\n"+
+      (mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\\n\\n" : "")+
+      "KONKRETE REGLER\\n"+(concrete.length ? concrete.join("\\n\\n") : "Ingen grundlæggende regelvalg")+
+      "\\n\\nREGLER FRA SPØRGESKEMA\\n"+(selected.length ? selected.map(rule=>rule.label+"\\n"+rule.value.trim()).join("\\n\\n") : "Ingen yderligere valg")+
+      "\\n\\nAFTALEGRUNDLAG\\n"+notes.join("\\n\\n")+
+      "\\n\\nSAMTYKKE OG STOP\\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
   }
   async function renderRuleset(relationship, person, otherId, relationshipCard) {
     const root=el("div","ruleset-panel");
@@ -227,19 +451,80 @@
     await renderRulesetMode(relationship,person,otherId,root,"in_person");
   }
   async function renderRulesetMode(relationship,person,otherId,root,mode) {
+    const relationRoles=relationshipRoles(relationship);
+    const isDominant=relationRoles.mine==="dominant";
+    const isSubmissive=["sub","slave"].includes(relationRoles.mine);
+    const partnerIsDominant=relationRoles.other==="dominant";
+    const partnerIsSubmissive=["sub","slave"].includes(relationRoles.other);
     const host=el("div","ruleset-mode");
     host.append(el("h4","",mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted"));
     root.append(host);
     const {data,error}=await client.from("relationship_rulesets")
-      .select("id,version,created_by,assigned_to,title,answers,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
-      .eq("relationship_id",relationship.id).eq("mode",mode).order("version",{ascending:false}).limit(1);
+      .select("id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
+      .eq("relationship_id",relationship.id).eq("mode",mode)
+      .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
     if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes. Kontrollér migration 023."));return;}
-    const latest=data?.[0]||null;
+    const latest=(data||[])[0]||null;
     if(!latest){
-      if(ownRole==="dominant" && ["sub","slave"].includes(person?.role)){
-        host.append(el("p","small muted","Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
+      const {data:requests,error:requestError}=await client.from("relationship_ruleset_requests")
+        .select("id,requested_by,requested_from,mode,status,created_at")
+        .eq("relationship_id",relationship.id).eq("mode",mode)
+        .in("status",["pending","accepted"]).order("created_at",{ascending:false}).limit(5);
+      if(requestError){
+        host.append(el("p","small muted","Forespørgsler til regelsæt er midlertidigt utilgængelige."));
+      }
+      const pendingFromMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_by===user.id);
+      const pendingToMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_from===user.id);
+      const acceptedRequestToMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
+      const acceptedRequestFromMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_by===user.id);
+      if(pendingToMe && isDominant){
+        host.append(el("p","small muted","Din relation har bedt om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
+        const actions=el("div","row");
+        actions.append(btn("Accepter forespørgsel","",async()=>{
+          if(busy)return;busy=true;
+          const {error}=await client.from("relationship_ruleset_requests").update({status:"accepted"}).eq("id",pendingToMe.id);
+          busy=false;
+          if(error)say("Forespørgslen kunne ikke accepteres.","error");
+          else {say("Forespørgslen er accepteret. Du kan nu udarbejde et forslag.","success");await load();}
+        }));
+        actions.append(btn("Afslå","secondary",async()=>{
+          if(busy)return;busy=true;
+          const {error}=await client.from("relationship_ruleset_requests").update({status:"declined"}).eq("id",pendingToMe.id);
+          busy=false;
+          if(error)say("Forespørgslen kunne ikke afslås.","error");else await load();
+        }));
+        host.append(actions);
+      }
+      if(pendingFromMe){
+        host.append(el("p","small muted","Din forespørgsel afventer svar fra din hersker."));
+        host.append(btn("Træk forespørgslen tilbage","secondary",async()=>{
+          if(busy)return;busy=true;
+          const {error}=await client.from("relationship_ruleset_requests").update({status:"cancelled"}).eq("id",pendingFromMe.id);
+          busy=false;
+          if(error)say("Forespørgslen kunne ikke trækkes tilbage.","error");else await load();
+        }));
+      }
+      if(isDominant && partnerIsSubmissive){
+        host.append(el("p","small muted",acceptedRequestToMe?"Du har accepteret forespørgslen. Udarbejd nu et forslag, som din relation kan gennemgå og acceptere.":"Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
-      }else host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
+      } else if (isSubmissive && partnerIsDominant) {
+        if(acceptedRequestFromMe){
+          host.append(el("p","small muted","Din hersker har accepteret forespørgslen. Der mangler nu et forslag til gennemgang."));
+        } else if(!pendingFromMe && !pendingToMe) {
+          host.append(el("p","small muted","Du kan bede din hersker om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt. Det er en forespørgsel – der gælder ingen regler, før I begge har accepteret."));
+          const request=btn("Bed om regelsæt","secondary",async()=>{
+            if(busy)return;
+            busy=true;request.disabled=true;
+            const {error}=await client.from("relationship_ruleset_requests").insert({
+              relationship_id:relationship.id,requested_by:user.id,requested_from:otherId,mode
+            });
+            busy=false;request.disabled=false;
+            if(error)say("Forespørgslen kunne ikke sendes. Prøv igen senere.","error");
+            else {say("Din forespørgsel er sendt.","success");await load();}
+          });
+          host.append(request);
+        }
+      } else host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
       return;
     }
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
@@ -248,7 +533,12 @@
       host.append(createRulesetForm(relationship,otherId,latest,mode));
       return;
     }
-    host.append(el("pre","ruleset-document",latest.document));
+    const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
+    if(hiddenFromRecipient){
+      host.append(el("p","small muted","Dette fysiske regelsæt er efter aftale skjult på modtagerens enhed."));
+    }else{
+      host.append(el("pre","ruleset-document",latest.document));
+    }
     if(latest.status==="proposed" && latest.assigned_to===user.id){
       const actions=el("div","row");
       actions.append(btn("Acceptér","",()=>respondRuleset(latest.id,"accepted")));
@@ -263,65 +553,128 @@
         host.append(el("p","small muted","Modtageren kan ikke længere se dette regelsæt i sin app. Det er kun synligt på din enhed."));
       }
       host.append(el("p","small muted","Begge kan altid stoppe eller bede om en ny aftale. En ny version kræver ny accept."));
-      if(latest.created_by===user.id)host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode))));
+      if(latest.created_by===user.id)host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }else if(["declined","withdrawn"].includes(latest.status) && latest.created_by===user.id){
-      host.append(btn("Opret ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode))));
+      host.append(btn("Opret ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }
   }
-  function createRulesetForm(relationship,otherId,existing,mode){
+  function createRulesetForm(relationship,otherId,existing,mode,seed=null){
+    const source=existing||seed;
     const form=document.createElement("form");form.className="ruleset-form";
     const titleLabel=el("label","","Titel på regelsættet");
-    const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title|| (mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
+    const title=el("input");title.required=true;title.maxLength=100;title.value=source?.title||(mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
+
+    const bank=RULESET_BANKS[mode]||[];
+    const bankHeading=el("h4","section",mode==="remote"?"Remote-spørgsmål · på afstand":"Fysiske spørgsmål · samme sted");
+    const bankIntro=el("p","small muted","Gennemgå spørgsmålene og vælg de svar, I ønsker at foreslå som konkrete regler. Spørgsmål kan springes over. Et valgt svar er et forslag – ikke en aktiv aftale.");
+    form.append(bankHeading,bankIntro);
+    const questionControls={};
+    const bankGroups=new Map();
+    bank.forEach(([id,category,question,options])=>{
+      if(!bankGroups.has(category)){const group=el("details","ruleset-question-group");group.open=bankGroups.size===0;const summary=el("summary","",category);const content=el("div","ruleset-question-list");group.append(summary,content);bankGroups.set(category,content);form.append(group);}
+      const row=el("div","ruleset-question");
+      const label=el("label","",question);
+      const select=el("select","ruleset-answer");
+      const skip=el("option","","Spring over – ingen regel");skip.value="";select.append(skip);
+      options.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
+      const customOption=el("option","","Andet – skriv selv");customOption.value="__custom__";select.append(customOption);
+      const custom=el("input","ruleset-custom-answer");custom.type="text";custom.maxLength=240;custom.placeholder="Beskriv den konkrete aftale";custom.hidden=true;
+      const savedAnswer=source?.questionnaire_answers?.[id]||"";
+      const savedCustom=source?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
+      if(savedCustom){select.value="__custom__";custom.value=savedCustom;}
+      else {select.value=options.includes(savedAnswer)?savedAnswer:"";custom.value="";}
+      custom.hidden=select.value!=="__custom__";
+      custom.required=select.value==="__custom__";
+      custom.addEventListener("input",()=>custom.setCustomValidity(custom.value.trim()?"":"Skriv den konkrete regel, eller vælg en anden mulighed."));
+      select.addEventListener("change",()=>{
+        custom.hidden=select.value!=="__custom__";
+        custom.required=select.value==="__custom__";
+        custom.setCustomValidity("");
+        if(custom.hidden)custom.value="";
+      });
+      label.append(select);row.append(label,custom);bankGroups.get(category).append(row);
+      questionControls[id]={id,category,question,select,custom};
+    });
+
+    const baseHeading=el("h4","section","Grundlæggende regelvalg");
     const rules={};
+    const baseIntro=el("p","small muted","Disse faste valg sikrer, at de vigtigste områder også kan omsættes til regler i resten af DOMINUS.");
+    form.append(baseHeading,baseIntro);
     Object.entries(RULE_OPTIONS).forEach(([key,options])=>{
       const choices=Array.isArray(options)?options:options[mode];
       const label=el("label","",RULE_LABELS[key]);
-      const select=el("select");
+      const select=el("select","ruleset-answer");
+      const neutral=el("option","","Ingen særskilt regel aftalt");neutral.value="Ingen særskilt regel aftalt";select.append(neutral);
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
-      const custom=existing?.concrete_rules?.[key];
-      if(custom && !choices.includes(custom)){const option=el("option","",custom);option.value=custom;select.append(option);}
-      select.value=custom||choices[0];
-      label.append(select);form.append(label);rules[key]=select;
+      const custom=source?.concrete_rules?.[key];
+      if(custom&&!choices.includes(custom)&&custom!=="Ingen særskilt regel aftalt"){const option=el("option","",custom);option.value=custom;select.append(option);}
+      select.value=custom||"Ingen særskilt regel aftalt";label.append(select);form.append(label);rules[key]=select;
     });
+
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
-    const hide=document.createElement("input");hide.type="checkbox";hide.checked=existing?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
-    hideWrap.prepend(hide);
-    if(mode==="in_person")form.append(hideWrap);
-    const answers={};
-    RULESET_QUESTIONS.forEach(([key,labelText,help])=>{
-      const wrap=el("label","",labelText);wrap.append(el("span","small muted",help));
-      const input=document.createElement("textarea");input.required=true;input.maxLength=1000;input.rows=2;
-      input.value=existing?.answers?.[key]||"";input.placeholder="Beskriv den konkrete aftale…";
-      wrap.append(input);form.append(wrap);answers[key]=input;
-    });
-    const getValues=()=>({
-      answers:Object.fromEntries(Object.entries(answers).map(([k,v])=>[k,v.value.trim()])),
-      concrete:Object.fromEntries(Object.entries(rules).map(([k,v])=>[k,v.value])),
-      hide:mode==="in_person" && hide.checked
-    });
+    const hide=document.createElement("input");hide.type="checkbox";hide.checked=source?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
+    hideWrap.prepend(hide);if(mode==="in_person")form.append(hideWrap);
+
+    const getValues=()=>{
+      const questionnaire=Object.fromEntries(Object.entries(questionControls).map(([id,c])=>[id,c.select.value==="__custom__"?c.custom.value.trim():c.select.value]));
+      const structured=Object.values(questionControls).filter(c=>questionnaire[c.id]).map(c=>({
+        id:c.id,category:c.category,label:c.question,value:questionnaire[c.id],scope:mode
+      }));
+      Object.entries(rules).forEach(([key,control])=>{
+        if(control.value && control.value!=="Ingen særskilt regel aftalt"){
+          structured.push({id:"base_"+key,category:"Grundlæggende",label:RULE_LABELS[key],value:control.value,scope:mode});
+        }
+      });
+      const summary=Object.fromEntries(RULESET_QUESTIONS.map(([key,label])=>{
+        const values=structured.filter(rule=>{
+          const category=rule.category.toLowerCase();
+          const map={purpose:["hilsen","formål"],communication:["tiltale","kommunikation","svar","besked"],expectations:["forventning","position","påklædning"],boundaries:["stop","privatliv","grænse"],routines:["rutine","ritual","måltid"],responsibilities:["opgave","ansvar","tjeneste"],privacy:["privatliv","billeder","video"],checkins:["status","trivsel","check-in"],review:["evaluering","efter omsorg"],stop_signal:["stop","ikke-verbal signal"]};
+          return (map[key]||[]).some(term=>category.includes(term));
+        }).map(rule=>rule.label+": "+rule.value);
+        return [key,(values.length?values.join("; "):"Ingen yderligere aftale angivet")];
+      }));
+      return {
+        answers:summary,
+        questionnaire,
+        structured,
+        concrete:Object.fromEntries(Object.entries(rules).map(([k,v])=>[k,v.value])),
+        hide:mode==="in_person"&&hide.checked
+      };
+    };
     const preview=btn("Vis regelsættet","secondary",()=>{
       if(!form.reportValidity())return;
-      const v=getValues();const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide));
+      const v=getValues();
+      const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured));
       form.querySelector(".ruleset-preview")?.remove();form.append(pre);
     });
     const submit=el("button","",existing?.status==="changes_requested"?"Send revideret regelsæt":"Send til gennemgang");submit.type="submit";
     form.append(preview,submit);
     form.addEventListener("submit",async event=>{
       event.preventDefault();if(!form.reportValidity()||busy)return;
-      const v=getValues();busy=true;submit.disabled=true;
+      const v=getValues();
+      if(!v.structured.length){say("Vælg mindst ét konkret svar i spørgeskemaet, før regelsættet sendes.", "error");return;}
+      busy=true;submit.disabled=true;
+      const payload={
+        title:title.value.trim(),answers:v.answers,questionnaire_answers:v.questionnaire,
+        structured_rules:v.structured,concrete_rules:v.concrete,mode,
+        hide_after_acceptance:v.hide,
+        document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured)
+      };
       let result;
-      const payload={title:title.value.trim(),answers:v.answers,concrete_rules:v.concrete,mode,hide_after_acceptance:v.hide,document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide)};
       if(existing){
         result=await client.from("relationship_rulesets").update({...payload,status:"proposed"}).eq("id",existing.id);
       }else{
         const {data:versions,error:versionError}=await client.from("relationship_rulesets").select("version").eq("relationship_id",relationship.id).order("version",{ascending:false}).limit(1);
         if(versionError){busy=false;submit.disabled=false;say("Versionshistorikken kunne ikke hentes.","error");return;}
         const version=(versions?.[0]?.version||0)+1;
-        const inserted=await client.from("relationship_rulesets").insert({relationship_id:relationship.id,version,created_by:user.id,assigned_to:otherId,...payload});
-        result=inserted.error?inserted:await client.from("relationship_rulesets").update({status:"proposed"}).eq("relationship_id",relationship.id).eq("version",version);
+        const inserted=await client.from("relationship_rulesets")
+          .insert({relationship_id:relationship.id,version,created_by:user.id,assigned_to:otherId,...payload})
+          .select("id").single();
+        result=inserted.error?inserted:await client.from("relationship_rulesets")
+          .update({status:"proposed"}).eq("id",inserted.data.id);
       }
       busy=false;submit.disabled=false;
-      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér migration 023 og relationens status.","error");return;}
+      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér, at den nye spørgeskemamigration er installeret.","error");return;}
       say("Forslaget er sendt. Det er først gældende efter modtagerens accept.","success");await load();
     });
     return form;
@@ -346,10 +699,13 @@
     target.append(el("h4","section","Opgaver"));
     if (!data?.length) { target.append(el("p","small muted","Ingen opgaver endnu.")); return; }
     data.forEach(task => {
-      const item = el("div","card");
-      item.append(el("strong","",task.title));
-      item.append(el("div","small muted",task.status.toUpperCase() + " · " + task.mode + " · " + task.intensity));
-      if (task.description) item.append(el("p","muted",task.description));
+      const item = el("div","card task-card");
+      item.append(el("strong","task-title",task.title));
+      const taskStatus={proposed:"Afventer accept",accepted:"Accepteret",declined:"Afslået",completed:"Gennemført",cancelled:"Annulleret"}[task.status]||task.status;
+      const taskMode={remote:"Remote",in_person:"Fysisk",hybrid:"Remote og fysisk"}[task.mode]||task.mode;
+      const taskIntensity={low:"Rolig",moderate:"Mellem",high:"Høj"}[task.intensity]||task.intensity;
+      item.append(el("div","small muted",taskStatus+" · "+taskMode+" · "+taskIntensity));
+      if (task.description) item.append(el("p","muted task-description",task.description));
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
       if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
@@ -375,18 +731,39 @@
 
   async function invite(inviteeId) {
     if (!user || busy) return;
-    busy = true;
-    const {error} = await client.from("relationships").insert({initiator_id:user.id,invitee_id:inviteeId});
-    busy = false;
-    if (error) say("Invitationen kunne ikke sendes. Et match og en aktiv aldersverifikation er påkrævet.","error");
-    else { say("Invitation sendt. Relation aktiveres først, når den anden part accepterer.","success"); await load(); }
+    const dialog=el("dialog","role-picker-dialog");
+    const form=document.createElement("form");form.method="dialog";form.className="role-picker-form";
+    form.append(el("h3","","Hvordan ønsker du relationen?"));
+    form.append(el("p","small muted","Dit rolleønske er et forslag. Modtageren kan ændre rollefordelingen ved accept."));
+    const label=el("label","","Jeg ønsker at være");
+    const select=el("select","role-picker-select");
+    [["undefined","Ubestemt"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,text])=>{const option=el("option","",text);option.value=value;select.append(option);});
+    label.append(select);form.append(label);
+    const actions=el("div","row");
+    const cancel=btn("Annullér","secondary",()=>dialog.close("cancel"));
+    const submit=el("button","","Send invitation");submit.type="submit";
+    actions.append(cancel,submit);form.append(actions);dialog.append(form);document.body.append(dialog);
+    const choice=await new Promise(resolve=>{
+      dialog.addEventListener("close",()=>{const value=dialog.returnValue==="confirm"?select.value:null;dialog.remove();resolve(value);},{once:true});
+      form.addEventListener("submit",event=>{event.preventDefault();dialog.returnValue="confirm";dialog.close("confirm");},{once:true});
+      dialog.showModal();
+    });
+    if(choice===null)return;
+    const otherRole=choice==="dominant"?"slave":["sub","slave"].includes(choice)?"dominant":"undefined";
+    const payload={initiator_id:user.id,invitee_id:inviteeId,initiator_relation_role:choice,invitee_relation_role:otherRole};
+    busy=true;
+    const {error}=await client.from("relationships").insert(payload);
+    busy=false;
+    if(error)say("Invitationen kunne ikke sendes. Kontrollér match, aldersverifikation og profilens synlighed.","error");
+    else{say("Invitation sendt med dit rolleønske. Modtageren kan acceptere eller ændre det.","success");await load();}
   }
 
-  async function updateRelationship(id,state) {
+  async function updateRelationship(id,state,rolePair=null) {
     if (!user || busy) return;
     if (state === "ended" && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
     busy = true;
-    const {error} = await client.from("relationships").update({status:state}).eq("id",id);
+    const payload={status:state,...(rolePair||{})};
+    const {error} = await client.from("relationships").update(payload).eq("id",id);
     busy = false;
     if (error) say("Relationens status kunne ikke ændres.","error");
     else { say(state === "active" ? "Relationen er aktiv." : state === "paused" ? "Relationen er sat på pause." : state === "declined" ? "Invitationen er afslået." : "Relationen er afsluttet.","success"); await load(); }

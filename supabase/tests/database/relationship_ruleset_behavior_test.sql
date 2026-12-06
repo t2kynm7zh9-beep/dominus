@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(12);
+select extensions.plan(17);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -36,10 +36,10 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 
-insert into public.relationships(id,initiator_id,invitee_id)
+insert into public.relationships(id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role)
 values ('72000000-0000-4000-8000-000000000001',
         '71000000-0000-4000-8000-000000000001',
-        '71000000-0000-4000-8000-000000000002');
+        '71000000-0000-4000-8000-000000000002','dominant','sub');
 
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
@@ -48,7 +48,7 @@ where id='72000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_rulesets(
  id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
- proposed_at,mode,concrete_rules,hide_after_acceptance
+ proposed_at,mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
 ) values (
  '73000000-0000-4000-8000-000000000001',
  '72000000-0000-4000-8000-000000000001',
@@ -79,7 +79,9 @@ insert into public.relationship_rulesets(
    "checkin":"A verbal check-in",
    "task_scope":"Only individually accepted activities"
  }'::jsonb,
- true
+ true,
+ '{"physical_greeting":"Kysser fødder efter udtrykkeligt ja"}'::jsonb,
+ '[{"id":"physical_greeting","category":"Hilsen","label":"Hvordan skal Sub/Slave hilse?","value":"Kysser fødder efter udtrykkeligt ja","scope":"in_person"}]'::jsonb
 );
 
 update public.relationship_rulesets set status='proposed'
@@ -89,6 +91,32 @@ select extensions.is(
  (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  'proposed',
  'author can submit a physical ruleset proposal'
+);
+
+select extensions.is(
+ (select structured_rules->0->>'scope' from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'in_person',
+ 'physical questionnaire answers are stored as physical structured rules'
+);
+
+select extensions.throws_ok(
+ $fn$insert into public.relationship_rulesets(
+   relationship_id,version,created_by,assigned_to,title,answers,document,status,
+   mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+ ) values (
+   '72000000-0000-4000-8000-000000000001',2,
+   '71000000-0000-4000-8000-000000000001',
+   '71000000-0000-4000-8000-000000000002',
+   'Invalid Remote ruleset',
+   '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
+   'DOMINUS invalid fixture document long enough to satisfy the database document length constraint.',
+   'draft','remote','{}'::jsonb,false,
+   '{"remote_first_message":"Aftalt titel og hilsen"}'::jsonb,
+   '[{"id":"remote_first_message","category":"Første hilsen","label":"Remote greeting","value":"Aftalt titel og hilsen","scope":"in_person"}]'::jsonb
+ )$fn$,
+ 'P0001',
+ 'Invalid structured rule or mismatched ruleset context',
+ 'database rejects a physical questionnaire rule in a Remote ruleset'
 );
 
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
@@ -171,6 +199,63 @@ select extensions.is(
  (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  1,
  'author retains access to the accepted top-only ruleset'
+);
+
+-- A revised agreement is a new row; the accepted version is immutable history.
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+) values (
+ '73000000-0000-4000-8000-000000000002',
+ '72000000-0000-4000-8000-000000000001',
+ 2,
+ '71000000-0000-4000-8000-000000000001',
+ '71000000-0000-4000-8000-000000000002',
+ 'Physical ruleset version 2',
+ '{
+   "purpose":"Updated mutually agreed purpose",
+   "communication":"Clear and respectful communication",
+   "expectations":"No assumed obligations",
+   "boundaries":"No activity beyond explicit agreement",
+   "routines":"A mutually agreed routine",
+   "responsibilities":"Each person owns their own choices",
+   "privacy":"Do not share private details",
+   "checkins":"Check in before and after",
+   "review":"Review together regularly",
+   "stop_signal":"Either person can stop immediately"
+ }'::jsonb,
+ 'DOMINUS revised ruleset document. This second version is a separate proposal and does not replace the first accepted version until explicitly accepted by the recipient.',
+ 'draft',
+ null,
+ 'in_person',
+ '{
+   "greeting":"A newly proposed greeting",
+   "form_of_address":"An agreed title",
+   "posture":"No required posture",
+   "checkin":"A verbal check-in",
+   "task_scope":"Only individually accepted activities"
+ }'::jsonb,
+ false,
+ '{"physical_greeting":"En ny hilsen aftales først"}'::jsonb,
+ '[{"id":"physical_greeting","category":"Hilsen","label":"Hvordan skal Sub/Slave hilse?","value":"En ny hilsen aftales først","scope":"in_person"}]'::jsonb
+);
+
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'accepted',
+ 'creating a revised version does not change the previous accepted agreement'
+);
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000002'),
+ 'draft',
+ 'revised ruleset starts as a separate draft awaiting proposal'
+);
+update public.relationship_rulesets set status='proposed'
+where id='73000000-0000-4000-8000-000000000002';
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000002'),
+ 'proposed',
+ 'author can submit the revised version without overwriting accepted history'
 );
 
 reset role;

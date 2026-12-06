@@ -4,13 +4,21 @@
   const relationshipSelect = document.getElementById("rouletteRelationship");
   const contextSelect = document.getElementById("rouletteContext");
   const displaySelect = document.getElementById("rouletteDisplayMode");
-  const spinButton = document.getElementById("spin");
+  const spinButton = document.getElementById("wheel");
   const refreshButton = document.getElementById("rouletteRefresh");
   const statusHost = document.getElementById("rouletteStatus");
   const resultHost = document.getElementById("resultArea");
   const historyHost = document.getElementById("rouletteHistory");
   const wheel = document.getElementById("wheel");
   if (!categoryHost || !relationshipSelect || !spinButton || !statusHost) return;
+
+  function setWheelLabel(label, hint = "Tryk på hjulet") {
+    const title = spinButton.querySelector("strong");
+    const helper = spinButton.querySelector("span");
+    if (title) title.textContent = label;
+    if (helper) helper.textContent = hint;
+    spinButton.setAttribute("aria-label", label + ". " + hint);
+  }
 
   const categories = [
     ["discipline","♛","Disciplin","Struktur og udfordringer"],
@@ -23,7 +31,6 @@
   ];
   let selected = "discipline";
   let user = null;
-  let ownRole = null;
   let topOnlyAllowed = false;
   let relationships = [];
   let activeSession = null;
@@ -75,7 +82,7 @@
     relationshipSelect.append(placeholder);
     if (!client || !user) return;
     const {data,error} = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,status")
+      .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
       .eq("status","active")
       .order("accepted_at",{ascending:false});
     if (error) {
@@ -84,13 +91,9 @@
     }
     relationships = data || [];
     const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
-    const [ownProfileResult,peopleResult] = await Promise.all([
-      client.from("profiles").select("role").eq("id",user.id).maybeSingle(),
-      otherIds.length
-        ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
-        : Promise.resolve({data:[]})
-    ]);
-    ownRole = ownProfileResult.data?.role || null;
+    const peopleResult = await (otherIds.length
+      ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
+      : Promise.resolve({data:[]}));
     const profiles = peopleResult.data || [];
     relationships = relationships.map(r => {
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
@@ -118,7 +121,13 @@
     const option = displaySelect?.querySelector('option[value="top_only"]');
     if (!option) return;
     const relationshipId = relationshipSelect.value;
-    if (ownRole === "dominant" && relationshipId && user) {
+    const selectedRelationship=relationships.find(r=>r.id===relationshipId);
+    const myRelationshipRole=selectedRelationship
+      ? selectedRelationship.initiator_id===user?.id
+        ? selectedRelationship.initiator_relation_role
+        : selectedRelationship.invitee_relation_role
+      : null;
+    if (myRelationshipRole === "dominant" && relationshipId && user) {
       const {data,error} = await client.from("relationship_rulesets")
         .select("version,status,hide_after_acceptance,created_by")
         .eq("relationship_id",relationshipId).eq("mode","in_person")
@@ -129,8 +138,8 @@
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
     if (contextSelect?.value === "remote") displaySelect.value = "shared";
-    if (!activeSession) spinButton.textContent = displaySelect.value === "top_only"
-      ? "Spin privat (kun toppen)" : "Opret fælles runde";
+    if (!activeSession) spinButton.setAttribute("aria-label", displaySelect.value === "top_only"
+      ? "Spin privat – kun toppen ser resultatet" : "Opret fælles roulette-runde");
   }
 
   async function loadHistory(relationshipId) {
@@ -226,7 +235,7 @@
       resultHost.append(privateStop);
       say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning. Du kan altid bruge knappen til at stoppe en eventuel privat fysisk aktivitet.");
       spinButton.disabled = false;
-      spinButton.textContent = displaySelect?.value === "top_only" ? "Spin privat (kun toppen)" : "Opret fælles runde";
+      setWheelLabel(displaySelect?.value === "top_only" ? "PRIVAT SPIN" : "SPIN", "Tryk på hjulet for at starte");
       return;
     }
     spinButton.disabled = false;
@@ -239,11 +248,11 @@
       const state = Array.isArray(personal) ? personal[0] : personal;
       if (state?.is_ready) {
         say("Du er klar. Vi venter på, at den anden deltager også trykker Klar.");
-        spinButton.textContent = "Du er klar – vent på den anden";
+        setWheelLabel("AFVENTER", "Den anden deltager skal også være klar");
         spinButton.disabled = true;
       } else {
         say("En fælles runde er oprettet. Tryk Klar, når du er parat. Resultatet afsløres først, når begge er klar.");
-        spinButton.textContent = "Jeg er klar";
+        setWheelLabel("JEG ER KLAR", "Tryk på hjulet, når du er parat");
       }
       resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
     } else {
@@ -256,12 +265,12 @@
       if (activeSession.status === "accepted") {
         say(activeSession.display_mode === "top_only" ? "Privat fysisk resultat – kun synligt på din enhed. Stop altid, hvis en af jer ønsker det." : "Begge har accepteret. Aktiviteten er frivillig hele vejen – begge kan stoppe når som helst.","success");
         renderAccepted(activeSession);
-        spinButton.textContent = "Aktivitet i gang";
+        setWheelLabel("I GANG", "Aktiviteten er frivillig – I kan altid stoppe");
         spinButton.disabled = true;
       } else {
         say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
         renderRevealed(activeSession,state?.my_decision || null);
-        spinButton.textContent = "Opdatér runde";
+        setWheelLabel("OPDATÉR", "Tryk for at hente rundens status");
       }
     }
   }
@@ -399,9 +408,15 @@
     await refresh();
   }
 
-  spinButton.addEventListener("click",createOrReady);
-  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.textContent=displaySelect?.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
-  displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.textContent=displaySelect.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
+  spinButton.addEventListener("click",()=>{
+    if(activeSession && activeSession.status!=="waiting"){
+      refresh();
+      return;
+    }
+    createOrReady();
+  });
+  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
+  displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
   relationshipSelect.addEventListener("change",async()=>{await updateDisplayAvailability();await refresh();});
