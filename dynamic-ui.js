@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, ownRole = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, busy = false;
+  let user = null, ownRole = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, selectedRelationshipId = null, busy = false;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -96,6 +96,49 @@
     const invitations = relationships.filter(r => r.status === "pending" && r.invitee_id === user.id);
     const sent = relationships.filter(r => r.status === "pending" && r.initiator_id === user.id);
     const active = relationships.filter(r => ["active","paused"].includes(r.status));
+    if (!active.some(r => r.id === selectedRelationshipId)) {
+      selectedRelationshipId = active[0]?.id || null;
+    }
+    const roomChooser = el("div","card relationship-room-chooser");
+    roomChooser.append(el("span","eyebrow","DOMINUS · RELATIONSRUM"));
+    roomChooser.append(el("h3","","Vælg relation"));
+    roomChooser.append(el("p","small muted","Hver relation har sit eget regelsæt, sine egne opgaver, sin egen Roulette og sin egen historik."));
+    const roomSelect = el("select","relationship-room-select");
+    roomSelect.setAttribute("aria-label","Vælg aktiv relation");
+    active.forEach(r => {
+      const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
+      const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+      const roles = relationshipRoles(r);
+      const option = el("option","",(person?.display_name || person?.handle || "Relation")+" · "+roleName(roles.mine));
+      option.value = r.id;
+      roomSelect.append(option);
+    });
+    roomSelect.value = selectedRelationshipId || "";
+    roomSelect.disabled = !active.length;
+    roomSelect.addEventListener("change",() => {
+      selectedRelationshipId = roomSelect.value || null;
+      window.dominusActiveRelationshipId = selectedRelationshipId;
+      window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:selectedRelationshipId}}));
+      render();
+    });
+    roomChooser.append(roomSelect);
+    if (selectedRelationshipId) {
+      const current = active.find(r => r.id === selectedRelationshipId);
+      const otherId = current.initiator_id === user.id ? current.invitee_id : current.initiator_id;
+      const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+      const roles = relationshipRoles(current);
+      const roomActions = el("div","row");
+      roomActions.append(btn("Åbn Roulette","",() => {
+        window.dominusActiveRelationshipId = current.id;
+        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:current.id}}));
+        document.querySelector('#tabs [data-tab="roulette"]')?.click();
+      }));
+      roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)));
+      roomChooser.append(el("strong","","Relationsrum · "+(person?.display_name || person?.handle || "Relation")));
+      roomChooser.append(roomActions);
+      window.dominusActiveRelationshipId = selectedRelationshipId;
+    }
+    host.append(roomChooser);
 
     host.append(el("h3","section","Invitationer til dig"));
     if (!invitations.length) card("Du har ingen afventende invitationer.");
@@ -159,7 +202,7 @@
         ["undefined","Ubestemt"]
       ];
       groups.forEach(([key,label])=>{
-        const group=active.filter(r=>relationshipCategory(r)===key);
+        const group=active.filter(r=>r.id===selectedRelationshipId && relationshipCategory(r)===key);
         if(relationshipFilter!=="all" && relationshipFilter!==key)return;
         if(!group.length)return;
         const section=el("section","relationship-group");
