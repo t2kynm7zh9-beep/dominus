@@ -235,6 +235,16 @@
         ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
         ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"],
         ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
+        ["Slaven skal klargøre det aftalte område og lægge nødvendige ting frem","Klargøre et aftalt område"],
+        ["Slaven skal tørre de aftalte overflader af og efterlade området ryddeligt","Rengøre aftalte overflader"],
+        ["Slaven skal udarbejde en indkøbsliste med de aftalte varer og mængder","Udarbejde en indkøbsliste"],
+        ["Slaven skal planlægge de aftalte praktiske opgaver i den ønskede rækkefølge","Lave en opgaveplan"],
+        ["Slaven skal skrive en kort refleksion med tre aftalte punkter","Skrive en refleksion"],
+        ["Slaven skal forberede og servere den aftalte drik","Forberede og servere en drik"],
+        ["Slaven skal organisere de aftalte genstande på deres bestemte pladser","Organisere aftalte genstande"],
+        ["Slaven skal gennemgå den aftalte tjekliste og markere hvert punkt","Gennemgå en tjekliste"],
+        ["Slaven skal forberede det aftalte tøj og lægge det klar på den valgte plads","Forberede aftalt påklædning"],
+        ["Slaven skal sende en kort afslutningsstatus med resultat og eventuelle spørgsmål","Sende afslutningsstatus"],
         ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
       ].forEach(([v,t]) => { const o=el("option","",t);o.value=v;action.append(o); });
       action.required=true;
