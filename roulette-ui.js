@@ -86,7 +86,7 @@
       .eq("status","active")
       .order("accepted_at",{ascending:false});
     if (error) {
-      say("Aktive relationer kunne ikke hentes. Kontrollér DYNAMIC-migrationen.","error");
+      say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
       return;
     }
     relationships = data || [];
@@ -215,7 +215,7 @@
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
     if (error) {
-      say("Roulette-databasen er ikke klar. Installer migration 012.","error");
+      say("Roulette kunne ikke hente den aktuelle aktivitet. Prøv igen senere.","error");
       return;
     }
     activeSession = sessions?.[0] || null;
