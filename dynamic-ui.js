@@ -285,8 +285,8 @@
       [["low","Rolig"],["moderate","Mellem"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
       intensityLabel.append(intensity);
       const dueLabel = el("label","","Frist (valgfri)");
-      const due = el("input"); due.type="datetime-local"; dueLabel.append(due);
-      const consentNote=el("p","small muted","Opgaven er kun et forslag. Modtageren skal acceptere den særskilt, før den udføres, og kan altid afslå eller stoppe.");
+      const due = el("input"); due.type="datetime-local"; due.min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16); dueLabel.append(due);
+      const consentNote=el("p","small muted task-consent-note","Opgaven er kun et forslag. Modtageren skal acceptere den særskilt, før den udføres, og kan altid afslå eller stoppe.");
       const submit = el("button","","Send opgave til accept"); submit.type="submit";
       form.append(actionLabel,customLabel,completionLabel,optionsHeading,outfitLabel,equipmentLabel,durationLabel,descLabel,modeLabel,intensityLabel,dueLabel,consentNote,submit);
       form.addEventListener("submit", async event => {
