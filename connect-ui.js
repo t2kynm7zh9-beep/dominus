@@ -17,7 +17,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], liked = new Set(), busy = false, reportTarget = null;
+  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -87,6 +87,45 @@
     say("CONNECT er klar. Et like er kun et udtryk for interesse.");
   }
 
+  function skipProfile(id) {
+    passed.add(id);
+    renderProfiles();
+    say("Profilen er sprunget over. Du kan fortsat finde den igen ved at genindlæse CONNECT.");
+  }
+
+  function enableCardSwipe(visual, profileId) {
+    let start = null;
+    visual.style.touchAction = "pan-y";
+    visual.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      start = { x: event.clientX, y: event.clientY };
+      visual.classList.remove("swipe-like", "swipe-pass");
+    });
+    visual.addEventListener("pointermove", event => {
+      if (!start || !event.isPrimary) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      visual.classList.toggle("swipe-like", dx > 0);
+      visual.classList.toggle("swipe-pass", dx < 0);
+    });
+    const finish = event => {
+      if (!start) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      start = null;
+      visual.classList.remove("swipe-like", "swipe-pass");
+      if (Math.abs(dx) < 85 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      if (dx > 0) sendLike(profileId);
+      else skipProfile(profileId);
+    };
+    visual.addEventListener("pointerup", finish);
+    visual.addEventListener("pointercancel", () => {
+      start = null;
+      visual.classList.remove("swipe-like", "swipe-pass");
+    });
+  }
+
   function renderProfiles() {
     profilesHost.replaceChildren();
     const term = (search?.value || "").trim().toLocaleLowerCase("da");
@@ -97,7 +136,8 @@
       return (!term || haystack.includes(term))
         && (!role || p.role === role)
         && (!city || (p.city || "").toLocaleLowerCase("da").includes(city))
-        && (!hideLikedFilter?.checked || !liked.has(p.id));
+        && (!hideLikedFilter?.checked || !liked.has(p.id))
+        && !passed.has(p.id);
     });
     if (sortFilter?.value === "name") {
       rows.sort((a,b) => (a.display_name || a.handle || "").localeCompare(b.display_name || b.handle || "", "da"));
@@ -115,21 +155,23 @@
       const initial = (p.display_name || p.handle || "D").trim().charAt(0).toLocaleUpperCase("da");
       visual.append(node("div","discover-initials",initial));
       visual.append(node("span","discover-role",roleName(p.role)));
+      enableCardSwipe(visual,p.id);
       card.append(visual);
       const body = node("div","discover-card-body");
       body.append(node("h2","",p.display_name || p.handle));
       body.append(node("div","small muted","@" + p.handle + (p.city ? " · " + p.city : "")));
       if (p.bio) body.append(node("p","discover-bio",p.bio));
       const actions = node("div","discover-actions");
+      const swipeHint = node("p","discover-swipe-hint","Swipe højre for interesse · venstre for at springe over");
       const like = button(liked.has(p.id) ? "✓ Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "discover-like",() => sendLike(p.id));
       like.disabled = liked.has(p.id) || busy;
       actions.append(like,button("Connect","secondary discover-connect",() => sendConnectInvitation(p.id)));
       const more = node("details","discover-more");
       more.append(node("summary","","Flere muligheder"));
       const secondaryActions = node("div","discover-secondary-actions");
-      secondaryActions.append(button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      secondaryActions.append(button("Spring over","secondary",() => skipProfile(p.id)),button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
       more.append(secondaryActions);
-      body.append(actions,more);
+      body.append(actions,swipeHint,more);
       card.append(body);
       profilesHost.append(card);
     }
