@@ -68,7 +68,7 @@
         return;
       }
 
-      say("Kontrollerer aldersverifikation…");
+      say("Kontrollerer din 18+-bekræftelse…");
       const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if (eligibilityError || eligible !== true) {
@@ -409,7 +409,7 @@
       });
       if (user?.id !== requestedUserId) return;
       if (error) {
-        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér aldersverifikation og profilens synlighed.", "error");
+        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér din 18+-bekræftelse og profilens synlighed.", "error");
         return;
       }
       say("Connect-anmodningen er sendt med dit rolleønske. Modtageren kan acceptere eller ændre rollefordelingen.", "success");
@@ -771,7 +771,7 @@
       if (request !== editorSequence || user?.id !== activeUser.id) return;
       const wantsPublic = document.getElementById("profilePublish").checked;
       if (wantsPublic && (publishError || publishAllowed !== true)) {
-        editorSay("Offentlig synlighed kræver aktuel aldersverifikation og aktivt samtykke.", "error");
+        editorSay("Offentlig synlighed kræver en aktiv 18+-bekræftelse og dit særskilte samtykke.", "error");
         return;
       }
 
