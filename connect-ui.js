@@ -17,7 +17,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null;
+  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -38,6 +38,7 @@
   const cardMessage = (host, message) => host.append(node("div","card muted",message));
 
   async function refresh() {
+    const sequence = ++refreshSequence;
     profilesHost.replaceChildren();
     matchesHost.replaceChildren();
     if (!client) {
@@ -45,48 +46,66 @@
       cardMessage(profilesHost,"Forbindelsen er ikke tilgængelig.");
       return;
     }
-    const {data: sessionData,error: sessionError} = await client.auth.getSession();
-    if (sessionError) {
-      say("Loginstatus kunne ikke kontrolleres.", "error");
-      return;
-    }
-    user = sessionData.session?.user || null;
-    if (!user) {
-      say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
-      cardMessage(profilesHost,"Log ind for at se profiler.");
-      cardMessage(matchesHost,"Log ind for at se matches.");
-      return;
-    }
+    try {
+      const {data: sessionData,error: sessionError} = await client.auth.getSession();
+      if (sequence !== refreshSequence) return;
+      if (sessionError) {
+        say("Loginstatus kunne ikke kontrolleres.", "error");
+        return;
+      }
+      const requestedUser = sessionData.session?.user || null;
+      user = requestedUser;
+      if (!user) {
+        profiles = [];
+        liked = new Set();
+        cardMessage(profilesHost,"Log ind for at se profiler.");
+        cardMessage(matchesHost,"Log ind for at se matches.");
+        say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
+        return;
+      }
 
-    say("Kontrollerer aldersverifikation…");
-    const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
-    if (eligibilityError || eligible !== true) {
-      say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
-      cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
-      cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
-      return;
-    }
+      say("Kontrollerer aldersverifikation…");
+      const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
+      if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+      if (eligibilityError || eligible !== true) {
+        profiles = [];
+        liked = new Set();
+        say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
+        cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
+        cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
+        return;
+      }
 
-    say("Henter godkendte profiler og matches…");
-    const [p,l,m] = await Promise.all([
-      client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",user.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
-      client.from("likes").select("recipient_id").eq("sender_id",user.id),
-      client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100)
-    ]);
-    const err = p.error || l.error || m.error;
-    if (err) {
-      say("CONNECT kunne ikke hente data. Adgangen er lukket, indtil fejlen er løst.", "error");
-      cardMessage(profilesHost,"Profiler kunne ikke indlæses.");
-      cardMessage(matchesHost,"Matches kunne ikke indlæses.");
-      return;
+      say("Henter godkendte profiler og matches…");
+      const [p,l,m] = await Promise.all([
+        client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",requestedUser.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
+        client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id),
+        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100)
+      ]);
+      if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+      const err = p.error || l.error || m.error;
+      if (err) {
+        profiles = [];
+        liked = new Set();
+        say("CONNECT kunne ikke hente data. Adgangen er lukket, indtil fejlen er løst.", "error");
+        cardMessage(profilesHost,"Profiler kunne ikke indlæses.");
+        cardMessage(matchesHost,"Matches kunne ikke indlæses.");
+        return;
+      }
+      profiles = p.data || [];
+      liked = new Set((l.data || []).map(x => x.recipient_id));
+      renderProfiles();
+      renderMatches(m.data || []);
+      say("CONNECT er klar. Et like er kun et udtryk for interesse.");
+    } catch {
+      if (sequence !== refreshSequence) return;
+      profiles = [];
+      liked = new Set();
+      say("CONNECT kunne ikke opdateres på grund af en forbindelsesfejl.", "error");
+      cardMessage(profilesHost,"Profiler kunne ikke indlæses. Prøv igen.");
+      cardMessage(matchesHost,"Matches kunne ikke indlæses. Prøv igen.");
     }
-    profiles = p.data || [];
-    liked = new Set((l.data || []).map(x => x.recipient_id));
-    renderProfiles();
-    renderMatches(m.data || []);
-    say("CONNECT er klar. Et like er kun et udtryk for interesse.");
   }
-
   function skipProfile(id) {
     passed.add(id);
     renderProfiles();
