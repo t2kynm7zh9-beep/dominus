@@ -1,9 +1,11 @@
 export type ScenarioRole = "Dominant" | "Sub" | "Slave" | "Switch" | "Andet";
 export type ScenarioDuration = "15 minutter" | "30 minutter" | "45 minutter" | "60 minutter";
 export type ScenarioIntensity = "Lav" | "Moderat";
+export type ScenarioMode = "remote" | "in_person" | "hybrid";
 
 export interface ScenarioRequest {
   topic: string;
+  mode: ScenarioMode;
   participants: number;
   roles: ScenarioRole[];
   duration: ScenarioDuration;
@@ -20,6 +22,7 @@ export interface ScenarioOutput {
   completion_criteria: string;
   duration: ScenarioDuration;
   intensity: ScenarioIntensity;
+  mode: ScenarioMode;
   consent_check: string;
   stop_rule: string;
   debrief: string;
@@ -28,6 +31,7 @@ export interface ScenarioOutput {
 const allowedRoles = new Set<ScenarioRole>(["Dominant", "Sub", "Slave", "Switch", "Andet"]);
 const allowedDurations = new Set<ScenarioDuration>(["15 minutter", "30 minutter", "45 minutter", "60 minutter"]);
 const allowedIntensities = new Set<ScenarioIntensity>(["Lav", "Moderat"]);
+const allowedModes = new Set<ScenarioMode>(["remote", "in_person", "hybrid"]);
 
 const isText = (value: unknown, min: number, max: number): value is string =>
   typeof value === "string" && value.trim().length >= min && value.length <= max;
@@ -44,6 +48,8 @@ export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
   if (typeof body.topic !== "string") return null;
   const topic = body.topic.trim();
   if (topic.length < 8 || topic.length > 700) return null;
+
+  if (typeof body.mode !== "string" || !allowedModes.has(body.mode as ScenarioMode)) return null;
 
   if (!Number.isInteger(body.participants) || typeof body.participants !== "number" ||
       body.participants < 2 || body.participants > 4) return null;
@@ -62,6 +68,7 @@ export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
 
   return {
     topic,
+    mode: body.mode as ScenarioMode,
     participants,
     roles: [...body.roles] as ScenarioRole[],
     duration: duration as ScenarioDuration,
@@ -80,7 +87,7 @@ export function parseScenarioOutput(value: unknown, request: ScenarioRequest): S
       !item.roles.every((role, index) => role === request.roles[index])) return null;
   if (!isTextArray(item.preparation, 0, 10, 300) || !isTextArray(item.steps, 3, 6, 500)) return null;
   if (!isText(item.completion_criteria, 10, 500)) return null;
-  if (item.duration !== request.duration || item.intensity !== request.intensity) return null;
+  if (item.duration !== request.duration || item.intensity !== request.intensity || item.mode !== request.mode) return null;
   if (!isText(item.consent_check, 10, 800) ||
       !isText(item.stop_rule, 10, 800) ||
       !isText(item.debrief, 10, 800)) return null;
