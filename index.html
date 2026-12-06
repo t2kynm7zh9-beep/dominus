@@ -52,6 +52,16 @@
 <div class="section">Profiler til dig</div><div id="profiles"></div>
 <div class="section">Dine matches</div><div id="matches"></div>
 <div class="section">Dine relationer</div><div id="connectRelationshipRooms"></div>
+<dialog id="relationshipRoomDialog" class="relationship-room-dialog" aria-labelledby="relationshipRoomTitle">
+  <div class="relationship-room-dialog-head"><div><span class="eyebrow">DOMINUS · RELATION</span><h2 id="relationshipRoomTitle">Relationsrum</h2><p id="relationshipRoomRoles" class="small muted"></p></div><button type="button" class="secondary" id="closeRelationshipRoom" aria-label="Luk relationsrum">Luk</button></div>
+  <div id="relationshipRoomBio" class="relationship-room-bio"></div>
+  <div class="relationship-room-module-grid">
+    <button type="button" class="relationship-room-module" id="roomOpenDynamic"><span class="room-module-icon">♛</span><strong>DYNAMIC</strong><span>Faste regler, rammer og opgaver</span></button>
+    <button type="button" class="relationship-room-module" id="roomOpenRoulette"><span class="room-module-icon">◉</span><strong>ROULETTE</strong><span>Spontane aktiviteter</span></button>
+    <button type="button" class="relationship-room-module" id="roomOpenChat"><span class="room-module-icon">✉</span><strong>CHAT</strong><span>Privat samtale</span></button>
+  </div>
+  <p class="muted small">Dette relationsrum er privat og adskilt fra dine øvrige relationer. Begge parters grænser og mulighed for at stoppe gælder altid.</p>
+</dialog>
 <details class="card connect-accordion chat-accordion"><summary><span class="guide-title">Beskeder</span><span class="guide-subtitle">Private samtaler efter gensidigt match og accept</span></summary><div class="connect-accordion-content"><div id="chatStatus" class="notice" role="status" aria-live="polite">Chat kræver gensidigt match og særskilt accept.</div><div class="section">Start en samtale</div><div id="chatMatchInvites"></div><div class="section">Invitationer og samtaler</div><div id="chatConversations"></div><div id="chatThread"></div></div></details>
 <div class="notice">Likes er kun interesse. Et match er ikke samtykke til chat eller aktiviteter. Du kan blokere og rapportere profiler. Moderation og håndtering af rapporter skal være bemandet og testet før offentlig lancering.</div>
 <dialog id="reportDialog" class="report-dialog">
