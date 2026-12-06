@@ -43,7 +43,7 @@
     }
 
     const [relResult,matchResult,ownProfileResult] = await Promise.all([
-      client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at").order("created_at",{ascending:false}).limit(100),
+      client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100),
       client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100),
       client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
@@ -66,12 +66,28 @@
   }
 
   let relationshipFilter = "all";
+  function relationshipRoles(r) {
+    return r.initiator_id === user.id
+      ? {mine:r.initiator_relation_role||"undefined",other:r.invitee_relation_role||"undefined"}
+      : {mine:r.invitee_relation_role||"undefined",other:r.initiator_relation_role||"undefined"};
+  }
   function relationshipCategory(r) {
-    const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-    const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
-    if (ownRole === "dominant" && ["sub","slave"].includes(person?.role)) return "slave";
-    if (["sub","slave"].includes(ownRole) && person?.role === "dominant") return "dominant";
+    const roles=relationshipRoles(r);
+    if (roles.mine==="dominant" && ["sub","slave"].includes(roles.other)) return "slave";
+    if (["sub","slave"].includes(roles.mine) && roles.other==="dominant") return "dominant";
     return "undefined";
+  }
+  function rolePairForInviteeChoice(choice, proposedInitiatorRole) {
+    if (choice==="undefined") return {initiator_relation_role:"undefined",invitee_relation_role:"undefined"};
+    if (choice==="dominant") return {
+      initiator_relation_role:["sub","slave"].includes(proposedInitiatorRole)?proposedInitiatorRole:"slave",
+      invitee_relation_role:"dominant"
+    };
+    return {initiator_relation_role:"dominant",invitee_relation_role:choice};
+  }
+  function rolePairLabel(initiatorRole,inviteeRole) {
+    if (!initiatorRole || initiatorRole==="undefined") return "Ubestemt";
+    return roleName(initiatorRole)+" → "+roleName(inviteeRole);
   }
   function render() {
     host.replaceChildren();
@@ -85,9 +101,18 @@
       const sender = matches.find(m => m.match_user_id === r.initiator_id) || visibleProfiles.find(p => p.id === r.initiator_id);
       const c = el("div","card");
       c.append(el("strong","",sender?.display_name || sender?.handle || "DOMINUS-medlem"));
-      c.append(el("p","muted","En relation kræver et aktivt ja fra begge. Du kan acceptere eller afslå uden forklaring."));
+      const proposedInitiatorRole=r.initiator_relation_role||"undefined";
+      const proposedInviteeRole=r.invitee_relation_role||"undefined";
+      c.append(el("p","small muted","Rolleforslag: "+rolePairLabel(proposedInitiatorRole,proposedInviteeRole)));
+      c.append(el("p","muted","Du bestemmer selv, om du vil acceptere, og du kan ændre rollefordelingen inden accept."));
+      const roleLabel=el("label","role-choice-label","Din rolle i relationen");
+      const roleChoice=el("select","role-choice-select");
+      [["undefined","Ubestemt"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
+      const suggested=proposedInviteeRole!=="undefined"?proposedInviteeRole:proposedInitiatorRole==="dominant"?"slave":proposedInitiatorRole==="sub"||proposedInitiatorRole==="slave"?"dominant":"undefined";
+      roleChoice.value=suggested;
+      roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
-      actions.append(btn("Acceptér", "", () => updateRelationship(r.id,"active")));
+      actions.append(btn("Acceptér", "", () => updateRelationship(r.id,"active",rolePairForInviteeChoice(roleChoice.value,proposedInitiatorRole))));
       actions.append(btn("Afslå","secondary",() => updateRelationship(r.id,"declined")));
       c.append(actions); host.append(c);
     });
@@ -161,7 +186,8 @@
     const heading = el("summary","relationship-summary");
     const identity = el("div","relationship-identity");
     identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
-    identity.append(el("span","small muted",person ? roleName(person.role) + (person.city ? " · " + person.city : "") : "Forbundet medlem"));
+    const assignedRoles=relationshipRoles(r);
+    identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
     heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
     relationship.append(heading);
     const body = el("div","relationship-body");
@@ -543,11 +569,12 @@
     else { say("Invitation sendt. Relation aktiveres først, når den anden part accepterer.","success"); await load(); }
   }
 
-  async function updateRelationship(id,state) {
+  async function updateRelationship(id,state,rolePair=null) {
     if (!user || busy) return;
     if (state === "ended" && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
     busy = true;
-    const {error} = await client.from("relationships").update({status:state}).eq("id",id);
+    const payload={status:state,...(rolePair||{})};
+    const {error} = await client.from("relationships").update(payload).eq("id",id);
     busy = false;
     if (error) say("Relationens status kunne ikke ændres.","error");
     else { say(state === "active" ? "Relationen er aktiv." : state === "paused" ? "Relationen er sat på pause." : state === "declined" ? "Invitationen er afslået." : "Relationen er afsluttet.","success"); await load(); }
