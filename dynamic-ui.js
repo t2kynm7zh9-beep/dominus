@@ -428,7 +428,7 @@
     const concrete = Object.entries(rules).map(([key,value]) => RULE_LABELS[key].toUpperCase()+"\n"+value);
     const notes = RULESET_QUESTIONS.map(([key,label]) => label.toUpperCase()+"\n"+answers[key].trim());
     return "DOMINUS · FORSLAG TIL REGELSÆT\n"+context+"\n\n"+(mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\n\n" : "")+
-      "KONKRETE REGLER\n"+concrete.join("\n\n")+"\n\nAFTALEGRUNDLAG\n"+notes.join("\n\n")+
+      "KONKRETE REGLER\n"+concrete.join("\n\n")+ "\n\nREGLER FRA SPØRGESKEMA\n"+(structuredRules.length ? structuredRules.map(rule=>rule.label+"\n"+rule.value).join("\n\n") : "Ingen yderligere valg")+"\n\nAFTALEGRUNDLAG\n"+notes.join("\n\n")+
       "\n\nSAMTYKKE OG STOP\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
   }
   async function renderRuleset(relationship, person, otherId, relationshipCard) {
