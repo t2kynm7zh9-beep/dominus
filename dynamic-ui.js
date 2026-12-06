@@ -695,7 +695,7 @@
     const {data,error} = await client.from("relationship_tasks")
       .select("id,created_by,assigned_to,title,description,mode,intensity,status,due_at,created_at")
       .eq("relationship_id",relationshipId).order("created_at",{ascending:false}).limit(100);
-    if (error) { target.append(el("p","small muted","Opgaver er endnu ikke tilgængelige. Migration 010 skal installeres.")); return; }
+    if (error) { target.append(el("p","small muted","Opgaver er midlertidigt utilgængelige. Prøv igen senere.")); return; }
     target.append(el("h4","section","Opgaver"));
     if (!data?.length) { target.append(el("p","small muted","Ingen opgaver endnu.")); return; }
     data.forEach(task => {
@@ -714,7 +714,7 @@
       }
       if (task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
       if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target)));
-      if (task.status === "accepted") actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
+      if (task.status === "accepted" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
       if (actions.childNodes.length) item.append(actions);
       target.append(item);
     });
