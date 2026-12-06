@@ -2982,8 +2982,9 @@ comment on column public.roulette_sessions.display_mode is
   'shared requires the normal two-person ready/accept flow; top_only is a private physical session visible only to its Dominant creator.';
 
 
--- Latest DYNAMIC relationship-role and questionnaire migrations.
--- Keep this bootstrap aligned with the migrations directory for fresh dev projects.
+
+-- DYNAMIC relationship, ruleset request, and questionnaire migrations.
+-- Ordered to match the migrations directory for fresh development databases.
 
 -- 20261206100000_relationship_role_assignments.sql
 -- Store role assignments per relationship, independently of profile discovery preferences.
@@ -3089,6 +3090,211 @@ comment on column public.relationships.initiator_relation_role is
   'Relationship-specific role for the initiator; selected at invitation and may be changed by invitee only when accepting.';
 comment on column public.relationships.invitee_relation_role is
   'Relationship-specific role for the invitee; selected at invitation and may be changed by invitee only when accepting.';
+
+
+-- 20261206082313_relationship_ruleset_requests.sql
+create table if not exists public.relationship_ruleset_requests (
+  id uuid primary key default gen_random_uuid(),
+  relationship_id uuid not null references public.relationships(id) on delete cascade,
+  requested_by uuid not null references auth.users(id) on delete cascade,
+  requested_from uuid not null references auth.users(id) on delete cascade,
+  mode text not null check (mode in ('remote','in_person')),
+  status text not null default 'pending' check (status in ('pending','accepted','declined','cancelled')),
+  created_at timestamptz not null default now(),
+  responded_at timestamptz,
+  constraint relationship_ruleset_requests_distinct_users check (requested_by <> requested_from)
+);
+create unique index if not exists relationship_ruleset_requests_one_open_per_mode
+on public.relationship_ruleset_requests(relationship_id, requested_by, requested_from, mode)
+where status in ('pending','accepted');
+
+create or replace function public.guard_relationship_ruleset_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  requester_role text;
+  dominant_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.requested_by <> auth.uid() or new.status <> 'pending' or new.responded_at is not null then
+      raise exception 'Ruleset requests must be created by the requesting participant';
+    end if;
+    select * into rel from public.relationships r
+      where r.id = new.relationship_id
+      and r.status = 'active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.requested_from in (r.initiator_id,r.invitee_id)
+      and new.requested_from <> auth.uid();
+    if not found then raise exception 'An active relationship is required'; end if;
+    select role into requester_role from public.profiles where id = new.requested_by;
+    select role into dominant_role from public.profiles where id = new.requested_from;
+    if requester_role not in ('sub','slave') or dominant_role <> 'dominant' then
+      raise exception 'Only a Sub or Slave can request a ruleset from a Dominant';
+    end if;
+    return new;
+  end if;
+  if new.id <> old.id or new.relationship_id <> old.relationship_id
+     or new.requested_by <> old.requested_by or new.requested_from <> old.requested_from
+     or new.mode <> old.mode or new.created_at <> old.created_at then
+    raise exception 'Ruleset request identity is immutable';
+  end if;
+  if new.status = old.status then
+    if new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset request timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+  if old.status = 'pending' and new.status in ('accepted','declined') then
+    if auth.uid() <> old.requested_from then
+      raise exception 'Only the Dominant can respond to a ruleset request';
+    end if;
+    new.responded_at := now();
+  elsif old.status = 'pending' and new.status = 'cancelled' then
+    if auth.uid() <> old.requested_by then
+      raise exception 'Only the requester can cancel a ruleset request';
+    end if;
+    new.responded_at := now();
+  else
+    raise exception 'Invalid ruleset request state transition';
+  end if;
+  return new;
+end;
+$$;
+create trigger relationship_ruleset_requests_guard
+before insert or update on public.relationship_ruleset_requests
+for each row execute function public.guard_relationship_ruleset_request();
+
+alter table public.relationship_ruleset_requests enable row level security;
+create policy "participants read their ruleset requests"
+on public.relationship_ruleset_requests for select to authenticated
+using (requested_by = auth.uid() or requested_from = auth.uid());
+create policy "submissives request rulesets"
+on public.relationship_ruleset_requests for insert to authenticated
+with check (
+  requested_by = auth.uid()
+  and public.is_relationship_participant(relationship_id)
+);
+create policy "participants update their ruleset request state"
+on public.relationship_ruleset_requests for update to authenticated
+using (requested_by = auth.uid() or requested_from = auth.uid())
+with check (requested_by = auth.uid() or requested_from = auth.uid());
+
+revoke all on public.relationship_ruleset_requests from public, anon, authenticated;
+grant select, insert on public.relationship_ruleset_requests to authenticated;
+grant update (status) on public.relationship_ruleset_requests to authenticated;
+revoke execute on function public.guard_relationship_ruleset_request() from public, anon, authenticated;
+
+
+-- 20261206083230_allow_repeat_ruleset_requests_after_response.sql
+drop index if exists public.relationship_ruleset_requests_one_open_per_mode;
+create unique index relationship_ruleset_requests_one_pending_per_mode
+on public.relationship_ruleset_requests(relationship_id, requested_by, requested_from, mode)
+where status = 'pending';
+
+
+-- 20261206083336_harden_ruleset_request_acceptance.sql
+create or replace function public.guard_relationship_ruleset_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  requester_role text;
+  dominant_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.requested_by <> auth.uid() or new.status <> 'pending' or new.responded_at is not null then
+      raise exception 'Ruleset requests must be created by the requesting participant';
+    end if;
+    select * into rel from public.relationships r
+      where r.id = new.relationship_id
+      and r.status = 'active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.requested_from in (r.initiator_id,r.invitee_id)
+      and new.requested_from <> auth.uid();
+    if not found then raise exception 'An active relationship is required'; end if;
+    select role into requester_role from public.profiles where id = new.requested_by;
+    select role into dominant_role from public.profiles where id = new.requested_from;
+    if requester_role is distinct from 'sub' and requester_role is distinct from 'slave' then
+      raise exception 'Only a Sub or Slave can request a ruleset';
+    end if;
+    if dominant_role is distinct from 'dominant' then
+      raise exception 'A ruleset request must be sent to a Dominant';
+    end if;
+    return new;
+  end if;
+  if new.id <> old.id or new.relationship_id <> old.relationship_id
+     or new.requested_by <> old.requested_by or new.requested_from <> old.requested_from
+     or new.mode <> old.mode or new.created_at <> old.created_at then
+    raise exception 'Ruleset request identity is immutable';
+  end if;
+  if new.status = old.status then
+    if new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset request timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+  if old.status = 'pending' and new.status in ('accepted','declined') then
+    if auth.uid() <> old.requested_from then
+      raise exception 'Only the Dominant can respond to a ruleset request';
+    end if;
+    if new.status = 'accepted' then
+      select * into rel from public.relationships r
+        where r.id = old.relationship_id for update;
+      if not found or rel.status <> 'active'
+         or not public.is_age_verified(rel.initiator_id)
+         or not public.is_age_verified(rel.invitee_id) then
+        raise exception 'An active relationship with current age assurance for both participants is required';
+      end if;
+      select role into requester_role from public.profiles where id = old.requested_by;
+      select role into dominant_role from public.profiles where id = old.requested_from;
+      if (requester_role is distinct from 'sub' and requester_role is distinct from 'slave')
+         or dominant_role is distinct from 'dominant' then
+        raise exception 'The relationship roles no longer permit this request';
+      end if;
+    end if;
+    new.responded_at := now();
+  elsif old.status = 'pending' and new.status = 'cancelled' then
+    if auth.uid() <> old.requested_by then
+      raise exception 'Only the requester can cancel a ruleset request';
+    end if;
+    new.responded_at := now();
+  else
+    raise exception 'Invalid ruleset request state transition';
+  end if;
+  return new;
+end;
+$$;
+
+
+-- 20261206084028_optimize_ruleset_request_rls.sql
+-- Keep auth.uid() evaluation statement-scoped for the ruleset request policies.
+-- This mirrors the existing RLS performance optimization for policies added later.
+drop policy if exists "participants read their ruleset requests" on public.relationship_ruleset_requests;
+create policy "participants read their ruleset requests"
+on public.relationship_ruleset_requests for select to authenticated
+using (requested_by = (select auth.uid()) or requested_from = (select auth.uid()));
+
+drop policy if exists "submissives request rulesets" on public.relationship_ruleset_requests;
+create policy "submissives request rulesets"
+on public.relationship_ruleset_requests for insert to authenticated
+with check (
+  requested_by = (select auth.uid())
+  and public.is_relationship_participant(relationship_id)
+);
+
+drop policy if exists "participants update their ruleset request state" on public.relationship_ruleset_requests;
+create policy "participants update their ruleset request state"
+on public.relationship_ruleset_requests for update to authenticated
+using (requested_by = (select auth.uid()) or requested_from = (select auth.uid()))
+with check (requested_by = (select auth.uid()) or requested_from = (select auth.uid()));
+
 
 -- 20261206110000_enforce_relationship_specific_roles.sql
 -- Enforce the roles agreed for this specific relationship.
@@ -3411,6 +3617,7 @@ begin
 end;
 $$;
 
+
 -- 20261206120000_expand_ruleset_questionnaire.sql
 -- Expand DYNAMIC rulesets with separate structured physical and Remote questionnaires.
 -- Existing answers/document/concrete_rules remain compatible; the new fields hold
@@ -3524,4 +3731,5 @@ comment on column public.relationship_rulesets.questionnaire_answers is
   'Answers from the separate Remote or physical question bank, keyed by stable question id.';
 comment on column public.relationship_rulesets.structured_rules is
   'Machine-readable concrete proposed rules derived from questionnaire answers; all entries are scoped to the ruleset mode.';
+
 
