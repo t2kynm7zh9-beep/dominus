@@ -308,7 +308,7 @@
         });
         busy = false; submit.disabled = false;
         if (error) say("Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv.","error");
-        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); form.reset(); propose.open=false; loadTasks(r.id,taskHost,true); }
+        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); form.reset(); propose.open=false; loadTasks(r.id,taskHost,r.status === "active"); }
       });
       propose.append(proposeHeading,form);
       body.append(propose);
@@ -719,11 +719,11 @@
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
       if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
-        actions.append(btn("Acceptér", "", () => updateTask(task.id,"accepted",relationshipId,target)));
-        actions.append(btn("Afslå","secondary",() => updateTask(task.id,"declined",relationshipId,target)));
+        actions.append(btn("Acceptér", "", () => updateTask(task.id,"accepted",relationshipId,target,relationshipActive)));
+        actions.append(btn("Afslå","secondary",() => updateTask(task.id,"declined",relationshipId,target,relationshipActive)));
       }
-      if (task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
-      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target)));
+      if (task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
+      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target,relationshipActive)));
       if (task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
         const cancelLabel = task.assigned_to === user.id ? "Stop opgaven" : "Annullér";
         actions.append(btn(cancelLabel,"secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
@@ -733,13 +733,24 @@
     });
   }
 
-  async function updateTask(id,state,relationshipId,target) {
-    if (busy) return;
+  async function updateTask(id,state,relationshipId,target,relationshipActive) {
+    if (busy || !user) return;
+    const requestedUserId = user.id;
     busy = true;
-    const {error} = await client.from("relationship_tasks").update({status:state}).eq("id",id);
-    busy = false;
-    if (error) say("Opgavens status kunne ikke ændres. Kontrollér deltagernes rettigheder.","error");
-    else { say("Opgaven er opdateret.","success"); await loadTasks(relationshipId,target,true); }
+    try {
+      const {error} = await client.from("relationship_tasks").update({status:state}).eq("id",id);
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say("Opgavens status kunne ikke ændres. Kontrollér deltagernes rettigheder og relationens status.","error");
+        return;
+      }
+      say("Opgaven er opdateret.","success");
+      await loadTasks(relationshipId,target,relationshipActive);
+    } catch {
+      if (user?.id === requestedUserId) say("Opgavens status kunne ikke ændres på grund af en forbindelsesfejl.","error");
+    } finally {
+      busy = false;
+    }
   }
 
   async function invite(inviteeId) {
