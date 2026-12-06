@@ -1,6 +1,6 @@
 # Shared Roulette
 
-Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`.
+Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`, `20261206130000_roulette_activity_expansion.sql`.
 
 ## User flow
 1. A participant chooses an active DYNAMIC relationship and one of seven activity categories.
@@ -13,7 +13,7 @@ Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_
 The word “spin” is a shared reveal, not consent to perform the result. Consent is collected separately for every revealed activity. A revealed result includes a concrete completion criterion; choosing to decline or stop (including after acceptance) never counts as failure and never triggers a consequence.
 
 ## Categories and activity pool
-Seven categories are seeded with 35 reviewed, low-intensity starter activities. Migration `20261206130000_roulette_activity_expansion.sql` expands the curated pool to 49 activities (seven per category): discipline, reward, challenge, service, mental, competition and surprise. Migration 015 adds a concrete completion criterion to every activity and revises the descriptions so the Sub/Slave is the central actor or recipient. Activities have a description, duration, intensity, delivery mode and measurable end condition. Additions should be reviewed and introduced through migrations; the browser cannot write to the pool.
+Seven categories are seeded with 35 reviewed, low-intensity starter activities. Migration `20261206130000_roulette_activity_expansion.sql` expands the curated pool to 49 activities (seven per category): discipline, reward, challenge, service, mental, competition and surprise. Migration 015 adds a concrete completion criterion to every activity and revises the descriptions so the Sub/Slave is the central actor or recipient. Activities have a description, duration, intensity, delivery mode and measurable end condition. The expansion migration assigns every new activity an explicit `remote`, `in_person` or `hybrid` mode. CI quality checks assert seven active activities per category, valid metadata and Sub-centred task descriptions. Additions should be reviewed and introduced through migrations; the browser cannot write to the pool.
 
 ## Security and privacy
 - Only members of an active relationship with current age assurance can create or reveal a round.
