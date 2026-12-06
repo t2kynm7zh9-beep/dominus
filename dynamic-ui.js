@@ -197,6 +197,8 @@
     const identity = el("div","relationship-identity");
     identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
     const assignedRoles=relationshipRoles(r);
+    const ownRelationRole=assignedRoles.mine;
+    const partnerRelationRole=assignedRoles.other;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
     heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
     relationship.append(heading);
@@ -214,7 +216,7 @@
     tasks.append(tasksHeading,taskHost);
     body.append(tasks);
 
-    const submissiveAssigneeId = ownRole === "dominant" && ["sub","slave"].includes(person?.role)
+    const submissiveAssigneeId = ownRelationRole === "dominant" && ["sub","slave"].includes(partnerRelationRole)
       ? otherId : null;
     if (r.status === "active" && submissiveAssigneeId) {
       const propose = el("details","dynamic-accordion task-create-accordion");
@@ -300,7 +302,8 @@
       propose.append(proposeHeading,form);
       body.append(propose);
     } else if (r.status === "active") {
-      body.append(el("p","small muted",["sub","slave"].includes(ownRole) ? "Opgaver, som din hersker foreslår til dig, vises her. Du bestemmer selv, om du vil acceptere dem." : "Opgaver kan foreslås, når relationen har en hersker og en Sub/Slave."));
+      const isSubmissive=["sub","slave"].includes(ownRelationRole);
+      body.append(el("p","small muted",isSubmissive && partnerRelationRole==="dominant" ? "Opgaver, som din hersker foreslår til dig, vises her. Du bestemmer selv, om du vil acceptere dem." : "Opgaver kan foreslås, når relationen har en hersker og en Sub/Slave."));
     }
     const rules = el("details","dynamic-accordion ruleset-panel");
     const rulesHeading = el("summary","");
@@ -365,6 +368,11 @@
     await renderRulesetMode(relationship,person,otherId,root,"in_person");
   }
   async function renderRulesetMode(relationship,person,otherId,root,mode) {
+    const relationRoles=relationshipRoles(relationship);
+    const isDominant=relationRoles.mine==="dominant";
+    const isSubmissive=["sub","slave"].includes(relationRoles.mine);
+    const partnerIsDominant=relationRoles.other==="dominant";
+    const partnerIsSubmissive=["sub","slave"].includes(relationRoles.other);
     const host=el("div","ruleset-mode");
     host.append(el("h4","",mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted"));
     root.append(host);
@@ -386,7 +394,7 @@
       const pendingToMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_from===user.id);
       const acceptedRequestToMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
       const acceptedRequestFromMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_by===user.id);
-      if(pendingToMe && ownRole==="dominant"){
+      if(pendingToMe && isDominant){
         host.append(el("p","small muted","Din relation har bedt om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
         const actions=el("div","row");
         actions.append(btn("Accepter forespørgsel","",async()=>{
@@ -413,10 +421,10 @@
           if(error)say("Forespørgslen kunne ikke trækkes tilbage.","error");else await load();
         }));
       }
-      if(ownRole==="dominant" && ["sub","slave"].includes(person?.role)){
+      if(isDominant && partnerIsSubmissive){
         host.append(el("p","small muted",acceptedRequestToMe?"Du har accepteret forespørgslen. Udarbejd nu et forslag, som din relation kan gennemgå og acceptere.":"Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
-      } else if (["sub","slave"].includes(ownRole) && person?.role==="dominant") {
+      } else if (isSubmissive && partnerIsDominant) {
         if(acceptedRequestFromMe){
           host.append(el("p","small muted","Din hersker har accepteret forespørgslen. Der mangler nu et forslag til gennemgang."));
         } else if(!pendingFromMe && !pendingToMe) {
