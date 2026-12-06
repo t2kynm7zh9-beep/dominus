@@ -104,7 +104,7 @@
       ]);
       if (user?.id !== requestedUserId) return;
       if (matchResult.error || conversationResult.error) {
-        say("Chat kunne ikke indlæses. Kontrollér aldersverifikation, samtykke og databaseopsætning.",true);
+        say("Chat kunne ikke indlæses. Kontrollér 18+-bekræftelse, samtykke og databaseopsætning.",true);
         conversationsHost.replaceChildren();
         threadHost.replaceChildren();
         return;
