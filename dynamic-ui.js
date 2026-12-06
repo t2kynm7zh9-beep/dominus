@@ -387,7 +387,7 @@
       ["remote_silent_signal","Ikke-verbal stop","Hvilket signal bruges, hvis Sub/Slave ikke kan tale?",["Aftalt håndsignal","Aftalt digitalt signal","Afbrydelse betyder stop","Aftales før aktiviteten"]],
       ["remote_media_requests","Billeder og video","Hvordan håndteres anmodninger om billeder eller video?",["Kun efter konkret accept hver gang","Kun inden for særskilt aftalte rammer","Ingen anmodninger","Nej"]],
       ["remote_availability_limits","Tilgængelighedsgrænser","Hvordan afgrænses digital tilgængelighed?",["Kun inden for aftalte tidsrum","Altid med mulighed for pause","Ingen forventning om konstant tilgængelighed","Individuelt aftalte rammer"]],
-      ["remote_privacy","Privatliv","Hvordan håndteres private beskeder og dokumentation?",["Ingen lagring","Kun med begge parters accept","Kun i aftalte adgangsbegrænsede områder","Sletning efter aftalt periode"]],
+      ["remote_privacy","Privatliv","Hvilke regler gælder for deling af private beskeder, billeder og video?",["Intet må deles med andre","Deling kun efter konkret accept fra afsenderen","Ingen skærmbilleder eller videresendelse uden særskilt accept","Deling aftales konkret fra gang til gang"]],
       ["remote_aftercare","Efter omsorg","Hvordan følger I op efter en online aktivitet?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
     ]
   };
