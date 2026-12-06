@@ -73,10 +73,9 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
-    if jsonb_array_length(new.structured_rules) > 0
-       or jsonb_object_length(new.questionnaire_answers) > 0 then
-      raise exception 'A ruleset draft must start without questionnaire answers';
-    end if;
+    -- The row is inserted as a draft with its complete questionnaire payload.
+    -- The existing ruleset guard requires draft status and author identity;
+    -- the following state transition to proposed requires at least one rule.
     return new;
   end if;
 
