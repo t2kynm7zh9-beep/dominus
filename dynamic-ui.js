@@ -596,6 +596,11 @@
       const structured=Object.values(questionControls).filter(c=>questionnaire[c.id]).map(c=>({
         id:c.id,category:c.category,label:c.question,value:questionnaire[c.id],scope:mode
       }));
+      Object.entries(rules).forEach(([key,control])=>{
+        if(control.value && control.value!=="Ingen særskilt regel aftalt"){
+          structured.push({id:"base_"+key,category:"Grundlæggende",label:RULE_LABELS[key],value:control.value,scope:mode});
+        }
+      });
       const summary=Object.fromEntries(RULESET_QUESTIONS.map(([key,label])=>{
         const values=structured.filter(rule=>{
           const category=rule.category.toLowerCase();
