@@ -139,13 +139,16 @@
         ? selectedRelationship.initiator_relation_role
         : selectedRelationship.invitee_relation_role
       : null;
+    const canControlRoulette = ["dominant","undefined",null].includes(myRelationshipRole);
     if (myRelationshipRole === "dominant" && relationshipId && user) {
-      const {data,error} = await client.from("relationship_rulesets")
-        .select("version,status,hide_after_acceptance,created_by")
-        .eq("relationship_id",relationshipId).eq("mode","in_person")
-        .order("version",{ascending:false}).limit(1).maybeSingle();
-      topOnlyAllowed = !error && data?.status === "accepted"
-        && data.hide_after_acceptance === true && data.created_by === user.id;
+      topOnlyAllowed = true;
+    }
+    if (spinButton) {
+      spinButton.disabled = !canControlRoulette;
+      spinButton.title = canControlRoulette ? "" : "Kun toppen eller en ubestemt rolle kan starte Roulette";
+    }
+    if (!canControlRoulette && !activeSession) {
+      say("Roulette kan kun startes af toppen eller en deltager med ubestemt rolle. Du kan stadig acceptere, afslå og stoppe aktiviteter i din relation.");
     }
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
@@ -324,7 +327,7 @@
     card.append(el("p","",session.description || ""));
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
-    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på Dominants enhed. Aktiviteten skal holde sig inden for det accepterede fysiske regelsæt. Hvis slaven siger stop eller beder om pause, skal du registrere stoppet her med det samme. Slaven behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
+    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på toppens enhed. Dette er et spontant forslag, ikke en fast regel. Forklar aktiviteten og få et tydeligt mundtligt ja, før den begynder. Den anden deltager behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
     card.append(button(session.display_mode === "top_only" ? "Registrér stop / mundtligt stop" : "Stop aktiviteten","secondary",stopSession));
     resultHost.append(card);
   }
@@ -350,15 +353,6 @@
     const requestedSessionId = activeSession?.id || null;
     const context=contextSelect?.value||"remote";
     const topOnly=context==="in_person" && displaySelect?.value==="top_only";
-    if(!requestedSessionId){
-      const {data:ruleset,error:rulesetError}=await client.from("relationship_rulesets")
-        .select("id,version,structured_rules")
-        .eq("relationship_id",relationshipId).eq("mode",context).eq("status","accepted")
-        .order("version",{ascending:false}).limit(1).maybeSingle();
-      if(rulesetError)return say("Det accepterede regelsæt kunne ikke kontrolleres. Prøv igen.","error");
-      if(!ruleset || !Array.isArray(ruleset.structured_rules) || ruleset.structured_rules.length===0)
-        return say("I skal først have et accepteret "+(context==="remote"?"Remote":"fysisk")+" regelsæt med mindst én konkret regel i DYNAMIC, før Roulette kan startes.","error");
-    }
     await runAction(async requestedUserId => {
       spinButton.disabled = true;
       try {
@@ -371,8 +365,8 @@
           if (user?.id !== requestedUserId) return;
           if(error) {
             say(topOnly
-              ? "Privat fysisk Roulette kræver et accepteret fysisk regelsæt, hvor modtageren på forhånd har accepteret, at visningen efter accept er forbeholdt toppen."
-              : "Runden kunne ikke oprettes. Kontrollér aktiv relation, aldersverifikation og at der findes aktiviteter i den valgte kontekst.","error");
+              ? "Privat fysisk Roulette kunne ikke startes. Kontrollér din rolle i relationen, aldersverifikation og at der findes aktiviteter i den valgte kontekst."
+              : "Runden kunne ikke oprettes. Kontrollér at du er toppen eller har ubestemt rolle, at relationen er aktiv, og at der findes aktiviteter i den valgte kontekst.","error");
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
