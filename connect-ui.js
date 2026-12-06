@@ -34,7 +34,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Dominant",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
+  const roleName = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
   const cardMessage = (host, message) => host.append(node("div","card muted",message));
 
   async function refresh() {
