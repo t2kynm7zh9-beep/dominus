@@ -178,10 +178,13 @@
     tasks.append(tasksHeading,taskHost);
     body.append(tasks);
 
-    if (r.status === "active") {
+    const submissiveAssigneeId = ownRole === "dominant" && ["sub","slave"].includes(person?.role)
+      ? otherId
+      : ["sub","slave"].includes(ownRole) && person?.role === "dominant" ? user.id : null;
+    if (r.status === "active" && submissiveAssigneeId) {
       const propose = el("details","dynamic-accordion task-create-accordion");
       const proposeHeading = el("summary","");
-      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Send en konkret opgave til den anden"));
+      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted",submissiveAssigneeId === user.id ? "Forslag til dig selv – kræver stadig accept" : "Opgaven foreslås til slaven – kræver accept"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
       const titleLabel = el("label","","Opgave");
@@ -209,7 +212,7 @@
         if (!form.reportValidity() || busy) return;
         busy = true; submit.disabled = true;
         const {error} = await client.from("relationship_tasks").insert({
-          relationship_id:r.id, created_by:user.id, assigned_to:otherId,
+          relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
           title:title.value.trim(), description:desc.value.trim() || null,
           mode:mode.value, intensity:intensity.value,
           due_at:due.value ? new Date(due.value).toISOString() : null
@@ -220,6 +223,8 @@
       });
       propose.append(proposeHeading,form);
       body.append(propose);
+    } else if (r.status === "active") {
+      body.append(el("p","small muted","Opgaver bliver knyttet til den submissive deltager. Fastlæg rollerne som hersker og Sub/Slave for at oprette opgaver."));
     }
     const rules = el("details","dynamic-accordion ruleset-panel");
     const rulesHeading = el("summary","");
