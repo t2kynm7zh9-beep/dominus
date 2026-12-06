@@ -44,7 +44,7 @@
       else if (event.key === 'End') next = tabs.length - 1;
       else return;
       event.preventDefault();
-      showTab(tabs[next].dataset.tab, true);
+      showTab(tabs[next].dataset.tab, true, true);
     });
   });
 
