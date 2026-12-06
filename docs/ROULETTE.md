@@ -1,6 +1,6 @@
 # Shared Roulette
 
-Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`, `20261206130000_roulette_activity_expansion.sql`, `20261206140000_bind_roulette_to_ruleset.sql`.
+Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`, `20261206130000_roulette_activity_expansion.sql`, `20261206140000_bind_roulette_to_ruleset.sql`, `20261206160000_roulette_optional_rulesets_and_role_permissions.sql`.
 
 ## User flow
 1. A participant chooses an active DYNAMIC relationship and one of seven activity categories.
@@ -33,11 +33,16 @@ Realtime session updates and the accepted-round guard are implemented on this br
 
 ## Context-specific and top-only physical Roulette
 
-Migration 023 adds a context selector. Remote rounds only draw from Remote or hybrid activities; physical rounds only draw from physical or hybrid activities. Before any round can start, both participants must have accepted a non-empty concrete DYNAMIC ruleset for that exact context. The round stores the ruleset ID it was created under. The database rechecks that it is still the latest accepted version before revealing an activity, and a round cannot be rebound to another ruleset. Both participants still mark ready and separately accept the revealed activity.
+Migration 023 adds a context selector. Remote rounds only draw from Remote or hybrid activities; physical rounds only draw from physical or hybrid activities. DYNAMIC rulesets are optional. Roulette is the spontaneous activity feature and can be used without creating any ruleset. DYNAMIC is the separate home for standing rules, agreed routines and recurring tasks. Both features are scoped to the same relationship, but neither depends on the other. Migration 032 removes the temporary ruleset binding and enforces relationship-specific Roulette permissions. Shared rounds still require both participants to mark ready and separately accept the revealed activity.
 
-A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when the latest accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
+A Dominant may also choose a top-only physical result. The Dominant can run it on their own device while the other participant is physically present and does not need their own phone. No DYNAMIC ruleset is required. This is only a spontaneous suggestion: the Dominant explains the activity and obtains a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
 
 
 ## Context and privacy modes
 
 Roulette distinguishes Remote from in-person activities. Physical top-only rounds require a previously accepted physical ruleset that explicitly permits private display. The Dominant must obtain clear verbal acceptance of each revealed activity and can register a spoken stop from their own device; stopping is immediate and never causes a penalty.
+
+
+## Role permissions
+
+Only the Dominant/top or a participant with an undefined role in the selected relationship can start a shared Roulette round. A Sub/Slave cannot create or spin a new round, but can independently accept or decline the revealed activity and can always stop an accepted activity. A Dominant may start private top-only physical Roulette on their own device while the other participant is present without using a phone. Private top-only rounds are restricted to the relationship's Dominant. Role checks are enforced by database functions using the roles stored on that specific relationship, not the general profile role.
