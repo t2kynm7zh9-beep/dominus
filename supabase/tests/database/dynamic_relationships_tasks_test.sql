@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(18);
+select extensions.plan(21);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -40,11 +40,13 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 
-insert into public.relationships (id, initiator_id, invitee_id)
+insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
 values (
   '30000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000001',
-  '20000000-0000-4000-8000-000000000002'
+  '20000000-0000-4000-8000-000000000002',
+  'dominant',
+  'slave'
 );
 
 select extensions.is(
@@ -61,13 +63,30 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
-update public.relationships set status='active'
+update public.relationships
+set status='active', initiator_relation_role='slave', invitee_relation_role='dominant'
 where id='30000000-0000-4000-8000-000000000001';
 
 select extensions.is(
   (select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),
   'active',
   'invitee can accept relationship'
+);
+
+select extensions.is(
+  (select initiator_relation_role from public.relationships where id='30000000-0000-4000-8000-000000000001'),
+  'slave',
+  'invitee may change the proposed initiator role while accepting'
+);
+select extensions.is(
+  (select invitee_relation_role from public.relationships where id='30000000-0000-4000-8000-000000000001'),
+  'dominant',
+  'invitee role choice is saved as part of the accepted relationship'
+);
+select extensions.throws_ok(
+  $fn$update public.relationships set initiator_relation_role='dominant', invitee_relation_role='slave' where id='30000000-0000-4000-8000-000000000001'$fn$,
+  'P0001','Relationship roles can only be changed by the invitee while accepting',
+  'role assignments cannot be changed after the relationship is active'
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
