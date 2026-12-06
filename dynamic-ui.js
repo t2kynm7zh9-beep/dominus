@@ -661,8 +661,11 @@
         const {data:versions,error:versionError}=await client.from("relationship_rulesets").select("version").eq("relationship_id",relationship.id).order("version",{ascending:false}).limit(1);
         if(versionError){busy=false;submit.disabled=false;say("Versionshistorikken kunne ikke hentes.","error");return;}
         const version=(versions?.[0]?.version||0)+1;
-        const inserted=await client.from("relationship_rulesets").insert({relationship_id:relationship.id,version,created_by:user.id,assigned_to:otherId,...payload});
-        result=inserted.error?inserted:await client.from("relationship_rulesets").update({status:"proposed"}).eq("relationship_id",relationship.id).eq("version",version);
+        const inserted=await client.from("relationship_rulesets")
+          .insert({relationship_id:relationship.id,version,created_by:user.id,assigned_to:otherId,...payload})
+          .select("id").single();
+        result=inserted.error?inserted:await client.from("relationship_rulesets")
+          .update({status:"proposed"}).eq("id",inserted.data.id);
       }
       busy=false;submit.disabled=false;
       if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér, at den nye spørgeskemamigration er installeret.","error");return;}
