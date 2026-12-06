@@ -39,8 +39,8 @@ begin
   caller_relation_role := case when auth.uid() = rel.initiator_id
     then coalesce(rel.initiator_relation_role,'undefined')
     else coalesce(rel.invitee_relation_role,'undefined') end;
-  if caller_relation_role not in ('dominant','undefined') then
-    raise exception 'Only a Dominant or undefined role may start Roulette';
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may confirm private top-only Roulette';
   end if;
   insert into public.roulette_sessions(relationship_id,created_by,category,interaction_mode,display_mode)
   values(target_relationship_id,auth.uid(),target_category,target_mode,'shared')
