@@ -92,12 +92,6 @@ begin
     end if;
   end if;
 
-  if new.status = 'proposed'
-     and old.status in ('draft','changes_requested')
-     and jsonb_array_length(new.structured_rules) = 0 then
-    raise exception 'A ruleset proposal must contain at least one concrete selected rule';
-  end if;
-
   return new;
 end;
 $$;
