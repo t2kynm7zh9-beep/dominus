@@ -3,6 +3,7 @@ import { parseScenarioOutput, parseScenarioRequest, type ScenarioOutput, type Sc
 
 const validRequest: ScenarioRequest = {
   topic: "En rolig struktureret aften med tydelige aftaler",
+  mode: "in_person",
   participants: 2,
   roles: ["Dominant", "Sub"],
   duration: "30 minutter",
@@ -19,6 +20,7 @@ const validOutput: ScenarioOutput = {
   completion_criteria: "Forløbet er afsluttet, når alle tre trin er gennemført eller frivilligt stoppet.",
   duration: "30 minutter",
   intensity: "Lav",
+  mode: "in_person",
   consent_check: "Begge bekræfter frivilligt deltagelse inden start.",
   stop_rule: "Begge kan stoppe eller holde pause når som helst.",
   debrief: "Tal sammen om oplevelsen og eventuelle ændringer.",
@@ -26,6 +28,12 @@ const validOutput: ScenarioOutput = {
 
 Deno.test("accepts a complete valid scenario request", () => {
   assertEquals(parseScenarioRequest(validRequest), validRequest);
+});
+
+Deno.test("rejects missing or unsupported activity context", () => {
+  const { mode: _mode, ...withoutMode } = validRequest;
+  assertEquals(parseScenarioRequest(withoutMode), null);
+  assertEquals(parseScenarioRequest({ ...validRequest, mode: "somewhere" }), null);
 });
 
 Deno.test("rejects non-string role values instead of silently filtering them", () => {
@@ -50,7 +58,7 @@ Deno.test("rejects malformed optional settings instead of silently defaulting th
 
 Deno.test("supports documented defaults only when optional fields are omitted", () => {
   assertEquals(
-    parseScenarioRequest({ topic: validRequest.topic, participants: 2, roles: validRequest.roles }),
+    parseScenarioRequest({ topic: validRequest.topic, mode: validRequest.mode, participants: 2, roles: validRequest.roles }),
     { ...validRequest, duration: "30 minutter", intensity: "Lav", vibe: "Legende og fokuseret" },
   );
 });
@@ -61,6 +69,10 @@ Deno.test("rejects non-object JSON values", () => {
 
 Deno.test("accepts a complete valid model response", () => {
   assertEquals(parseScenarioOutput(validOutput, validRequest), validOutput);
+});
+
+Deno.test("rejects model responses with a different activity context", () => {
+  assertEquals(parseScenarioOutput({ ...validOutput, mode: "remote" }, validRequest), null);
 });
 
 Deno.test("rejects model responses that add or reorder participant roles", () => {
