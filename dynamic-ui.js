@@ -186,13 +186,44 @@
       proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til slaven og kræver accept"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
-      const titleLabel = el("label","","Opgave");
-      const title = el("input");
-      title.required = true; title.maxLength = 120; title.placeholder = "Hvad skal udføres?";
-      titleLabel.append(title);
-      const descLabel = el("label","","Rammer og afslutning (valgfri)");
+      const actionLabel = el("label","","Konkret handling · obligatorisk");
+      const action = el("select");
+      [
+        ["","Vælg handling"],
+        ["Slaven skal vaske gulvet i det aftalte rum","Vaske gulvet"],
+        ["Slaven skal rede sengen og lægge sengetøjet pænt på plads","Rede sengen"],
+        ["Slaven skal folde det aftalte tøj og lægge det på plads","Folde tøj"],
+        ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
+        ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"],
+        ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
+        ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
+      ].forEach(([v,t]) => { const o=el("option","",t);o.value=v;action.append(o); });
+      action.required=true;
+      actionLabel.append(action);
+      const customLabel=el("label","","Beskriv den konkrete handling");
+      const customAction=el("input");
+      customAction.maxLength=120;customAction.placeholder="Slaven skal …";customAction.required=false;
+      customLabel.append(customAction);
+      customLabel.hidden=true;
+      action.addEventListener("change",()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;});
+      const completionLabel=el("label","","Hvornår er opgaven gennemført? · obligatorisk");
+      const completion=el("input");
+      completion.required=true;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
+      completionLabel.append(completion);
+      const optionsHeading=el("p","small muted task-options-heading","Valgfrie tilvalg – handlingen ovenfor ændres ikke");
+      const outfitLabel=el("label","","Påklædning (valgfrit)");
+      const outfit=el("input");outfit.maxLength=120;outfit.placeholder="Fx aftalt stuepigekostume";
+      outfitLabel.append(outfit);
+      const equipmentLabel=el("label","","Remedier (valgfrit)");
+      const equipment=el("input");equipment.maxLength=120;equipment.placeholder="Fx handsker eller et aftalt hjælpemiddel";
+      equipmentLabel.append(equipment);
+      const durationLabel=el("label","","Tidsramme (valgfri)");
+      const duration=el("select");
+      [["","Ingen fast tidsramme"],["15","15 minutter"],["30","30 minutter"],["45","45 minutter"],["60","1 time"],["90","1 time og 30 minutter"],["120","2 timer"]].forEach(([v,t])=>{const o=el("option","",t);o.value=v;duration.append(o);});
+      durationLabel.append(duration);
+      const descLabel = el("label","","Supplerende instruktioner (valgfrit)");
       const desc = el("textarea");
-      desc.maxLength = 3000; desc.rows = 3; desc.placeholder = "Beskriv eventuelle tilvalg og hvornår opgaven er gennemført";
+      desc.maxLength = 1500; desc.rows = 3; desc.placeholder = "Tilføj kun oplysninger, der er nødvendige for at udføre opgaven sikkert og tydeligt.";
       descLabel.append(desc);
       const modeLabel = el("label","","Hvor gælder opgaven?");
       const mode = el("select");
@@ -204,15 +235,23 @@
       intensityLabel.append(intensity);
       const dueLabel = el("label","","Frist (valgfri)");
       const due = el("input"); due.type="datetime-local"; dueLabel.append(due);
+      const consentNote=el("p","small muted","Opgaven er kun et forslag. Modtageren skal acceptere den særskilt, før den udføres, og kan altid afslå eller stoppe.");
       const submit = el("button","","Send opgave til accept"); submit.type="submit";
-      form.append(titleLabel,descLabel,modeLabel,intensityLabel,dueLabel,submit);
+      form.append(actionLabel,customLabel,completionLabel,optionsHeading,outfitLabel,equipmentLabel,durationLabel,descLabel,modeLabel,intensityLabel,dueLabel,consentNote,submit);
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (!form.reportValidity() || busy) return;
         busy = true; submit.disabled = true;
         const {error} = await client.from("relationship_tasks").insert({
           relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
-          title:title.value.trim(), description:desc.value.trim() || null,
+          title:(action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" ? "Slaven skal "+customAction.value.trim() : action.value),
+          description:[
+            "Gennemførelseskriterium: "+completion.value.trim(),
+            outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
+            equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
+            duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
+            desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
+          ].filter(Boolean).join("\\n\\n"),
           mode:mode.value, intensity:intensity.value,
           due_at:due.value ? new Date(due.value).toISOString() : null
         });
