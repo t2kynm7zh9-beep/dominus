@@ -42,17 +42,6 @@
     }, 2600);
   };
 
-  const giftButton = document.getElementById('giftBtn');
-  const giftArea = document.getElementById('giftArea');
-  giftButton?.addEventListener('click', () => {
-    if (!giftArea) return;
-    giftArea.replaceChildren();
-    const note = document.createElement('div');
-    note.className = 'notice';
-    note.textContent = 'Gavefunktionen er kun en visuel demo. Der oprettes ingen ordre, og der trækkes ingen betaling.';
-    giftArea.append(note);
-  });
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
