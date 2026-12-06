@@ -300,3 +300,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .relationship-identity strong{font-size:15px}
  .chat-accordion>summary{padding:13px}
 }
+
+
+/* DYNAMIC task editor – clear hierarchy and mobile-friendly controls */
+.task-create-accordion{overflow:hidden}
+.task-create-accordion>summary{list-style:none;cursor:pointer;position:relative;padding:14px 40px 14px 15px}
+.task-create-accordion>summary::-webkit-details-marker{display:none}
+.task-create-accordion>summary:after{content:"＋";position:absolute;right:15px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.task-create-accordion[open]>summary:after{content:"−"}
+.dynamic-task-form{display:grid;gap:3px;padding:14px;border-top:1px solid var(--line)}
+.dynamic-task-form label{display:block;margin:7px 0;color:var(--cream);font-size:13px;font-weight:650}
+.dynamic-task-form input,.dynamic-task-form select,.dynamic-task-form textarea{display:block;width:100%;margin:7px 0 12px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#17131b;color:var(--cream);font:inherit;font-weight:400}
+.dynamic-task-form textarea{min-height:84px;resize:vertical}
+.dynamic-task-form input::placeholder,.dynamic-task-form textarea::placeholder{color:#958997}
+.dynamic-task-form .task-options-heading{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.dynamic-task-form [hidden]{display:none!important}
+.dynamic-task-form button[type=submit]{width:100%;min-height:48px;margin-top:8px}
+.dynamic-task-form .task-consent-note{padding:10px 12px;border-left:2px solid var(--gold);background:#2b2330;border-radius:0 10px 10px 0}
+@media(max-width:480px){.dynamic-task-form{padding:12px}.dynamic-task-form input,.dynamic-task-form select,.dynamic-task-form textarea{font-size:16px}}
