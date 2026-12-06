@@ -425,7 +425,9 @@
   };
   function buildRulesetDocument(answers, rules, mode, hideAfterAcceptance, structuredRules = []) {
     const context = mode === "remote" ? "REMOTE · PÅ AFSTAND" : "FYSISK · SAMME STED";
-    const concrete = Object.entries(rules).map(([key,value]) => RULE_LABELS[key].toUpperCase()+"\n"+value);
+    const concrete = Object.entries(rules)
+      .filter(([,value]) => value && value !== "Ingen særskilt regel aftalt")
+      .map(([key,value]) => (RULE_LABELS[key] || key).toUpperCase()+"\\n"+value);
     const notes = RULESET_QUESTIONS.map(([key,label]) => label.toUpperCase()+"\n"+answers[key].trim());
     return "DOMINUS · FORSLAG TIL REGELSÆT\n"+context+"\n\n"+(mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\n\n" : "")+
       "KONKRETE REGLER\n"+concrete.join("\n\n")+ "\n\nREGLER FRA SPØRGESKEMA\n"+(structuredRules.length ? structuredRules.map(rule=>rule.label+"\n"+rule.value).join("\n\n") : "Ingen yderligere valg")+"\n\nAFTALEGRUNDLAG\n"+notes.join("\n\n")+
@@ -567,6 +569,14 @@
       if(savedCustom){select.value="__custom__";custom.value=savedCustom;}
       else {select.value=options.includes(savedAnswer)?savedAnswer:"";custom.value="";}
       custom.hidden=select.value!=="__custom__";
+      custom.required=select.value==="__custom__";
+      custom.addEventListener("input",()=>custom.setCustomValidity(custom.value.trim()?"":"Skriv den konkrete regel, eller vælg en anden mulighed."));
+      select.addEventListener("change",()=>{
+        custom.hidden=select.value!=="__custom__";
+        custom.required=select.value==="__custom__";
+        custom.setCustomValidity("");
+        if(custom.hidden)custom.value="";
+      });
       select.addEventListener("change",()=>{custom.hidden=select.value!=="__custom__";if(custom.hidden)custom.value="";});
       label.append(select);row.append(label,custom);bankGroups.get(category).append(row);
       questionControls[id]={id,category,question,select,custom};
