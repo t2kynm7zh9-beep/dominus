@@ -33,6 +33,7 @@ begin
           from public.relationship_rulesets latest
           where latest.relationship_id = rs.relationship_id
             and latest.mode = rs.mode
+            and latest.status = 'accepted'
         )
       order by rs.version desc
       limit 1;
@@ -54,6 +55,7 @@ begin
           from public.relationship_rulesets latest
           where latest.relationship_id = rs.relationship_id
             and latest.mode = rs.mode
+            and latest.status = 'accepted'
         );
       if not found then
         raise exception 'The selected ruleset must be the latest accepted concrete ruleset for this context';
@@ -82,6 +84,7 @@ begin
         from public.relationship_rulesets latest
         where latest.relationship_id = rs.relationship_id
           and latest.mode = rs.mode
+            and latest.status = 'accepted'
       );
     if not found then
       raise exception 'The accepted ruleset changed; create a new Roulette round after both participants accept the current version';
