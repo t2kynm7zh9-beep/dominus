@@ -549,67 +549,96 @@
 
   editorForm?.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!editorForm.reportValidity()) return;
-    const { data: sessionData } = await client.auth.getSession();
-    const activeUser = sessionData.session?.user;
-    if (!activeUser) return editorSay("Log ind igen for at fortsætte.", "error");
-    const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
-    if (ageError || ageAllowed !== true) return editorSay("Aldersverifikation mangler. Profilen blev ikke gemt.", "error");
-
-    const consentBox = document.getElementById("profileConsent");
-    const { data: currentConsents, error: currentConsentError } = await client.from("profile_consents")
-      .select("id")
-      .eq("user_id", activeUser.id)
-      .eq("purpose", "sensitive_profile")
-      .is("withdrawn_at", null)
-      .limit(1);
-    if (currentConsentError) return editorSay("Samtykkestatus kunne ikke kontrolleres.", "error");
-    if (!currentConsents?.length) {
-      if (!consentBox.checked) return editorSay("Du skal give samtykke, før profilen kan oprettes.", "error");
-      const { error: consentInsertError } = await client.from("profile_consents").insert({
-        user_id: activeUser.id,
-        purpose: "sensitive_profile",
-        consent_text_version: "dominus-profile-consent-2026-12-v1"
-      });
-      if (consentInsertError) return editorSay("Samtykket kunne ikke registreres. Profilen blev ikke gemt.", "error");
-    }
-
-    const { data: publishAllowed, error: publishError } = await client.rpc("can_publish_own_profile");
-    const wantsPublic = document.getElementById("profilePublish").checked;
-    if (wantsPublic && (publishError || publishAllowed !== true)) {
-      return editorSay("Offentlig synlighed kræver aktuel aldersverifikation og aktivt samtykke.", "error");
-    }
-
-    const payload = {
-      id: activeUser.id,
-      handle: document.getElementById("profileHandle").value.trim(),
-      display_name: document.getElementById("profileDisplayName").value.trim(),
-      role: document.getElementById("profileRole").value,
-      city: document.getElementById("profileCity").value.trim() || null,
-      bio: document.getElementById("profileBio").value.trim() || null,
-      is_visible: wantsPublic
-    };
+    if (!editorForm.reportValidity() || !saveProfileBtn || saveProfileBtn.disabled) return;
+    const request = ++editorSequence;
     saveProfileBtn.disabled = true;
-    const { data: existing, error: lookupError } = await client.from("profiles")
-      .select("id")
-      .eq("id", activeUser.id)
-      .maybeSingle();
-    if (lookupError) {
-      saveProfileBtn.disabled = false;
-      return editorSay("Din profil kunne ikke kontrolleres. Ingen ændringer blev gemt.", "error");
+    try {
+      const { data: sessionData,error: sessionError } = await client.auth.getSession();
+      const activeUser = sessionData.session?.user;
+      if (sessionError || !activeUser || user?.id !== activeUser.id) {
+        editorSay("Log ind igen for at fortsætte.", "error");
+        return;
+      }
+      const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (ageError || ageAllowed !== true) {
+        editorSay("Aldersverifikation mangler. Profilen blev ikke gemt.", "error");
+        return;
+      }
+
+      const consentBox = document.getElementById("profileConsent");
+      const { data: currentConsents, error: currentConsentError } = await client.from("profile_consents")
+        .select("id")
+        .eq("user_id", activeUser.id)
+        .eq("purpose", "sensitive_profile")
+        .is("withdrawn_at", null)
+        .limit(1);
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (currentConsentError) {
+        editorSay("Samtykkestatus kunne ikke kontrolleres.", "error");
+        return;
+      }
+      if (!currentConsents?.length) {
+        if (!consentBox.checked) {
+          editorSay("Du skal give samtykke, før profilen kan oprettes.", "error");
+          return;
+        }
+        const { error: consentInsertError } = await client.from("profile_consents").insert({
+          user_id: activeUser.id,
+          purpose: "sensitive_profile",
+          consent_text_version: "dominus-profile-consent-2026-12-v1"
+        });
+        if (request !== editorSequence || user?.id !== activeUser.id) return;
+        if (consentInsertError) {
+          editorSay("Samtykket kunne ikke registreres. Profilen blev ikke gemt.", "error");
+          return;
+        }
+      }
+
+      const { data: publishAllowed, error: publishError } = await client.rpc("can_publish_own_profile");
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      const wantsPublic = document.getElementById("profilePublish").checked;
+      if (wantsPublic && (publishError || publishAllowed !== true)) {
+        editorSay("Offentlig synlighed kræver aktuel aldersverifikation og aktivt samtykke.", "error");
+        return;
+      }
+
+      const payload = {
+        id: activeUser.id,
+        handle: document.getElementById("profileHandle").value.trim(),
+        display_name: document.getElementById("profileDisplayName").value.trim(),
+        role: document.getElementById("profileRole").value,
+        city: document.getElementById("profileCity").value.trim() || null,
+        bio: document.getElementById("profileBio").value.trim() || null,
+        is_visible: wantsPublic
+      };
+      const { data: existing, error: lookupError } = await client.from("profiles")
+        .select("id")
+        .eq("id", activeUser.id)
+        .maybeSingle();
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (lookupError) {
+        editorSay("Din profil kunne ikke kontrolleres. Ingen ændringer blev gemt.", "error");
+        return;
+      }
+      const result = existing
+        ? await client.from("profiles").update(payload).eq("id", activeUser.id)
+        : await client.from("profiles").insert(payload);
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (result.error) {
+        const message = result.error.code === "23505"
+          ? "Aliaset er allerede i brug. Vælg et andet."
+          : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
+        editorSay(message, "error");
+        return;
+      }
+      editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
+      await refresh();
+    } catch {
+      if (request === editorSequence && user) editorSay("Profilen kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
+    } finally {
+      if (request === editorSequence) saveProfileBtn.disabled = false;
     }
-    const result = existing
-      ? await client.from("profiles").update(payload).eq("id", activeUser.id)
-      : await client.from("profiles").insert(payload);
-    saveProfileBtn.disabled = false;
-    if (result.error) {
-      const message = result.error.code === "23505"
-        ? "Aliaset er allerede i brug. Vælg et andet."
-        : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
-      return editorSay(message, "error");
-    }
-    editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
-    await refresh();
   });
 
   setupProfileEditor();
