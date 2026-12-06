@@ -40,7 +40,7 @@
 <label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
 <details class="filter-details"><summary>Filtre og sortering</summary>
 <div class="connect-filters">
-<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
+<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Hersker/herskerinde</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
 <label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
 <label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
 <label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
@@ -70,7 +70,7 @@
 <div id="dynamicContent"></div>
 </section>
 <section id="intelligence" class="view hidden" role="tabpanel" aria-labelledby="tab-intelligence" tabindex="0">
-<div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">Kreative scenarier og refleksion – bygget omkring frivillighed og tydelige grænser.</div></div>
+<div class="intro"><span class="eyebrow">DOMINUS · INTELLIGENCE</span><h1>Scenario Creator</h1><div class="muted">Skab konkrete forslag, som alle deltagere kan gennemgå og acceptere.</div></div>
 <div class="card">
 <h3>AI-behandling og samtykke</h3>
 <p class="muted small">Før du bruger AI, skal du være aldersverificeret og særskilt acceptere, at dine indtastninger sendes til en ekstern AI-tjeneste for at generere et svar. Indtast ikke navne, kontaktoplysninger eller andre identificerende oplysninger.</p>
@@ -88,10 +88,10 @@
 <label>Tema eller idé<textarea id="scenarioTopic" rows="3" minlength="8" maxlength="700" required placeholder="Fx et strategisk spil med roller, små missioner og en fælles afslutning"></textarea></label>
 <label>Antal deltagere<select id="scenarioParticipants"><option value="2">2 deltagere</option><option value="3">3 deltagere</option><option value="4">4 deltagere</option></select></label>
 <div id="scenarioRoles">
-<label>Deltager 1<select class="scenario-role"><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
-<label>Deltager 2<select class="scenario-role"><option>Sub</option><option>Dominant</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
-<label class="hidden">Deltager 3<select class="scenario-role"><option>Switch</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Andet</option></select></label>
-<label class="hidden">Deltager 4<select class="scenario-role"><option>Andet</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option></select></label>
+<label>Deltager 1<select class="scenario-role"><option value="Dominant">Hersker/herskerinde</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Switch">Switch</option><option value="Andet">Andet</option></select></label>
+<label>Deltager 2<select class="scenario-role"><option value="Sub">Sub</option><option value="Dominant">Hersker/herskerinde</option><option value="Slave">Slave</option><option value="Switch">Switch</option><option value="Andet">Andet</option></select></label>
+<label class="hidden">Deltager 3<select class="scenario-role"><option value="Switch">Switch</option><option value="Dominant">Hersker/herskerinde</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Andet">Andet</option></select></label>
+<label class="hidden">Deltager 4<select class="scenario-role"><option value="Andet">Andet</option><option value="Dominant">Hersker/herskerinde</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Switch">Switch</option></select></label>
 </div>
 <label>Varighed<select id="scenarioDuration"><option>15 minutter</option><option selected>30 minutter</option><option>45 minutter</option><option>60 minutter</option></select></label>
 <label>Intensitet<select id="scenarioIntensity"><option>Lav</option><option>Moderat</option></select></label>
@@ -100,7 +100,6 @@
 </form>
 <div id="scenarioResult" aria-live="polite"></div>
 </div>
-<div class="card"><span class="pill">PREMIUM · 29 KR./MD. · DEMO</span><p class="muted small">Pris og abonnement er ikke aktiveret. Ingen betaling opkræves i denne prototype.</p></div>
 </section>
 <section id="profile" class="view hidden" role="tabpanel" aria-labelledby="tab-profile" tabindex="0"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Dine private indstillinger og præferencer.</div></div>
 <div class="card" id="profileEditorCard">
@@ -173,6 +172,6 @@
 <div id="moderatorStatus" class="notice" role="status" aria-live="polite">Kontrollerer moderatoradgang…</div>
 <div id="moderatorReports" aria-live="polite"></div>
 </section>
-<div class="card"><h3>Giv Premium i gave</h3><p class="muted">En fremtidig gavefunktion. Ingen betaling eller abonnement er aktiveret.</p><div class="pill">DEMO · IKKE AKTIV</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
+<div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
