@@ -352,14 +352,14 @@
   profilePhotoInput?.addEventListener("change",() => {
     const file = profilePhotoInput.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
       profilePhotoInput.value = "";
-      editorSay("Vælg en billedfil for at få en lokal forhåndsvisning.","error");
+      editorSay("Vælg et billede i JPEG-, PNG- eller WebP-format.","error");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       profilePhotoInput.value = "";
-      editorSay("Billedet må højst være 8 MB.","error");
+      editorSay("Billedet må højst være 5 MB.","error");
       return;
     }
     if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
