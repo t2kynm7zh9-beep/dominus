@@ -449,7 +449,7 @@
     host.append(el("h4","",mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted"));
     root.append(host);
     const {data,error}=await client.from("relationship_rulesets")
-      .select("id,version,created_by,assigned_to,title,answers,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
+      .select("id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
       .eq("relationship_id",relationship.id).eq("mode",mode)
       .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
     if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes. Kontrollér migration 023."));return;}
