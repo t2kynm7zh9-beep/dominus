@@ -370,6 +370,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .relationship-room-dialog-head p{margin:0}
 .relationship-room-dialog-head button{min-height:40px;padding:8px 13px}
 .relationship-room-bio{margin:16px 0 20px;color:var(--muted);line-height:1.55}
+.relationship-room-permissions{margin:0 0 18px;padding:13px 14px;border:1px solid #625344;border-radius:12px;background:#30271f;color:#e8d8bc;font-size:13px;line-height:1.5}
 .relationship-room-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
 .relationship-room-module{display:grid;gap:7px;min-height:132px;padding:16px;text-align:left;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#302634,#211b25);color:var(--cream)}
 .relationship-room-module:hover{border-color:var(--gold);transform:translateY(-1px)}
