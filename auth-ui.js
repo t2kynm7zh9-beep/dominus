@@ -25,6 +25,14 @@
   const newPassword = document.getElementById("newPassword");
   const confirmNewPassword = document.getElementById("confirmNewPassword");
   const saveNewPasswordBtn = document.getElementById("saveNewPasswordBtn");
+  if (dateOfBirthInput) {
+    const now = new Date();
+    const latestBirthDate = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+    const yyyy = latestBirthDate.getFullYear();
+    const mm = String(latestBirthDate.getMonth() + 1).padStart(2, "0");
+    const dd = String(latestBirthDate.getDate()).padStart(2, "0");
+    dateOfBirthInput.max = yyyy + "-" + mm + "-" + dd;
+  }
 
   if (!form || !emailInput || !passwordInput || !ageCheck || !dateOfBirthInput || !declareAgeBtn || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
     setStatus("Loginformularen kunne ikke indlæses korrekt. Genindlæs siden.", "error");
