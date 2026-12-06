@@ -110,15 +110,27 @@
       return;
     }
     for (const p of rows) {
-      const card = node("article","card");
-      card.append(node("h3","",p.display_name || p.handle));
-      card.append(node("div","small muted","@" + p.handle + " · " + roleName(p.role) + (p.city ? " · " + p.city : "")));
-      if (p.bio) card.append(node("p","muted",p.bio));
-      const actions = node("div","row");
-      const like = button(liked.has(p.id) ? "Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "",() => sendLike(p.id));
+      const card = node("article","card discover-card");
+      const visual = node("div","discover-card-visual");
+      const initial = (p.display_name || p.handle || "D").trim().charAt(0).toLocaleUpperCase("da");
+      visual.append(node("div","discover-initials",initial));
+      visual.append(node("span","discover-role",roleName(p.role)));
+      card.append(visual);
+      const body = node("div","discover-card-body");
+      body.append(node("h2","",p.display_name || p.handle));
+      body.append(node("div","small muted","@" + p.handle + (p.city ? " · " + p.city : "")));
+      if (p.bio) body.append(node("p","discover-bio",p.bio));
+      const actions = node("div","discover-actions");
+      const like = button(liked.has(p.id) ? "✓ Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "discover-like",() => sendLike(p.id));
       like.disabled = liked.has(p.id) || busy;
-      actions.append(like,button("Send Connect-anmodning","secondary",() => sendConnectInvitation(p.id)),button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
-      card.append(actions);
+      actions.append(like,button("Connect","secondary discover-connect",() => sendConnectInvitation(p.id)));
+      const more = node("details","discover-more");
+      more.append(node("summary","","Flere muligheder"));
+      const secondaryActions = node("div","discover-secondary-actions");
+      secondaryActions.append(button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      more.append(secondaryActions);
+      body.append(actions,more);
+      card.append(body);
       profilesHost.append(card);
     }
   }
@@ -233,6 +245,66 @@
     editorStatus.textContent = message;
     editorStatus.className = "notice" + (kind ? " " + kind : "");
   };
+  const profilePhotoInput = document.getElementById("profilePhotoInput");
+  const profilePhotoPreview = document.getElementById("profilePhotoPreview");
+  let localProfilePhotoUrl = null;
+
+  function renderLocalProfilePreview() {
+    if (!profilePhotoPreview) return;
+    profilePhotoPreview.replaceChildren();
+    const card = node("article","own-profile-preview-card");
+    const visual = node("div","own-profile-preview-visual");
+    if (localProfilePhotoUrl) {
+      const image = node("img","own-profile-preview-image");
+      image.src = localProfilePhotoUrl;
+      image.alt = "Dit valgte profilbillede – kun lokal forhåndsvisning";
+      visual.append(image);
+    } else {
+      visual.append(node("div","own-profile-preview-placeholder","DIT BILLEDE"));
+    }
+    const identity = node("div","own-profile-preview-identity");
+    const displayName = document.getElementById("profileDisplayName")?.value.trim();
+    const handle = document.getElementById("profileHandle")?.value.trim();
+    const role = document.getElementById("profileRole")?.value;
+    const city = document.getElementById("profileCity")?.value.trim();
+    identity.append(node("h3","",displayName || "Dit visningsnavn"));
+    identity.append(node("div","small",[
+      handle ? "@" + handle : "@ditalias",
+      role ? roleName(role) : "Vælg rolle",
+      city || ""
+    ].filter(Boolean).join(" · ")));
+    const bio = document.getElementById("profileBio")?.value.trim();
+    if (bio) identity.append(node("p","",bio));
+    card.append(visual,identity);
+    profilePhotoPreview.append(card);
+  }
+
+  profilePhotoInput?.addEventListener("change",() => {
+    const file = profilePhotoInput.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      profilePhotoInput.value = "";
+      editorSay("Vælg en billedfil for at få en lokal forhåndsvisning.","error");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      profilePhotoInput.value = "";
+      editorSay("Billedet må højst være 8 MB.","error");
+      return;
+    }
+    if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
+    localProfilePhotoUrl = URL.createObjectURL(file);
+    renderLocalProfilePreview();
+    editorSay("Billedet vises kun som lokal forhåndsvisning. Det er ikke uploadet eller gemt.");
+  });
+  ["profileDisplayName","profileHandle","profileRole","profileCity","profileBio"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input",renderLocalProfilePreview);
+    document.getElementById(id)?.addEventListener("change",renderLocalProfilePreview);
+  });
+  window.addEventListener("beforeunload",() => {
+    if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
+  });
+  renderLocalProfilePreview();
 
   async function setupProfileEditor() {
     if (!editorForm || !client) return;
@@ -296,6 +368,7 @@
       document.getElementById("profileCity").value = ownProfile.city || "";
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
+      renderLocalProfilePreview();
     }
     document.getElementById("profileConsent").checked = !!activeConsent;
     document.getElementById("profileConsent").disabled = !!activeConsent;
