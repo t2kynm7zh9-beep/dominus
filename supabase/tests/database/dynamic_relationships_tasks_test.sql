@@ -85,7 +85,7 @@ select extensions.is(
 );
 select extensions.throws_ok(
   $fn$update public.relationships set initiator_relation_role='slave' where id='30000000-0000-4000-8000-000000000001'$fn$,
-  'P0001','Only the initiator can cancel a pending relationship invitation',
+  'P0001','Only the invitee may set the final role pairing while accepting',
   'invitee cannot change the initiator role'
 );
 
@@ -167,7 +167,7 @@ select extensions.ok((select ended_at is not null from public.relationships wher
 
 select extensions.throws_ok(
  $fn$update public.relationships set status='cancelled' where id='30000000-0000-4000-8000-000000000003'$fn$,
- 'P0001','Only the initiator can cancel a pending invitation',
+ 'P0001','Only the initiator can cancel a pending relationship invitation',
  'invitee cannot cancel another user invitation'
 );
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
