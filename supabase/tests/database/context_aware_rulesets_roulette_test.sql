@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(34);
+select extensions.plan(37);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -20,6 +20,19 @@ select extensions.ok(has_function_privilege('authenticated','public.create_top_o
 select extensions.ok(not has_function_privilege('anon','public.create_top_only_roulette_session(uuid,text)','execute'),'anonymous users cannot start top-only rounds');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.create_top_only_roulette_session(uuid,text)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'top-only session creation is security definer with an empty search_path');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.mark_roulette_ready(uuid)'::regprocedure and prosecdef),'shared roulette reveal remains server-controlled');
+select extensions.ok(
+  exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='ruleset_id'),
+  'every Roulette round stores the ruleset version that governs it'
+);
+select extensions.ok(
+  exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='roulette_sessions_ruleset_guard' and not tgisinternal),
+  'Roulette round creation and reveal are guarded by the accepted ruleset'
+);
+select extensions.ok(
+  position('new.ruleset_id is distinct from old.ruleset_id' in pg_get_functiondef('public.bind_roulette_ruleset()'::regprocedure)) > 0
+  and position('new.status = ''revealed'' and old.status = ''waiting''' in pg_get_functiondef('public.bind_roulette_ruleset()'::regprocedure)) > 0,
+  'a Roulette round cannot switch rulesets and revalidates the agreement before revealing'
+);
 select extensions.ok(
   position('p.mode in (session_row.interaction_mode,''hybrid'')' in pg_get_functiondef('public.mark_roulette_ready(uuid)'::regprocedure)) > 0,
   'shared Roulette only reveals activities compatible with the selected Remote or physical context'
