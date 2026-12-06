@@ -140,7 +140,8 @@
         ? selectedRelationship.initiator_relation_role
         : selectedRelationship.invitee_relation_role
       : null;
-    const canControlRoulette = ["dominant","undefined",null].includes(myRelationshipRole);
+    const normalizedRole = myRelationshipRole || "undefined";
+    const canControlRoulette = ["dominant","undefined"].includes(normalizedRole);
     if (myRelationshipRole === "dominant" && relationshipId && user) {
       topOnlyAllowed = true;
     }
@@ -458,7 +459,13 @@
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
-  relationshipSelect.addEventListener("change",async()=>{activeSession=null;await updateDisplayAvailability();await refresh();});
+  relationshipSelect.addEventListener("change",async()=>{
+    activeSession=null;
+    window.dominusActiveRelationshipId=relationshipSelect.value||null;
+    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:relationshipSelect.value||null}}));
+    await updateDisplayAvailability();
+    await refresh();
+  });
   window.addEventListener("dominus:relationship-change",async event=>{
     const id=event.detail?.id;
     if(!id || !relationships.some(r=>r.id===id))return;
