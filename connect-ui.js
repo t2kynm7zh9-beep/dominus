@@ -596,7 +596,7 @@
     if (request !== editorSequence || user?.id !== activeUser.id) return;
     if (ageError || ageAllowed !== true) {
       editorSay(activeConsent
-        ? "Aldersverifikation er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
+        ? "Din 18+-erklæring er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
         : "Profiloprettelse er låst, indtil en 18+-bekræftelse er gennemført. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
       return;
@@ -625,8 +625,8 @@
     document.getElementById("profileConsent").checked = !!activeConsent;
     document.getElementById("profileConsent").disabled = !!activeConsent;
     editorSay(activeConsent
-      ? "Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil."
-      : "Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
+      ? "18+-bekræftelsen er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil."
+      : "18+-bekræftelsen er godkendt. Læs og acceptér samtykket for at oprette din profil.");
     } catch {
       if (request !== editorSequence) return;
       editorSay("Profiloplysningerne kunne ikke indlæses på grund af en forbindelsesfejl. Profilændringer er lukket, indtil status kan kontrolleres.", "error");
@@ -685,7 +685,7 @@
       const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
       if (request !== editorSequence || user?.id !== activeUser.id) return;
       if (ageError || ageAllowed !== true) {
-        editorSay("Aldersverifikation mangler. Profilen blev ikke gemt.", "error");
+        editorSay("18+-bekræftelse mangler. Profilen blev ikke gemt.", "error");
         return;
       }
 
