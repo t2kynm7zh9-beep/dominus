@@ -216,3 +216,63 @@ input:focus-visible,
   .discover-card-body{padding:16px}
   .discover-card-body h2{font-size:24px}
 }
+
+
+/* Native-app feel: compact shell and persistent mobile navigation */
+:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{min-height:100dvh;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.shell{min-height:100dvh}
+.topline{margin-bottom:12px}
+.brand{font-size:25px;letter-spacing:3.5px}
+.tabs button{transition:background .18s ease,color .18s ease,transform .18s ease}
+.tabs button:active{transform:scale(.97)}
+.tab-icon{display:none}
+.guide-card{padding:0;overflow:hidden}
+.guide-card>summary,.filter-details>summary{list-style:none;cursor:pointer;position:relative;padding:14px 42px 14px 15px;font-weight:700;color:var(--cream)}
+.guide-card>summary::-webkit-details-marker,.filter-details>summary::-webkit-details-marker{display:none}
+.guide-card>summary:after,.filter-details>summary:after{content:"＋";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.guide-card[open]>summary:after,.filter-details[open]>summary:after{content:"−"}
+.guide-title,.guide-subtitle{display:block}
+.guide-title{font-size:14px}
+.guide-subtitle{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.guide-content{padding:0 15px 14px}
+.guide-content h3{margin-top:0}
+.filter-details{margin-top:12px;border-top:1px solid var(--line)}
+.filter-details>summary{padding:10px 28px 8px 0;font-size:13px;color:var(--gold)}
+.filter-details>summary:after{right:4px}
+.connect-filters{padding-top:4px}
+.discover-card{margin-top:12px}
+.notice{line-height:1.55}
+.footer{padding-bottom:calc(18px + var(--safe-bottom))}
+@media(max-width:640px){
+  header{padding:10px 15px 11px}
+  .topline{margin:0;min-height:38px}
+  .brand{font-size:21px;letter-spacing:3px}
+  .tag{display:none}
+  #appSessionStatus{font-size:10px;padding:4px 8px}
+  .tabs{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px 8px calc(7px + var(--safe-bottom));border-top:1px solid var(--line);background:#211923f5;backdrop-filter:blur(18px);box-shadow:0 -8px 30px #08060b55;z-index:20;overflow:visible}
+  .tabs button,.tabs button:not(.active),.tabs button.active{min-width:0;flex:initial;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px 4px;border-radius:12px;font-size:10px;line-height:1.1;white-space:nowrap}
+  .tabs button:not(.active){background:transparent;color:var(--muted)}
+  .tabs button.active{background:#493445;color:var(--gold)}
+  .tab-icon{display:block;font-size:19px;line-height:1.1;font-weight:500}
+  .tab-label{display:block;font-size:10px}
+  main{padding:16px 13px calc(100px + var(--safe-bottom))}
+  .intro h1{font-size:25px}
+  .connect-hero h1{font-size:30px}
+  .card{border-radius:16px;padding:13px}
+  .discover-card{padding:0}
+  .wheel{width:176px;height:176px}
+  .footer{padding-bottom:calc(18px + var(--safe-bottom))}
+}
+@media(min-width:641px){
+  .tabs{align-items:center}
+  .tab-label{display:inline}
+  .shell{box-shadow:0 0 70px #08060b55}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .tabs button{transition:none}
+}
