@@ -289,9 +289,10 @@
     root.append(host);
     const {data,error}=await client.from("relationship_rulesets")
       .select("id,version,created_by,assigned_to,title,answers,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
-      .eq("relationship_id",relationship.id).eq("mode",mode).order("version",{ascending:false}).limit(1);
+      .eq("relationship_id",relationship.id).eq("mode",mode)
+      .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
     if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes. Kontrollér migration 023."));return;}
-    const latest=data?.[0]||null;
+    const latest=(data||[]).find(item=>!["declined","withdrawn"].includes(item.status))||null;
     if(!latest){
       const {data:requests,error:requestError}=await client.from("relationship_ruleset_requests")
         .select("id,requested_by,requested_from,mode,status,created_at")
