@@ -548,15 +548,16 @@
         host.append(el("p","small muted","Modtageren kan ikke længere se dette regelsæt i sin app. Det er kun synligt på din enhed."));
       }
       host.append(el("p","small muted","Begge kan altid stoppe eller bede om en ny aftale. En ny version kræver ny accept."));
-      if(latest.created_by===user.id)host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode))));
+      if(latest.created_by===user.id)host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }else if(["declined","withdrawn"].includes(latest.status) && latest.created_by===user.id){
-      host.append(btn("Opret ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode))));
+      host.append(btn("Opret ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }
   }
-  function createRulesetForm(relationship,otherId,existing,mode){
+  function createRulesetForm(relationship,otherId,existing,mode,seed=null){
+    const source=existing||seed;
     const form=document.createElement("form");form.className="ruleset-form";
     const titleLabel=el("label","","Titel på regelsættet");
-    const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title||(mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
+    const title=el("input");title.required=true;title.maxLength=100;title.value=source?.title||(mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
 
     const bank=RULESET_BANKS[mode]||[];
     const bankHeading=el("h4","section",mode==="remote"?"Remote-spørgsmål · på afstand":"Fysiske spørgsmål · samme sted");
@@ -573,8 +574,8 @@
       options.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
       const customOption=el("option","","Andet – skriv selv");customOption.value="__custom__";select.append(customOption);
       const custom=el("input","ruleset-custom-answer");custom.type="text";custom.maxLength=240;custom.placeholder="Beskriv den konkrete aftale";custom.hidden=true;
-      const savedAnswer=existing?.questionnaire_answers?.[id]||"";
-      const savedCustom=existing?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
+      const savedAnswer=source?.questionnaire_answers?.[id]||"";
+      const savedCustom=source?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
       if(savedCustom){select.value="__custom__";custom.value=savedCustom;}
       else {select.value=options.includes(savedAnswer)?savedAnswer:"";custom.value="";}
       custom.hidden=select.value!=="__custom__";
@@ -600,13 +601,13 @@
       const select=el("select","ruleset-answer");
       const neutral=el("option","","Ingen særskilt regel aftalt");neutral.value="Ingen særskilt regel aftalt";select.append(neutral);
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
-      const custom=existing?.concrete_rules?.[key];
+      const custom=source?.concrete_rules?.[key];
       if(custom&&!choices.includes(custom)&&custom!=="Ingen særskilt regel aftalt"){const option=el("option","",custom);option.value=custom;select.append(option);}
       select.value=custom||"Ingen særskilt regel aftalt";label.append(select);form.append(label);rules[key]=select;
     });
 
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
-    const hide=document.createElement("input");hide.type="checkbox";hide.checked=existing?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
+    const hide=document.createElement("input");hide.type="checkbox";hide.checked=source?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
     hideWrap.prepend(hide);if(mode==="in_person")form.append(hideWrap);
 
     const getValues=()=>{
