@@ -167,17 +167,45 @@
     await refresh();
   }
 
+  async function chooseRelationshipRole() {
+    return new Promise(resolve => {
+      const dialog=node("dialog","role-picker-dialog");
+      const form=node("form","role-picker-form");
+      form.method="dialog";
+      form.append(node("h3","","Hvordan ønsker du relationen?"));
+      form.append(node("p","small muted","Du foreslår din rolle. Den anden person kan acceptere eller vælge en anden rollefordeling."));
+      const label=node("label","","Jeg ønsker at være");
+      const select=node("select","role-picker-select");
+      [["undefined","Ubestemt – lad os aftale det senere"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,text])=>{const option=node("option","",text);option.value=value;select.append(option);});
+      label.append(select);form.append(label);
+      const actions=node("div","row");
+      const cancel=node("button","secondary","Annullér");cancel.type="button";
+      cancel.addEventListener("click",()=>dialog.close("cancel"));
+      const submit=node("button","","Fortsæt");submit.type="submit";
+      actions.append(cancel,submit);form.append(actions);dialog.append(form);document.body.append(dialog);
+      dialog.addEventListener("close",()=>{const result=dialog.returnValue==="confirm"?select.value:null;dialog.remove();resolve(result);},{once:true});
+      form.addEventListener("submit",event=>{event.preventDefault();dialog.returnValue="confirm";dialog.close("confirm");},{once:true});
+      dialog.showModal();
+    });
+  }
+
   async function sendConnectInvitation(id) {
     if (!user || busy) return;
-    if (!window.confirm("Send en Connect-anmodning til denne profil? Personen skal selv acceptere, før en relation bliver aktiv.")) return;
+    const initiatorRole=await chooseRelationshipRole();
+    if (initiatorRole===null) return;
+    const inviteeRole=initiatorRole==="dominant"?"slave":["sub","slave"].includes(initiatorRole)?"dominant":"undefined";
     busy = true;
-    const {error} = await client.from("relationships").insert({initiator_id:user.id,invitee_id:id});
+    const {error} = await client.from("relationships").insert({
+      initiator_id:user.id,invitee_id:id,
+      initiator_relation_role:initiatorRole,
+      invitee_relation_role:inviteeRole
+    });
     busy = false;
     if (error) {
       say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér aldersverifikation og profilens synlighed.", "error");
       return;
     }
-    say("Connect-anmodningen er sendt. Der opstår først en relation, hvis den anden person accepterer.", "success");
+    say("Connect-anmodningen er sendt med dit rolleønske. Modtageren kan acceptere eller ændre rollefordelingen.", "success");
     await refresh();
   }
 
