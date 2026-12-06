@@ -120,45 +120,53 @@
   function renderRelationship(r) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
-    const c = el("div","card");
-    c.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
-    c.append(el("div","pill",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
-    const actions = el("div","row");
+    const relationship = el("details","card relationship-card");
+    const heading = el("summary","relationship-summary");
+    const identity = el("div","relationship-identity");
+    identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
+    identity.append(el("span","small muted",person ? roleName(person.role) + (person.city ? " · " + person.city : "") : "Forbundet medlem"));
+    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
+    relationship.append(heading);
+    const body = el("div","relationship-body");
+    const actions = el("div","row relationship-actions");
     if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
-    c.append(actions);
+    body.append(actions);
+
+    const tasks = el("details","dynamic-accordion");
+    const tasksHeading = el("summary","");
+    tasksHeading.append(el("strong","","Opgaver"),el("span","small muted","Se og håndtér opgaver"));
     const taskHost = el("div","dynamic-tasks");
-    c.append(taskHost);
-    host.append(c);
-    loadTasks(r.id,taskHost,r.status === 'active');
-    if (r.status === "active") renderRuleset(r,person,otherId,c);
+    tasks.append(tasksHeading,taskHost);
+    body.append(tasks);
+
     if (r.status === "active") {
+      const propose = el("details","dynamic-accordion task-create-accordion");
+      const proposeHeading = el("summary","");
+      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Send en konkret opgave til den anden"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
       const titleLabel = el("label","","Opgave");
       const title = el("input");
-      title.required = true; title.maxLength = 120; title.placeholder = "Kort og konkret opgave";
+      title.required = true; title.maxLength = 120; title.placeholder = "Hvad skal udføres?";
       titleLabel.append(title);
-      const descLabel = el("label","","Beskrivelse (valgfri)");
+      const descLabel = el("label","","Rammer og afslutning (valgfri)");
       const desc = el("textarea");
-      desc.maxLength = 3000; desc.rows = 3; descLabel.append(desc);
-      const modeLabel = el("label","","Format");
+      desc.maxLength = 3000; desc.rows = 3; desc.placeholder = "Beskriv eventuelle tilvalg og hvornår opgaven er gennemført";
+      descLabel.append(desc);
+      const modeLabel = el("label","","Hvor gælder opgaven?");
       const mode = el("select");
       [["remote","På afstand"],["in_person","Fysisk møde"],["hybrid","Begge dele"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;mode.append(o); });
       modeLabel.append(mode);
       const intensityLabel = el("label","","Intensitet");
       const intensity = el("select");
-      [["low","Lav"],["moderate","Moderat"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
+      [["low","Rolig"],["moderate","Mellem"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
       intensityLabel.append(intensity);
       const dueLabel = el("label","","Frist (valgfri)");
       const due = el("input"); due.type="datetime-local"; dueLabel.append(due);
-      const assigneeLabel = el("label","","Tildel til");
-      const assignee = el("select");
-      const option = el("option","", "Den anden part"); option.value=otherId; assignee.append(option);
-      assigneeLabel.append(assignee);
-      const submit = el("button","","Foreslå opgave"); submit.type="submit";
-      form.append(titleLabel,descLabel,modeLabel,intensityLabel,dueLabel,assigneeLabel,submit);
+      const submit = el("button","","Send opgave til accept"); submit.type="submit";
+      form.append(titleLabel,descLabel,modeLabel,intensityLabel,dueLabel,submit);
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (!form.reportValidity() || busy) return;
@@ -171,10 +179,22 @@
         });
         busy = false; submit.disabled = false;
         if (error) say("Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv.","error");
-        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); loadTasks(r.id,taskHost); }
+        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); form.reset(); propose.open=false; loadTasks(r.id,taskHost,true); }
       });
-      c.append(form);
+      propose.append(proposeHeading,form);
+      body.append(propose);
     }
+    const rules = el("details","dynamic-accordion ruleset-panel");
+    const rulesHeading = el("summary","");
+    rulesHeading.append(el("strong","","Regelsæt"),el("span","small muted","Remote og fysisk – hver for sig"));
+    const rulesContent = el("div","ruleset-content");
+    rules.append(rulesHeading,rulesContent);
+    body.append(rules);
+    relationship.append(body);
+    host.append(relationship);
+    loadTasks(r.id,taskHost,r.status === "active");
+    if (r.status === "active") renderRuleset(r,person,otherId,rulesContent);
+    else rulesContent.append(el("p","small muted","Genoptag relationen for at administrere regelsættet."));
   }
 
 
