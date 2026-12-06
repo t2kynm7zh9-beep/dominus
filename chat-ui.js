@@ -209,7 +209,15 @@
     threadHost.replaceChildren();
     renderMatches();
     renderConversations();
-    renderEmptyThread();
+    const activeConversation = activePartnerId
+      ? conversations.find(conversation => otherId(conversation) === activePartnerId && conversation.status === "active")
+      : null;
+    if (activeConversation) {
+      selectedId = activeConversation.id;
+      await loadThread(activeConversation.id);
+    } else {
+      renderEmptyThread();
+    }
   }
 
   function renderEmptyThread() {
