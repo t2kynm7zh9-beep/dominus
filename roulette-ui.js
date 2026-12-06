@@ -400,12 +400,39 @@
   }
 
   spinButton.addEventListener("click",createOrReady);
+  if (wheel) {
+    wheel.setAttribute("role", "button");
+    wheel.setAttribute("tabindex", "0");
+    wheel.setAttribute("aria-label", "Tryk for at spinne Roulette");
+    wheel.setAttribute("aria-keyshortcuts", "Enter Space");
+    wheel.addEventListener("click", () => { if (!spinButton.disabled) spinButton.click(); });
+    wheel.addEventListener("keydown", event => {
+      if ((event.key === "Enter" || event.key === " ") && !spinButton.disabled) {
+        event.preventDefault();
+        spinButton.click();
+      }
+    });
+  }
   contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.textContent=displaySelect?.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.textContent=displaySelect.value==="top_only"?"Spin privat (kun toppen)":"Opret fælles runde";});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
   relationshipSelect.addEventListener("change",async()=>{await updateDisplayAvailability();await refresh();});
   renderCategories();
+
+  window.dominusOpenRouletteForRelationship = async relationshipId => {
+    if (!user) await init();
+    const option=[...relationshipSelect.options].find(item=>item.value===relationshipId);
+    if (!option) {
+      say("Roulette kræver en aktiv relation.");
+      return false;
+    }
+    relationshipSelect.value=relationshipId;
+    await updateDisplayAvailability();
+    await refresh();
+    window.dominusShowTab?.("roulette");
+    return true;
+  };
 
   async function init() {
     if (!client) return say("Supabase er ikke konfigureret.");

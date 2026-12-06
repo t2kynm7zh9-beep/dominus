@@ -4,7 +4,8 @@
   const toastHost = document.getElementById('toast');
 
   function showTab(id, focus = false) {
-    const activeTab = tabs.find(tab => tab.dataset.tab === id);
+    const activeTab = tabs.find(tab => tab.dataset.tab === id)
+      || (id === 'roulette' || id === 'intelligence' ? tabs.find(tab => tab.dataset.tab === 'dynamic') : null);
     const activePanel = panels.find(panel => panel.id === id);
     if (!activeTab || !activePanel) return;
 
@@ -17,6 +18,9 @@
     panels.forEach(panel => panel.classList.toggle('hidden', panel !== activePanel));
     if (focus) activeTab.focus();
   }
+  window.dominusShowTab = id => showTab(id);
+  document.getElementById('rouletteBackToConnections')?.addEventListener('click', () => showTab('dynamic'));
+  document.getElementById('intelligenceBackToConnections')?.addEventListener('click', () => showTab('dynamic'));
 
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => showTab(tab.dataset.tab));

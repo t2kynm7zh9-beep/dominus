@@ -4,7 +4,7 @@ DOMINUS is a privacy-first adult BDSM connection and relationship-tools concept 
 
 ## Repository status
 
-**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. However, trusted age assurance is not integrated, the Intelligence Edge Function is not deployed, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
+**Development prototype — not ready for public use.** A separate solo preview is available for testing the profile layout and Roulette activity flow without another account; preview data is temporary in-page only and never saved. The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. However, trusted age assurance is not integrated, the Intelligence Edge Function is not deployed, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
 
 ## Product direction
 
@@ -23,6 +23,7 @@ The onboarding principle is minimum necessary data: account access is separate f
 - `chat-ui.js` — mutual-match chat invitations, acceptance, private messages and realtime updates
 - `dynamic-ui.js` — relationship invitations, optional questionnaire-based rulesets with recipient acceptance, active/paused relationships and consensual task workflow
 - `roulette-ui.js` — shared Roulette with readiness, separate accept/decline and round history
+- `solo-preview.js` — local-only profile preview and one-person Roulette simulation; no database writes or persistence
 - `intelligence-ui.js` — separate AI-processing consent and Scenario Creator
 - `supabase/functions/intelligence-scenario/index.ts` — server-side AI scenario generation
 - `supabase-config.js` — public browser configuration (publishable key only)
