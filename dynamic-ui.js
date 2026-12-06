@@ -48,7 +48,7 @@
       client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
     if (relResult.error) {
-      say("Relationer kunne ikke hentes. Kontrollér, at DYNAMIC-databasemigrationen er installeret.","error");
+      say("Relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
       card("DYNAMIC-databasen er endnu ikke klar.");
       return;
     }
@@ -473,7 +473,7 @@
       .select("id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
       .eq("relationship_id",relationship.id).eq("mode",mode)
       .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
-    if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes. Kontrollér migration 023."));return;}
+    if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes lige nu. Prøv igen senere."));return;}
     const latest=(data||[])[0]||null;
     if(!latest){
       const {data:requests,error:requestError}=await client.from("relationship_ruleset_requests")
@@ -684,7 +684,7 @@
           .update({status:"proposed"}).eq("id",inserted.data.id);
       }
       busy=false;submit.disabled=false;
-      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér, at den nye spørgeskemamigration er installeret.","error");return;}
+      if(result.error){say("Regelsættet kunne ikke gemmes lige nu. Kontrollér forbindelsen, og prøv igen.","error");return;}
       say("Forslaget er sendt. Det er først gældende efter modtagerens accept.","success");await load();
     });
     return form;
