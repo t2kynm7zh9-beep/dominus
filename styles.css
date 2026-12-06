@@ -277,3 +277,81 @@ button:active{transform:scale(.97)}
   .discover-action{width:56px;height:56px}
   .discover-action-like{width:70px;height:70px}
 }
+
+
+/* Cohesive component system across profile, connections, rulesets and Roulette. */
+.view{animation:view-enter .24s ease both}
+@keyframes view-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.intro .muted{max-width:680px;line-height:1.65}
+.section{font-size:12px;text-transform:uppercase;letter-spacing:1.35px;color:#c9ae83;margin:24px 2px 10px}
+.card h3{font-size:18px;letter-spacing:-.2px;margin:2px 0 8px}
+.card p{line-height:1.65}
+label{display:block;color:#e5dbe3;font-size:13px;font-weight:600;margin:13px 0}
+input:not([type=checkbox]):not([type=radio]),select,textarea{
+ width:100%;margin-top:7px;padding:12px 13px;border-radius:12px;
+ border:1px solid #49404c;background:#17141b;color:var(--cream);
+ outline:none;transition:border-color .15s,box-shadow .15s;
+}
+input::placeholder,textarea::placeholder{color:#817986}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px #d8b77c20}
+textarea{resize:vertical;min-height:88px}
+input[type=checkbox]{accent-color:var(--gold);width:17px;height:17px;flex:0 0 auto}
+.auth-age{display:flex;align-items:flex-start;gap:10px;font-weight:450;line-height:1.55}
+button{letter-spacing:.1px}
+button.secondary{background:#28232c;border-color:#514653;color:#eee5ed}
+button.secondary:hover{border-color:var(--gold);color:#fff}
+.notice{border-radius:13px;line-height:1.55;background:#28222c;border:1px solid #ffffff12;padding:12px 14px}
+.pill{border:1px solid #d8b77c35;border-radius:99px;padding:5px 10px;font-size:10px;letter-spacing:1px}
+.auth-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.auth-actions>*{flex:1}
+#connect .guide-details{padding:13px 0}
+#connect .guide-details summary{font-size:13px;color:#e8d9c6}
+#connect .auth-card{margin-top:22px}
+#dynamicContent>.section{margin-top:27px}
+.connected-profile-card{padding:17px;border-color:#ffffff18}
+.connected-profile-head{padding-bottom:6px}
+.connected-profile-avatar{border-radius:50%;background:linear-gradient(145deg,#8b6a80,#302538);color:#f3e5d1;border:2px solid #d8b77c55}
+.connected-profile-dock{margin-top:12px;padding-top:13px}
+.profile-action-icon{min-height:60px}
+.profile-action-icon small{font-size:10px;letter-spacing:.15px}
+.connected-profile-panel{background:#17141b;border:1px solid #ffffff12;border-radius:15px;padding:15px;margin-top:13px}
+.connected-profile-panel .section{margin-top:10px}
+.connected-profile-management{border-color:#ffffff16}
+.ruleset-mode{background:#211c25;border:1px solid #ffffff12;border-radius:14px;padding:13px;margin:12px 0}
+.ruleset-mode h4{font-size:14px;color:#e4cda8}
+.ruleset-document{white-space:pre-wrap;overflow-wrap:anywhere;background:#17141b;border:1px solid #403644;border-radius:12px;padding:14px;font:13px/1.65 inherit;color:#e9e0e8}
+.dynamic-task-form{background:#211c25;border:1px solid #ffffff12;border-radius:14px;padding:14px;margin-top:14px}
+.dynamic-task-form button{width:100%;margin-top:10px}
+#categories .category{border-radius:17px;background:linear-gradient(145deg,#2c2530,#1d1921);min-height:112px;padding:16px}
+#categories .category.selected{background:linear-gradient(145deg,#493647,#302535);border-color:var(--gold)}
+#categories .category .emoji{font-size:25px;margin-bottom:8px}
+.roulette-panel{border-color:#ffffff18;padding:clamp(16px,3vw,24px)}
+.roulette-context-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wheel-wrap{padding:28px 0}
+.wheel{position:relative;width:clamp(210px,58vw,270px);height:auto;aspect-ratio:1;border:8px solid #b18b5c;
+ background:conic-gradient(from -15deg,#50384c 0 45deg,#302536 45deg 90deg,#65475a 90deg 135deg,#352a3b 135deg 180deg,#584052 180deg 225deg,#302536 225deg 270deg,#67485a 270deg 315deg,#352a3b 315deg 360deg);
+ box-shadow:0 0 0 5px #d8b77c15,0 18px 45px #0008,inset 0 0 0 2px #f4e3c455;cursor:pointer;isolation:isolate;
+}
+.wheel:before{content:"";position:absolute;z-index:2;top:-17px;left:50%;transform:translateX(-50%);border-left:13px solid transparent;border-right:13px solid transparent;border-top:0;border-bottom:25px solid #e6c58e;filter:drop-shadow(0 3px 4px #0008)}
+.wheel:after{content:"";position:absolute;inset:23%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#443247,#19151d 72%);border:2px solid #d8b77c8a;box-shadow:0 4px 15px #0008;z-index:-0}
+.wheel strong{position:relative;z-index:1;display:grid;place-items:center;width:34%;height:34%;margin:auto;border-radius:50%;background:#d8b77c;color:#241d25;font-size:clamp(15px,4vw,19px);letter-spacing:2px;box-shadow:0 3px 12px #0008}
+.wheel-interactive:hover{filter:brightness(1.12)}
+.wheel-interactive:focus-visible{outline:3px solid #f1d7a8;outline-offset:8px}
+.wheel.spinning{animation:spin .9s cubic-bezier(.15,.75,.2,1)}
+.solo-roulette-demo{background:linear-gradient(145deg,#241e29,#19161e)}
+.solo-profile-demo{background:linear-gradient(145deg,#211c25,#19161d)}
+.solo-profile-card{padding:0;overflow:hidden;border:1px solid #d8b77c45;border-radius:22px;background:#17141b}
+.solo-profile-hero{height:250px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#795b73,#443447 48%,#211b28 85%)}
+.solo-profile-hero:before,.solo-profile-hero:after{content:"";position:absolute;border:1px solid #f0dfc733;border-radius:50%;width:70%;aspect-ratio:1}
+.solo-profile-hero:after{width:92%;opacity:.5}
+.solo-profile-monogram{font:500 100px/1 Georgia,serif;color:#f2e3ce;text-shadow:0 8px 26px #0008;letter-spacing:-5px}
+.solo-profile-content{padding:17px 19px}
+.solo-profile-content h3{font-size:25px;margin:9px 0 0}
+.solo-profile-handle{color:var(--muted);font-size:13px;margin:3px 0}
+.solo-profile-role{display:inline-block;color:#e4cda8;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:8px 0}
+.solo-profile-content .muted{line-height:1.6}
+@media(max-width:480px){
+ .roulette-context-controls{grid-template-columns:1fr}
+ .wheel-wrap{padding:23px 0}
+ .solo-profile-hero{height:220px}
+}
