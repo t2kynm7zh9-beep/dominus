@@ -83,7 +83,7 @@
     relationshipSelect.append(placeholder);
     if (!client || !user) return;
     const {data,error} = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,status")
+      .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
       .eq("status","active")
       .order("accepted_at",{ascending:false});
     if (error) {
@@ -92,13 +92,9 @@
     }
     relationships = data || [];
     const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
-    const [ownProfileResult,peopleResult] = await Promise.all([
-      client.from("profiles").select("role").eq("id",user.id).maybeSingle(),
-      otherIds.length
-        ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
-        : Promise.resolve({data:[]})
-    ]);
-    ownRole = ownProfileResult.data?.role || null;
+    const peopleResult = await (otherIds.length
+      ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
+      : Promise.resolve({data:[]}));
     const profiles = peopleResult.data || [];
     relationships = relationships.map(r => {
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
@@ -126,7 +122,13 @@
     const option = displaySelect?.querySelector('option[value="top_only"]');
     if (!option) return;
     const relationshipId = relationshipSelect.value;
-    if (ownRole === "dominant" && relationshipId && user) {
+    const selectedRelationship=relationships.find(r=>r.id===relationshipId);
+    const myRelationshipRole=selectedRelationship
+      ? selectedRelationship.initiator_id===user?.id
+        ? selectedRelationship.initiator_relation_role
+        : selectedRelationship.invitee_relation_role
+      : null;
+    if (myRelationshipRole === "dominant" && relationshipId && user) {
       const {data,error} = await client.from("relationship_rulesets")
         .select("version,status,hide_after_acceptance,created_by")
         .eq("relationship_id",relationshipId).eq("mode","in_person")
