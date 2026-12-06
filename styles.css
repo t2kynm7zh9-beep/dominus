@@ -325,3 +325,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .task-card .task-title{font-size:15px;line-height:1.45}
 .task-card .task-description{margin:0;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
 .task-card .small{line-height:1.5}
+
+
+/* Role preference dialogs – shared CONNECT and DYNAMIC interaction */
+.role-picker-dialog{width:min(92vw,440px);max-width:440px;border:1px solid var(--gold);border-radius:20px;padding:22px;background:var(--panel);color:var(--cream);box-shadow:0 24px 80px #0009}
+.role-picker-dialog::backdrop{background:#09070bd9;backdrop-filter:blur(5px)}
+.role-picker-form h3{margin:0 0 6px;color:var(--gold);font-size:20px}
+.role-picker-form p{margin:0 0 18px}
+.role-picker-form label,.role-choice-label{display:block;color:var(--cream);font-size:13px;font-weight:650}
+.role-picker-select,.role-choice-select{width:100%;min-height:48px;margin:8px 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#17131b;color:var(--cream)}
+.role-picker-form .row{display:flex;gap:10px;margin-top:8px}
+.role-picker-form .row button{flex:1;min-height:46px}
+.role-choice-label{margin:12px 0}
+.relationship-card .relationship-identity .small{display:block;line-height:1.5}
+@media(max-width:480px){.role-picker-dialog{padding:18px}.role-picker-form .row{gap:8px}}
