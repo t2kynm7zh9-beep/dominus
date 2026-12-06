@@ -76,8 +76,8 @@
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
-        if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver uafhængig aldersverifikation.");
-        say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
+        if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver 18+-bekræftelse.");
+        say("CONNECT er låst. Adgang til CONNECT kræver 18+-bekræftelse. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
         cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
         cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
         return;
@@ -597,7 +597,7 @@
     if (ageError || ageAllowed !== true) {
       editorSay(activeConsent
         ? "Aldersverifikation er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
-        : "Profiloprettelse er låst, indtil en uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke nok.");
+        : "Profiloprettelse er låst, indtil en 18+-bekræftelse er gennemført. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
       return;
     }
