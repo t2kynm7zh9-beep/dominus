@@ -276,3 +276,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   html{scroll-behavior:auto}
   .tabs button{transition:none}
 }
+
+
+/* DYNAMIC category filters and compact CONNECT messaging */
+.relationship-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+.relationship-filter-bar button{min-width:0;padding:10px 6px;font-size:12px;border-radius:12px;white-space:nowrap}
+.relationship-filter-bar button.filter-active{background:var(--gold);color:#211923;border-color:var(--gold)}
+.relationship-group{margin:12px 0 20px}
+.relationship-group>.section{margin:12px 2px 8px}
+.connect-accordion{padding:0;overflow:hidden}
+.connect-accordion>summary{list-style:none;cursor:pointer;position:relative;padding:14px 42px 14px 15px}
+.connect-accordion>summary::-webkit-details-marker{display:none}
+.connect-accordion>summary:after{content:"＋";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:18px}
+.connect-accordion[open]>summary:after{content:"−"}
+.connect-accordion-content{padding:0 14px 14px;border-top:1px solid var(--line)}
+.chat-accordion .section{margin:14px 0 8px}
+#chatThread .chat-message-list{max-height:min(48vh,420px);overscroll-behavior:contain}
+#chatThread .chat-thread-form textarea{min-height:70px}
+@media(max-width:480px){
+ .relationship-filter-bar{gap:5px}
+ .relationship-filter-bar button{font-size:11px;padding:9px 3px}
+ .relationship-summary{padding:13px}
+ .relationship-identity strong{font-size:15px}
+ .chat-accordion>summary{padding:13px}
+}
