@@ -29,11 +29,13 @@
 <form id="authForm">
 <label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
 <label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
-<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Ved oprettelse bekræfter jeg, at jeg er fyldt 18 år.</label>
-<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
+<label>Fødselsdato<input id="dateOfBirth" type="date" autocomplete="bday" max="2008-12-06"></label>
+<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Jeg bekræfter, at jeg er fyldt 18 år, og at fødselsdatoen er korrekt.</label>
+<p class="muted small">Fødselsdatoen bruges kun til at kontrollere 18-årsgrænsen og er privat – den vises aldrig på din profil. DOMINUS bruger en alderserklæring, ikke MitID eller ID-upload.</p>
 <div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
 </form>
 <div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
+<div class="auth-actions"><button type="button" class="secondary" id="declareAgeBtn">Bekræft 18+ på eksisterende konto</button></div>
 <div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
 </div>
 <div class="card">
