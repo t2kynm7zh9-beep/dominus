@@ -256,6 +256,7 @@
     roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
+    if (roomRoulette) roomRoulette.querySelector("strong").textContent = r.status === "paused" ? "ROULETTE PÅ PAUSE" : ["sub","slave"].includes(mine) ? "ÅBN ROULETTE" : "START ROULETTE";
     if (roomPermissions) {
       roomPermissions.textContent = mine === "dominant"
         ? "Dine top-rettigheder: Du kan starte Roulette og foreslå aktiviteter. Modparten skal fortsat kunne acceptere, afslå eller stoppe aktiviteter."
@@ -316,9 +317,10 @@
       if (person?.bio) card.append(node("p","muted",person.bio));
       const actions = node("div","relationship-room-actions");
       actions.append(button("Åbn relationsrum","",() => openRelationshipRoom(r)));
-      actions.append(button("Start Roulette","secondary",() => {
+      const rouletteLabel = r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
+      actions.append(button(rouletteLabel,"secondary",() => {
         window.dominusActiveRelationshipId = r.id;
-        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
         document.querySelector('#tabs [data-tab="roulette"]')?.click();
       }));
       card.append(actions);
