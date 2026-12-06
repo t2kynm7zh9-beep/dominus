@@ -177,6 +177,12 @@ input:focus-visible,
 .discover-card-visual{position:relative;min-height:clamp(300px,54vh,470px);display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#78566d 0,#493347 38%,#2b2230 72%,#1d1822 100%)}
 .discover-card-visual:before,.discover-card-visual:after{content:"";position:absolute;border:1px solid #f1e6d922;border-radius:50%;width:72%;aspect-ratio:1;transform:rotate(-18deg)}
 .discover-card-visual:after{width:96%;transform:rotate(28deg)}
+.discover-card-visual{cursor:grab;user-select:none;-webkit-user-select:none;transition:transform .18s ease,filter .18s ease}
+.discover-card-visual:active{cursor:grabbing}
+.discover-card-visual.swipe-like{transform:translateX(10px) rotate(2deg);filter:drop-shadow(0 0 18px #78c69a88)}
+.discover-card-visual.swipe-pass{transform:translateX(-10px) rotate(-2deg);filter:drop-shadow(0 0 18px #d98b8b88)}
+.discover-swipe-hint{margin:10px 0 0;text-align:center;color:var(--muted);font-size:11px}
+
 .discover-initials{font-family:Georgia,serif;font-size:clamp(100px,28vw,170px);font-weight:500;line-height:1;color:#f1e6d9d9;text-shadow:0 8px 40px #120d16aa}
 .discover-role{position:absolute;left:18px;bottom:16px;padding:7px 12px;border:1px solid #f1e6d955;border-radius:99px;background:#17131bbf;color:var(--cream);font-size:12px;font-weight:700;backdrop-filter:blur(8px)}
 .discover-card-body{padding:18px}
