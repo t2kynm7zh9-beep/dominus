@@ -10,7 +10,7 @@ An active relationship is not blanket consent to tasks, rulesets or Roulette act
 
 Task states are proposed, accepted, declined, completed and cancelled. A task is created for the other participant and must be explicitly accepted by the assignee before execution. The assignee may complete an accepted task; either participant may cancel an accepted task. Tasks cannot be accepted/completed while the relationship is paused or ended.
 
-The current client presents task title, optional description, Remote/physical/both context, intensity and optional due time. The present product rule is that task proposals are assigned to the submissive participant (Sub/Slave); a Dominant can propose the task, and the submissive participant independently accepts or declines. The current UI does not yet provide the complete dynamic action-plus-optional-parameters task builder described in the product vision.
+The current client provides a structured action library with a custom-action option, a required measurable completion criterion, and optional clothing, equipment, duration, supplemental instructions, Remote/physical/both context, intensity and due time. The due-time picker prevents selecting a past date in the client. Task proposals are assigned to the submissive participant (Sub/Slave); the Dominant can propose the task, and the submissive participant independently accepts or declines. These optional details are included in the task description and do not change the selected core action.
 
 Task content is immutable after creation. The assignee may add a response note. No proof media or automatic task execution exists.
 
@@ -24,4 +24,4 @@ For physical rulesets, the proposal can include an optional top-only visibility 
 
 ## Remaining work
 
-Complete the action library and optional task parameters, improve the task editor and activity wording, and test the complete lifecycle with two accounts on mobile. Legal/product review and accessibility review are still required.
+Review the task action library and wording with users, then test the complete lifecycle with two accounts on mobile. Add server-side validation for due-time bounds if due dates become a critical scheduling control. Legal/product review and accessibility review are still required.
