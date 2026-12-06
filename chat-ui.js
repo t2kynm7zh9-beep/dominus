@@ -437,6 +437,8 @@
       selectedId = null;
       activePartnerId = null;
       activeRelationshipId = null;
+      window.dominusActiveRelationshipId = null;
+      window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:null}}));
       relationshipContextSequence++;
       threadLoadSequence++;
       conversations = [];
