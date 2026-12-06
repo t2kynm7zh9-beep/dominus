@@ -3,6 +3,7 @@
   const status = document.getElementById("connectStatus");
   const profilesHost = document.getElementById("profiles");
   const matchesHost = document.getElementById("matches");
+  const relationshipRoomsHost = document.getElementById("connectRelationshipRooms");
   const search = document.getElementById("connectSearch");
   const roleFilter = document.getElementById("connectRoleFilter");
   const cityFilter = document.getElementById("connectCityFilter");
@@ -17,7 +18,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0;
+  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [];
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -58,7 +59,10 @@
       if (!user) {
         profiles = [];
         liked = new Set();
+        relationships = [];
+        relationshipPeople = [];
         cardMessage(profilesHost,"Log ind for at se profiler.");
+        if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Log ind for at se dine relationer.");
         cardMessage(matchesHost,"Log ind for at se matches.");
         say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
         return;
@@ -70,6 +74,9 @@
       if (eligibilityError || eligible !== true) {
         profiles = [];
         liked = new Set();
+        relationships = [];
+        relationshipPeople = [];
+        if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver uafhængig aldersverifikation.");
         say("CONNECT er låst. Adgang til CONNECT kræver uafhængig aldersverifikation. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. En 18+-erklæring er ikke tilstrækkelig.");
         cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
         cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
@@ -77,13 +84,14 @@
       }
 
       say("Henter godkendte profiler og matches…");
-      const [p,l,m] = await Promise.all([
+      const [p,l,m,rel] = await Promise.all([
         client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",requestedUser.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id),
-        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100)
+        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
+        client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100)
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const err = p.error || l.error || m.error;
+      const err = p.error || l.error || m.error || rel.error;
       if (err) {
         profiles = [];
         liked = new Set();
@@ -94,8 +102,18 @@
       }
       profiles = p.data || [];
       liked = new Set((l.data || []).map(x => x.recipient_id));
+      relationships = rel.data || [];
+      const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
+      if (relationIds.length) {
+        const people = await client.from("profiles").select("id,handle,display_name,role,city,bio").in("id",relationIds);
+        if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+        relationshipPeople = people.error ? [] : (people.data || []);
+      } else {
+        relationshipPeople = [];
+      }
       renderProfiles();
       renderMatches(m.data || []);
+      renderRelationshipRooms(requestedUser.id);
       say("CONNECT er klar. Et like er kun et udtryk for interesse.");
     } catch {
       if (sequence !== refreshSequence) return;
@@ -211,6 +229,47 @@
       card.append(button("Bloker","secondary",() => blockUser(m.match_user_id)));
       matchesHost.append(card);
     }
+  }
+
+  function renderRelationshipRooms(currentUserId) {
+    if (!relationshipRoomsHost) return;
+    relationshipRoomsHost.replaceChildren();
+    const active = relationships.filter(r => ["active","paused"].includes(r.status));
+    const pending = relationships.filter(r => r.status === "pending");
+    if (!active.length && !pending.length) {
+      cardMessage(relationshipRoomsHost,"Dine accepterede relationer vises her. Connect med en profil for at oprette en relation.");
+      return;
+    }
+    const roleLabel = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
+    active.forEach(r => {
+      const otherId = r.initiator_id === currentUserId ? r.invitee_id : r.initiator_id;
+      const person = relationshipPeople.find(p => p.id === otherId);
+      const mine = r.initiator_id === currentUserId ? r.initiator_relation_role : r.invitee_relation_role;
+      const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
+      const card = node("article","card relationship-room-card");
+      const header = node("div","relationship-room-heading");
+      const identity = node("div","");
+      identity.append(node("h3","",person?.display_name || person?.handle || "DOMINUS-medlem"));
+      identity.append(node("div","small muted","@" + (person?.handle || "medlem") + (person?.city ? " · " + person.city : "")));
+      header.append(identity,node("span","pill",r.status === "active" ? "AKTIV" : "PAUSE"));
+      card.append(header);
+      card.append(node("p","small muted",roleLabel(mine)+" · "+roleLabel(theirs)));
+      if (person?.bio) card.append(node("p","muted",person.bio));
+      const actions = node("div","relationship-room-actions");
+      actions.append(button("Åbn relationsrum","",() => {
+        window.dominusActiveRelationshipId = r.id;
+        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+        document.querySelector('#tabs [data-tab="dynamic"]')?.click();
+      }));
+      actions.append(button("Start Roulette","secondary",() => {
+        window.dominusActiveRelationshipId = r.id;
+        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+        document.querySelector('#tabs [data-tab="roulette"]')?.click();
+      }));
+      card.append(actions);
+      relationshipRoomsHost.append(card);
+    });
+    if (pending.length) relationshipRoomsHost.append(node("div","notice small",pending.length+" relationsinvitation(er) afventer svar. Håndtér dem under DYNAMIC."));
   }
 
   async function sendLike(id) {
