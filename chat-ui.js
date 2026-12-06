@@ -163,28 +163,42 @@
 
   async function invite(targetId) {
     if (!user || busy) return;
+    const requestedUserId = user.id;
     busy = true;
-    const {error} = await client.from("chat_conversations").insert({requester_id:user.id,recipient_id:targetId});
-    busy = false;
-    if (error) {
-      say(error.code === "23505" ? "Der findes allerede en åben invitation eller samtale." : "Invitationen kunne ikke sendes. Kontrollér match, alder og samtykke.",true);
-      return;
+    try {
+      const {error} = await client.from("chat_conversations").insert({requester_id:requestedUserId,recipient_id:targetId});
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say(error.code === "23505" ? "Der findes allerede en åben invitation eller samtale." : "Invitationen kunne ikke sendes. Kontrollér match, alder og samtykke.",true);
+        return;
+      }
+      say("Chatinvitation sendt. Samtalen åbnes først, når den anden accepterer.");
+      await refresh();
+    } catch {
+      if (user?.id === requestedUserId) say("Invitationen kunne ikke sendes på grund af en forbindelsesfejl.",true);
+    } finally {
+      busy = false;
     }
-    say("Chatinvitation sendt. Samtalen åbnes først, når den anden accepterer.");
-    await refresh();
   }
 
   async function updateConversation(id, status) {
     if (!user || busy) return;
+    const requestedUserId = user.id;
     busy = true;
-    const {error} = await client.from("chat_conversations").update({status}).eq("id",id);
-    busy = false;
-    if (error) {
-      say("Handlingen kunne ikke gennemføres. Kontrollér, om samtalen stadig er tilgængelig.",true);
-      return;
+    try {
+      const {error} = await client.from("chat_conversations").update({status}).eq("id",id);
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say("Handlingen kunne ikke gennemføres. Kontrollér, om samtalen stadig er tilgængelig.",true);
+        return;
+      }
+      if (status !== "active" && selectedId === id) selectedId = null;
+      await refresh();
+    } catch {
+      if (user?.id === requestedUserId) say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
+    } finally {
+      busy = false;
     }
-    if (status !== "active" && selectedId === id) selectedId = null;
-    await refresh();
   }
 
   async function blockFromChat(targetId) {
