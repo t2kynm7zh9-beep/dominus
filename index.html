@@ -49,13 +49,14 @@
 </div>
 </details>
 <div id="connectResultsCount" class="muted small" aria-live="polite"></div>
-<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at se profiler.</div>
+<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at se profiler.</div>
 </div>
 <div class="section">Profiler til dig</div><div id="profiles"></div>
 <div class="section">Dine matches</div><div id="matches"></div>
 <div class="section">Dine relationer</div><div id="connectRelationshipRooms"></div>
 <dialog id="relationshipRoomDialog" class="relationship-room-dialog" aria-labelledby="relationshipRoomTitle">
   <div class="relationship-room-dialog-head"><div><span class="eyebrow">DOMINUS · RELATION</span><h2 id="relationshipRoomTitle">Relationsrum</h2><p id="relationshipRoomRoles" class="small muted"></p></div><button type="button" class="secondary" id="closeRelationshipRoom" aria-label="Luk relationsrum">Luk</button></div>
+  <div id="relationshipRoomAvatar" class="relationship-room-avatar" aria-hidden="true"></div>
   <div id="relationshipRoomBio" class="relationship-room-bio"></div>
   <div id="relationshipRoomPermissions" class="relationship-room-permissions" role="note"></div>
   <div class="relationship-room-module-grid">
@@ -97,7 +98,7 @@
 <div class="card">
 <h3>Scenario Creator</h3>
 <p class="muted small">Lav et konkret forslag til 2–4 voksne deltagere. Et scenarie er kun inspiration – hver deltager skal selv acceptere netop dette forslag.</p>
-<div id="intelligenceFormStatus" class="notice">Log ind, gennemfør aldersverifikation og giv AI-samtykke for at fortsætte.</div>
+<div id="intelligenceFormStatus" class="notice">Log ind, bekræft 18+ og giv særskilt AI-samtykke for at fortsætte.</div>
 <form id="scenarioForm">
 <label>Tema eller idé<textarea id="scenarioTopic" rows="3" minlength="8" maxlength="700" required placeholder="Fx et strategisk spil med roller, små missioner og en fælles afslutning"></textarea></label>
 <label>Ramme<select id="scenarioMode" required><option value="remote">Remote – online fra hinanden</option><option value="in_person">Fysisk – sammen samme sted</option><option value="hybrid">Hybrid – både fysisk og Remote</option></select></label>
@@ -125,7 +126,7 @@
 <form id="profileEditorForm">
 <label class="photo-picker">Vælg profilbillede<input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <p class="muted small">Billedet gemmes privat og vises kun til dig og andre godkendte voksne, når din profil er synlig. Du kan til enhver tid fjerne det.</p>
-<button type="button" class="secondary full" id="removeProfilePhoto">Fjern profilbillede</button>
+<button type="button" class="secondary full" id="removeProfilePhoto" disabled>Fjern profilbillede</button>
 <label>Alias<input id="profileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autocomplete="nickname" placeholder="DitAlias"></label>
 <label>Visningsnavn<input id="profileDisplayName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
 <label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Hersker/herskerinde</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
@@ -140,7 +141,7 @@
 <div class="card" id="privatePreferencesCard">
 <h3>Private præferencer</h3>
 <p class="muted small">Dette er dine egne indstillinger – ikke en offentlig del af profilen. De bruges ikke til matching eller AI i denne version. Du bestemmer selv, om du vil registrere dem.</p>
-<div id="privatePreferencesStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<div id="privatePreferencesStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at fortsætte.</div>
 <div id="privatePreferencesConsentPanel">
 <label class="auth-age"><input id="privatePreferencesConsentCheck" type="checkbox"> Jeg giver særskilt samtykke til, at DOMINUS gemmer mine private præferencer til senere brug i min egen konto. Jeg kan trække samtykket tilbage, hvorefter oplysningerne slettes.</label>
 <button type="button" id="grantPrivatePreferencesConsent" class="full">Giv samtykke til private præferencer</button>
@@ -188,6 +189,6 @@
 <div id="moderatorStatus" class="notice" role="status" aria-live="polite">Kontrollerer moderatoradgang…</div>
 <div id="moderatorReports" aria-live="polite"></div>
 </section>
-<div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer uafhængig aldersverifikation, juridisk gennemgang og fuld sikkerhedstest.</div></section>
+<div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer juridisk gennemgang, moderation og fuld sikkerhedstest.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
