@@ -580,10 +580,11 @@
       const choices=Array.isArray(options)?options:options[mode];
       const label=el("label","",RULE_LABELS[key]);
       const select=el("select","ruleset-answer");
+      const neutral=el("option","","Ingen særskilt regel aftalt");neutral.value="Ingen særskilt regel aftalt";select.append(neutral);
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
       const custom=existing?.concrete_rules?.[key];
-      if(custom&&!choices.includes(custom)){const option=el("option","",custom);option.value=custom;select.append(option);}
-      select.value=custom||choices[0];label.append(select);form.append(label);rules[key]=select;
+      if(custom&&!choices.includes(custom)&&custom!=="Ingen særskilt regel aftalt"){const option=el("option","",custom);option.value=custom;select.append(option);}
+      select.value=custom||"Ingen særskilt regel aftalt";label.append(select);form.append(label);rules[key]=select;
     });
 
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
