@@ -355,3 +355,42 @@ button.secondary:hover{border-color:var(--gold);color:#fff}
  .wheel-wrap{padding:23px 0}
  .solo-profile-hero{height:220px}
 }
+
+
+/* Mobile app shell: navigation becomes a persistent bottom dock. */
+@media(max-width:640px){
+ body{padding:0 0 calc(82px + env(safe-area-inset-bottom))}
+ .shell{min-height:100svh}
+ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(18px);background:#151219ed}
+ .topline{align-items:center}
+ .main-nav{
+   position:fixed;z-index:100;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
+   width:auto;max-width:520px;margin:0 auto;padding:7px;
+   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+   border:1px solid #ffffff20;border-radius:22px;
+   background:#211b27ee;box-shadow:0 12px 40px #0009;backdrop-filter:blur(20px);
+ }
+ .main-nav button{
+   min-height:49px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+   padding:5px 8px;font-size:11px;line-height:1.2;color:#b9aebb!important;
+ }
+ .main-nav button span{font-size:19px;line-height:1.1}
+ .main-nav button.active{background:#d8b77c!important;color:#211923!important}
+ main{padding-top:15px}
+ .intro h1{font-size:29px}
+ .solo-launch-card{padding:18px}
+ .solo-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ .solo-actions button{width:100%;padding-inline:8px}
+ .connect-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .connect-filters label{min-width:0}
+ .connect-filters label:first-child,.connect-filters label:nth-child(2){grid-column:auto}
+ .connect-filters .connect-checkbox{grid-column:1/-1}
+ #accountAccessCard .auth-actions{display:grid;grid-template-columns:1fr 1fr}
+ .connected-profile-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .profile-action-icon{min-width:0;padding:7px 2px}
+ .profile-action-icon small{font-size:9px}
+ .feature-back{margin-bottom:10px}
+}
+@media(min-width:641px){
+ .main-nav{position:static}
+}
