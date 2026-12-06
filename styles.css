@@ -345,3 +345,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .role-choice-label{margin:12px 0}
 .relationship-card .relationship-identity .small{display:block;line-height:1.5}
 @media(max-width:480px){.role-picker-dialog{padding:18px}.role-picker-form .row{gap:8px}}
+
+
+/* CONNECT relationship rooms — distinct, compact cards */
+#connectRelationshipRooms{display:grid;gap:12px}
+.relationship-room-card{display:grid;gap:10px;border-color:#514452;background:linear-gradient(145deg,#211b25,#18141b)}
+.relationship-room-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.relationship-room-heading h3{margin:0 0 4px;font-size:18px;line-height:1.25}
+.relationship-room-heading .pill{flex-shrink:0}
+.relationship-room-card>p{margin:0}
+.relationship-room-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.relationship-room-actions button{min-height:44px;margin:0}
+@media(max-width:420px){
+  .relationship-room-actions{grid-template-columns:1fr}
+  .relationship-room-heading h3{font-size:16px}
+}
