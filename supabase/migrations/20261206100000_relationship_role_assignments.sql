@@ -40,12 +40,14 @@ begin
     raise exception 'Relationship identity is immutable';
   end if;
 
-  if new.initiator_relation_role is distinct from old.initiator_relation_role
-     or new.invitee_relation_role is distinct from old.invitee_relation_role then
+  if new.initiator_relation_role is distinct from old.initiator_relation_role then
+    raise exception 'The initiator role proposal cannot be changed by the invitee';
+  end if;
+  if new.invitee_relation_role is distinct from old.invitee_relation_role then
     if old.status <> 'pending'
        or new.status <> 'active'
        or auth.uid() <> old.invitee_id then
-      raise exception 'Relationship roles can only be changed by the invitee while accepting';
+      raise exception 'Only the invitee may choose their role while accepting';
     end if;
   end if;
 
