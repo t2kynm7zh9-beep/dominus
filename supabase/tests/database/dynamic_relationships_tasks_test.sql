@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(21);
+select extensions.plan(22);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -89,6 +89,13 @@ select extensions.throws_ok(
   'invitee cannot change the initiator role'
 );
 
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select extensions.throws_ok(
+  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity)
+      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low')$fn$,
+  'P0001','Only the relationship Dominant can assign a task to its Sub or Slave',
+  'a submissive participant cannot create a task for the relationship Dominant'
+);
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
   id, relationship_id, created_by, assigned_to, title, description, mode, intensity
