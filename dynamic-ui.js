@@ -237,6 +237,7 @@
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
     const relationship = el("details","card relationship-card");
+    relationship.open = r.id === selectedRelationshipId;
     const heading = el("summary","relationship-summary");
     const identity = el("div","relationship-identity");
     identity.append(el("strong","",person?.display_name || person?.handle || "Din relation"));
@@ -248,6 +249,12 @@
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
+    actions.append(btn("Åbn Roulette","secondary",() => {
+      selectedRelationshipId = r.id;
+      window.dominusActiveRelationshipId = r.id;
+      window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+      document.querySelector('#tabs [data-tab="roulette"]')?.click();
+    }));
     if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
@@ -857,6 +864,13 @@
     else { say(state === "active" ? "Relationen er aktiv." : state === "paused" ? "Relationen er sat på pause." : state === "declined" ? "Invitationen er afslået." : "Relationen er afsluttet.","success"); await load(); }
   }
 
+  window.addEventListener("dominus:relationship-change",event=>{
+    const id=event.detail?.id;
+    if(!id || !relationships.some(r=>r.id===id))return;
+    if(selectedRelationshipId===id)return;
+    selectedRelationshipId=id;
+    render();
+  });
   client?.auth.onAuthStateChange(() => window.setTimeout(load,0));
   load();
 })();
