@@ -119,12 +119,13 @@
 <section id="profile" class="view hidden" role="tabpanel" aria-labelledby="tab-profile" tabindex="0"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Dine private indstillinger og præferencer.</div></div>
 <div class="card" id="profileEditorCard">
 <h3>Opret eller redigér profil</h3>
-<p class="muted small">Du kan oprette en privat profil efter aldersverifikation. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
-<div id="profileEditorStatus" class="notice">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<p class="muted small">Du kan oprette en privat profil efter 18+-bekræftelse. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
+<div id="profileEditorStatus" class="notice">Log ind og bekræft, at du er 18 år eller ældre, for at fortsætte.</div>
 <div class="own-profile-preview" id="profilePhotoPreview" aria-live="polite"></div>
 <form id="profileEditorForm">
-<label class="photo-picker">Vælg profilbillede (kun lokal forhåndsvisning)<input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<p class="muted small">Billedet vises kun her på din enhed. Det uploades ikke, gemmes ikke på DOMINUS og bliver ikke vist til andre.</p>
+<label class="photo-picker">Vælg profilbillede<input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<p class="muted small">Billedet gemmes privat og vises kun til dig og andre godkendte voksne, når din profil er synlig. Du kan til enhver tid fjerne det.</p>
+<button type="button" class="secondary full" id="removeProfilePhoto">Fjern profilbillede</button>
 <label>Alias<input id="profileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autocomplete="nickname" placeholder="DitAlias"></label>
 <label>Visningsnavn<input id="profileDisplayName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
 <label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Hersker/herskerinde</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
