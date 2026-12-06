@@ -236,6 +236,7 @@
   const roomTitle = document.getElementById("relationshipRoomTitle");
   const roomRoles = document.getElementById("relationshipRoomRoles");
   const roomBio = document.getElementById("relationshipRoomBio");
+  const roomPermissions = document.getElementById("relationshipRoomPermissions");
   const roomDynamic = document.getElementById("roomOpenDynamic");
   const roomRoulette = document.getElementById("roomOpenRoulette");
   const roomChat = document.getElementById("roomOpenChat");
@@ -255,6 +256,13 @@
     roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
+    if (roomPermissions) {
+      roomPermissions.textContent = mine === "dominant"
+        ? "Dine top-rettigheder: Du kan starte Roulette og foreslå aktiviteter. Modparten skal fortsat kunne acceptere, afslå eller stoppe aktiviteter."
+        : ["sub","slave"].includes(mine)
+          ? "Dine rettigheder: Du kan se og besvare aktiviteter, acceptere eller afslå forslag og altid stoppe en aktivitet. Kun toppen kan starte Roulette."
+          : "Ubestemt rolle: Du kan starte Roulette. Alle aktiviteter kræver fortsat samtykke og kan stoppes.";
+    }
     roomDialog.showModal();
   }
   closeRoomDialog?.addEventListener("click",() => roomDialog?.close());
