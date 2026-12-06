@@ -562,8 +562,10 @@
       options.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
       const customOption=el("option","","Andet – skriv selv");customOption.value="__custom__";select.append(customOption);
       const custom=el("input","ruleset-custom-answer");custom.type="text";custom.maxLength=240;custom.placeholder="Beskriv den konkrete aftale";custom.hidden=true;
-      select.value=existing?.questionnaire_answers?.[id]||"";
-      custom.value=existing?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
+      const savedAnswer=existing?.questionnaire_answers?.[id]||"";
+      const savedCustom=existing?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
+      if(savedCustom){select.value="__custom__";custom.value=savedCustom;}
+      else {select.value=options.includes(savedAnswer)?savedAnswer:"";custom.value="";}
       custom.hidden=select.value!=="__custom__";
       select.addEventListener("change",()=>{custom.hidden=select.value!=="__custom__";if(custom.hidden)custom.value="";});
       label.append(select);row.append(label,custom);bankGroups.get(category).append(row);
