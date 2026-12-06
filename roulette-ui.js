@@ -407,7 +407,13 @@
     await refresh();
   }
 
-  spinButton.addEventListener("click",createOrReady);
+  spinButton.addEventListener("click",()=>{
+    if(activeSession && activeSession.status!=="waiting"){
+      refresh();
+      return;
+    }
+    createOrReady();
+  });
   contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
