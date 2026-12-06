@@ -1,39 +1,27 @@
-# DYNAMIC relationships and task workflow
+# DYNAMIC relationships, tasks and rulesets
 
-Migration `202612040010_dynamic_relationships_tasks.sql` introduces two-person relationship invitations and a consent-led task workflow.
+## Relationships
 
-## Relationship states
+A relationship invitation can be sent from a mutual CONNECT match or directly from a visible profile. Direct requests do not require mutual likes. The invitee alone can accept or decline; the initiator can cancel a pending request. Either participant can pause, resume or end an active relationship.
 
-- `pending`: invitation sent; no active relationship exists.
-- `active`: invitee explicitly accepted.
-- `paused`: either participant paused the relationship.
-- `ended`: either participant ended an active or paused relationship.
-- `declined`: invitee declined a pending invitation.
-- `cancelled`: initiator cancelled a pending invitation.
+An active relationship is not blanket consent to tasks, rulesets or Roulette activities.
 
-Only the invitee can accept or decline. Only the initiator can cancel a pending invitation. Either participant can pause, resume or end an active relationship. Database triggers enforce state transitions and system timestamps.
+## Tasks
 
-Invitations can be sent from a mutual CONNECT match or directly from a visible profile. Direct requests do not require mutual likes, but the recipient must have opted into visibility and both accounts must pass current age assurance and block checks. Only the invitee can activate the relationship by accepting. An active relationship is not consent to every task or activity.
+Task states are proposed, accepted, declined, completed and cancelled. A task is created for the other participant and must be explicitly accepted by the assignee before execution. The assignee may complete an accepted task; either participant may cancel an accepted task. Tasks cannot be accepted/completed while the relationship is paused or ended.
 
-## Task states
+The current client presents task title, optional description, Remote/physical/both context, intensity and optional due time. The present product rule is that task proposals are assigned to the submissive participant (Sub/Slave); a Dominant can propose the task, and the submissive participant independently accepts or declines. The current UI does not yet provide the complete dynamic action-plus-optional-parameters task builder described in the product vision.
 
-- `proposed`: sender creates a task for the other participant.
-- `accepted`: assignee explicitly accepts.
-- `declined`: assignee declines.
-- `completed`: assignee marks an accepted task complete.
-- `cancelled`: sender cancels a proposal, or either participant cancels an accepted task.
+Task content is immutable after creation. The assignee may add a response note. No proof media or automatic task execution exists.
 
-Tasks can only be created in an active relationship. A task cannot be accepted or completed while the relationship is paused or ended. Task content is immutable after creation; the assignee may add a response note. Each transition is checked by a trigger and RLS.
+## Rulesets
 
-## Data minimization and boundaries
+Remote and physical rulesets are stored separately. They include structured choices and written expectations, boundaries, privacy and stop arrangements. A proposal must be reviewed and explicitly accepted by the recipient before it becomes active.
 
-The initial task record stores title, description, due date, mode and intensity. It does not store proof media, chat, private preference data, payments, or Findom flows. No automatic task execution exists. Consent to a relationship is not blanket consent to an activity; each task requires separate acceptance.
+A Sub/Slave can request a ruleset from the Dominant. The request can be accepted, declined or cancelled. Accepting a request means the Dominant agrees to prepare a proposal; it does not itself activate a ruleset. The recipient must still review and accept the resulting ruleset. Remote and physical requests are separate.
 
-The initial UI is a development interface. Its task text, status and consent wording require legal/product review and accessibility/usability testing before launch.
+For physical rulesets, the proposal can include an optional top-only visibility choice. This is disclosed to the recipient before acceptance and cannot be changed after submission. It does not remove the recipient's ability to decline or stop.
 
+## Remaining work
 
-## Separate Remote and physical rulesets
-
-Migration 023 separates rulesets into Remote and in-person contexts. Each context has concrete selectable rules for greeting, form of address, posture, check-ins and task scope, alongside written purpose, expectations, boundaries, privacy and stop arrangements. The resulting document is shown to the recipient for review and explicit acceptance.
-
-For physical rulesets only, the author may choose in the proposal that the accepted ruleset is visible only to the Dominant afterward. The recipient sees this choice before accepting. Once submitted, this visibility choice cannot be changed. It never bypasses prior acceptance or the right to stop.
+Complete the action library and optional task parameters, improve the task editor and activity wording, and test the complete lifecycle with two accounts on mobile. Legal/product review and accessibility review are still required.
