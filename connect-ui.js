@@ -512,6 +512,7 @@
   };
   const profilePhotoInput = document.getElementById("profilePhotoInput");
   const profilePhotoPreview = document.getElementById("profilePhotoPreview");
+  const removeProfilePhotoBtn = document.getElementById("removeProfilePhoto");
   let localProfilePhotoUrl = null;
 
   function renderLocalProfilePreview() {
@@ -544,6 +545,17 @@
     profilePhotoPreview.append(card);
   }
 
+  removeProfilePhotoBtn?.addEventListener("click",() => {
+    if (!profilePhotoInput) return;
+    profilePhotoInput.value = "";
+    profilePhotoInput.dataset.currentPath = "";
+    if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
+    localProfilePhotoUrl = null;
+    renderLocalProfilePreview();
+    removeProfilePhotoBtn.disabled = true;
+    editorSay("Profilbilledet fjernes, når du gemmer profilen.");
+  });
+
   profilePhotoInput?.addEventListener("change",() => {
     const file = profilePhotoInput.files?.[0];
     if (!file) return;
@@ -560,7 +572,7 @@
     if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
     localProfilePhotoUrl = URL.createObjectURL(file);
     renderLocalProfilePreview();
-    editorSay("Billedet vises kun som lokal forhåndsvisning. Det er ikke uploadet eller gemt.");
+    editorSay("Billedet er valgt og bliver gemt privat, når du gemmer profilen.");
   });
   ["profileDisplayName","profileHandle","profileRole","profileCity","profileBio"].forEach(id => {
     document.getElementById(id)?.addEventListener("input",renderLocalProfilePreview);
@@ -641,6 +653,7 @@
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
       profilePhotoInput.dataset.currentPath = ownProfile.avatar_path || "";
+      if (removeProfilePhotoBtn) removeProfilePhotoBtn.disabled = !ownProfile.avatar_path;
       if (ownProfile.avatar_path) {
         const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(ownProfile.avatar_path, 900);
         if (signed?.signedUrl && request === editorSequence) {
@@ -815,6 +828,7 @@
         await client.storage.from("profile-photos").remove([oldPhotoPath]);
       }
       profilePhotoInput.dataset.currentPath = payload.avatar_path || "";
+      if (removeProfilePhotoBtn) removeProfilePhotoBtn.disabled = !payload.avatar_path;
       profilePhotoInput.value = "";
       if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
       localProfilePhotoUrl = null;
