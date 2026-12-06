@@ -562,11 +562,31 @@
 
   async function invite(inviteeId) {
     if (!user || busy) return;
-    busy = true;
-    const {error} = await client.from("relationships").insert({initiator_id:user.id,invitee_id:inviteeId});
-    busy = false;
-    if (error) say("Invitationen kunne ikke sendes. Et match og en aktiv aldersverifikation er påkrævet.","error");
-    else { say("Invitation sendt. Relation aktiveres først, når den anden part accepterer.","success"); await load(); }
+    const dialog=el("dialog","role-picker-dialog");
+    const form=document.createElement("form");form.method="dialog";form.className="role-picker-form";
+    form.append(el("h3","","Hvordan ønsker du relationen?"));
+    form.append(el("p","small muted","Dit rolleønske er et forslag. Modtageren kan ændre rollefordelingen ved accept."));
+    const label=el("label","","Jeg ønsker at være");
+    const select=el("select","role-picker-select");
+    [["undefined","Ubestemt"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,text])=>{const option=el("option","",text);option.value=value;select.append(option);});
+    label.append(select);form.append(label);
+    const actions=el("div","row");
+    const cancel=btn("Annullér","secondary",()=>dialog.close("cancel"));
+    const submit=el("button","","Send invitation");submit.type="submit";
+    actions.append(cancel,submit);form.append(actions);dialog.append(form);document.body.append(dialog);
+    const choice=await new Promise(resolve=>{
+      dialog.addEventListener("close",()=>{const value=dialog.returnValue==="confirm"?select.value:null;dialog.remove();resolve(value);},{once:true});
+      form.addEventListener("submit",event=>{event.preventDefault();dialog.returnValue="confirm";dialog.close("confirm");},{once:true});
+      dialog.showModal();
+    });
+    if(choice===null)return;
+    const otherRole=choice==="dominant"?"slave":["sub","slave"].includes(choice)?"dominant":"undefined";
+    const payload={initiator_id:user.id,invitee_id:inviteeId,initiator_relation_role:choice,invitee_relation_role:otherRole};
+    busy=true;
+    const {error}=await client.from("relationships").insert(payload);
+    busy=false;
+    if(error)say("Invitationen kunne ikke sendes. Kontrollér match, aldersverifikation og profilens synlighed.","error");
+    else{say("Invitation sendt med dit rolleønske. Modtageren kan acceptere eller ændre det.","success");await load();}
   }
 
   async function updateRelationship(id,state,rolePair=null) {
