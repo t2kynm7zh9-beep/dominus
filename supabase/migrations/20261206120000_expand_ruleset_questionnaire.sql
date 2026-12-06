@@ -18,7 +18,7 @@ alter table public.relationship_rulesets
 create or replace function public.guard_relationship_ruleset_questionnaire()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
