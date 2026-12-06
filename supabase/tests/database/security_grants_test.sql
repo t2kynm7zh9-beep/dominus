@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(39);
+select extensions.plan(41);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -62,6 +62,10 @@ select extensions.ok(not has_table_privilege('authenticated','public.reports','d
 select extensions.ok(not has_function_privilege('authenticated','public.is_age_verified(uuid)','execute'), 'age verification helper is private');
 select extensions.ok(not has_function_privilege('authenticated','public.has_active_profile_consent(uuid)','execute'), 'consent helper is private');
 
+
+-- Date-of-birth age-assurance RPCs are not available to browser users.
+select extensions.ok(not has_function_privilege('authenticated','public.declare_adult(date)','execute') and not has_function_privilege('anon','public.declare_adult(date)','execute'), 'birth-date age declaration RPC is unavailable to browser roles');
+select extensions.ok(not has_function_privilege('authenticated','public.record_self_declared_age(uuid,date)','execute') and not has_function_privilege('anon','public.record_self_declared_age(uuid,date)','execute'), 'direct age-recording helper is unavailable to browser roles');
 
 -- Only the purpose-limited policy helpers are callable by authenticated users.
 select extensions.ok(has_function_privilege('authenticated','public.can_view_profile(uuid)','execute'), 'authenticated can call the profile eligibility helper');
