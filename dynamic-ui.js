@@ -227,26 +227,43 @@
       form.className = "dynamic-task-form";
       const actionLabel = el("label","","Konkret handling · obligatorisk");
       const action = el("select");
-      [
-        ["","Vælg handling"],
-        ["Slaven skal vaske gulvet i det aftalte rum","Vaske gulvet"],
-        ["Slaven skal rede sengen og lægge sengetøjet pænt på plads","Rede sengen"],
-        ["Slaven skal folde det aftalte tøj og lægge det på plads","Folde tøj"],
-        ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
-        ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"],
-        ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
-        ["Slaven skal klargøre det aftalte område og lægge nødvendige ting frem","Klargøre et aftalt område"],
-        ["Slaven skal tørre de aftalte overflader af og efterlade området ryddeligt","Rengøre aftalte overflader"],
-        ["Slaven skal udarbejde en indkøbsliste med de aftalte varer og mængder","Udarbejde en indkøbsliste"],
-        ["Slaven skal planlægge de aftalte praktiske opgaver i den ønskede rækkefølge","Lave en opgaveplan"],
-        ["Slaven skal skrive en kort refleksion med tre aftalte punkter","Skrive en refleksion"],
-        ["Slaven skal forberede og servere den aftalte drik","Forberede og servere en drik"],
-        ["Slaven skal organisere de aftalte genstande på deres bestemte pladser","Organisere aftalte genstande"],
-        ["Slaven skal gennemgå den aftalte tjekliste og markere hvert punkt","Gennemgå en tjekliste"],
-        ["Slaven skal forberede det aftalte tøj og lægge det klar på den valgte plads","Forberede aftalt påklædning"],
-        ["Slaven skal sende en kort afslutningsstatus med resultat og eventuelle spørgsmål","Sende afslutningsstatus"],
-        ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
-      ].forEach(([v,t]) => { const o=el("option","",t);o.value=v;action.append(o); });
+      const actionGroups = [
+        ["Hverdagsopgaver",[
+          ["Slaven skal vaske gulvet i det aftalte rum","Vaske gulvet"],
+          ["Slaven skal rede sengen og lægge sengetøjet pænt på plads","Rede sengen"],
+          ["Slaven skal folde det aftalte tøj og lægge det på plads","Folde tøj"],
+          ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
+          ["Slaven skal tørre de aftalte overflader af og efterlade området ryddeligt","Rengøre aftalte overflader"],
+          ["Slaven skal klargøre det aftalte område og lægge nødvendige ting frem","Klargøre et aftalt område"],
+          ["Slaven skal organisere de aftalte genstande på deres bestemte pladser","Organisere aftalte genstande"],
+          ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"]
+        ]],
+        ["Ritualer og rutiner",[
+          ["Slaven skal bruge den aftalte hilsen ved næste fysiske møde","Bruge den aftalte hilsen"],
+          ["Slaven skal gennemføre den aftalte morgenrutine og melde afslutning","Gennemføre morgenrutinen"],
+          ["Slaven skal gennemføre den aftalte aftenrutine og melde afslutning","Gennemføre aftenrutinen"],
+          ["Slaven skal lægge det på forhånd aftalte tøj frem på den valgte plads","Lægge aftalt tøj frem"],
+          ["Slaven skal forberede og servere den aftalte alkoholfri drik","Forberede og servere en drik"]
+        ]],
+        ["Kommunikation og refleksion",[
+          ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
+          ["Slaven skal sende en kort afslutningsstatus med resultat og eventuelle spørgsmål","Sende afslutningsstatus"],
+          ["Slaven skal skrive en kort refleksion med tre aftalte punkter","Skrive en refleksion"],
+          ["Slaven skal formulere ét ønske, én grænse og ét spørgsmål til næste samtale","Formulere ønske, grænse og spørgsmål"],
+          ["Slaven skal udarbejde en indkøbsliste med de aftalte varer og mængder","Udarbejde en indkøbsliste"]
+        ]],
+        ["Planlægning og opfølgning",[
+          ["Slaven skal planlægge de aftalte praktiske opgaver i den ønskede rækkefølge","Lave en opgaveplan"],
+          ["Slaven skal gennemgå den aftalte tjekliste og markere hvert punkt","Gennemgå en tjekliste"],
+          ["Slaven skal udarbejde tre konkrete forslag til en fælles aktivitet","Foreslå tre fælles aktiviteter"],
+          ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
+        ]]
+      ];
+      actionGroups.forEach(([group,items])=>{
+        const optgroup=document.createElement("optgroup");optgroup.label=group;
+        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value;optgroup.append(option);});
+        action.append(optgroup);
+      });
       action.required=true;
       actionLabel.append(action);
       const customLabel=el("label","","Beskriv den konkrete handling");
