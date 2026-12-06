@@ -120,7 +120,7 @@
       }
       const card = node("article","discover-profile-card");
       const hero = node("div","discover-profile-hero");
-      const initials = (p.display_name || p.handle || "D").trim().split(/\\s+/).slice(0,2).map(part=>part[0] || "").join("").toUpperCase();
+      const initials = (p.display_name || p.handle || "D").trim().split(/\s+/).slice(0,2).map(part=>part[0] || "").join("").toUpperCase();
       const portrait = node("div","discover-profile-monogram",initials);
       hero.append(portrait);
       const roleTag = node("span","discover-profile-role",roleName(p.role));
