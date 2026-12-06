@@ -12,6 +12,14 @@
   const wheel = document.getElementById("wheel");
   if (!categoryHost || !relationshipSelect || !spinButton || !statusHost) return;
 
+  function setWheelLabel(label, hint = "Tryk på hjulet") {
+    const title = spinButton.querySelector("strong");
+    const helper = spinButton.querySelector("span");
+    if (title) title.textContent = label;
+    if (helper) helper.textContent = hint;
+    spinButton.setAttribute("aria-label", label + ". " + hint);
+  }
+
   const categories = [
     ["discipline","♛","Disciplin","Struktur og udfordringer"],
     ["reward","🎁","Belønning","Forkælelse og privilegier"],
@@ -226,7 +234,7 @@
       resultHost.append(privateStop);
       say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning. Du kan altid bruge knappen til at stoppe en eventuel privat fysisk aktivitet.");
       spinButton.disabled = false;
-      spinButton.textContent = displaySelect?.value === "top_only" ? "Spin privat (kun toppen)" : "Opret fælles runde";
+      setWheelLabel(displaySelect?.value === "top_only" ? "PRIVAT SPIN" : "SPIN", "Tryk på hjulet for at starte");
       return;
     }
     spinButton.disabled = false;
@@ -239,11 +247,11 @@
       const state = Array.isArray(personal) ? personal[0] : personal;
       if (state?.is_ready) {
         say("Du er klar. Vi venter på, at den anden deltager også trykker Klar.");
-        spinButton.textContent = "Du er klar – vent på den anden";
+        setWheelLabel("AFVENTER", "Den anden deltager skal også være klar");
         spinButton.disabled = true;
       } else {
         say("En fælles runde er oprettet. Tryk Klar, når du er parat. Resultatet afsløres først, når begge er klar.");
-        spinButton.textContent = "Jeg er klar";
+        setWheelLabel("JEG ER KLAR", "Tryk på hjulet, når du er parat");
       }
       resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
     } else {
@@ -256,12 +264,12 @@
       if (activeSession.status === "accepted") {
         say(activeSession.display_mode === "top_only" ? "Privat fysisk resultat – kun synligt på din enhed. Stop altid, hvis en af jer ønsker det." : "Begge har accepteret. Aktiviteten er frivillig hele vejen – begge kan stoppe når som helst.","success");
         renderAccepted(activeSession);
-        spinButton.textContent = "Aktivitet i gang";
+        setWheelLabel("I GANG", "Aktiviteten er frivillig – I kan altid stoppe");
         spinButton.disabled = true;
       } else {
         say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
         renderRevealed(activeSession,state?.my_decision || null);
-        spinButton.textContent = "Opdatér runde";
+        setWheelLabel("OPDATÉR", "Tryk for at hente rundens status");
       }
     }
   }
