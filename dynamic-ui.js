@@ -202,10 +202,12 @@
       actionLabel.append(action);
       const customLabel=el("label","","Beskriv den konkrete handling");
       const customAction=el("input");
-      customAction.maxLength=120;customAction.placeholder="Slaven skal …";customAction.required=false;
+      customAction.maxLength=120;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
       customLabel.append(customAction);
       customLabel.hidden=true;
-      action.addEventListener("change",()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;});
+      const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
+      action.addEventListener("change",syncCustomAction);
+      form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
       const completionLabel=el("label","","Hvornår er opgaven gennemført? · obligatorisk");
       const completion=el("input");
       completion.required=true;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
@@ -251,7 +253,7 @@
             equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
             duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
             desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
-          ].filter(Boolean).join("\\n\\n"),
+          ].filter(Boolean).join("\n\n"),
           mode:mode.value, intensity:intensity.value,
           due_at:due.value ? new Date(due.value).toISOString() : null
         });
