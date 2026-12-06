@@ -438,7 +438,9 @@
   async function setupProfileEditor() {
     if (!editorForm || !client) return;
     const request = ++editorSequence;
-    const { data: sessionData } = await client.auth.getSession();
+    try {
+    const { data: sessionData,error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw sessionError;
     if (request !== editorSequence) return;
     const activeUser = sessionData.session?.user;
     if (!activeUser) {
@@ -509,6 +511,11 @@
     editorSay(activeConsent
       ? "Aldersverifikation er godkendt, og dit samtykke er aktivt. Du kan oprette eller redigere din profil."
       : "Aldersverifikation er godkendt. Læs og acceptér samtykket for at oprette din profil.");
+    } catch {
+      if (request !== editorSequence) return;
+      editorSay("Profiloplysningerne kunne ikke indlæses på grund af en forbindelsesfejl. Profilændringer er lukket, indtil status kan kontrolleres.", "error");
+      editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+    }
   }
 
   async function withdrawProfileConsent() {
