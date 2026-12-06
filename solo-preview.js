@@ -1,14 +1,13 @@
 // DOMINUS solo preview: entirely client-side; no account, network writes, or persistence.
 (() => {
   const profileTab = document.getElementById("tab-profile");
-  const rouletteTab = document.getElementById("tab-roulette");
   document.getElementById("openSoloProfile")?.addEventListener("click", () => {
     profileTab?.click();
     document.getElementById("soloProfileDemo")?.scrollIntoView({ behavior: "smooth", block: "start" });
     document.getElementById("soloProfileHandle")?.focus({ preventScroll: true });
   });
   document.getElementById("openSoloRoulette")?.addEventListener("click", () => {
-    rouletteTab?.click();
+    if (typeof window.dominusShowTab === "function") window.dominusShowTab("roulette");
     document.getElementById("soloRouletteDemo")?.scrollIntoView({ behavior: "smooth", block: "start" });
     document.getElementById("soloRouletteCategory")?.focus({ preventScroll: true });
   });
@@ -501,6 +500,14 @@
     renderActivity();
   }
   spinButton.addEventListener("click", spin);
+  const soloWheel = document.getElementById("soloRouletteWheel");
+  soloWheel?.addEventListener("click", spin);
+  soloWheel?.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      spin();
+    }
+  });
   renderActivity();
   setStatus("Solo-demoen er klar. Den bruger den kuraterede aktivitetsliste, men opretter ingen rigtig runde.");
 })();
