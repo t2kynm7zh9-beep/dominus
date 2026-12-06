@@ -79,11 +79,13 @@
   }
   function rolePairForInviteeChoice(choice, proposedInitiatorRole) {
     if (choice==="undefined") return {initiator_relation_role:"undefined",invitee_relation_role:"undefined"};
-    if (choice==="dominant") return {
-      initiator_relation_role:["sub","slave"].includes(proposedInitiatorRole)?proposedInitiatorRole:"slave",
-      invitee_relation_role:"dominant"
-    };
-    return {initiator_relation_role:"dominant",invitee_relation_role:choice};
+    if (proposedInitiatorRole==="dominant" && ["sub","slave"].includes(choice)) {
+      return {initiator_relation_role:"dominant",invitee_relation_role:choice};
+    }
+    if (["sub","slave"].includes(proposedInitiatorRole) && choice==="dominant") {
+      return {initiator_relation_role:proposedInitiatorRole,invitee_relation_role:"dominant"};
+    }
+    throw new Error("The selected roles are not complementary");
   }
   function rolePairLabel(initiatorRole,inviteeRole) {
     if (!initiatorRole || initiatorRole==="undefined") return "Ubestemt";
@@ -107,8 +109,16 @@
       c.append(el("p","muted","Du bestemmer selv, om du vil acceptere, og du kan ændre rollefordelingen inden accept."));
       const roleLabel=el("label","role-choice-label","Din rolle i relationen");
       const roleChoice=el("select","role-choice-select");
-      [["undefined","Ubestemt"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
-      const suggested=proposedInviteeRole!=="undefined"?proposedInviteeRole:proposedInitiatorRole==="dominant"?"slave":proposedInitiatorRole==="sub"||proposedInitiatorRole==="slave"?"dominant":"undefined";
+      const compatibleChoices=proposedInitiatorRole==="dominant"
+        ? [["undefined","Ubestemt – ingen roller aftalt"],["sub","Sub"],["slave","Slave"]]
+        : ["sub","slave"].includes(proposedInitiatorRole)
+          ? [["undefined","Ubestemt – ingen roller aftalt"],["dominant","Hersker/herskerinde"]]
+          : [["undefined","Ubestemt – ingen roller aftalt"]];
+      compatibleChoices.forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
+      const suggested=compatibleChoices.some(([value])=>value===proposedInviteeRole)
+        ? proposedInviteeRole
+        : proposedInitiatorRole==="dominant"?"slave"
+          : ["sub","slave"].includes(proposedInitiatorRole)?"dominant":"undefined";
       roleChoice.value=suggested;
       roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
