@@ -14,6 +14,8 @@
   const emailInput = document.getElementById("authEmail");
   const passwordInput = document.getElementById("authPassword");
   const ageCheck = document.getElementById("ageDeclaration");
+  const dateOfBirthInput = document.getElementById("dateOfBirth");
+  const declareAgeBtn = document.getElementById("declareAgeBtn");
   const signupBtn = document.getElementById("signupBtn");
   const loginBtn = document.getElementById("loginBtn");
   const logoutBtn = document.getElementById("logoutBtn");
@@ -24,7 +26,7 @@
   const confirmNewPassword = document.getElementById("confirmNewPassword");
   const saveNewPasswordBtn = document.getElementById("saveNewPasswordBtn");
 
-  if (!form || !emailInput || !passwordInput || !ageCheck || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
+  if (!form || !emailInput || !passwordInput || !ageCheck || !dateOfBirthInput || !declareAgeBtn || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
     setStatus("Loginformularen kunne ikke indlæses korrekt. Genindlæs siden.", "error");
     return;
   }
@@ -78,7 +80,7 @@
     loginBtn.disabled = signedIn || busy;
     signupBtn.disabled = signedIn || busy;
     if (signedIn) {
-      setStatus("Du er logget ind. Profilpublicering og kontakt mellem brugere kræver fortsat uafhængig aldersverifikation og særskilte samtykker.", "success");
+      setStatus("Du er logget ind. Hvis du endnu ikke har bekræftet 18+, kan du gøre det her. Profiloplysninger kræver desuden særskilt samtykke.", "success");
       passwordInput.value = "";
     } else {
       setStatus("Forbindelse til Supabase oprettet. Du er ikke logget ind.");
@@ -124,6 +126,12 @@
   signupBtn.addEventListener("click", async () => {
     if (busy || !form.reportValidity()) return;
     if (!ageCheck.checked) return setStatus("Bekræft, at du er fyldt 18 år, før du opretter en konto.", "error");
+    const birthDate = dateOfBirthInput.value;
+    if (!birthDate) return setStatus("Indtast din fødselsdato for at fortsætte.", "error");
+    const birth = new Date(birthDate + "T00:00:00");
+    const today = new Date();
+    const cutoff = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+    if (!Number.isFinite(birth.getTime()) || birth > cutoff) return setStatus("Du skal være fyldt 18 år for at oprette en DOMINUS-konto.", "error");
     const { email, password } = credentials();
     if (password.length < 12) return setStatus("Adgangskoden skal være mindst 12 tegn.", "error");
 
@@ -133,7 +141,7 @@
       const { data, error } = await client.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+        options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { age_declaration: "true", date_of_birth: birthDate } }
       });
       if (error) {
         setStatus("Kontoen kunne ikke oprettes. Kontrollér oplysningerne, og prøv igen.", "error");
@@ -144,6 +152,34 @@
       }
     } catch {
       setStatus("Kontoen kunne ikke oprettes på grund af en forbindelsesfejl. Prøv igen.", "error");
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  declareAgeBtn.addEventListener("click", async () => {
+    if (busy) return;
+    const birthDate = dateOfBirthInput.value;
+    if (!ageCheck.checked) return setStatus("Markér bekræftelsen af, at du er fyldt 18 år.", "error");
+    if (!birthDate) return setStatus("Indtast din fødselsdato.", "error");
+    const birth = new Date(birthDate + "T00:00:00");
+    const today = new Date();
+    const cutoff = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+    if (!Number.isFinite(birth.getTime()) || birth > cutoff) return setStatus("Du skal være fyldt 18 år for at bruge DOMINUS.", "error");
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (sessionError || !sessionData.session?.user) return setStatus("Log ind på din konto først.", "error");
+    setBusy(true);
+    setStatus("Registrerer din 18+-erklæring…");
+    try {
+      const { data, error } = await client.rpc("declare_adult", { p_date_of_birth: birthDate });
+      if (error || data !== true) {
+        setStatus("Aldersbekræftelsen kunne ikke gemmes. Kontrollér datoen, og prøv igen.", "error");
+      } else {
+        setStatus("Din 18+-erklæring er registreret. Fødselsdatoen er privat.", "success");
+        window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
+      }
+    } catch {
+      setStatus("Aldersbekræftelsen kunne ikke gemmes på grund af en forbindelsesfejl.", "error");
     } finally {
       setBusy(false);
     }
