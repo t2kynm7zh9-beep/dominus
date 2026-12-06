@@ -37,6 +37,8 @@
     });
   }
 
+  const roleLabel = role => ({Dominant:"Hersker/herskerinde",Sub:"Sub",Slave:"Slave",Switch:"Switch",Andet:"Andet"}[role] || role);
+
   function renderScenario(scenario) {
     resultHost.replaceChildren();
     const card = node("article", "card scenario-result");
@@ -49,7 +51,7 @@
       values.forEach(value => list.append(node("li", "", value)));
       card.append(list);
     };
-    listSection("Roller", scenario.roles);
+    listSection("Roller", scenario.roles.map(roleLabel));
     listSection("Forberedelse", scenario.preparation);
     listSection("Forløb", scenario.steps);
     card.append(node("h4", "section", "Afslutningskriterium"));
