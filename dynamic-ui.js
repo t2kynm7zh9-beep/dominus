@@ -577,7 +577,6 @@
         custom.setCustomValidity("");
         if(custom.hidden)custom.value="";
       });
-      select.addEventListener("change",()=>{custom.hidden=select.value!=="__custom__";if(custom.hidden)custom.value="";});
       label.append(select);row.append(label,custom);bankGroups.get(category).append(row);
       questionControls[id]={id,category,question,select,custom};
     });
