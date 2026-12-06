@@ -302,7 +302,8 @@
       }
       const pendingFromMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_by===user.id);
       const pendingToMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_from===user.id);
-      const acceptedRequest=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
+      const acceptedRequestToMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
+      const acceptedRequestFromMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_by===user.id);
       if(pendingToMe && ownRole==="dominant"){
         host.append(el("p","small muted","Din relation har bedt om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
         const actions=el("div","row");
@@ -331,11 +332,11 @@
         }));
       }
       if(ownRole==="dominant" && ["sub","slave"].includes(person?.role)){
-        host.append(el("p","small muted","Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
+        host.append(el("p","small muted",acceptedRequestToMe?"Du har accepteret forespørgslen. Udarbejd nu et forslag, som din relation kan gennemgå og acceptere.":"Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
       } else if (["sub","slave"].includes(ownRole) && person?.role==="dominant") {
-        if(acceptedRequest){
-          host.append(el("p","small muted","Din forespørgsel er accepteret. Din hersker udarbejder nu regelsættet."));
+        if(acceptedRequestFromMe){
+          host.append(el("p","small muted","Din hersker har accepteret forespørgslen. Der mangler nu et forslag til gennemgang."));
         } else if(!pendingFromMe && !pendingToMe) {
           host.append(el("p","small muted","Du kan bede din hersker om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt. Det er en forespørgsel – der gælder ingen regler, før I begge har accepteret."));
           const request=btn("Bed om regelsæt","secondary",async()=>{
