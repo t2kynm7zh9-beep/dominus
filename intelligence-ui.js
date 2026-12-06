@@ -115,7 +115,7 @@
         setStatus(status, "Din 18+-erklæring er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
       } else {
         withdrawButton.classList.add("hidden");
-        setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
+        setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din 18+-erklæring for at fortsætte.");
       }
       setStatus(formStatus, "Scenario Creator er låst, indtil du har bekræftet, at du er fyldt 18 år.");
       return;
@@ -134,7 +134,7 @@
       consentCheck.disabled = false;
       grantButton.disabled = false;
       withdrawButton.classList.add("hidden");
-      setStatus(status, "Du er aldersverificeret, men har endnu ikke givet særskilt AI-samtykke.");
+      setStatus(status, "Din 18+-erklæring er aktiv, men du har endnu ikke givet særskilt AI-samtykke.");
       setStatus(formStatus, "Giv AI-samtykke ovenfor for at låse Scenario Creator op.");
     }
   }
