@@ -10,6 +10,8 @@
   let matches = [];
   let conversations = [];
   let selectedId = null;
+  let activePartnerId = null;
+  let relationshipContextSequence = 0;
   let busy = false;
   let channel = null;
   let loading = false;
@@ -128,11 +130,12 @@
 
   function renderMatches() {
     invitesHost.replaceChildren();
-    if (!matches.length) {
-      invitesHost.append(el("div","card muted","Dine gensidige matches vises her, når I begge har vist interesse."));
+    const visibleMatches = activePartnerId ? matches.filter(match => match.match_user_id === activePartnerId) : matches;
+    if (!visibleMatches.length) {
+      invitesHost.append(el("div","card muted",activePartnerId ? "I skal have et gensidigt CONNECT-match, før I kan invitere til chat." : "Dine gensidige matches vises her, når I begge har vist interesse."));
       return;
     }
-    for (const match of matches) {
+    for (const match of visibleMatches) {
       const card = el("article","card chat-invite-card");
       card.append(el("h3","",match.display_name || match.handle || "DOMINUS-medlem"));
       card.append(el("div","small muted","@" + (match.handle || "medlem") + (match.role ? " · " + match.role : "") + (match.city ? " · " + match.city : "")));
@@ -152,11 +155,12 @@
 
   function renderConversations() {
     conversationsHost.replaceChildren();
-    if (!conversations.length) {
-      conversationsHost.append(el("div","card muted","Ingen chatinvitationer eller samtaler endnu. Start en chat fra et gensidigt match."));
+    const visibleConversations = activePartnerId ? conversations.filter(c => otherId(c) === activePartnerId) : conversations;
+    if (!visibleConversations.length) {
+      conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Ingen chatinvitationer eller samtaler endnu. Start en chat fra et gensidigt match."));
       return;
     }
-    for (const c of conversations) {
+    for (const c of visibleConversations) {
       const card = el("article","card chat-conversation");
       const name = personName(otherId(c));
       const state = c.status === "active" ? "Aktiv samtale" :
@@ -177,6 +181,30 @@
       if (actions.childNodes.length) card.append(actions);
       conversationsHost.append(card);
     }
+  }
+
+  async function setRelationshipContext(relationshipId,partnerId = null) {
+    const sequence = ++relationshipContextSequence;
+    if (!relationshipId) {
+      activePartnerId = null;
+    } else if (partnerId) {
+      activePartnerId = partnerId;
+    } else {
+      const {data,error} = await client.from("relationships").select("initiator_id,invitee_id").eq("id",relationshipId).maybeSingle();
+      if (sequence !== relationshipContextSequence) return;
+      if (error || !data || !user) {
+        activePartnerId = null;
+      } else {
+        activePartnerId = data.initiator_id === user.id ? data.invitee_id : data.initiator_id;
+      }
+    }
+    if (sequence !== relationshipContextSequence) return;
+    selectedId = null;
+    threadLoadSequence++;
+    threadHost.replaceChildren();
+    renderMatches();
+    renderConversations();
+    renderEmptyThread();
   }
 
   function renderEmptyThread() {
@@ -391,11 +419,19 @@
     list.scrollTop = list.scrollHeight;
   }
 
+  window.addEventListener("dominus:relationship-change",event => {
+    const relationshipId = event.detail?.id || null;
+    const partnerId = event.detail?.partnerId || null;
+    setRelationshipContext(relationshipId,partnerId);
+  });
+
   client.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
     if (user?.id !== nextUser?.id) {
       stopRealtime();
       selectedId = null;
+      activePartnerId = null;
+      relationshipContextSequence++;
       threadLoadSequence++;
       conversations = [];
       matches = [];
