@@ -318,3 +318,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dynamic-task-form button[type=submit]{width:100%;min-height:48px;margin-top:8px}
 .dynamic-task-form .task-consent-note{padding:10px 12px;border-left:2px solid var(--gold);background:#2b2330;border-radius:0 10px 10px 0}
 @media(max-width:480px){.dynamic-task-form{padding:12px}.dynamic-task-form input,.dynamic-task-form select,.dynamic-task-form textarea{font-size:16px}}
+
+
+/* Task cards keep the completion criterion and optional parameters easy to scan */
+.task-card{display:grid;gap:8px}
+.task-card .task-title{font-size:15px;line-height:1.45}
+.task-card .task-description{margin:0;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
+.task-card .small{line-height:1.5}
