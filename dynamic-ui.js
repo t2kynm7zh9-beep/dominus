@@ -65,6 +65,14 @@
     render();
   }
 
+  let relationshipFilter = "all";
+  function relationshipCategory(r) {
+    const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
+    const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+    if (ownRole === "dominant" && ["sub","slave"].includes(person?.role)) return "slave";
+    if (["sub","slave"].includes(ownRole) && person?.role === "dominant") return "dominant";
+    return "undefined";
+  }
   function render() {
     host.replaceChildren();
     const invitations = relationships.filter(r => r.status === "pending" && r.invitee_id === user.id);
@@ -95,9 +103,38 @@
       host.append(c);
     });
 
-    host.append(el("h3","section","Aktive relationer"));
-    if (!active.length) card("Ingen aktive relationer endnu. Du kan invitere en person, du har et gensidigt match med.");
-    active.forEach(r => renderRelationship(r));
+    host.append(el("h3","section","Dine relationer"));
+    if (!active.length) {
+      card("Dine accepterede relationer vises her. Du kan invitere en person fra dine matches nedenfor.");
+    } else {
+      const filters = el("div","relationship-filter-bar");
+      [["all","Alle"],["slave","Slaver"],["dominant","Herskere"],["undefined","Ubestemt"]].forEach(([value,label]) => {
+        const control=btn(label,relationshipFilter===value?"filter-active":"secondary",()=>{
+          relationshipFilter=value;
+          render();
+        });
+        control.setAttribute("aria-pressed",String(relationshipFilter===value));
+        filters.append(control);
+      });
+      host.append(filters);
+      const groups=[
+        ["slave","Slaver"],
+        ["dominant","Herskere"],
+        ["undefined","Ubestemt"]
+      ];
+      groups.forEach(([key,label])=>{
+        const group=active.filter(r=>relationshipCategory(r)===key);
+        if(relationshipFilter!=="all" && relationshipFilter!==key)return;
+        if(!group.length)return;
+        const section=el("section","relationship-group");
+        section.append(el("h4","section",label+" · "+group.length));
+        group.forEach(r=>renderRelationship(r,section));
+        host.append(section);
+      });
+      if(relationshipFilter!=="all" && !active.some(r=>relationshipCategory(r)===relationshipFilter)){
+        card("Der er ingen relationer i denne kategori endnu.");
+      }
+    }
 
     host.append(el("h3","section","Invitér fra dine matches"));
     const eligibleMatches = matches.filter(m => !relationships.some(r =>
@@ -117,7 +154,7 @@
     say("DYNAMIC er klar. Alle relationer og opgaver er frivillige og kan afslås eller stoppes.");
   }
 
-  function renderRelationship(r) {
+  function renderRelationship(r,target=host) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
     const relationship = el("details","card relationship-card");
@@ -191,7 +228,7 @@
     rules.append(rulesHeading,rulesContent);
     body.append(rules);
     relationship.append(body);
-    host.append(relationship);
+    target.append(relationship);
     loadTasks(r.id,taskHost,r.status === "active");
     if (r.status === "active") renderRuleset(r,person,otherId,rulesContent);
     else rulesContent.append(el("p","small muted","Genoptag relationen for at administrere regelsættet."));
@@ -368,7 +405,10 @@
     data.forEach(task => {
       const item = el("div","card");
       item.append(el("strong","",task.title));
-      item.append(el("div","small muted",task.status.toUpperCase() + " · " + task.mode + " · " + task.intensity));
+      const taskStatus={proposed:"Afventer accept",accepted:"Accepteret",declined:"Afslået",completed:"Gennemført",cancelled:"Annulleret"}[task.status]||task.status;
+      const taskMode={remote:"Remote",in_person:"Fysisk",hybrid:"Remote og fysisk"}[task.mode]||task.mode;
+      const taskIntensity={low:"Rolig",moderate:"Mellem",high:"Høj"}[task.intensity]||task.intensity;
+      item.append(el("div","small muted",taskStatus+" · "+taskMode+" · "+taskIntensity));
       if (task.description) item.append(el("p","muted",task.description));
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
