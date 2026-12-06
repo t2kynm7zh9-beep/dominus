@@ -52,7 +52,7 @@ insert into public.relationship_rulesets(
 ) values (
  '83000000-0000-4000-8000-000000000002',
  '82000000-0000-4000-8000-000000000001',
- 2,
+ 1,
  '81000000-0000-4000-8000-000000000001',
  '81000000-0000-4000-8000-000000000002',
  'Remote ruleset for Roulette lifecycle test',
@@ -127,11 +127,11 @@ select extensions.ok(
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_rulesets(
  id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
- proposed_at,mode,concrete_rules,hide_after_acceptance
+ proposed_at,mode,questionnaire_answers,structured_rules,concrete_rules,hide_after_acceptance
 ) values (
  '83000000-0000-4000-8000-000000000001',
  '82000000-0000-4000-8000-000000000001',
- 1,
+ 2,
  '81000000-0000-4000-8000-000000000001',
  '81000000-0000-4000-8000-000000000002',
  'Physical ruleset for Roulette lifecycle test',
@@ -140,6 +140,8 @@ insert into public.relationship_rulesets(
  'draft',
  null,
  'in_person',
+ '{"physical_greeting":"A greeting chosen together"}'::jsonb,
+ '[{"id":"physical_greeting","category":"Rituals","label":"Greeting","value":"A greeting chosen together","scope":"in_person"}]'::jsonb,
  '{"greeting":"A greeting chosen together","form_of_address":"An agreed title","posture":"No required posture","checkin":"A verbal check-in","task_scope":"Only individually accepted activities"}'::jsonb,
  true
 );
