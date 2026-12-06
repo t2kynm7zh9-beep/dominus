@@ -37,7 +37,7 @@
     }
     const {data: verified,error: verifyError} = await client.rpc("can_submit_profile_consent");
     if (verifyError || verified !== true) {
-      say("DYNAMIC kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
+      say("DYNAMIC kræver 18+-bekræftelse. Bekræft din 18+-erklæring for at fortsætte.");
       card("Relationer og opgaver er låst, indtil 18+-bekræftelse er gennemført.");
       return;
     }
