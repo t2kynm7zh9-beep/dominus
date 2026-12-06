@@ -31,7 +31,6 @@
   ];
   let selected = "discipline";
   let user = null;
-  let ownRole = null;
   let topOnlyAllowed = false;
   let relationships = [];
   let activeSession = null;
