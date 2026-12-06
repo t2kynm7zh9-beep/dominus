@@ -360,3 +360,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .relationship-room-actions{grid-template-columns:1fr}
   .relationship-room-heading h3{font-size:16px}
 }
+
+
+/* Dedicated relationship profile — modal hub */
+.relationship-room-dialog{width:min(94vw,560px);max-width:560px;max-height:min(86vh,760px);overflow:auto;border:1px solid #6c596d;border-radius:22px;padding:22px;background:linear-gradient(155deg,#241e28,#151218);color:var(--cream);box-shadow:0 28px 90px #000b}
+.relationship-room-dialog::backdrop{background:#08060bdc;backdrop-filter:blur(7px)}
+.relationship-room-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.relationship-room-dialog-head h2{margin:5px 0 4px;font-size:clamp(23px,6vw,30px);letter-spacing:-.4px}
+.relationship-room-dialog-head p{margin:0}
+.relationship-room-dialog-head button{min-height:40px;padding:8px 13px}
+.relationship-room-bio{margin:16px 0 20px;color:var(--muted);line-height:1.55}
+.relationship-room-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.relationship-room-module{display:grid;gap:7px;min-height:132px;padding:16px;text-align:left;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#302634,#211b25);color:var(--cream)}
+.relationship-room-module:hover{border-color:var(--gold);transform:translateY(-1px)}
+.relationship-room-module strong{font-size:15px;letter-spacing:.7px}
+.relationship-room-module>span:last-child{font-size:12px;line-height:1.4;color:var(--muted)}
+.room-module-icon{font-size:24px;color:var(--gold)}
+.relationship-room-dialog>.small{margin:18px 0 0;line-height:1.5}
+@media(max-width:420px){
+ .relationship-room-dialog{padding:17px;border-radius:18px}
+ .relationship-room-module-grid{grid-template-columns:1fr}
+ .relationship-room-module{min-height:94px}
+}
