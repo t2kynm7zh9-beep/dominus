@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(14);
+select extensions.plan(17);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -199,6 +199,63 @@ select extensions.is(
  (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  1,
  'author retains access to the accepted top-only ruleset'
+);
+
+-- A revised agreement is a new row; the accepted version is immutable history.
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+) values (
+ '73000000-0000-4000-8000-000000000002',
+ '72000000-0000-4000-8000-000000000001',
+ 2,
+ '71000000-0000-4000-8000-000000000001',
+ '71000000-0000-4000-8000-000000000002',
+ 'Physical ruleset version 2',
+ '{
+   "purpose":"Updated mutually agreed purpose",
+   "communication":"Clear and respectful communication",
+   "expectations":"No assumed obligations",
+   "boundaries":"No activity beyond explicit agreement",
+   "routines":"A mutually agreed routine",
+   "responsibilities":"Each person owns their own choices",
+   "privacy":"Do not share private details",
+   "checkins":"Check in before and after",
+   "review":"Review together regularly",
+   "stop_signal":"Either person can stop immediately"
+ }'::jsonb,
+ 'DOMINUS revised ruleset document. This second version is a separate proposal and does not replace the first accepted version until explicitly accepted by the recipient.',
+ 'draft',
+ null,
+ 'in_person',
+ '{
+   "greeting":"A newly proposed greeting",
+   "form_of_address":"An agreed title",
+   "posture":"No required posture",
+   "checkin":"A verbal check-in",
+   "task_scope":"Only individually accepted activities"
+ }'::jsonb,
+ false,
+ '{"physical_greeting":"En ny hilsen aftales først"}'::jsonb,
+ '[{"id":"physical_greeting","category":"Hilsen","label":"Hvordan skal Sub/Slave hilse?","value":"En ny hilsen aftales først","scope":"in_person"}]'::jsonb
+);
+
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
+ 'accepted',
+ 'creating a revised version does not change the previous accepted agreement'
+);
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000002'),
+ 'draft',
+ 'revised ruleset starts as a separate draft awaiting proposal'
+);
+update public.relationship_rulesets set status='proposed'
+where id='73000000-0000-4000-8000-000000000002';
+select extensions.is(
+ (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000002'),
+ 'proposed',
+ 'author can submit the revised version without overwriting accepted history'
 );
 
 reset role;
