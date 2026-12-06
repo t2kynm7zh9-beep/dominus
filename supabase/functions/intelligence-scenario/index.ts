@@ -39,7 +39,7 @@ Keep suggestions non-graphic, avoid real names and identifying information.
 Make each participant's role and actions clear. Include preparation, a short sequence,
 a measurable end condition, a check-in and an aftercare/debrief step.
 Return the roles array as exactly the selected role names, in the same order, with no added roles.
-Return duration and intensity exactly as selected by the user.
+Return mode, duration and intensity exactly as selected by the user. Do not mix physical and Remote actions: remote scenarios must be doable from separate locations using online communication; in_person scenarios require participants to be in the same place; hybrid scenarios may include both but must label which steps require physical presence.
 When the selected roles include Sub or Slave, every task action must be centered on that
 submissive participant as the person performing or receiving the activity. Never describe
 the Dominant as the person carrying out the task. The Dominant may define an agreed
@@ -71,7 +71,7 @@ const schema = {
     stop_rule: { type: "string" },
     debrief: { type: "string" },
   },
-  required: ["title","concept","roles","preparation","steps","completion_criteria","duration","intensity","consent_check","stop_rule","debrief"],
+  required: ["title","concept","roles","preparation","steps","completion_criteria","duration","intensity","mode","consent_check","stop_rule","debrief"],
 };
 
 Deno.serve(async (req: Request) => {
@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
 
   const parsed = parseScenarioRequest(body);
   if (!parsed) return json({ error: "Check the scenario fields and try again." }, 400, origin);
-  const { topic, participants, roles, duration, intensity, vibe } = parsed;
+  const { topic, mode, participants, roles, duration, intensity, vibe } = parsed;
 
   const { data: eligible, error: eligibilityError } = await supabase.rpc("can_use_intelligence");
   if (eligibilityError || eligible !== true) {
@@ -169,6 +169,7 @@ Deno.serve(async (req: Request) => {
   const userInput = [
     "Create one scenario using these user-selected settings:",
     `Theme: ${topic}`,
+    `Mode: ${mode} (remote = participants in separate locations; in_person = same physical location; hybrid = clearly label both)`,
     `Participants: ${participants}`,
     `Roles: ${roles.join(", ")}`,
     `Duration: ${duration}`,
