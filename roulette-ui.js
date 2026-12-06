@@ -376,7 +376,7 @@
           if (user?.id !== requestedUserId) return;
           if(error) {
             say(topOnly
-              ? "Privat fysisk Roulette kunne ikke startes. Kontrollér din rolle i relationen, aldersverifikation og at der findes aktiviteter i den valgte kontekst."
+              ? "Privat fysisk Roulette kunne ikke startes. Kontrollér din rolle i relationen, 18+-bekræftelse og at der findes aktiviteter i den valgte kontekst."
               : "Runden kunne ikke oprettes. Kontrollér at du er toppen eller har ubestemt rolle, at relationen er aktiv, og at der findes aktiviteter i den valgte kontekst.","error");
             return;
           }
