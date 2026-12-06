@@ -251,7 +251,7 @@
     const roleLabel = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
     openedRoomId = r.id;
     window.dominusActiveRelationshipId = r.id;
-    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
     roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
