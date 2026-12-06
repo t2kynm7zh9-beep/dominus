@@ -54,6 +54,18 @@
     statusHost.textContent = message;
     statusHost.className = "notice" + (kind ? " " + kind : "");
   };
+  async function runAction(action, errorMessage) {
+    if (busy || !user) return;
+    const requestedUserId = user.id;
+    busy = true;
+    try {
+      await action(requestedUserId);
+    } catch {
+      if (user?.id === requestedUserId) say(errorMessage, "error");
+    } finally {
+      busy = false;
+    }
+  }
   const categoryLabel = id => categories.find(c => c[0] === id)?.[2] || id;
   const relationLabel = r => r.otherName || "Aktiv relation";
 
@@ -319,13 +331,15 @@
   async function stopSession() {
     if (!activeSession || busy || activeSession.status !== "accepted") return;
     if (!window.confirm("Stop aktiviteten nu? Det er altid helt i orden at stoppe.")) return;
-    busy = true;
-    const {error} = await client.rpc("stop_roulette_session",{target_session_id:activeSession.id});
-    busy = false;
-    if (error) return say("Aktiviteten kunne ikke stoppes. Prøv at opdatere status.","error");
-    activeSession = null;
-    say("Aktiviteten er stoppet. Tak fordi I passer på jeres grænser.");
-    await refresh();
+    const sessionId = activeSession.id;
+    await runAction(async requestedUserId => {
+      const {error} = await client.rpc("stop_roulette_session",{target_session_id:sessionId});
+      if (user?.id !== requestedUserId) return;
+      if (error) return say("Aktiviteten kunne ikke stoppes. Prøv at opdatere status.","error");
+      activeSession = null;
+      say("Aktiviteten er stoppet. Tak fordi I passer på jeres grænser.");
+      await refresh();
+    }, "Aktiviteten kunne ikke stoppes på grund af en forbindelsesfejl.");
   }
 
   async function createOrReady() {
@@ -374,38 +388,44 @@
       ? "Har du beskrevet aktiviteten præcist og fået et tydeligt mundtligt ja? Bekræft kun, hvis svaret er ja."
       : "Afslå det private forslag? Det afsluttes uden konsekvens.";
     if(!window.confirm(prompt))return;
-    busy=true;
-    const {error}=await client.rpc("confirm_top_only_roulette_session",{target_session_id:activeSession.id,target_decision:decision});
-    busy=false;
-    if(error)return say("Det private resultat kunne ikke opdateres.","error");
-    say(decision==="accepted"?"Det mundtlige ja er bekræftet. Stop straks, hvis et stop-signal gives.":"Forslaget er afslået. Ingen konsekvens.","success");
-    await refresh();
+    const sessionId = activeSession.id;
+    await runAction(async requestedUserId => {
+      const {error}=await client.rpc("confirm_top_only_roulette_session",{target_session_id:sessionId,target_decision:decision});
+      if (user?.id !== requestedUserId) return;
+      if(error)return say("Det private resultat kunne ikke opdateres.","error");
+      say(decision==="accepted"?"Det mundtlige ja er bekræftet. Stop straks, hvis et stop-signal gives.":"Forslaget er afslået. Ingen konsekvens.","success");
+      await refresh();
+    }, "Det private resultat kunne ikke opdateres på grund af en forbindelsesfejl.");
   }
 
   async function respond(decision) {
     if (!activeSession || busy) return;
-    busy = true;
-    const {data,error} = await client.rpc("respond_roulette",{
-      target_session_id:activeSession.id,target_decision:decision
-    });
-    busy = false;
-    if (error) return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
-    if (data === "accepted") say("Begge har accepteret aktiviteten. I kan stadig stoppe når som helst.","success");
-    else if (data === "awaiting_other") say("Dit ja er registreret. Vi venter på den anden deltagers svar.");
-    else say("Aktiviteten er afslået. Ingen skal gennemføre den.");
-    await refresh();
+    const sessionId = activeSession.id;
+    await runAction(async requestedUserId => {
+      const {data,error} = await client.rpc("respond_roulette",{
+        target_session_id:sessionId,target_decision:decision
+      });
+      if (user?.id !== requestedUserId) return;
+      if (error) return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
+      if (data === "accepted") say("Begge har accepteret aktiviteten. I kan stadig stoppe når som helst.","success");
+      else if (data === "awaiting_other") say("Dit ja er registreret. Vi venter på den anden deltagers svar.");
+      else say("Aktiviteten er afslået. Ingen skal gennemføre den.");
+      await refresh();
+    }, "Dit svar kunne ikke gemmes på grund af en forbindelsesfejl.");
   }
 
   async function cancelSession() {
     if (!activeSession || busy) return;
     if (!window.confirm("Annullér denne roulette-runde?")) return;
-    busy = true;
-    const {error} = await client.rpc("cancel_roulette_session",{target_session_id:activeSession.id});
-    busy = false;
-    if (error) return say("Runden kunne ikke annulleres.","error");
-    activeSession = null;
-    say("Runden er annulleret.");
-    await refresh();
+    const sessionId = activeSession.id;
+    await runAction(async requestedUserId => {
+      const {error} = await client.rpc("cancel_roulette_session",{target_session_id:sessionId});
+      if (user?.id !== requestedUserId) return;
+      if (error) return say("Runden kunne ikke annulleres.","error");
+      activeSession = null;
+      say("Runden er annulleret.");
+      await refresh();
+    }, "Runden kunne ikke annulleres på grund af en forbindelsesfejl.");
   }
 
   spinButton.addEventListener("click",()=>{
