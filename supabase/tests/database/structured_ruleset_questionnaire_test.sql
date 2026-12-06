@@ -24,8 +24,8 @@ select extensions.ok(
   'questionnaire and structured rule payloads are validated on writes'
 );
 select extensions.ok(
-  exists(select 1 from pg_proc where oid='public.guard_relationship_ruleset_questionnaire()'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),
-  'questionnaire validation runs in a security definer function with empty search_path'
+  exists(select 1 from pg_proc where oid='public.guard_relationship_ruleset_questionnaire()'::regprocedure and not prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),
+  'questionnaire validation runs as invoker with empty search_path'
 );
 select extensions.ok(
   not has_function_privilege('anon','public.guard_relationship_ruleset_questionnaire()','execute'),
