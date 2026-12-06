@@ -49,3 +49,10 @@ The app has five main navigation areas:
 - Complete moderation staffing, escalation for underage concerns, abuse reporting, message rate limits and incident response.
 - Test account deletion, backups, restore, monitoring and audit logging.
 - Complete independent security review, accessibility review and end-to-end testing on mobile devices.
+
+
+## Relationship-first navigation
+
+Each account has a private personal profile. CONNECT discovery is opt-in and uses swipe or a direct Connect request. An accepted connection opens a separate relationship room. The selected room is shared application context: DYNAMIC rulesets and tasks, Roulette sessions and history, and relationship actions all belong to that relationship. Switching rooms must update the active context across features and must never carry another relationship's data into the selected room. A member can maintain multiple independent relationship rooms.
+
+DYNAMIC and Roulette are independent capabilities inside a relationship room. DYNAMIC contains standing rules, boundaries, routines and recurring tasks; it is optional. Roulette contains spontaneous activities and does not require a DYNAMIC ruleset. In a role-based relationship, only the Dominant/top or an undefined role may start shared Roulette. The Sub/Slave can respond to the revealed activity and always stop an accepted activity. The Dominant can run private physical Roulette on their own device while the other participant is present without a phone.
