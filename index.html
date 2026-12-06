@@ -112,7 +112,7 @@
 <p class="muted small">Billedet vises kun her på din enhed. Det uploades ikke, gemmes ikke på DOMINUS og bliver ikke vist til andre.</p>
 <label>Alias<input id="profileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autocomplete="nickname" placeholder="DitAlias"></label>
 <label>Visningsnavn<input id="profileDisplayName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
-<label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
+<label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Hersker/herskerinde</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
 <label>By (valgfrit)<input id="profileCity" maxlength="100" placeholder="By – aldrig præcis adresse"></label>
 <label>Profiltekst (valgfrit)<textarea id="profileBio" maxlength="500" rows="4" placeholder="Fortæl kort om dig selv – del ikke kontaktoplysninger eller følsomme detaljer."></textarea></label>
 <label class="auth-age"><input id="profileConsent" type="checkbox" required> Jeg giver udtrykkeligt samtykke til, at DOMINUS behandler de profiloplysninger, jeg indsender, med henblik på at oprette og vise min profil. Jeg kan trække samtykket tilbage.</label>
@@ -172,6 +172,6 @@
 <div id="moderatorStatus" class="notice" role="status" aria-live="polite">Kontrollerer moderatoradgang…</div>
 <div id="moderatorReports" aria-live="polite"></div>
 </section>
-<div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
+<div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer uafhængig aldersverifikation, juridisk gennemgang og fuld sikkerhedstest.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
