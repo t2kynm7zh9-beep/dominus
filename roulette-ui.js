@@ -235,14 +235,15 @@
     if (!activeSession) {
       const privateStop = button("Stop privat fysisk aktivitet", "secondary", async () => {
         if (busy || !window.confirm("Send et stop for en eventuel privat fysisk aktivitet? Det er altid i orden at stoppe.")) return;
-        busy = true;
         privateStop.disabled = true;
-        const {data,error} = await client.rpc("stop_active_top_only_roulette_session",{target_relationship_id:relationshipId});
-        busy = false;
+        await runAction(async requestedUserId => {
+          const {data,error} = await client.rpc("stop_active_top_only_roulette_session",{target_relationship_id:relationshipId});
+          if (user?.id !== requestedUserId) return;
+          if (error) return say("Stoppet kunne ikke registreres. Prøv igen, eller sig tydeligt fra direkte.", "error");
+          say(data ? "Den private fysiske aktivitet er stoppet." : "Der blev ikke fundet en aktiv privat fysisk aktivitet.");
+          await refresh();
+        }, "Stoppet kunne ikke registreres på grund af en forbindelsesfejl. Sig tydeligt fra direkte, hvis det haster.");
         privateStop.disabled = false;
-        if (error) return say("Stoppet kunne ikke registreres. Prøv igen, eller sig tydeligt fra direkte.", "error");
-        say(data ? "Den private fysiske aktivitet er stoppet." : "Der blev ikke fundet en aktiv privat fysisk aktivitet.");
-        await refresh();
       });
       resultHost.append(privateStop);
       say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning. Du kan altid bruge knappen til at stoppe en eventuel privat fysisk aktivitet.");
