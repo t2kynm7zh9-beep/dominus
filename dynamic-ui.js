@@ -80,7 +80,9 @@
   function rolePairForInviteeChoice(choice, proposedInitiatorRole) {
     if (choice==="undefined") return {initiator_relation_role:"undefined",invitee_relation_role:"undefined"};
     if (choice==="dominant") return {
-      initiator_relation_role:proposedInitiatorRole==="dominant"?"slave":proposedInitiatorRole,
+      initiator_relation_role:["sub","slave"].includes(proposedInitiatorRole)
+        ? proposedInitiatorRole
+        : "slave",
       invitee_relation_role:"dominant"
     };
     return {initiator_relation_role:"dominant",invitee_relation_role:choice};
