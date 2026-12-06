@@ -39,8 +39,8 @@ begin
   caller_relation_role := case when auth.uid() = rel.initiator_id
     then coalesce(rel.initiator_relation_role,'undefined')
     else coalesce(rel.invitee_relation_role,'undefined') end;
-  if caller_relation_role <> 'dominant' then
-    raise exception 'Only the Dominant may confirm private top-only Roulette';
+  if caller_relation_role not in ('dominant','undefined') then
+    raise exception 'Only the Dominant or an undefined role may start Roulette';
   end if;
   insert into public.roulette_sessions(relationship_id,created_by,category,interaction_mode,display_mode)
   values(target_relationship_id,auth.uid(),target_category,target_mode,'shared')
@@ -64,6 +64,7 @@ declare
   rel public.relationships%rowtype;
   new_session_id uuid;
   chosen public.roulette_activity_pool%rowtype;
+  caller_relation_role text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise') then
@@ -82,8 +83,8 @@ begin
   caller_relation_role := case when auth.uid() = rel.initiator_id
     then coalesce(rel.initiator_relation_role,'undefined')
     else coalesce(rel.invitee_relation_role,'undefined') end;
-  if caller_relation_role not in ('dominant','undefined') then
-    raise exception 'Only a Dominant or undefined role may start Roulette';
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may start private top-only Roulette';
   end if;
 
   select * into chosen from public.roulette_activity_pool p
@@ -144,8 +145,8 @@ begin
   caller_relation_role := case when auth.uid() = rel.initiator_id
     then coalesce(rel.initiator_relation_role,'undefined')
     else coalesce(rel.invitee_relation_role,'undefined') end;
-  if caller_relation_role not in ('dominant','undefined') then
-    raise exception 'Only a Dominant or undefined role may control Roulette';
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may confirm private top-only Roulette';
   end if;
 
   update public.roulette_sessions
