@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(27);
+select extensions.plan(29);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -46,27 +46,18 @@ update public.relationships set status='active'
 where id='82000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-insert into public.relationship_rulesets(
- id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
- proposed_at,mode,questionnaire_answers,structured_rules,concrete_rules,hide_after_acceptance
-) values (
- '83000000-0000-4000-8000-000000000002',
- '82000000-0000-4000-8000-000000000001',
- 1,
- '81000000-0000-4000-8000-000000000001',
- '81000000-0000-4000-8000-000000000002',
- 'Remote ruleset for Roulette lifecycle test',
- '{"purpose":"A mutually agreed remote test purpose","communication":"Clear and respectful communication","expectations":"No assumed obligations","boundaries":"No activity beyond explicit agreement","routines":"A mutually agreed routine","responsibilities":"Each person owns their own choices","privacy":"Do not share private details","checkins":"Check in before and after","review":"Review together regularly","stop_signal":"Either person can stop immediately"}'::jsonb,
- 'Automated test fixture for a concrete remote ruleset. This text satisfies the document length constraint and is not a real agreement.',
- 'draft',null,'remote',
- '{"remote_task_accept":"Accept in DOMINUS"}'::jsonb,
- '[{"id":"remote_task_accept","category":"Remote tasks","label":"Task acceptance","value":"Accept in DOMINUS","scope":"remote"}]'::jsonb,
- '{}'::jsonb,false
+select extensions.is(
+ (select count(*)::int from public.relationship_rulesets where relationship_id='82000000-0000-4000-8000-000000000001'),
+ 0,
+ 'Roulette can be used without creating a DYNAMIC ruleset'
 );
-update public.relationship_rulesets set status='proposed'
-where id='83000000-0000-4000-8000-000000000002';
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select public.respond_relationship_ruleset('83000000-0000-4000-8000-000000000002','accepted');
+select extensions.throws_ok(
+ $$select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')$$,
+ 'P0001',
+ 'Only the Dominant or an undefined role may start Roulette',
+ 'Sub role cannot create or spin a new Roulette round'
+);
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
@@ -125,44 +116,6 @@ select extensions.ok(
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-insert into public.relationship_rulesets(
- id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
- proposed_at,mode,questionnaire_answers,structured_rules,concrete_rules,hide_after_acceptance
-) values (
- '83000000-0000-4000-8000-000000000001',
- '82000000-0000-4000-8000-000000000001',
- 2,
- '81000000-0000-4000-8000-000000000001',
- '81000000-0000-4000-8000-000000000002',
- 'Physical ruleset for Roulette lifecycle test',
- '{"purpose":"A mutually agreed test purpose","communication":"Clear and respectful communication","expectations":"No assumed obligations","boundaries":"No activity beyond explicit agreement","routines":"A mutually agreed routine","responsibilities":"Each person owns their own choices","privacy":"Do not share private details","checkins":"Check in before and after","review":"Review together regularly","stop_signal":"Either person can stop immediately"}'::jsonb,
- 'Automated test fixture for a concrete physical ruleset. This text satisfies the document length constraint and is not a real agreement.',
- 'draft',
- null,
- 'in_person',
- '{"physical_greeting":"A greeting chosen together"}'::jsonb,
- '[{"id":"physical_greeting","category":"Rituals","label":"Greeting","value":"A greeting chosen together","scope":"in_person"}]'::jsonb,
- '{"greeting":"A greeting chosen together","form_of_address":"An agreed title","posture":"No required posture","checkin":"A verbal check-in","task_scope":"Only individually accepted activities"}'::jsonb,
- true
-);
-update public.relationship_rulesets set status='proposed'
-where id='83000000-0000-4000-8000-000000000001';
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select extensions.is(
- public.respond_relationship_ruleset('83000000-0000-4000-8000-000000000001','accepted'),
- 'accepted',
- 'recipient accepts the physical ruleset before private Roulette'
-);
-
--- Deliberately make global profile preferences contradict the accepted relationship roles.
--- Authorization must follow the relationship, not the discovery profile.
-reset role;
-update public.profiles set role='sub' where id='81000000-0000-4000-8000-000000000001';
-update public.profiles set role='dominant' where id='81000000-0000-4000-8000-000000000002';
-set local role authenticated;
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge') is not null,
  'relationship Dominant can create private physical Roulette despite a Sub profile preference'
@@ -171,7 +124,7 @@ select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002'
 select extensions.throws_ok(
  $$select public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge')$$,
  'P0001',
- 'Only the relationship Dominant may start a top-only physical round',
+ 'Only the Dominant may start private top-only Roulette',
  'profile Dominant cannot start private Roulette when this relationship assigns Sub'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
