@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(23);
+select extensions.plan(27);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -144,6 +144,64 @@ select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000001'),
   'completed',
   'assignee can complete accepted task'
+);
+
+-- Both participants may stop an accepted task, and the database records the stop time.
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+insert into public.relationship_tasks (
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+) values (
+  '40000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  'Stoptest fra modtager',
+  'Test af modtagerens ret til at stoppe en accepteret opgave.',
+  'remote',
+  'low'
+);
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+update public.relationship_tasks set status='accepted'
+where id='40000000-0000-4000-8000-000000000002';
+update public.relationship_tasks set status='cancelled'
+where id='40000000-0000-4000-8000-000000000002';
+select extensions.is(
+  (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000002'),
+  'cancelled',
+  'assignee can stop an accepted task'
+);
+select extensions.ok(
+  (select cancelled_at is not null from public.relationship_tasks where id='40000000-0000-4000-8000-000000000002'),
+  'assignee stop records cancellation timestamp'
+);
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+insert into public.relationship_tasks (
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+) values (
+  '40000000-0000-4000-8000-000000000003',
+  '30000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  'Stoptest fra opretter',
+  'Test af opretterens ret til at annullere en accepteret opgave.',
+  'remote',
+  'low'
+);
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+update public.relationship_tasks set status='accepted'
+where id='40000000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+update public.relationship_tasks set status='cancelled'
+where id='40000000-0000-4000-8000-000000000003';
+select extensions.is(
+  (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000003'),
+  'cancelled',
+  'task creator can cancel an accepted task'
+);
+select extensions.ok(
+  (select cancelled_at is not null from public.relationship_tasks where id='40000000-0000-4000-8000-000000000003'),
+  'creator cancellation records timestamp'
 );
 
 select extensions.ok(
