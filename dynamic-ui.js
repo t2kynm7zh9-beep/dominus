@@ -37,8 +37,8 @@
     }
     const {data: verified,error: verifyError} = await client.rpc("can_submit_profile_consent");
     if (verifyError || verified !== true) {
-      say("DYNAMIC kræver uafhængig aldersverifikation. En 18+-erklæring er ikke nok.");
-      card("Relationer og opgaver er låst, indtil aldersverifikation er gennemført.");
+      say("DYNAMIC kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
+      card("Relationer og opgaver er låst, indtil 18+-bekræftelse er gennemført.");
       return;
     }
 
@@ -849,7 +849,7 @@
     busy=true;
     const {error}=await client.from("relationships").insert(payload);
     busy=false;
-    if(error)say("Invitationen kunne ikke sendes. Kontrollér match, aldersverifikation og profilens synlighed.","error");
+    if(error)say("Invitationen kunne ikke sendes. Kontrollér match, 18+-bekræftelse og profilens synlighed.","error");
     else{say("Invitation sendt med dit rolleønske. Modtageren kan acceptere eller ændre det.","success");await load();}
   }
 
