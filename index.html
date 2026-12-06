@@ -5,12 +5,14 @@
 <meta name="theme-color" content="#17131b"><meta name="description" content="DOMINUS samler CONNECT, DYNAMIC og INTELLIGENCE i et voksent, samtykkebaseret fællesskab."><meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DOMINUS"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>DOMINUS — Discover your dynamic</title>
 <link rel="stylesheet" href="styles.css"></head>
 <body><div class="shell">
-<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect">Connect</button><button type="button" role="tab" id="tab-roulette" aria-controls="roulette" aria-selected="false" tabindex="-1" data-tab="roulette">Roulette</button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence">AI</button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic">Dynamic</button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile">Profil</button></nav></header>
+<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect"><span class="tab-icon" aria-hidden="true">⌕</span><span class="tab-label">Connect</span></button><button type="button" role="tab" id="tab-roulette" aria-controls="roulette" aria-selected="false" tabindex="-1" data-tab="roulette"><span class="tab-icon" aria-hidden="true">◉</span><span class="tab-label">Roulette</span></button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence"><span class="tab-icon" aria-hidden="true">✧</span><span class="tab-label">Intelligence</span></button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic"><span class="tab-icon" aria-hidden="true">♛</span><span class="tab-label">Dynamic</span></button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile"><span class="tab-icon" aria-hidden="true">○</span><span class="tab-label">Profil</span></button></nav></header>
 <main>
 <section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
 <div class="intro connect-hero"><span class="eyebrow">DOMINUS · CONNECT</span><h1>Find din næste dynamik.</h1><div class="muted">Mød voksne med samme nysgerrighed. Tag kontakten i dit eget tempo.</div></div>
-<div class="card">
-<h3>Ny som Top? Start her.</h3>
+<details class="card guide-card">
+<summary><span class="guide-title">Start med tryghed</span><span class="guide-subtitle">Kort guide til gode aftaler og samtykke</span></summary>
+<div class="guide-content">
+<h3>En god dynamik begynder med tillid.</h3>
 <p class="muted small">En god dynamik begynder ikke med kontrol, men med tydelige aftaler, tillid og ansvar. Denne korte guide kan læses uden konto.</p>
 <details class="guide-details"><summary>1. Lær personen at kende før rollen</summary><p>Tal om forventninger, motivation, erfaring og hvad I hver især ønsker at få ud af dynamikken. En rolle er ikke en tilladelse til at antage noget om den anden.</p></details>
 <details class="guide-details"><summary>2. Aftal grænser og stopmuligheder</summary><p>Tal konkret om ja, nej og måske. Aftal et stopord og et pausesignal, hvis det er relevant. Et stop skal altid respekteres med det samme – uden diskussion eller straf.</p></details>
@@ -19,6 +21,7 @@
 <details class="guide-details"><summary>5. Afslut med omsorg og refleksion</summary><p>Tal om, hvad der fungerede, hvad der ikke gjorde, og hvad I har brug for bagefter. Aftal opfølgning, og brug erfaringerne til at justere jeres fælles rammer.</p></details>
 <p class="muted small">Guiden er generel inspiration – ikke en erstatning for dialog, relevant oplæring eller professionel rådgivning ved særlige risici.</p>
 </div>
+</details>
 <div class="card auth-card" id="accountAccessCard">
 <h3>DOMINUS-konto</h3>
 <p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
@@ -35,12 +38,14 @@
 </div>
 <div class="card">
 <label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
+<details class="filter-details"><summary>Filtre og sortering</summary>
 <div class="connect-filters">
 <label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
 <label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
 <label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
 <label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
 </div>
+</details>
 <div id="connectResultsCount" class="muted small" aria-live="polite"></div>
 <div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at se profiler.</div>
 </div>
