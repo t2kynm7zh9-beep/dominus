@@ -335,8 +335,44 @@
       card.append(header);
       card.append(node("p","small muted",roleLabel(mine)+" · "+roleLabel(theirs)));
       if (person?.bio) card.append(node("p","muted",person.bio));
+      if (person?.avatar_url) {
+        const avatar = node("img","relationship-list-avatar");
+        avatar.src = person.avatar_url;
+        avatar.alt = "Profilbillede for " + (person.display_name || person.handle || "medlem");
+        card.prepend(avatar);
+      }
       const actions = node("div","relationship-room-actions");
       actions.append(button("Åbn relationsrum","",() => openRelationshipRoom(r)));
+      if (r.status === "active") {
+        actions.append(button("Sæt på pause","secondary",async () => {
+          if (!window.confirm("Sæt relationen på pause? I kan genoptage den senere.")) return;
+          const requestedUserId = user?.id;
+          const {error} = await client.from("relationships").update({status:"paused"}).eq("id",r.id);
+          if (user?.id !== requestedUserId) return;
+          if (error) return say("Relationen kunne ikke sættes på pause. Prøv igen.","error");
+          say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil relationen genoptages.","success");
+          await refresh();
+        }));
+      } else {
+        actions.append(button("Genoptag","secondary",async () => {
+          const requestedUserId = user?.id;
+          const {error} = await client.from("relationships").update({status:"active"}).eq("id",r.id);
+          if (user?.id !== requestedUserId) return;
+          if (error) return say("Relationen kunne ikke genoptages. Prøv igen.","error");
+          say("Relationen er genoptaget.","success");
+          await refresh();
+        }));
+      }
+      actions.append(button("Afslut relation","danger",async () => {
+        if (!window.confirm("Afslut relationen permanent? I kan ikke genoptage denne relation bagefter.")) return;
+        const requestedUserId = user?.id;
+        const {error} = await client.from("relationships").update({status:"ended"}).eq("id",r.id);
+        if (user?.id !== requestedUserId) return;
+        if (error) return say("Relationen kunne ikke afsluttes. Prøv igen.","error");
+        if (window.dominusActiveRelationshipId === r.id) window.dominusActiveRelationshipId = null;
+        say("Relationen er afsluttet. Dens historik bevares, men nye aktiviteter kan ikke oprettes.","success");
+        await refresh();
+      }));
       const rouletteLabel = r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
       actions.append(button(rouletteLabel,"secondary",() => {
         window.dominusActiveRelationshipId = r.id;
