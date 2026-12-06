@@ -13,6 +13,7 @@
   let busy = false;
   let channel = null;
   let loading = false;
+  let refreshQueued = false;
   let threadLoadSequence = 0;
 
   const el = (tag, cls, value) => {
@@ -58,49 +59,71 @@
   }
 
   async function refresh() {
-    if (loading) return;
+    if (loading) {
+      refreshQueued = true;
+      return;
+    }
     loading = true;
-    const {data: sessionData,error: sessionError} = await client.auth.getSession();
-    if (sessionError) {
-      say("Chat-login kunne ikke kontrolleres.",true);
-      loading = false;
-      return;
-    }
-    user = sessionData.session?.user || null;
-    if (!user) {
-      stopRealtime();
-      matches = [];
-      conversations = [];
-      selectedId = null;
-      invitesHost.replaceChildren();
-      conversationsHost.replaceChildren();
-      threadHost.replaceChildren();
-      say("Log ind for at bruge chat. Chat kræver gensidigt match og særskilt accept.");
-      loading = false;
-      return;
-    }
+    try {
+      const {data: sessionData,error: sessionError} = await client.auth.getSession();
+      if (sessionError) {
+        say("Chat-login kunne ikke kontrolleres.",true);
+        return;
+      }
+      const nextUser = sessionData.session?.user || null;
+      if (user?.id !== nextUser?.id) {
+        stopRealtime();
+        selectedId = null;
+        threadLoadSequence++;
+        matches = [];
+        conversations = [];
+        invitesHost.replaceChildren();
+        conversationsHost.replaceChildren();
+        threadHost.replaceChildren();
+      }
+      user = nextUser;
+      if (!user) {
+        stopRealtime();
+        matches = [];
+        conversations = [];
+        selectedId = null;
+        invitesHost.replaceChildren();
+        conversationsHost.replaceChildren();
+        threadHost.replaceChildren();
+        say("Log ind for at bruge chat. Chat kræver gensidigt match og særskilt accept.");
+        return;
+      }
 
-    const [matchResult,conversationResult] = await Promise.all([
-      client.from("matches").select("match_user_id,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
-      client.from("chat_conversations").select("id,requester_id,recipient_id,status,created_at,responded_at,closed_at").order("created_at",{ascending:false}).limit(100)
-    ]);
-    if (matchResult.error || conversationResult.error) {
-      say("Chat kunne ikke indlæses. Kontrollér aldersverifikation, samtykke og databaseopsætning.",true);
-      conversationsHost.replaceChildren();
-      threadHost.replaceChildren();
+      const requestedUserId = user.id;
+      const [matchResult,conversationResult] = await Promise.all([
+        client.from("matches").select("match_user_id,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
+        client.from("chat_conversations").select("id,requester_id,recipient_id,status,created_at,responded_at,closed_at").order("created_at",{ascending:false}).limit(100)
+      ]);
+      if (user?.id !== requestedUserId) return;
+      if (matchResult.error || conversationResult.error) {
+        say("Chat kunne ikke indlæses. Kontrollér aldersverifikation, samtykke og databaseopsætning.",true);
+        conversationsHost.replaceChildren();
+        threadHost.replaceChildren();
+        return;
+      }
+      matches = matchResult.data || [];
+      conversations = conversationResult.data || [];
+      if (selectedId && !conversations.some(c => c.id === selectedId && c.status === "active")) selectedId = null;
+      startRealtime();
+      renderMatches();
+      renderConversations();
+      if (selectedId) await loadThread(selectedId);
+      else renderEmptyThread();
+      if (user?.id === requestedUserId) say("Chat er klar. En invitation åbner først samtalen, når modtageren accepterer.");
+    } catch {
+      say("Chat kunne ikke opdateres på grund af en forbindelsesfejl. Prøv igen.",true);
+    } finally {
       loading = false;
-      return;
+      if (refreshQueued) {
+        refreshQueued = false;
+        window.setTimeout(() => refresh(),0);
+      }
     }
-    matches = matchResult.data || [];
-    conversations = conversationResult.data || [];
-    if (selectedId && !conversations.some(c => c.id === selectedId && c.status === "active")) selectedId = null;
-    startRealtime();
-    renderMatches();
-    renderConversations();
-    if (selectedId) await loadThread(selectedId);
-    else renderEmptyThread();
-    say("Chat er klar. En invitation åbner først samtalen, når modtageren accepterer.");
-    loading = false;
   }
 
   function renderMatches() {
