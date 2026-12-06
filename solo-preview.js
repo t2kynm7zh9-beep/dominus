@@ -43,12 +43,17 @@
         return;
       }
       const card = make("article", "solo-profile-card");
-      card.append(make("span", "pill", "PRIVAT TESTVISNING"));
-      card.append(make("h3", "", profileDraft.displayName));
-      card.append(make("p", "solo-handle", "@" + profileDraft.handle));
-      card.append(make("p", "solo-role", roleLabels[profileDraft.role] || "Medlem"));
-      if (profileDraft.bio) card.append(make("p", "muted", profileDraft.bio));
-      card.append(make("p", "small muted", "Kun en lokal forhåndsvisning. Profilen er ikke oprettet på DOMINUS og kan ikke ses af andre."));
+      const hero = make("div", "solo-profile-hero");
+      const initials = profileDraft.displayName.trim().split(/\\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase();
+      hero.append(make("div", "solo-profile-monogram", initials || "D"));
+      const content = make("div", "solo-profile-content");
+      content.append(make("span", "pill", "PRIVAT TESTVISNING"));
+      content.append(make("h3", "", profileDraft.displayName));
+      content.append(make("p", "solo-profile-handle", "@" + profileDraft.handle));
+      content.append(make("p", "solo-profile-role", roleLabels[profileDraft.role] || "Medlem"));
+      if (profileDraft.bio) content.append(make("p", "muted", profileDraft.bio));
+      content.append(make("p", "small muted", "Kun en lokal forhåndsvisning. Profilen er ikke oprettet på DOMINUS og kan ikke ses af andre."));
+      card.append(hero,content);
       profilePreview.append(card);
     }
     profileForm.addEventListener("submit", event => {
