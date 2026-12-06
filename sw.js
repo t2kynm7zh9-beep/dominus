@@ -1,4 +1,4 @@
-const CACHE = "dominus-shell-v11";
+const CACHE = "dominus-shell-v12";
 const ASSETS = [
   "./",
   "./index.html",
