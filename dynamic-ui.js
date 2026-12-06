@@ -428,10 +428,10 @@
     const concrete = Object.entries(rules)
       .filter(([,value]) => typeof value === "string" && value.trim() && value !== "Ingen særskilt regel aftalt")
       .map(([key,value]) => (RULE_LABELS[key] || key).toUpperCase()+"\\n"+value.trim());
-    const notes = RULESET_QUESTIONS
-      .map(([key,label]) => ({label,value:typeof answers[key] === "string" ? answers[key].trim() : ""}))
-      .filter(item => item.value)
-      .map(item => item.label.toUpperCase()+"\\n"+item.value);
+    const notes = RULESET_QUESTIONS.map(([key,label]) => {
+      const value = typeof answers[key] === "string" ? answers[key].trim() : "";
+      return label.toUpperCase()+"\\n"+(value || "Ingen særskilt aftale angivet");
+    });
     const selected = Array.isArray(structuredRules)
       ? structuredRules.filter(rule => rule && typeof rule.label === "string" && typeof rule.value === "string" && rule.value.trim())
       : [];
@@ -439,7 +439,7 @@
       (mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\\n\\n" : "")+
       "KONKRETE REGLER\\n"+(concrete.length ? concrete.join("\\n\\n") : "Ingen grundlæggende regelvalg")+
       "\\n\\nREGLER FRA SPØRGESKEMA\\n"+(selected.length ? selected.map(rule=>rule.label+"\\n"+rule.value.trim()).join("\\n\\n") : "Ingen yderligere valg")+
-      "\\n\\nAFTALEGRUNDLAG\\n"+(notes.length ? notes.join("\\n\\n") : "Ingen supplerende aftalegrundlag angivet")+
+      "\\n\\nAFTALEGRUNDLAG\\n"+notes.join("\\n\\n")+
       "\\n\\nSAMTYKKE OG STOP\\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
   }
   async function renderRuleset(relationship, person, otherId, relationshipCard) {
