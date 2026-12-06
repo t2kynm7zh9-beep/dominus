@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(22);
+select extensions.plan(23);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -89,12 +89,18 @@ select extensions.throws_ok(
   'invitee cannot change the initiator role'
 );
 
+-- Global profile roles deliberately contradict the agreed roles in this relationship.
+reset role;
+update public.profiles set role='sub' where id='20000000-0000-4000-8000-000000000001';
+update public.profiles set role='dominant' where id='20000000-0000-4000-8000-000000000002';
+set local role authenticated;
+
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 select extensions.throws_ok(
   $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity)
       values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low')$fn$,
   'P0001','Only the relationship Dominant can assign a task to its Sub or Slave',
-  'a submissive participant cannot create a task for the relationship Dominant'
+  'profile Dominant cannot assign a task when the relationship assigns Sub'
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
@@ -114,6 +120,11 @@ select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000001'),
   'proposed',
   'task starts as proposed'
+);
+select extensions.is(
+  (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000001'),
+  '20000000-0000-4000-8000-000000000001'::uuid,
+  'profile Sub can assign the task when they are Dominant in this relationship'
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
