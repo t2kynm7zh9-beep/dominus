@@ -115,7 +115,7 @@
         setStatus(status, "Aldersverifikation er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
       } else {
         withdrawButton.classList.add("hidden");
-        setStatus(status, "AI kræver uafhængig aldersverifikation. En 18+-erklæring er ikke tilstrækkelig.");
+        setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       }
       setStatus(formStatus, "Scenario Creator er låst, indtil aldersverifikation er gennemført.");
       return;
