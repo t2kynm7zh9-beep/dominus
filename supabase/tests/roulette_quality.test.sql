@@ -1,12 +1,12 @@
 begin;
-select plan(7);
+select plan(9);
 
 select has_table('public', 'roulette_activity_pool', 'Roulette activity pool exists');
 
 select is(
   (select count(*)::integer from public.roulette_activity_pool where active = true),
-  35,
-  'The reviewed starter pool contains 35 active activities'
+  49,
+  'The reviewed activity pool contains 49 active activities'
 );
 
 select ok(
@@ -27,7 +27,33 @@ select ok(
     where active = true
       and description not like 'Sub %'
   ),
-  'Every starter activity places Sub at the centre of the task description'
+  'Every activity places Sub at the centre of the task description'
+);
+
+select is(
+  (select count(*)::integer
+   from (
+     select category
+     from public.roulette_activity_pool
+     where active = true
+     group by category
+     having count(*) <> 7
+   ) uneven_categories),
+  0,
+  'Every Roulette category has exactly seven active activities'
+);
+
+select ok(
+  not exists (
+    select 1 from public.roulette_activity_pool
+    where active = true
+      and (
+        duration_minutes not between 5 and 90
+        or intensity not in ('low','moderate')
+        or mode not in ('remote','in_person','hybrid')
+      )
+  ),
+  'All active activities have valid duration, intensity and delivery mode'
 );
 
 select ok(
