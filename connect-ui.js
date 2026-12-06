@@ -231,6 +231,57 @@
     }
   }
 
+  const roomDialog = document.getElementById("relationshipRoomDialog");
+  const closeRoomDialog = document.getElementById("closeRelationshipRoom");
+  const roomTitle = document.getElementById("relationshipRoomTitle");
+  const roomRoles = document.getElementById("relationshipRoomRoles");
+  const roomBio = document.getElementById("relationshipRoomBio");
+  const roomDynamic = document.getElementById("roomOpenDynamic");
+  const roomRoulette = document.getElementById("roomOpenRoulette");
+  const roomChat = document.getElementById("roomOpenChat");
+  let openedRoomId = null;
+
+  function openRelationshipRoom(r) {
+    const currentUserId = user?.id;
+    if (!currentUserId || !roomDialog) return;
+    const otherId = r.initiator_id === currentUserId ? r.invitee_id : r.initiator_id;
+    const person = relationshipPeople.find(p => p.id === otherId);
+    const mine = r.initiator_id === currentUserId ? r.initiator_relation_role : r.invitee_relation_role;
+    const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
+    const roleLabel = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
+    openedRoomId = r.id;
+    window.dominusActiveRelationshipId = r.id;
+    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+    roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
+    roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : "");
+    roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
+    roomDialog.showModal();
+  }
+  closeRoomDialog?.addEventListener("click",() => roomDialog?.close());
+  roomDynamic?.addEventListener("click",() => {
+    if (!openedRoomId) return;
+    window.dominusActiveRelationshipId = openedRoomId;
+    roomDialog?.close();
+    document.querySelector('#tabs [data-tab="dynamic"]')?.click();
+  });
+  roomRoulette?.addEventListener("click",() => {
+    if (!openedRoomId) return;
+    window.dominusActiveRelationshipId = openedRoomId;
+    roomDialog?.close();
+    document.querySelector('#tabs [data-tab="roulette"]')?.click();
+  });
+  roomChat?.addEventListener("click",() => {
+    if (!openedRoomId) return;
+    window.dominusActiveRelationshipId = openedRoomId;
+    roomDialog?.close();
+    document.querySelector('#tabs [data-tab="connect"]')?.click();
+    const chatAccordion=document.querySelector(".chat-accordion");
+    if (chatAccordion) {
+      chatAccordion.open=true;
+      chatAccordion.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  });
+
   function renderRelationshipRooms(currentUserId) {
     if (!relationshipRoomsHost) return;
     relationshipRoomsHost.replaceChildren();
@@ -256,11 +307,7 @@
       card.append(node("p","small muted",roleLabel(mine)+" · "+roleLabel(theirs)));
       if (person?.bio) card.append(node("p","muted",person.bio));
       const actions = node("div","relationship-room-actions");
-      actions.append(button("Åbn relationsrum","",() => {
-        window.dominusActiveRelationshipId = r.id;
-        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
-        document.querySelector('#tabs [data-tab="dynamic"]')?.click();
-      }));
+      actions.append(button("Åbn relationsrum","",() => openRelationshipRoom(r)));
       actions.append(button("Start Roulette","secondary",() => {
         window.dominusActiveRelationshipId = r.id;
         window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
