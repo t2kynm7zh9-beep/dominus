@@ -85,9 +85,9 @@
 
       say("Henter godkendte profiler og matches…");
       const [p,l,m,rel] = await Promise.all([
-        client.from("profiles").select("id,handle,display_name,role,city,bio,created_at").neq("id",requestedUser.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
+        client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").neq("id",requestedUser.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id),
-        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
+        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio,avatar_path").order("matched_at",{ascending:false}).limit(100),
         client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100)
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
@@ -105,12 +105,19 @@
       relationships = rel.data || [];
       const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
       if (relationIds.length) {
-        const people = await client.from("profiles").select("id,handle,display_name,role,city,bio").in("id",relationIds);
+        const people = await client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path").in("id",relationIds);
         if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
         relationshipPeople = people.error ? [] : (people.data || []);
       } else {
         relationshipPeople = [];
       }
+      const photoRows = [...(p.data || []), ...(m.data || []), ...(relationshipPeople || [])];
+      await Promise.all(photoRows.map(async profile => {
+        if (!profile.avatar_path) return;
+        const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
+        if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
+      }));
+      if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       renderProfiles();
       renderMatches(m.data || []);
       renderRelationshipRooms(requestedUser.id);
@@ -189,8 +196,15 @@
     for (const p of rows) {
       const card = node("article","card discover-card");
       const visual = node("div","discover-card-visual");
-      const initial = (p.display_name || p.handle || "D").trim().charAt(0).toLocaleUpperCase("da");
-      visual.append(node("div","discover-initials",initial));
+      if (p.avatar_url) {
+        const image = node("img","discover-card-avatar");
+        image.src = p.avatar_url;
+        image.alt = "Profilbillede for " + (p.display_name || p.handle);
+        visual.append(image);
+      } else {
+        const initial = (p.display_name || p.handle || "D").trim().charAt(0).toLocaleUpperCase("da");
+        visual.append(node("div","discover-initials",initial));
+      }
       visual.append(node("span","discover-role",roleName(p.role)));
       enableCardSwipe(visual,p.id);
       card.append(visual);
@@ -222,6 +236,12 @@
     }
     for (const m of rows) {
       const card = node("article","card");
+      if (m.avatar_url) {
+        const image = node("img","match-card-avatar");
+        image.src = m.avatar_url;
+        image.alt = "Profilbillede for " + (m.display_name || m.handle);
+        card.append(image);
+      }
       card.append(node("h3","",m.display_name || m.handle));
       card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
@@ -604,7 +624,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("handle,display_name,role,city,bio,is_visible")
+      .select("handle,display_name,role,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -620,7 +640,17 @@
       document.getElementById("profileCity").value = ownProfile.city || "";
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
-      renderLocalProfilePreview();
+      profilePhotoInput.dataset.currentPath = ownProfile.avatar_path || "";
+      if (ownProfile.avatar_path) {
+        const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(ownProfile.avatar_path, 900);
+        if (signed?.signedUrl && request === editorSequence) {
+          profilePhotoPreview.replaceChildren();
+          const image = node("img","own-profile-preview-image");
+          image.src = signed.signedUrl;
+          image.alt = "Dit gemte profilbillede";
+          profilePhotoPreview.append(image);
+        } else renderLocalProfilePreview();
+      } else renderLocalProfilePreview();
     }
     document.getElementById("profileConsent").checked = !!activeConsent;
     document.getElementById("profileConsent").disabled = !!activeConsent;
@@ -733,8 +763,26 @@
         role: document.getElementById("profileRole").value,
         city: document.getElementById("profileCity").value.trim() || null,
         bio: document.getElementById("profileBio").value.trim() || null,
-        is_visible: wantsPublic
+        is_visible: wantsPublic,
+        avatar_path: profilePhotoInput.dataset.currentPath || null
       };
+      let uploadedPhotoPath = null;
+      const photoFile = profilePhotoInput.files?.[0];
+      if (photoFile) {
+        const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+        uploadedPhotoPath = activeUser.id + "/" + crypto.randomUUID() + "." + extension;
+        const { error: uploadError } = await client.storage.from("profile-photos").upload(uploadedPhotoPath, photoFile, {
+          contentType: photoFile.type,
+          cacheControl: "3600",
+          upsert: false
+        });
+        if (request !== editorSequence || user?.id !== activeUser.id) return;
+        if (uploadError) {
+          editorSay("Profilbilledet kunne ikke uploades. Profilen blev ikke ændret.", "error");
+          return;
+        }
+        payload.avatar_path = uploadedPhotoPath;
+      }
       const { data: existing, error: lookupError } = await client.from("profiles")
         .select("id")
         .eq("id", activeUser.id)
@@ -749,12 +797,21 @@
         : await client.from("profiles").insert(payload);
       if (request !== editorSequence || user?.id !== activeUser.id) return;
       if (result.error) {
+        if (uploadedPhotoPath) await client.storage.from("profile-photos").remove([uploadedPhotoPath]);
         const message = result.error.code === "23505"
           ? "Aliaset er allerede i brug. Vælg et andet."
           : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
         editorSay(message, "error");
         return;
       }
+      const oldPhotoPath = existing?.avatar_path || profilePhotoInput.dataset.currentPath || null;
+      if (uploadedPhotoPath && oldPhotoPath && oldPhotoPath !== uploadedPhotoPath) {
+        await client.storage.from("profile-photos").remove([oldPhotoPath]);
+      }
+      profilePhotoInput.dataset.currentPath = payload.avatar_path || "";
+      profilePhotoInput.value = "";
+      if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
+      localProfilePhotoUrl = null;
       editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
       await refresh();
     } catch {
