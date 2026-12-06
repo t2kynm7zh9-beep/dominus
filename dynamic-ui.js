@@ -179,12 +179,11 @@
     body.append(tasks);
 
     const submissiveAssigneeId = ownRole === "dominant" && ["sub","slave"].includes(person?.role)
-      ? otherId
-      : ["sub","slave"].includes(ownRole) && person?.role === "dominant" ? user.id : null;
+      ? otherId : null;
     if (r.status === "active" && submissiveAssigneeId) {
       const propose = el("details","dynamic-accordion task-create-accordion");
       const proposeHeading = el("summary","");
-      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted",submissiveAssigneeId === user.id ? "Forslag til dig selv – kræver stadig accept" : "Opgaven foreslås til slaven – kræver accept"));
+      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til slaven og kræver accept"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
       const titleLabel = el("label","","Opgave");
@@ -224,7 +223,7 @@
       propose.append(proposeHeading,form);
       body.append(propose);
     } else if (r.status === "active") {
-      body.append(el("p","small muted","Opgaver bliver knyttet til den submissive deltager. Fastlæg rollerne som hersker og Sub/Slave for at oprette opgaver."));
+      body.append(el("p","small muted",["sub","slave"].includes(ownRole) ? "Opgaver, som din hersker foreslår til dig, vises her. Du bestemmer selv, om du vil acceptere dem." : "Opgaver kan foreslås, når relationen har en hersker og en Sub/Slave."));
     }
     const rules = el("details","dynamic-accordion ruleset-panel");
     const rulesHeading = el("summary","");
