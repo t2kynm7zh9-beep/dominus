@@ -353,6 +353,7 @@
   client?.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
     if (user?.id !== nextUser?.id) {
+      editorSequence++;
       profiles = [];
       liked = new Set();
       passed = new Set();
@@ -436,7 +437,9 @@
 
   async function setupProfileEditor() {
     if (!editorForm || !client) return;
+    const request = ++editorSequence;
     const { data: sessionData } = await client.auth.getSession();
+    if (request !== editorSequence) return;
     const activeUser = sessionData.session?.user;
     if (!activeUser) {
       editorSay("Log ind for at oprette eller redigere din profil.");
@@ -453,6 +456,7 @@
       .is("withdrawn_at", null)
       .order("granted_at", { ascending: false })
       .limit(1);
+    if (request !== editorSequence || user?.id !== activeUser.id) return;
     if (consentError) {
       editorSay("Samtykkestatus kunne ikke kontrolleres. Profilændringer er derfor lukket.", "error");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
@@ -471,6 +475,7 @@
     }
 
     const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
+    if (request !== editorSequence || user?.id !== activeUser.id) return;
     if (ageError || ageAllowed !== true) {
       editorSay(activeConsent
         ? "Aldersverifikation er ikke længere aktiv. Profilændringer er låst, men du kan stadig trække dit samtykke tilbage nedenfor."
@@ -484,6 +489,7 @@
       .select("handle,display_name,role,city,bio,is_visible")
       .eq("id", activeUser.id)
       .maybeSingle();
+    if (request !== editorSequence || user?.id !== activeUser.id) return;
     if (profileError) {
       editorSay("Din profil kunne ikke indlæses. Profilændringer er lukket.", "error");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
@@ -508,31 +514,37 @@
   async function withdrawProfileConsent() {
     const { data: sessionData } = await client.auth.getSession();
     const activeUser = sessionData.session?.user;
-    if (!activeUser || !window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
+    if (!activeUser || user?.id !== activeUser.id || !window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
     saveProfileBtn.disabled = true;
-    const { error: hideError } = await client.from("profiles")
-      .update({ is_visible: false })
-      .eq("id", activeUser.id);
-    if (hideError && hideError.code !== "PGRST116") {
-      editorSay("Profilen kunne ikke skjules. Samtykket er ikke ændret.", "error");
+    try {
+      const { error: hideError } = await client.from("profiles")
+        .update({ is_visible: false })
+        .eq("id", activeUser.id);
+      if (user?.id !== activeUser.id) return;
+      if (hideError && hideError.code !== "PGRST116") {
+        editorSay("Profilen kunne ikke skjules. Samtykket er ikke ændret.", "error");
+        return;
+      }
+      const { data: withdrawn, error } = await client.from("profile_consents")
+        .update({ withdrawn_at: new Date().toISOString() })
+        .eq("user_id", activeUser.id)
+        .eq("purpose", "sensitive_profile")
+        .is("withdrawn_at", null)
+        .select("id")
+        .maybeSingle();
+      if (user?.id !== activeUser.id) return;
+      if (error || !withdrawn) {
+        editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Profilen er skjult, men kontrollér samtykkestatus.", "error");
+        return;
+      }
+      editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
+      await setupProfileEditor();
+      await refresh();
+    } catch {
+      if (user?.id === activeUser.id) editorSay("Samtykket kunne ikke opdateres på grund af en forbindelsesfejl. Kontrollér profilens synlighed.", "error");
+    } finally {
       saveProfileBtn.disabled = false;
-      return;
     }
-    const { data: withdrawn, error } = await client.from("profile_consents")
-      .update({ withdrawn_at: new Date().toISOString() })
-      .eq("user_id", activeUser.id)
-      .eq("purpose", "sensitive_profile")
-      .is("withdrawn_at", null)
-      .select("id")
-      .maybeSingle();
-    saveProfileBtn.disabled = false;
-    if (error || !withdrawn) {
-      editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Kontakt support, og kontrollér din profils synlighed.", "error");
-      return;
-    }
-    editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
-    await setupProfileEditor();
-    await refresh();
   }
 
   editorForm?.addEventListener("submit", async event => {
