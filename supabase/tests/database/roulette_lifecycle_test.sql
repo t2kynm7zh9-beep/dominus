@@ -145,7 +145,7 @@ select extensions.ok(
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $select public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge')$,
+ $$select public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge')$$,
  'P0001',
  'Only the relationship Dominant may start a top-only physical round',
  'profile Dominant cannot start private Roulette when this relationship assigns Sub'
