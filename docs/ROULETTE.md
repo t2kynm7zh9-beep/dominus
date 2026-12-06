@@ -1,6 +1,6 @@
 # Shared Roulette
 
-Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`, `20261206130000_roulette_activity_expansion.sql`.
+Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`, `20261206130000_roulette_activity_expansion.sql`, `20261206140000_bind_roulette_to_ruleset.sql`.
 
 ## User flow
 1. A participant chooses an active DYNAMIC relationship and one of seven activity categories.
@@ -33,9 +33,9 @@ Realtime session updates and the accepted-round guard are implemented on this br
 
 ## Context-specific and top-only physical Roulette
 
-Migration 023 adds a context selector. Shared Remote rounds only draw from Remote or hybrid activities; shared physical rounds only draw from physical or hybrid activities. Both participants still mark ready and separately accept the revealed activity. Shared Roulette remains available without a ruleset.
+Migration 023 adds a context selector. Remote rounds only draw from Remote or hybrid activities; physical rounds only draw from physical or hybrid activities. Before any round can start, both participants must have accepted a non-empty concrete DYNAMIC ruleset for that exact context. The round stores the ruleset ID it was created under. The database rechecks that it is still the latest accepted version before revealing an activity, and a round cannot be rebound to another ruleset. Both participants still mark ready and separately accept the revealed activity.
 
-A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when an accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
+A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when the latest accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
 
 
 ## Context and privacy modes
