@@ -504,13 +504,13 @@
     target.append(el("h4","section","Opgaver"));
     if (!data?.length) { target.append(el("p","small muted","Ingen opgaver endnu.")); return; }
     data.forEach(task => {
-      const item = el("div","card");
-      item.append(el("strong","",task.title));
+      const item = el("div","card task-card");
+      item.append(el("strong","task-title",task.title));
       const taskStatus={proposed:"Afventer accept",accepted:"Accepteret",declined:"Afslået",completed:"Gennemført",cancelled:"Annulleret"}[task.status]||task.status;
       const taskMode={remote:"Remote",in_person:"Fysisk",hybrid:"Remote og fysisk"}[task.mode]||task.mode;
       const taskIntensity={low:"Rolig",moderate:"Mellem",high:"Høj"}[task.intensity]||task.intensity;
       item.append(el("div","small muted",taskStatus+" · "+taskMode+" · "+taskIntensity));
-      if (task.description) item.append(el("p","muted",task.description));
+      if (task.description) item.append(el("p","muted task-description",task.description));
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
       if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
