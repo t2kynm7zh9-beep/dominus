@@ -196,17 +196,24 @@
 
   async function sendLike(id) {
     if (!user || busy || liked.has(id)) return;
+    const requestedUserId = user.id;
     busy = true;
-    const {error} = await client.from("likes").insert({sender_id:user.id,recipient_id:id});
-    busy = false;
-    if (error) {
-      say(error.code === "23505" ? "Du har allerede vist interesse." : "Interessen kunne ikke sendes.",error.code === "23505" ? "" : "error");
-      return;
+    try {
+      const {error} = await client.from("likes").insert({sender_id:requestedUserId,recipient_id:id});
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say(error.code === "23505" ? "Du har allerede vist interesse." : "Interessen kunne ikke sendes.",error.code === "23505" ? "" : "error");
+        return;
+      }
+      liked.add(id);
+      renderProfiles();
+      say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
+      await refresh();
+    } catch {
+      if (user?.id === requestedUserId) say("Interessen kunne ikke sendes på grund af en forbindelsesfejl.","error");
+    } finally {
+      busy = false;
     }
-    liked.add(id);
-    renderProfiles();
-    say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
-    await refresh();
   }
 
   async function chooseRelationshipRole() {
@@ -233,35 +240,50 @@
 
   async function sendConnectInvitation(id) {
     if (!user || busy) return;
-    const initiatorRole=await chooseRelationshipRole();
-    if (initiatorRole===null) return;
+    const requestedUserId = user.id;
+    let initiatorRole;
+    try { initiatorRole = await chooseRelationshipRole(); } catch { return; }
+    if (initiatorRole===null || user?.id !== requestedUserId) return;
     const inviteeRole=initiatorRole==="dominant"?"slave":["sub","slave"].includes(initiatorRole)?"dominant":"undefined";
     busy = true;
-    const {error} = await client.from("relationships").insert({
-      initiator_id:user.id,invitee_id:id,
-      initiator_relation_role:initiatorRole,
-      invitee_relation_role:inviteeRole
-    });
-    busy = false;
-    if (error) {
-      say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér aldersverifikation og profilens synlighed.", "error");
-      return;
+    try {
+      const {error} = await client.from("relationships").insert({
+        initiator_id:requestedUserId,invitee_id:id,
+        initiator_relation_role:initiatorRole,
+        invitee_relation_role:inviteeRole
+      });
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér aldersverifikation og profilens synlighed.", "error");
+        return;
+      }
+      say("Connect-anmodningen er sendt med dit rolleønske. Modtageren kan acceptere eller ændre rollefordelingen.", "success");
+      await refresh();
+    } catch {
+      if (user?.id === requestedUserId) say("Connect-anmodningen kunne ikke sendes på grund af en forbindelsesfejl.","error");
+    } finally {
+      busy = false;
     }
-    say("Connect-anmodningen er sendt med dit rolleønske. Modtageren kan acceptere eller ændre rollefordelingen.", "success");
-    await refresh();
   }
 
   async function blockUser(id) {
     if (!user || busy || !window.confirm("Blokér profilen? I skjules for hinanden, og eventuelle matches forsvinder.")) return;
+    const requestedUserId = user.id;
     busy = true;
-    const {error} = await client.from("blocks").insert({blocker_id:user.id,blocked_id:id});
-    busy = false;
-    if (error && error.code !== "23505") {
-      say("Profilen kunne ikke blokeres.","error");
-      return;
+    try {
+      const {error} = await client.from("blocks").insert({blocker_id:requestedUserId,blocked_id:id});
+      if (user?.id !== requestedUserId) return;
+      if (error && error.code !== "23505") {
+        say("Profilen kunne ikke blokeres.","error");
+        return;
+      }
+      say("Profilen er blokeret.","success");
+      await refresh();
+    } catch {
+      if (user?.id === requestedUserId) say("Profilen kunne ikke blokeres på grund af en forbindelsesfejl.","error");
+    } finally {
+      busy = false;
     }
-    say("Profilen er blokeret.","success");
-    await refresh();
   }
 
   function reportUser(id) {
@@ -278,22 +300,30 @@
   reportForm?.addEventListener("submit", async event => {
     event.preventDefault();
     if (!user || !reportTarget || busy || !reportForm.reportValidity()) return;
+    const requestedUserId = user.id;
+    const requestedTargetId = reportTarget;
     const details = reportDetails.value.trim();
     busy = true;
-    const {error} = await client.from("reports").insert({
-      reporter_id:user.id,
-      reported_user_id:reportTarget,
-      category:reportCategory.value,
-      details:details || null
-    });
-    busy = false;
-    if (error) {
-      say("Rapporten kunne ikke sendes.","error");
-      return;
+    try {
+      const {error} = await client.from("reports").insert({
+        reporter_id:requestedUserId,
+        reported_user_id:requestedTargetId,
+        category:reportCategory.value,
+        details:details || null
+      });
+      if (user?.id !== requestedUserId) return;
+      if (error) {
+        say("Rapporten kunne ikke sendes.","error");
+        return;
+      }
+      reportDialog.close();
+      reportTarget = null;
+      say("Tak. Din rapport er sendt til gennemgang.","success");
+    } catch {
+      if (user?.id === requestedUserId) say("Rapporten kunne ikke sendes på grund af en forbindelsesfejl.","error");
+    } finally {
+      busy = false;
     }
-    reportDialog.close();
-    reportTarget = null;
-    say("Tak. Din rapport er sendt til gennemgang.","success");
   });
 
   search?.addEventListener("input",renderProfiles);
@@ -302,7 +332,16 @@
   sortFilter?.addEventListener("change",renderProfiles);
   hideLikedFilter?.addEventListener("change",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
-    user = session?.user || null;
+    const nextUser = session?.user || null;
+    if (user?.id !== nextUser?.id) {
+      profiles = [];
+      liked = new Set();
+      passed = new Set();
+      reportTarget = null;
+      profilesHost.replaceChildren();
+      matchesHost.replaceChildren();
+    }
+    user = nextUser;
     window.setTimeout(() => { refresh(); setupProfileEditor(); },0);
   });
   refresh();
