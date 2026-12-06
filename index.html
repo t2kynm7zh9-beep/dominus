@@ -128,6 +128,8 @@
   <form id="soloProfileForm">
     <label>Alias<input id="soloProfileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required placeholder="DitAlias"></label>
     <label>Visningsnavn<input id="soloProfileName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
+    <label>Profilfoto (valgfrit)<input id="soloProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <p class="muted small">Fotoet bruges kun lokalt i forhåndsvisningen og bliver ikke uploadet.</p>
     <label>Rolle<select id="soloProfileRole" required><option value="">Vælg rolle</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
     <label>Profiltekst (valgfrit)<textarea id="soloProfileBio" maxlength="500" rows="3" placeholder="Skriv en kort profiltekst"></textarea></label>
     <label class="auth-age"><input id="soloProfileAdult" type="checkbox" required> Jeg bekræfter, at jeg er fyldt 18 år.</label>
