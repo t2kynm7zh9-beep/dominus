@@ -671,7 +671,7 @@
     saveProfileBtn.disabled = true;
     try {
       const { error: hideError } = await client.from("profiles")
-        .update({ is_visible: false })
+        .update({ is_visible: false, avatar_path: null })
         .eq("id", activeUser.id);
       if (user?.id !== activeUser.id) return;
       if (hideError && hideError.code !== "PGRST116") {
@@ -690,7 +690,13 @@
         editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Profilen er skjult, men kontrollér samtykkestatus.", "error");
         return;
       }
-      editorSay("Samtykket er trukket tilbage, og profilen er skjult.", "success");
+      const oldPhotoPath = profilePhotoInput?.dataset.currentPath;
+      if (oldPhotoPath) await client.storage.from("profile-photos").remove([oldPhotoPath]);
+      if (profilePhotoInput) {
+        profilePhotoInput.dataset.currentPath = "";
+        profilePhotoInput.value = "";
+      }
+      editorSay("Samtykket er trukket tilbage, profilen er skjult, og profilbilledet er slettet.", "success");
       await setupProfileEditor();
       await refresh();
     } catch {
