@@ -316,17 +316,24 @@
       event.preventDefault();
       const body = input.value.trim();
       if (!body || busy) return;
+      const requestedUserId = user?.id;
       busy = true;
       submit.disabled = true;
-      const {error:sendError} = await client.from("chat_messages").insert({conversation_id:id,sender_id:user.id,body});
-      busy = false;
-      submit.disabled = false;
-      if (sendError) {
-        say("Beskeden kunne ikke sendes. Samtalen kan være lukket eller adgangsbetingelserne ændret.",true);
-        return;
+      try {
+        const {error:sendError} = await client.from("chat_messages").insert({conversation_id:id,sender_id:user.id,body});
+        if (sendError) {
+          say("Beskeden kunne ikke sendes. Samtalen kan være lukket eller adgangsbetingelserne ændret.",true);
+          return;
+        }
+        if (selectedId !== id || user?.id !== requestedUserId) return;
+        input.value = "";
+        await loadThread(id);
+      } catch {
+        say("Beskeden kunne ikke sendes på grund af en forbindelsesfejl. Prøv igen.",true);
+      } finally {
+        busy = false;
+        submit.disabled = false;
       }
-      input.value = "";
-      await loadThread(id);
     });
     card.append(form);
     threadHost.append(card);
@@ -334,8 +341,8 @@
   }
 
   client.auth.onAuthStateChange((_event,session) => {
-    user = session?.user || null;
-    if (!user) {
+    const nextUser = session?.user || null;
+    if (user?.id !== nextUser?.id) {
       stopRealtime();
       selectedId = null;
       threadLoadSequence++;
@@ -345,6 +352,7 @@
       conversationsHost.replaceChildren();
       threadHost.replaceChildren();
     }
+    user = nextUser;
     window.setTimeout(() => refresh(),0);
   });
   refresh();
