@@ -83,7 +83,7 @@
         withdrawButton.disabled = false;
         say("Aldersverifikation er ikke længere aktiv. Præferencerne er låst, men du kan stadig trække samtykket tilbage og slette dem.");
       } else {
-        say("Private præferencer er låst, indtil uafhængig aldersverifikation er gennemført. En 18+-erklæring er ikke tilstrækkelig.");
+        say("Private præferencer er låst, indtil 18+-bekræftelse er gennemført. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       }
       return;
     }
