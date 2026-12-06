@@ -320,6 +320,77 @@
   }
 
 
+  const RULESET_BANKS = {
+    in_person: [
+      ["physical_greeting","Hilsen","Hvordan skal Sub/Slave hilse på Dominant?",["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]],
+      ["physical_arrival","Hjemkomst","Hvordan skal Sub/Slave modtage Dominant ved hjemkomst?",["Går i møde","Afventer ved indgangen","Bruger aftalt hilsen","Afventer instruktion","Ingen fast rutine"]],
+      ["physical_farewell","Afsked","Hvordan skal Sub/Slave tage fysisk afsked?",["Bukker eller nejer","Aftalt verbal afsked","Kysser hånd efter udtrykkeligt ja","Almindelig afsked","Ingen fast rutine"]],
+      ["physical_public_greeting","Offentligt","Hvordan gælder hilsereglen foran andre?",["Samme hilsen som privat","Diskret hilsen","Kun efter konkret aftale","Almindelig social hilsen"]],
+      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale Dominant?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["physical_interrupt","Afbrydelser","Må Sub/Slave afbryde Dominant?",["Kun ved akut behov","Beder først om ordet","Ved praktisk behov","Frit","Ingen fast regel"]],
+      ["physical_response","Svarform","Hvordan skal Sub/Slave svare på spørgsmål?",["Kort og præcist","Uddybende","Med aftalt tiltale","Almindeligt og respektfuldt"]],
+      ["physical_leave_room","Forlade rummet","Skal Sub/Slave give besked før rummet forlades?",["Altid","Ved bestemte situationer","Kun ved fælles aktiviteter","Nej"]],
+      ["physical_position","Position","Hvordan placerer Sub/Slave sig, når Dominant sidder?",["Sidder ved siden af","Sidder på en aftalt plads","Sidder på gulvet efter aftale","Afventer instruktion","Ingen fast regel"]],
+      ["physical_standing","Stående","Hvordan står Sub/Slave ved samtale?",["Almindelig afslappet stilling","Hænder samlet foran","Hænder bag ryggen","Aftalt position","Ingen fast regel"]],
+      ["physical_eye_contact","Øjenkontakt","Hvilken regel gælder for øjenkontakt?",["Fri øjenkontakt","Øjenkontakt under samtale","Afventer invitation","Ingen fast regel"]],
+      ["physical_positions","Positioner","Skal bestemte positioner kunne aftales?",["Ja, navngivne positioner","Kun enkelte positioner","Kun efter konkret anmodning","Nej"]],
+      ["physical_clothing_authority","Påklædning","Hvordan træffes beslutning om påklædning?",["Sub/Slave vælger selv","Fælles beslutning","Dominant foreslår inden for aftalte rammer","Ingen fast regel"]],
+      ["physical_dresscode","Dresscode","Skal der være en dresscode ved fysisk samvær?",["Bestemt farve","Bestemt stil","Aftalte beklædningsdele","Lejlighedsbestemt dresscode","Ingen dresscode"]],
+      ["physical_grooming","Fremtoning","Hvilke aftaler ønskes om personlig fremtoning?",["Hygiejne og pleje","Hår og grooming","Fælles aftalte standarder","Ingen særlige krav"]],
+      ["physical_daily_tasks","Daglige opgaver","Hvilke praktiske opgaver kan indgå?",["Oprydning","Rengøring","Madlavning","Servering","Praktiske ærinder","Ingen faste opgaver"]],
+      ["physical_meals","Måltider","Hvordan foregår fælles måltider?",["Almindelig spisning sammen","Aftalt siddeplads","Sub/Slave hjælper med servering","Fælles aftalt rutine","Ingen fast regel"]],
+      ["physical_morning","Morgenrutine","Skal der være et fysisk morgenritual?",["Aftalt morgenhilsen","Klargøring af fælles område","Kort fælles status","Ingen morgenrutine"]],
+      ["physical_evening","Aftenrutine","Skal der være et fysisk aftenritual?",["Aftalt afslutningshilsen","Klargøring til næste dag","Kort fælles status","Ingen aftenrutine"]],
+      ["physical_schedule","Tidspunkter","Skal opgaver have faste tidspunkter?",["Faste tidspunkter","Fleksible tidsrum","Aftales fra gang til gang","Ingen tidsplan"]],
+      ["physical_task_delivery","Opgaveformidling","Hvordan gives fysiske opgaver?",["Mundtligt","Skriftligt i DOMINUS","Fælles planlægning","Anden aftalt metode"]],
+      ["physical_task_ack","Bekræftelse","Skal Sub/Slave bekræfte forståelsen af en opgave?",["Altid","Ved større opgaver","Ved uklare opgaver","Nej"]],
+      ["physical_task_report","Afslutning","Hvordan meldes en opgave færdig?",["Mundtligt","Skriftligt i DOMINUS","Kort status med gennemførelseskriterium","Ingen fast rapportering"]],
+      ["physical_task_problem","Forhindringer","Hvad gør Sub/Slave, hvis en opgave ikke kan udføres?",["Giver straks besked","Foreslår nyt tidspunkt","Foreslår et alternativ","Beder om afklaring"]],
+      ["physical_private_ritual","Privat ritual","Skal der være ritualer, når I er alene?",["Faste aftalte ritualer","Kun ved særlige lejligheder","Ritualer aftales fra gang til gang","Ingen ritualer"]],
+      ["physical_guests","Gæster","Hvordan gælder regler ved gæster?",["Ingen synlige regler","Diskrete ritualer","Kun efter fælles forhåndsaftale","Almindelig social adfærd"]],
+      ["physical_session_end","Afslutning","Hvordan afsluttes fysisk samvær eller en session?",["Verbal afslutning","Aftalt hilsen","Fælles evaluering","Fælles afslutningsritual","Ingen fast rutine"]],
+      ["physical_stop_signal","Stop","Hvordan kan en aktivitet stoppes?",["Aftalt stopord","Tydelig håndbevægelse","Begge dele","Stop via DOMINUS"]],
+      ["physical_nonverbal_signal","Ikke-verbal signal","Hvilket signal bruges, hvis Sub/Slave ikke kan tale?",["Aftalt håndsignal","Aftalt genstand/signal","Aktiviteten stoppes ved tvivl","Aftales før aktiviteten"]],
+      ["physical_aftercare","Efter omsorg","Hvordan følger I op efter fysisk samvær?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
+    ],
+    remote: [
+      ["remote_first_message","Første hilsen","Hvordan indleder Sub/Slave dagens første besked?",["Aftalt titel og hilsen","Fast morgenhilsen","Kort status på dagen","Afventer Dominants besked","Ingen fast hilsen"]],
+      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave Dominant digitalt?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["remote_conversation_end","Afslutning","Hvordan afsluttes en digital samtale?",["Aftalt afslutningshilsen","Tak og aftalt titel","Almindeligt farvel","Ingen fast regel"]],
+      ["remote_arrival","Hjemkomst","Skal Sub/Slave give besked, når vedkommende er kommet hjem?",["Altid","På bestemte dage","Kun efter konkret anmodning","Nej"]],
+      ["remote_reply_time","Svartid","Hvilken forventning gælder for almindelige beskeder?",["Så snart det er praktisk muligt","Inden for 15 minutter når tilgængelig","Inden for 30 minutter når tilgængelig","Inden for 1 time når tilgængelig","Individuelt aftalt","Ingen fast svartid"]],
+      ["remote_unavailable","Utilgængelig","Skal Sub/Slave melde, når vedkommende ikke er tilgængelig?",["Altid","Ved længere fravær","Kun ved aftalte check-ins","Nej"]],
+      ["remote_online_hours","Onlinetid","Skal der være faste tidsrum for online tilgængelighed?",["Morgen","Eftermiddag","Aften","Flere aftalte tidsrum","Ingen faste tidsrum"]],
+      ["remote_missed_message","Ubesvaret besked","Hvordan håndteres beskeder, der ikke kan besvares straks?",["Svar når det bliver muligt","Oplys forventet svartid","Forklar kort ved næste check-in","Ingen fast procedure"]],
+      ["remote_daily_report","Daglig rapport","Skal Sub/Slave sende en daglig statusrapport?",["Hver morgen","Hver aften","Morgen og aften","Bestemte dage","Ingen daglig rapport"]],
+      ["remote_report_content","Rapportindhold","Hvad skal en statusrapport indeholde?",["Dagens planer","Udførte opgaver","Humør og trivsel","Praktiske udfordringer","Behov for støtte","Aftalt kombination"]],
+      ["remote_report_format","Rapportform","Hvordan afleveres statusrapporten?",["Almindelig besked","Fast skabelon i DOMINUS","Lyd besked","Andet aftalt format"]],
+      ["remote_task_report","Opgaverapport","Skal Sub/Slave rapportere, når en digital opgave er udført?",["Altid","Kun bestemte opgaver","Kun efter anmodning","Nej"]],
+      ["remote_morning_ritual","Morgenritual","Hvilket online morgenritual ønskes?",["Morgenhilsen","Bekræftelse af dagens planer","Gennemgang af opgaver","Ingen morgenrutine"]],
+      ["remote_evening_ritual","Aftenritual","Hvilket online aftenritual ønskes?",["Aftenrapport","Beskrivelse af dagens oplevelse","Bekræftelse af næste dags planer","Afslutningshilsen","Ingen aftenrutine"]],
+      ["remote_checkins","Check-ins","Hvor ofte ønskes faste check-ins?",["Dagligt","Flere gange om ugen","Ugentligt","Fleksibelt efter behov","Ingen faste check-ins"]],
+      ["remote_message_style","Beskedform","Skal en bestemt tiltaleform bruges i beskeder?",["I alle beskeder","Ved bestemte lejligheder","Kun i særlige samtaler","Nej"]],
+      ["remote_task_channel","Opgavekanal","Hvordan modtages digitale opgaver?",["Via DOMINUS","Direkte i chat","Mundtligt via opkald","Flere aftalte kanaler"]],
+      ["remote_task_accept","Opgaveaccept","Hvordan bekræftes en opgave?",["Acceptér i DOMINUS","Skriftlig bekræftelse","Mundtlig bekræftelse","Anden aftalt metode"]],
+      ["remote_task_proof","Dokumentation","Hvordan dokumenteres gennemførte opgaver?",["Skriftlig tilbagemelding","Dokument eller fil","Billede kun efter konkret accept","Ingen dokumentation"]],
+      ["remote_task_deadline","Frist","Hvordan fastsættes frister for digitale opgaver?",["Konkret frist på hver opgave","Aftalte standardfrister","Fleksibelt efter aftale","Ingen faste frister"]],
+      ["remote_task_blocked","Forhindringer","Hvad gør Sub/Slave, hvis en digital opgave ikke kan gennemføres?",["Giver besked inden fristen","Foreslår nyt tidspunkt","Forklarer udfordringen","Anmoder om ændring eller annullering"]],
+      ["remote_video_rules","Videosamtaler","Skal der gælde særlige regler under videosamtaler?",["Aftalt tiltaleform","Aftalt kameravinkel eller placering","Fast indledning","Ingen særlige regler"]],
+      ["remote_video_schedule","Videosamtaler tid","Hvordan planlægges videosamtaler?",["Faste tidspunkter","Efter konkret aftale","Kun når begge er ledige","Ingen faste videosamtaler"]],
+      ["remote_profile_status","Digital profil","Skal der være regler for profilbillede eller statusbesked?",["Fælles aftalte ændringer","Kun efter konkret anmodning og accept","Ingen særlige regler"]],
+      ["remote_phone_periods","Telefonbrug","Skal der være aftaler om telefonbrug i bestemte perioder?",["Aftalte perioder uden distraktioner","Kun under bestemte onlineaktiviteter","Ingen særlige regler"]],
+      ["remote_shared_time","Fælles online tid","Hvor ofte ønskes fælles online stunder?",["Dagligt","Flere gange om ugen","Ugentligt","Efter behov"]],
+      ["remote_activity_format","Online aktiviteter","Hvordan planlægges fælles online aktiviteter?",["Fælles aftalt plan","Konkrete forslag, der accepteres særskilt","Begge kan foreslå aktiviteter","Ingen fast plan"]],
+      ["remote_video_ritual","Video-ritual","Skal der være ritualer under videosamtaler?",["Faste aftalte ritualer","Kun efter konkret aftale","Ingen ritualer"]],
+      ["remote_activity_review","Aktivitetsfeedback","Skal Sub/Slave give tilbagemelding efter en online aktivitet?",["Altid","Efter bestemte aktiviteter","Kun efter anmodning","Nej"]],
+      ["remote_stop_signal","Stop","Hvordan stoppes en online aktivitet?",["Aftalt stopord","Tydelig besked","Afbrydelse af opkaldet","Flere af ovenstående"]],
+      ["remote_silent_signal","Ikke-verbal stop","Hvilket signal bruges, hvis Sub/Slave ikke kan tale?",["Aftalt håndsignal","Aftalt digitalt signal","Afbrydelse betyder stop","Aftales før aktiviteten"]],
+      ["remote_media_requests","Billeder og video","Hvordan håndteres anmodninger om billeder eller video?",["Kun efter konkret accept hver gang","Kun inden for særskilt aftalte rammer","Ingen anmodninger","Nej"]],
+      ["remote_availability_limits","Tilgængelighedsgrænser","Hvordan afgrænses digital tilgængelighed?",["Kun inden for aftalte tidsrum","Altid med mulighed for pause","Ingen forventning om konstant tilgængelighed","Individuelt aftalte rammer"]],
+      ["remote_privacy","Privatliv","Hvordan håndteres private beskeder og dokumentation?",["Ingen lagring","Kun med begge parters accept","Kun i aftalte adgangsbegrænsede områder","Sletning efter aftalt periode"]],
+      ["remote_aftercare","Efter omsorg","Hvordan følger I op efter en online aktivitet?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
+    ]
+  };
   const RULESET_QUESTIONS = [
     ["purpose","Formål","Hvad skal denne del af dynamikken give jer?"],
     ["communication","Kommunikation","Hvordan gives beskeder, og hvordan melder slaven tilbage?"],
@@ -352,7 +423,7 @@
     checkin:"Svar og status",
     task_scope:"Opgaver og rammer"
   };
-  function buildRulesetDocument(answers, rules, mode, hideAfterAcceptance) {
+  function buildRulesetDocument(answers, rules, mode, hideAfterAcceptance, structuredRules = []) {
     const context = mode === "remote" ? "REMOTE · PÅ AFSTAND" : "FYSISK · SAMME STED";
     const concrete = Object.entries(rules).map(([key,value]) => RULE_LABELS[key].toUpperCase()+"\n"+value);
     const notes = RULESET_QUESTIONS.map(([key,label]) => label.toUpperCase()+"\n"+answers[key].trim());
@@ -474,46 +545,90 @@
   function createRulesetForm(relationship,otherId,existing,mode){
     const form=document.createElement("form");form.className="ruleset-form";
     const titleLabel=el("label","","Titel på regelsættet");
-    const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title|| (mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
+    const title=el("input");title.required=true;title.maxLength=100;title.value=existing?.title||(mode==="remote"?"Remote-regelsæt":"Fysisk regelsæt");titleLabel.append(title);form.append(titleLabel);
+
+    const bank=RULESET_BANKS[mode]||[];
+    const bankHeading=el("h4","section",mode==="remote"?"Remote-spørgsmål · på afstand":"Fysiske spørgsmål · samme sted");
+    const bankIntro=el("p","small muted","Gennemgå spørgsmålene og vælg de svar, I ønsker at foreslå som konkrete regler. Spørgsmål kan springes over. Et valgt svar er et forslag – ikke en aktiv aftale.");
+    form.append(bankHeading,bankIntro);
+    const questionControls={};
+    const bankGroups=new Map();
+    bank.forEach(([id,category,question,options])=>{
+      if(!bankGroups.has(category)){const group=el("details","ruleset-question-group");group.open=bankGroups.size===0;const summary=el("summary","",category);const content=el("div","ruleset-question-list");group.append(summary,content);bankGroups.set(category,content);form.append(group);}
+      const row=el("div","ruleset-question");
+      const label=el("label","",question);
+      const select=el("select","ruleset-answer");
+      const skip=el("option","","Spring over – ingen regel");skip.value="";select.append(skip);
+      options.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
+      const customOption=el("option","","Andet – skriv selv");customOption.value="__custom__";select.append(customOption);
+      const custom=el("input","ruleset-custom-answer");custom.type="text";custom.maxLength=240;custom.placeholder="Beskriv den konkrete aftale";custom.hidden=true;
+      select.value=existing?.questionnaire_answers?.[id]||"";
+      custom.value=existing?.structured_rules?.find(rule=>rule.id===id&&rule.value&&!options.includes(rule.value))?.value||"";
+      custom.hidden=select.value!=="__custom__";
+      select.addEventListener("change",()=>{custom.hidden=select.value!=="__custom__";if(custom.hidden)custom.value="";});
+      label.append(select);row.append(label,custom);bankGroups.get(category).append(row);
+      questionControls[id]={id,category,question,select,custom};
+    });
+
+    const baseHeading=el("h4","section","Grundlæggende regelvalg");
     const rules={};
+    const baseIntro=el("p","small muted","Disse faste valg sikrer, at de vigtigste områder også kan omsættes til regler i resten af DOMINUS.");
+    form.append(baseHeading,baseIntro);
     Object.entries(RULE_OPTIONS).forEach(([key,options])=>{
       const choices=Array.isArray(options)?options:options[mode];
       const label=el("label","",RULE_LABELS[key]);
-      const select=el("select");
+      const select=el("select","ruleset-answer");
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
       const custom=existing?.concrete_rules?.[key];
-      if(custom && !choices.includes(custom)){const option=el("option","",custom);option.value=custom;select.append(option);}
-      select.value=custom||choices[0];
-      label.append(select);form.append(label);rules[key]=select;
+      if(custom&&!choices.includes(custom)){const option=el("option","",custom);option.value=custom;select.append(option);}
+      select.value=custom||choices[0];label.append(select);form.append(label);rules[key]=select;
     });
+
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
     const hide=document.createElement("input");hide.type="checkbox";hide.checked=existing?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
-    hideWrap.prepend(hide);
-    if(mode==="in_person")form.append(hideWrap);
-    const answers={};
-    RULESET_QUESTIONS.forEach(([key,labelText,help])=>{
-      const wrap=el("label","",labelText);wrap.append(el("span","small muted",help));
-      const input=document.createElement("textarea");input.required=true;input.maxLength=1000;input.rows=2;
-      input.value=existing?.answers?.[key]||"";input.placeholder="Beskriv den konkrete aftale…";
-      wrap.append(input);form.append(wrap);answers[key]=input;
-    });
-    const getValues=()=>({
-      answers:Object.fromEntries(Object.entries(answers).map(([k,v])=>[k,v.value.trim()])),
-      concrete:Object.fromEntries(Object.entries(rules).map(([k,v])=>[k,v.value])),
-      hide:mode==="in_person" && hide.checked
-    });
+    hideWrap.prepend(hide);if(mode==="in_person")form.append(hideWrap);
+
+    const getValues=()=>{
+      const questionnaire=Object.fromEntries(Object.entries(questionControls).map(([id,c])=>[id,c.select.value==="__custom__"?c.custom.value.trim():c.select.value]));
+      const structured=Object.values(questionControls).filter(c=>questionnaire[c.id]).map(c=>({
+        id:c.id,category:c.category,label:c.question,value:questionnaire[c.id],scope:mode
+      }));
+      const summary=Object.fromEntries(RULESET_QUESTIONS.map(([key,label])=>{
+        const values=structured.filter(rule=>{
+          const category=rule.category.toLowerCase();
+          const map={purpose:["hilsen","formål"],communication:["tiltale","kommunikation","svar","besked"],expectations:["forventning","position","påklædning"],boundaries:["stop","privatliv","grænse"],routines:["rutine","ritual","måltid"],responsibilities:["opgave","ansvar","tjeneste"],privacy:["privatliv","billeder","video"],checkins:["status","trivsel","check-in"],review:["evaluering","efter omsorg"],stop_signal:["stop","ikke-verbal signal"]};
+          return (map[key]||[]).some(term=>category.includes(term));
+        }).map(rule=>rule.label+": "+rule.value);
+        return [key,(values.length?values.join("; "):"Ingen yderligere aftale angivet")];
+      }));
+      return {
+        answers:summary,
+        questionnaire,
+        structured,
+        concrete:Object.fromEntries(Object.entries(rules).map(([k,v])=>[k,v.value])),
+        hide:mode==="in_person"&&hide.checked
+      };
+    };
     const preview=btn("Vis regelsættet","secondary",()=>{
       if(!form.reportValidity())return;
-      const v=getValues();const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide));
+      const v=getValues();
+      const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured));
       form.querySelector(".ruleset-preview")?.remove();form.append(pre);
     });
     const submit=el("button","",existing?.status==="changes_requested"?"Send revideret regelsæt":"Send til gennemgang");submit.type="submit";
     form.append(preview,submit);
     form.addEventListener("submit",async event=>{
       event.preventDefault();if(!form.reportValidity()||busy)return;
-      const v=getValues();busy=true;submit.disabled=true;
+      const v=getValues();
+      if(!v.structured.length){say("Vælg mindst ét konkret svar i spørgeskemaet, før regelsættet sendes.", "error");return;}
+      busy=true;submit.disabled=true;
+      const payload={
+        title:title.value.trim(),answers:v.answers,questionnaire_answers:v.questionnaire,
+        structured_rules:v.structured,concrete_rules:v.concrete,mode,
+        hide_after_acceptance:v.hide,
+        document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured)
+      };
       let result;
-      const payload={title:title.value.trim(),answers:v.answers,concrete_rules:v.concrete,mode,hide_after_acceptance:v.hide,document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide)};
       if(existing){
         result=await client.from("relationship_rulesets").update({...payload,status:"proposed"}).eq("id",existing.id);
       }else{
@@ -524,7 +639,7 @@
         result=inserted.error?inserted:await client.from("relationship_rulesets").update({status:"proposed"}).eq("relationship_id",relationship.id).eq("version",version);
       }
       busy=false;submit.disabled=false;
-      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér migration 023 og relationens status.","error");return;}
+      if(result.error){say("Regelsættet kunne ikke gemmes. Kontrollér, at den nye spørgeskemamigration er installeret.","error");return;}
       say("Forslaget er sendt. Det er først gældende efter modtagerens accept.","success");await load();
     });
     return form;
