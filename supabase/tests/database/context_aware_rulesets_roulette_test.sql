@@ -21,17 +21,17 @@ select extensions.ok(not has_function_privilege('anon','public.create_top_only_r
 select extensions.ok(exists(select 1 from pg_proc where oid='public.create_top_only_roulette_session(uuid,text)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'top-only session creation is security definer with an empty search_path');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.mark_roulette_ready(uuid)'::regprocedure and prosecdef),'shared roulette reveal remains server-controlled');
 select extensions.ok(
-  exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='ruleset_id'),
-  'every Roulette round stores the ruleset version that governs it'
+  not exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='ruleset_id'),
+  'Roulette sessions do not require or store a DYNAMIC ruleset'
 );
 select extensions.ok(
-  exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='roulette_sessions_ruleset_guard' and not tgisinternal),
-  'Roulette round creation and reveal are guarded by the accepted ruleset'
+  not exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='roulette_sessions_ruleset_guard' and not tgisinternal)
+  and to_regprocedure('public.bind_roulette_ruleset()') is null,
+  'the former DYNAMIC ruleset guard is removed from Roulette'
 );
 select extensions.ok(
-  position('new.ruleset_id is distinct from old.ruleset_id' in pg_get_functiondef('public.bind_roulette_ruleset()'::regprocedure)) > 0
-  and position('new.status = ''revealed'' and old.status = ''waiting''' in pg_get_functiondef('public.bind_roulette_ruleset()'::regprocedure)) > 0,
-  'a Roulette round cannot switch rulesets and revalidates the agreement before revealing'
+  position('caller_relation_role not in (''dominant'',''undefined'')' in pg_get_functiondef('public.create_roulette_session(uuid,text,text)'::regprocedure)) > 0,
+  'shared Roulette creation is limited to Dominant or undefined relationship roles'
 );
 select extensions.ok(
   position('p.mode in (session_row.interaction_mode,''hybrid'')' in pg_get_functiondef('public.mark_roulette_ready(uuid)'::regprocedure)) > 0,
@@ -49,8 +49,8 @@ select extensions.ok(exists(select 1 from pg_proc where oid='public.respond_roul
 select extensions.ok(exists(select 1 from pg_proc where oid='public.cancel_roulette_session(uuid)'::regprocedure and prosecdef),'session cancellation is guarded server-side');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.get_my_roulette_state(uuid)'::regprocedure and prosecdef),'private session state is returned only through the guarded RPC');
 
-select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'top-only creation requires a non-empty concrete physical ruleset');
-select extensions.ok(position('rs.concrete_rules <> ''{}''::jsonb' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'top-only confirmation rechecks that concrete physical rules remain in force');
+select extensions.ok(position('caller_relation_role <> ''dominant''' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'private top-only Roulette is restricted to the Dominant relationship role');
+select extensions.ok(position('caller_relation_role <> ''dominant''' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'only the Dominant relationship role can confirm a private top-only activity');
 
 select extensions.ok(position('created_by <> auth.uid()' in pg_get_functiondef('public.stop_roulette_session(uuid)'::regprocedure)) = 0,'either relationship participant can stop an accepted top-only activity');
 
