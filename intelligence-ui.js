@@ -8,6 +8,7 @@
   const form = document.getElementById("scenarioForm");
   const resultHost = document.getElementById("scenarioResult");
   const participants = document.getElementById("scenarioParticipants");
+  const scenarioMode = document.getElementById("scenarioMode");
   const rolesHost = document.getElementById("scenarioRoles");
   const generateButton = document.getElementById("generateScenario");
   if (!status || !form || !rolesHost) return;
@@ -56,7 +57,7 @@
     listSection("Forløb", scenario.steps);
     card.append(node("h4", "section", "Afslutningskriterium"));
     card.append(node("p", "", scenario.completion_criteria || "Afslut aktiviteten, når det aftalte forløb er gennemført. Stop eller pause er altid gyldigt."));
-    card.append(node("p", "small muted", "Varighed: " + scenario.duration + " · Intensitet: " + scenario.intensity));
+    card.append(node("p", "small muted", "Ramme: " + ({remote:"Remote",in_person:"Fysisk",hybrid:"Hybrid"}[scenario.mode] || "Hybrid") + " · Varighed: " + scenario.duration + " · Intensitet: " + scenario.intensity));
     card.append(node("h4", "section", "Samtykke og grænser"));
     card.append(node("p", "", scenario.consent_check));
     card.append(node("h4", "section", "Stopregel"));
@@ -189,6 +190,7 @@
     const roles = roleLabels.map(label => label.querySelector("select").value);
     const payload = {
       topic: document.getElementById("scenarioTopic").value.trim(),
+      mode: scenarioMode.value,
       participants: Number(participants.value),
       roles,
       duration: document.getElementById("scenarioDuration").value,
