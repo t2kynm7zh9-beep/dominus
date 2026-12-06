@@ -46,6 +46,28 @@ update public.relationships set status='active'
 where id='82000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,questionnaire_answers,structured_rules,concrete_rules,hide_after_acceptance
+) values (
+ '83000000-0000-4000-8000-000000000002',
+ '82000000-0000-4000-8000-000000000001',
+ 2,
+ '81000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000002',
+ 'Remote ruleset for Roulette lifecycle test',
+ '{"purpose":"A mutually agreed remote test purpose","communication":"Clear and respectful communication","expectations":"No assumed obligations","boundaries":"No activity beyond explicit agreement","routines":"A mutually agreed routine","responsibilities":"Each person owns their own choices","privacy":"Do not share private details","checkins":"Check in before and after","review":"Review together regularly","stop_signal":"Either person can stop immediately"}'::jsonb,
+ 'Automated test fixture for a concrete remote ruleset. This text satisfies the document length constraint and is not a real agreement.',
+ 'draft',null,'remote',
+ '{"remote_task_accept":"Accept in DOMINUS"}'::jsonb,
+ '[{"id":"remote_task_accept","category":"Remote tasks","label":"Task acceptance","value":"Accept in DOMINUS","scope":"remote"}]'::jsonb,
+ '{}'::jsonb,false
+);
+update public.relationship_rulesets set status='proposed'
+where id='83000000-0000-4000-8000-000000000002';
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.respond_relationship_ruleset('83000000-0000-4000-8000-000000000002','accepted');
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
  'either verified participant can create a shared remote round'
