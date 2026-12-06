@@ -239,7 +239,7 @@
       actionLabel.append(action);
       const customLabel=el("label","","Beskriv den konkrete handling");
       const customAction=el("input");
-      customAction.maxLength=120;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
+      customAction.maxLength=100;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
       customLabel.append(customAction);
       customLabel.hidden=true;
       const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
