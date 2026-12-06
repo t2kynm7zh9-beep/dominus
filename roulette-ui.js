@@ -129,19 +129,23 @@
     }
   }
 
+  function myRoleForRelationship(relationship) {
+    if (!relationship || !user) return "undefined";
+    return (relationship.initiator_id === user.id ? relationship.initiator_relation_role : relationship.invitee_relation_role) || "undefined";
+  }
+
+  function canStartNewRound(relationship) {
+    return ["dominant","undefined"].includes(myRoleForRelationship(relationship));
+  }
+
   async function updateDisplayAvailability() {
     topOnlyAllowed = false;
     const option = displaySelect?.querySelector('option[value="top_only"]');
     if (!option) return;
     const relationshipId = relationshipSelect.value;
     const selectedRelationship=relationships.find(r=>r.id===relationshipId);
-    const myRelationshipRole=selectedRelationship
-      ? selectedRelationship.initiator_id===user?.id
-        ? selectedRelationship.initiator_relation_role
-        : selectedRelationship.invitee_relation_role
-      : null;
-    const normalizedRole = myRelationshipRole || "undefined";
-    const canControlRoulette = ["dominant","undefined"].includes(normalizedRole);
+    const myRelationshipRole = selectedRelationship ? myRoleForRelationship(selectedRelationship) : null;
+    const canControlRoulette = selectedRelationship ? canStartNewRound(selectedRelationship) : false;
     if (myRelationshipRole === "dominant" && relationshipId && user) {
       topOnlyAllowed = true;
     }
@@ -252,7 +256,7 @@
       });
       resultHost.append(privateStop);
       say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning. Du kan altid bruge knappen til at stoppe en eventuel privat fysisk aktivitet.");
-      spinButton.disabled = false;
+      spinButton.disabled = !canStartNewRound(relation);
       setWheelLabel(displaySelect?.value === "top_only" ? "PRIVAT SPIN" : "SPIN", "Tryk på hjulet for at starte");
       return;
     }
@@ -353,6 +357,11 @@
     const relationshipId = relationshipSelect.value;
     if (!relationshipId) return say("Vælg først en aktiv relation.");
     const requestedSessionId = activeSession?.id || null;
+    const selectedRelationship = relationships.find(r => r.id === relationshipId);
+    if (!requestedSessionId && !canStartNewRound(selectedRelationship)) {
+      spinButton.disabled = true;
+      return say("Kun toppen eller en deltager med ubestemt rolle kan starte en ny Roulette-runde.");
+    }
     const context=contextSelect?.value||"remote";
     const topOnly=context==="in_person" && displaySelect?.value==="top_only";
     await runAction(async requestedUserId => {
@@ -397,7 +406,7 @@
         if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
         await refresh();
       } finally {
-        if (user?.id === requestedUserId) spinButton.disabled = false;
+        if (user?.id === requestedUserId) await refresh();
       }
     }, "Roulette kunne ikke gennemføre handlingen på grund af en forbindelsesfejl.");
   }
