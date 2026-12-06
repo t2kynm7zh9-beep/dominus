@@ -28,6 +28,12 @@ begin
         and rs.status = 'accepted'
         and jsonb_typeof(rs.structured_rules) = 'array'
         and jsonb_array_length(rs.structured_rules) > 0
+        and rs.version = (
+          select max(latest.version)
+          from public.relationship_rulesets latest
+          where latest.relationship_id = rs.relationship_id
+            and latest.mode = rs.mode
+        )
       order by rs.version desc
       limit 1;
       if not found then
