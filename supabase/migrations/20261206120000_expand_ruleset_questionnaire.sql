@@ -9,7 +9,6 @@ alter table public.relationship_rulesets
 alter table public.relationship_rulesets
   add constraint relationship_rulesets_questionnaire_answers_shape check (
     jsonb_typeof(questionnaire_answers) = 'object'
-    and jsonb_object_length(questionnaire_answers) <= 80
   ),
   add constraint relationship_rulesets_structured_rules_shape check (
     jsonb_typeof(structured_rules) = 'array'
@@ -27,12 +26,19 @@ declare
   answer_value jsonb;
   item_count integer;
   unique_item_count integer;
+  answer_count integer;
 begin
   if jsonb_typeof(new.questionnaire_answers) <> 'object'
-     or jsonb_object_length(new.questionnaire_answers) > 80
      or jsonb_typeof(new.structured_rules) <> 'array'
      or jsonb_array_length(new.structured_rules) > 80 then
     raise exception 'Invalid structured ruleset questionnaire';
+  end if;
+
+  select count(*) into answer_count
+  from jsonb_each(new.questionnaire_answers);
+
+  if answer_count > 80 then
+    raise exception 'A ruleset questionnaire may contain at most 80 answers';
   end if;
 
   for answer_value in
