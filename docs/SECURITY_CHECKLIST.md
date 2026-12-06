@@ -10,6 +10,8 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - Relationship, task, chat, ruleset and Roulette state transitions use database policies/triggers/RPCs.
 - The database schema includes blocks, reports and moderation lifecycle tables.
 - These observations are not an independent security audit and do not prove every policy or edge case is correct.
+- The staging Security Advisor currently reports five RLS-enabled tables without direct policies: `age_assurance`, `intelligence_usage`, `roulette_activity_pool`, `roulette_ready` and `roulette_responses`. Current grants show these tables are accessible only to `service_role`, not `anon` or `authenticated`; confirm this is intentional and add explicit policies only if a client-side use case is approved.
+- The advisor also reports 19 callable `SECURITY DEFINER` functions. Several are deliberate guarded RPCs or internal helpers. Do not blanket-revoke or convert them: review each function's caller requirements, body, grants, fixed `search_path`, and authorization checks individually. In particular, verify moderator-only operations and participant-bound Roulette/task/ruleset transitions.
 
 ## Required before public launch
 
