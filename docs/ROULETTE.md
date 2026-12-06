@@ -40,7 +40,7 @@ A Dominant may also choose a top-only physical result. The Dominant can run it o
 
 ## Context and privacy modes
 
-Roulette distinguishes Remote from in-person activities. Physical top-only rounds require a previously accepted physical ruleset that explicitly permits private display. The Dominant must obtain clear verbal acceptance of each revealed activity and can register a spoken stop from their own device; stopping is immediate and never causes a penalty.
+Roulette distinguishes Remote from in-person activities. Physical top-only rounds do not require a DYNAMIC ruleset. They are private to the Dominant's device; the Dominant must explain the activity and obtain clear verbal acceptance before confirming it. The other participant can stop the activity verbally, and the Dominant can register that stop from their device. Stopping is immediate and never causes a penalty.
 
 
 ## Role permissions
