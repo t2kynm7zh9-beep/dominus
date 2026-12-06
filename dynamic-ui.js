@@ -464,7 +464,7 @@
       .eq("relationship_id",relationship.id).eq("mode",mode)
       .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
     if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes. Kontrollér migration 023."));return;}
-    const latest=(data||[]).find(item=>!["declined","withdrawn"].includes(item.status))||null;
+    const latest=(data||[])[0]||null;
     if(!latest){
       const {data:requests,error:requestError}=await client.from("relationship_ruleset_requests")
         .select("id,requested_by,requested_from,mode,status,created_at")
@@ -533,7 +533,12 @@
       host.append(createRulesetForm(relationship,otherId,latest,mode));
       return;
     }
-    host.append(el("pre","ruleset-document",latest.document));
+    const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
+    if(hiddenFromRecipient){
+      host.append(el("p","small muted","Dette fysiske regelsæt er efter aftale skjult på modtagerens enhed."));
+    }else{
+      host.append(el("pre","ruleset-document",latest.document));
+    }
     if(latest.status==="proposed" && latest.assigned_to===user.id){
       const actions=el("div","row");
       actions.append(btn("Acceptér","",()=>respondRuleset(latest.id,"accepted")));
