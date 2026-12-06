@@ -383,3 +383,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .relationship-room-module-grid{grid-template-columns:1fr}
  .relationship-room-module{min-height:94px}
 }
+
+
+/* CONNECT: private uploaded avatars on discovery, match and own profile cards */
+.discover-card-avatar{display:block;width:100%;height:100%;min-height:220px;max-height:360px;object-fit:cover;border-radius:16px 16px 0 0}
+.discover-card-visual:has(.discover-card-avatar){padding:0;overflow:hidden;position:relative}
+.match-card-avatar{display:block;width:84px;height:84px;object-fit:cover;border-radius:18px;margin:0 0 12px;border:1px solid var(--line)}
+.own-profile-preview-image{display:block;width:min(100%,240px);height:240px;object-fit:cover;border-radius:18px;margin:0 auto 12px;border:1px solid var(--line)}
