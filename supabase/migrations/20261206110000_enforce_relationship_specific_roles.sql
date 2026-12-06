@@ -171,7 +171,7 @@ begin
   if not exists (
     select 1 from public.relationship_rulesets rs
     where rs.relationship_id=target_relationship_id and rs.mode='in_person' and rs.status='accepted'
-      and rs.hide_after_acceptance=true and rs.concrete_rules<>'{}'::jsonb and rs.created_by=auth.uid()
+      and rs.hide_after_acceptance=true and rs.concrete_rules <> '{}'::jsonb and rs.created_by=auth.uid()
       and rs.version=(select max(latest.version) from public.relationship_rulesets latest
         where latest.relationship_id=rs.relationship_id and latest.mode='in_person')
   ) then raise exception 'An accepted physical ruleset with top-only display must be in place'; end if;
@@ -225,7 +225,7 @@ begin
   if not exists (
     select 1 from public.relationship_rulesets rs
     where rs.relationship_id=session_row.relationship_id and rs.mode='in_person' and rs.status='accepted'
-      and rs.hide_after_acceptance=true and rs.concrete_rules<>'{}'::jsonb and rs.created_by=auth.uid()
+      and rs.hide_after_acceptance=true and rs.concrete_rules <> '{}'::jsonb and rs.created_by=auth.uid()
       and rs.version=(select max(latest.version) from public.relationship_rulesets latest
         where latest.relationship_id=rs.relationship_id and latest.mode='in_person')
   ) then raise exception 'The accepted physical ruleset no longer permits top-only display'; end if;
