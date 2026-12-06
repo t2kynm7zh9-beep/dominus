@@ -109,18 +109,51 @@
       cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher dine filtre." : "Der er endnu ingen profiler, som er synlige for dig.");
       return;
     }
-    for (const p of rows) {
-      const card = node("article","card");
-      card.append(node("h3","",p.display_name || p.handle));
-      card.append(node("div","small muted","@" + p.handle + " · " + roleName(p.role) + (p.city ? " · " + p.city : "")));
-      if (p.bio) card.append(node("p","muted",p.bio));
-      const actions = node("div","row");
-      const like = button(liked.has(p.id) ? "Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "",() => sendLike(p.id));
-      like.disabled = liked.has(p.id) || busy;
-      actions.append(like,button("Send Connect-anmodning","secondary",() => sendConnectInvitation(p.id)),button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
-      card.append(actions);
+    // One prominent discovery card at a time: profile first, actions at the bottom.
+    let index = 0;
+    const renderCurrent = () => {
+      profilesHost.replaceChildren();
+      const p = rows[index];
+      if (!p) {
+        cardMessage(profilesHost,"Du har set alle profiler i dette udvalg. Justér filtrene for at se flere.");
+        return;
+      }
+      const card = node("article","discover-profile-card");
+      const hero = node("div","discover-profile-hero");
+      const initials = (p.display_name || p.handle || "D").trim().split(/\\s+/).slice(0,2).map(part=>part[0] || "").join("").toUpperCase();
+      const portrait = node("div","discover-profile-monogram",initials);
+      hero.append(portrait);
+      const roleTag = node("span","discover-profile-role",roleName(p.role));
+      hero.append(roleTag);
+      const body = node("div","discover-profile-body");
+      const identity = node("div","discover-profile-title");
+      identity.append(node("h2","",p.display_name || p.handle));
+      identity.append(node("span","discover-profile-handle","@" + p.handle + (p.city ? " · " + p.city : "")));
+      body.append(identity);
+      if (p.bio) body.append(node("p","discover-profile-bio",p.bio));
+      const meta = node("div","discover-profile-meta","Profil " + (index + 1) + " af " + rows.length);
+      body.append(meta);
+      const actions = node("div","discover-profile-actions");
+      const pass = button("×","discover-action discover-action-pass",()=>{index++;renderCurrent();});
+      pass.setAttribute("aria-label","Vis ikke interesse");
+      pass.title="Videre";
+      const like = button(liked.has(p.id) ? "✓" : "♡","discover-action discover-action-like",()=>sendLike(p.id));
+      like.setAttribute("aria-label",liked.has(p.id)?"Interesse allerede sendt":"Vis interesse");
+      like.title=liked.has(p.id)?"Interesse sendt":"Vis interesse";
+      like.disabled=liked.has(p.id)||busy;
+      const connect = button("↗","discover-action discover-action-connect",()=>sendConnectInvitation(p.id));
+      connect.setAttribute("aria-label","Send Connect-anmodning");
+      connect.title="Connect";
+      actions.append(pass,like,connect);
+      const safety = node("details","discover-profile-safety");
+      safety.append(node("summary","","Sikkerhed og rapportering"));
+      const safetyActions=node("div","discover-profile-safety-actions");
+      safetyActions.append(button("Bloker","secondary",()=>blockUser(p.id)),button("Rapportér","secondary",()=>reportUser(p.id)));
+      safety.append(safetyActions);
+      card.append(hero,body,actions,safety);
       profilesHost.append(card);
-    }
+    };
+    renderCurrent();
   }
 
   function renderMatches(rows) {
