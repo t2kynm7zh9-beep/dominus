@@ -118,11 +118,12 @@
       relationshipSelect.append(option);
     });
     if (relationships.length) {
-      relationshipSelect.value = relationships[0].id;
+      const preferred = window.dominusActiveRelationshipId;
+      relationshipSelect.value = relationships.some(r => r.id === preferred) ? preferred : relationships[0].id;
       await updateDisplayAvailability();
       await refresh();
     } else {
-      say("Du har ingen aktive relationer endnu. Opret først en relation under DYNAMIC.");
+      say("Du har ingen aktive relationer endnu. Find en profil under CONNECT og opret en relation.");
       resultHost.replaceChildren();
       historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
     }
@@ -457,7 +458,16 @@
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   refreshButton?.addEventListener("click",refresh);
-  relationshipSelect.addEventListener("change",async()=>{await updateDisplayAvailability();await refresh();});
+  relationshipSelect.addEventListener("change",async()=>{activeSession=null;await updateDisplayAvailability();await refresh();});
+  window.addEventListener("dominus:relationship-change",async event=>{
+    const id=event.detail?.id;
+    if(!id || !relationships.some(r=>r.id===id))return;
+    if(relationshipSelect.value===id)return;
+    activeSession=null;
+    relationshipSelect.value=id;
+    await updateDisplayAvailability();
+    await refresh();
+  });
   renderCategories();
 
   async function init() {
