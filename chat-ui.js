@@ -11,6 +11,7 @@
   let conversations = [];
   let selectedId = null;
   let activePartnerId = null;
+  let activeRelationshipId = null;
   let relationshipContextSequence = 0;
   let busy = false;
   let channel = null;
@@ -114,6 +115,8 @@
       startRealtime();
       renderMatches();
       renderConversations();
+      const currentRelationshipId = window.dominusActiveRelationshipId || null;
+      if (currentRelationshipId !== activeRelationshipId) await setRelationshipContext(currentRelationshipId);
       if (selectedId) await loadThread(selectedId);
       else renderEmptyThread();
       if (user?.id === requestedUserId) say("Chat er klar. En invitation åbner først samtalen, når modtageren accepterer.");
@@ -185,6 +188,7 @@
 
   async function setRelationshipContext(relationshipId,partnerId = null) {
     const sequence = ++relationshipContextSequence;
+    if (relationshipId === activeRelationshipId && (partnerId || activePartnerId)) return;
     if (!relationshipId) {
       activePartnerId = null;
     } else if (partnerId) {
@@ -199,6 +203,7 @@
       }
     }
     if (sequence !== relationshipContextSequence) return;
+    activeRelationshipId = relationshipId || null;
     selectedId = null;
     threadLoadSequence++;
     threadHost.replaceChildren();
@@ -431,6 +436,7 @@
       stopRealtime();
       selectedId = null;
       activePartnerId = null;
+      activeRelationshipId = null;
       relationshipContextSequence++;
       threadLoadSequence++;
       conversations = [];
