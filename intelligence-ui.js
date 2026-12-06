@@ -112,7 +112,7 @@
       grantButton.disabled = true;
       if (activeConsent) {
         withdrawButton.classList.remove("hidden");
-        setStatus(status, "Aldersverifikation er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
+        setStatus(status, "Din 18+-erklæring er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
       } else {
         withdrawButton.classList.add("hidden");
         setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
@@ -126,7 +126,7 @@
       consentCheck.disabled = true;
       grantButton.disabled = true;
       withdrawButton.classList.remove("hidden");
-      setStatus(status, "Aldersverifikation er aktiv, og AI-samtykke er registreret (" + activeConsent.policy_version + ").");
+      setStatus(status, "18+-bekræftelsen er aktiv, og AI-samtykke er registreret (" + activeConsent.policy_version + ").");
       setStatus(formStatus, "Du kan generere et scenarie. Dine indtastninger sendes til AI-tjenesten og gemmes ikke i DOMINUS-databasen.");
       generateButton.disabled = false;
     } else {
