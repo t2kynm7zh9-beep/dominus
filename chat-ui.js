@@ -188,7 +188,7 @@
 
   async function setRelationshipContext(relationshipId,partnerId = null) {
     const sequence = ++relationshipContextSequence;
-    if (relationshipId === activeRelationshipId && (partnerId || activePartnerId)) return;
+    if (relationshipId === activeRelationshipId && (!partnerId || activePartnerId === partnerId)) return;
     if (!relationshipId) {
       activePartnerId = null;
     } else if (partnerId) {
