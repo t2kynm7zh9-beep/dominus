@@ -50,7 +50,7 @@ the participants exactly when the task is complete. A voluntary stop, decline or
 always valid and never counts as failure or triggers a consequence.
 The task must be a proposal only, never an instruction that someone is obliged to perform.
 Return only a JSON object with keys:
-title, concept, roles, preparation, steps, completion_criteria, duration, intensity, consent_check, stop_rule, debrief.
+title, concept, roles, preparation, steps, completion_criteria, duration, intensity, mode, consent_check, stop_rule, debrief.
 roles and preparation are arrays of strings; steps is an array of 3 to 6 strings.
 All other values are strings. Keep the output concise and concrete.
 `;
@@ -67,6 +67,7 @@ const schema = {
     completion_criteria: { type: "string" },
     duration: { type: "string" },
     intensity: { type: "string" },
+    mode: { type: "string", enum: ["remote", "in_person", "hybrid"] },
     consent_check: { type: "string" },
     stop_rule: { type: "string" },
     debrief: { type: "string" },
