@@ -407,7 +407,7 @@
   const spinButton = document.getElementById("soloRouletteSpin");
   const status = document.getElementById("soloRouletteStatus");
   const result = document.getElementById("soloRouletteResult");
-  if (!categorySelect || !contextSelect || !spinButton || !status || !result) return;
+  if (!categorySelect || !contextSelect || !status || !result) return;
 
   let currentActivity = null;
   let previousTitle = "";
@@ -499,7 +499,7 @@
     setStatus("Resultatet er trukket. Læs aktiviteten, og vælg selv accept eller afslag.", "success");
     renderActivity();
   }
-  spinButton.addEventListener("click", spin);
+  spinButton?.addEventListener("click", spin);
   const soloWheel = document.getElementById("soloRouletteWheel");
   soloWheel?.addEventListener("click", spin);
   soloWheel?.addEventListener("keydown", event => {
