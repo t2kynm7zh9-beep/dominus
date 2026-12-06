@@ -268,7 +268,8 @@
       actionLabel.append(action);
       const customLabel=el("label","","Beskriv den konkrete handling");
       const customAction=el("input");
-      customAction.maxLength=100;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
+      customAction.maxLength=100;customAction.minLength=5;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
+      customAction.addEventListener("input",()=>customAction.setCustomValidity(customAction.value.trim().length>=5?"":"Beskriv handlingen med mindst fem tegn."));
       customLabel.append(customAction);
       customLabel.hidden=true;
       const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
@@ -276,7 +277,8 @@
       form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
       const completionLabel=el("label","","Hvornår er opgaven gennemført? · obligatorisk");
       const completion=el("input");
-      completion.required=true;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
+      completion.required=true;completion.minLength=10;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
+      completion.addEventListener("input",()=>completion.setCustomValidity(completion.value.trim().length>=10?"":"Beskriv et tydeligt afslutningskriterium med mindst ti tegn."));
       completionLabel.append(completion);
       const optionsHeading=el("p","small muted task-options-heading","Valgfrie tilvalg – handlingen ovenfor ændres ikke");
       const outfitLabel=el("label","","Påklædning (valgfrit)");
@@ -309,6 +311,8 @@
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (!form.reportValidity() || busy) return;
+        if (action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" && customAction.value.trim().length<5) { customAction.setCustomValidity("Beskriv handlingen med mindst fem tegn."); customAction.reportValidity(); return; }
+        if (completion.value.trim().length<10) { completion.setCustomValidity("Beskriv et tydeligt afslutningskriterium med mindst ti tegn."); completion.reportValidity(); return; }
         busy = true; submit.disabled = true;
         const {error} = await client.from("relationship_tasks").insert({
           relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
