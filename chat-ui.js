@@ -226,9 +226,11 @@
 
   async function blockFromChat(targetId) {
     if (!user || busy || !window.confirm("Blokér denne bruger? I skjules for hinanden, og den åbne samtale lukkes.")) return;
+    const requestedUserId = user.id;
     busy = true;
     try {
-      const {error} = await client.from("blocks").insert({blocker_id:user.id,blocked_id:targetId});
+      const {error} = await client.from("blocks").insert({blocker_id:requestedUserId,blocked_id:targetId});
+      if (user?.id !== requestedUserId) return;
       if (error && error.code !== "23505") {
         say("Brugeren kunne ikke blokeres. Prøv igen senere.",true);
         return;
@@ -237,7 +239,7 @@
       say("Brugeren er blokeret, og samtalen er lukket.");
       await refresh();
     } catch {
-      say("Blokeringen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
+      if (user?.id === requestedUserId) say("Blokeringen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
     } finally {
       busy = false;
     }
@@ -245,15 +247,17 @@
 
   async function submitChatReport(targetId, category, details, dialog, submitButton) {
     if (!user || busy) return;
+    const requestedUserId = user.id;
     busy = true;
     submitButton.disabled = true;
     try {
       const {error} = await client.from("reports").insert({
-        reporter_id:user.id,
+        reporter_id:requestedUserId,
         reported_user_id:targetId,
         category,
         details:details.trim() || null
       });
+      if (user?.id !== requestedUserId) return;
       if (error) {
         say("Rapporten kunne ikke sendes. Prøv igen senere.",true);
         return;
@@ -261,7 +265,7 @@
       dialog.close();
       say("Tak. Rapporten er sendt til gennemgang.");
     } catch {
-      say("Rapporten kunne ikke sendes på grund af en forbindelsesfejl.",true);
+      if (user?.id === requestedUserId) say("Rapporten kunne ikke sendes på grund af en forbindelsesfejl.",true);
     } finally {
       busy = false;
       submitButton.disabled = false;
@@ -279,7 +283,17 @@
     // from replacing the currently selected conversation or exposing stale content.
     const requestSequence = ++threadLoadSequence;
     const requestedUserId = user.id;
-    const {data,error} = await client.from("chat_messages").select("id,sender_id,body,created_at").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
+    let data, error;
+    try {
+      const result = await client.from("chat_messages").select("id,sender_id,body,created_at").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
+      data = result.data;
+      error = result.error;
+    } catch {
+      if (requestSequence === threadLoadSequence && user?.id === requestedUserId && selectedId === id) {
+        threadHost.replaceChildren(el("div","card muted","Beskederne kunne ikke indlæses på grund af en forbindelsesfejl. Prøv igen."));
+      }
+      return;
+    }
     if (requestSequence !== threadLoadSequence || !user || user.id !== requestedUserId || selectedId !== id) return;
     threadHost.replaceChildren();
     const card = el("section","card chat-thread");
