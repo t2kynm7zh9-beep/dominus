@@ -87,7 +87,7 @@ begin
 
   if new.questionnaire_answers is distinct from old.questionnaire_answers
      or new.structured_rules is distinct from old.structured_rules then
-    if auth.uid() <> old.created_by or old.status not in ('draft','changes_requested') then
+    if auth.uid() is distinct from old.created_by or old.status not in ('draft','changes_requested') then
       raise exception 'Only the author may edit questionnaire answers before resubmission';
     end if;
   end if;
