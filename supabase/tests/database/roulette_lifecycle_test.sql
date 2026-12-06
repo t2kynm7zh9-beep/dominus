@@ -36,10 +36,10 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 
-insert into public.relationships(id,initiator_id,invitee_id)
+insert into public.relationships(id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role)
 values ('82000000-0000-4000-8000-000000000001',
         '81000000-0000-4000-8000-000000000001',
-        '81000000-0000-4000-8000-000000000002');
+        '81000000-0000-4000-8000-000000000002','dominant','sub');
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
