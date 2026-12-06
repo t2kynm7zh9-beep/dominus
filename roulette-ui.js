@@ -350,6 +350,15 @@
     const requestedSessionId = activeSession?.id || null;
     const context=contextSelect?.value||"remote";
     const topOnly=context==="in_person" && displaySelect?.value==="top_only";
+    if(!requestedSessionId){
+      const {data:ruleset,error:rulesetError}=await client.from("relationship_rulesets")
+        .select("id,version,structured_rules")
+        .eq("relationship_id",relationshipId).eq("mode",context).eq("status","accepted")
+        .order("version",{ascending:false}).limit(1).maybeSingle();
+      if(rulesetError)return say("Det accepterede regelsæt kunne ikke kontrolleres. Prøv igen.","error");
+      if(!ruleset || !Array.isArray(ruleset.structured_rules) || ruleset.structured_rules.length===0)
+        return say("I skal først have et accepteret "+(context==="remote"?"Remote":"fysisk")+" regelsæt med mindst én konkret regel i DYNAMIC, før Roulette kan startes.","error");
+    }
     await runAction(async requestedUserId => {
       spinButton.disabled = true;
       try {
