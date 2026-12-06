@@ -81,7 +81,7 @@
     if (!ageVerified) {
       if (activeConsent) {
         withdrawButton.disabled = false;
-        say("Aldersverifikation er ikke længere aktiv. Præferencerne er låst, men du kan stadig trække samtykket tilbage og slette dem.");
+        say("Din 18+-erklæring er ikke længere aktiv. Præferencerne er låst, men du kan stadig trække samtykket tilbage og slette dem.");
       } else {
         say("Private præferencer er låst, indtil 18+-bekræftelse er gennemført. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       }
@@ -133,7 +133,7 @@
     try {
       const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
       if (ageError || ageAllowed !== true) {
-        say("Aldersverifikation mangler. Samtykket blev ikke registreret.", "error");
+        say("18+-bekræftelse mangler. Samtykket blev ikke registreret.", "error");
         return;
       }
       const { error } = await client.from("profile_preference_consents").insert({
@@ -171,7 +171,7 @@
     try {
       const { data: ageAllowed, error: ageError } = await client.rpc("can_submit_profile_consent");
       if (ageError || ageAllowed !== true) {
-        say("Aldersverifikation er ikke længere aktiv. Ingen ændringer blev gemt.", "error");
+        say("Din 18+-erklæring er ikke længere aktiv. Ingen ændringer blev gemt.", "error");
         return;
       }
       const { data: active, error: consentError } = await client.from("profile_preference_consents")
