@@ -117,7 +117,7 @@
         withdrawButton.classList.add("hidden");
         setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
       }
-      setStatus(formStatus, "Scenario Creator er låst, indtil aldersverifikation er gennemført.");
+      setStatus(formStatus, "Scenario Creator er låst, indtil du har bekræftet, at du er fyldt 18 år.");
       return;
     }
 
