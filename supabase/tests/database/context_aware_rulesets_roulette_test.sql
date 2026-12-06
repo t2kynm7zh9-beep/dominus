@@ -21,7 +21,7 @@ select extensions.ok(not has_function_privilege('anon','public.create_top_only_r
 select extensions.ok(exists(select 1 from pg_proc where oid='public.create_top_only_roulette_session(uuid,text)'::regprocedure and prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),'top-only session creation is security definer with an empty search_path');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.mark_roulette_ready(uuid)'::regprocedure and prosecdef),'shared roulette reveal remains server-controlled');
 select extensions.ok(
-  position('p.mode in (session_row.interaction_mode, ''hybrid'')' in pg_get_functiondef('public.mark_roulette_ready(uuid)'::regprocedure)) > 0,
+  position('p.mode in (session_row.interaction_mode,''hybrid'')' in pg_get_functiondef('public.mark_roulette_ready(uuid)'::regprocedure)) > 0,
   'shared Roulette only reveals activities compatible with the selected Remote or physical context'
 );
 select extensions.ok(
