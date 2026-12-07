@@ -167,8 +167,8 @@ select extensions.ok(
   'accepted relationship continues to authorize chat after unlike'
 );
 select extensions.ok(
-  exists(select 1 from pg_trigger where tgname='close_chats_after_unlike' and tgrelid='public.likes'::regclass and not tgisinternal)=false,
-  'unlike trigger is removed so likes cannot override accepted relationship chat'
+  exists(select 1 from pg_trigger where tgname='close_chats_after_unlike' and tgrelid='public.likes'::regclass and not tgisinternal),
+  'unlike trigger remains installed and delegates eligibility to relationship-aware cleanup'
 );
 
 -- Pause makes the relationship chat read-only, not inaccessible.
