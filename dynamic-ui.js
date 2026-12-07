@@ -830,7 +830,7 @@
       if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target,relationshipActive)));
       if (relationshipActive && task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
         const cancelLabel = task.assigned_to === user.id ? "Stop opgaven" : "Annullér";
-        actions.append(btn(cancelLabel,"secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
+        actions.append(btn(cancelLabel,"secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
       }
       if (actions.childNodes.length) item.append(actions);
       target.append(item);
