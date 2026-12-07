@@ -304,7 +304,7 @@
       ];
       actionGroups.forEach(([group,items])=>{
         const optgroup=document.createElement("optgroup");optgroup.label=group;
-        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value.replace(/^Slaven\\b/,submissiveLabel);optgroup.append(option);});
+        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value.startsWith("Slaven skal ")?submissiveLabel+value.slice("Slaven".length):value;optgroup.append(option);});
         action.append(optgroup);
       });
       action.required=true;
