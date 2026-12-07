@@ -37,14 +37,28 @@ values
 
 set local role authenticated;
 
--- A can initiate only because both adults are verified, consenting and mutually matched.
+-- A can initiate only because both adults are verified, consenting, mutually matched,
+-- and have an accepted relationship.
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
 select extensions.ok(public.can_chat_with('60000000-0000-4000-8000-000000000002'), 'eligible mutual-match users pass chat eligibility');
-insert into public.chat_conversations (id, requester_id, recipient_id)
+insert into public.relationships (
+  id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role
+) values (
+  '63000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000002',
+  'pending','dominant','sub'
+);
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
+update public.relationships set status='active'
+where id='63000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+insert into public.chat_conversations (id, requester_id, recipient_id, relationship_id)
 values (
   '70000000-0000-4000-8000-000000000001',
   '60000000-0000-4000-8000-000000000001',
-  '60000000-0000-4000-8000-000000000002'
+  '60000000-0000-4000-8000-000000000002',
+  '63000000-0000-4000-8000-000000000001'
 );
 select extensions.is(
   (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
