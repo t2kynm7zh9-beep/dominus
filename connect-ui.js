@@ -173,18 +173,21 @@
     discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
     const requestedUserId=user.id;
     try {
-      const [profileResult,likeResult]=await Promise.all([
+      const [profileResult,likeResult,passResult]=await Promise.all([
         client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(60),
-        client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500)
+        client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
+        client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
       ]);
       if(user?.id!==requestedUserId)return;
-      if(profileResult.error || likeResult.error) {
+      if(profileResult.error || likeResult.error || passResult.error) {
         discoveryProfiles=[];
-        discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig. Dine profil- og privatlivsindstillinger er uændrede."));
-        say("Opdagelse kunne ikke indlæses sikkert. Prøv igen senere.","error");
+        passed=new Set();
+        discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig. Din CONNECT-historik kunne ikke indlæses sikkert."));
+        say("CONNECT-historikken kunne ikke indlæses sikkert. Prøv igen senere.","error");
         return;
       }
       const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
+      passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
       const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
       discoveryProfiles=(profileResult.data||[]).filter(p=>!likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id));
       await Promise.all(discoveryProfiles.map(async p=>{
