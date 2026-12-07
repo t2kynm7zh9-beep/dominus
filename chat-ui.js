@@ -186,8 +186,13 @@
       } else if (c.status === "pending" && c.requester_id === user.id) {
         actions.append(button("Træk invitation tilbage","secondary",() => updateConversation(c.id,"closed")));
       } else if (c.status === "active") {
-        actions.append(button(selectedId === c.id ? "Samtale åben" : "Åbn chat","",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
-        if (activeRelationshipStatus === "active") actions.append(button("Luk samtale","secondary",() => updateConversation(c.id,"closed")));
+        const relationshipActive = activeRelationshipStatus === "active";
+        actions.append(button(
+          selectedId === c.id ? (relationshipActive ? "Samtale åben" : "Historik åben") : (relationshipActive ? "Åbn chat" : "Se historik"),
+          "",
+          () => { selectedId = c.id; loadThread(c.id); renderConversations(); }
+        ));
+        if (relationshipActive) actions.append(button("Luk samtale","secondary",() => updateConversation(c.id,"closed")));
       } else if (c.status === "closed" && c.relationship_id === activeRelationshipId && activeRelationshipStatus === "ended") {
         actions.append(button(selectedId === c.id ? "Historik åben" : "Se historik","secondary",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
       }
@@ -408,6 +413,7 @@
       threadHost.append(card);
       return;
     }
+    const canSend = c.status === "active" && activeRelationshipStatus === "active";
     const list = el("div","chat-message-list");
     for (const message of data || []) {
       const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
@@ -415,9 +421,8 @@
       item.append(el("div","small muted",(message.sender_id === user.id ? "Dig" : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
       list.append(item);
     }
-    if (!data?.length) list.append(el("p","muted","Samtalen er åbnet. Send den første besked."));
+    if (!data?.length) list.append(el("p","muted",canSend ? "Samtalen er åben. Send den første besked." : "Der er endnu ingen beskeder i denne samtale."));
     card.append(list);
-    const canSend = c.status === "active" && activeRelationshipStatus === "active";
     if (!canSend) {
       card.append(el("p","small muted",activeRelationshipStatus === "paused"
         ? "Relationen er på pause. Beskeder kan læses, men nye beskeder er midlertidigt låst."
