@@ -2,7 +2,7 @@
 -- Users can only retrieve their own ID or resolve one exact ID through a
 -- narrowly scoped function that reuses the established profile visibility rules.
 
-revoke select on table public.profiles from authenticated;
+revoke select on table public.profiles from public, anon, authenticated;
 
 grant select (
   id, handle, display_name, role, city, bio, is_visible,
