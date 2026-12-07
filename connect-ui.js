@@ -18,7 +18,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [];
+  let user = null, profiles = [], discoveryProfiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -100,7 +100,8 @@
         cardMessage(matchesHost,"Matches kunne ikke indlæses.");
         return;
       }
-      profiles = p.data || [];
+      discoveryProfiles = p.data || [];
+      profiles = discoveryProfiles;
       liked = new Set((l.data || []).map(x => x.recipient_id));
       relationships = rel.data || [];
       const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
@@ -168,6 +169,56 @@
       start = null;
       visual.classList.remove("swipe-like", "swipe-pass");
     });
+  }
+
+  async function searchProfilesOnServer() {
+    const sequence = ++searchSequence;
+    const rawTerm = (search?.value || "").trim();
+    const term = rawTerm.replace(/[^\\p{L}\\p{N}\\s@_-]/gu, " ").replace(/\\s+/g, " ").trim();
+    if (term.length < 2) {
+      profiles = discoveryProfiles;
+      renderProfiles();
+      return;
+    }
+    if (!user || !client) return;
+    say("Søger blandt alle synlige profiler…");
+    try {
+      // The same profiles SELECT policy (can_view_profile) applies here:
+      // only visible, age-eligible, consenting, non-blocked profiles are returned.
+      let query = client.from("profiles")
+        .select("id,handle,display_name,role,city,bio,avatar_path,created_at")
+        .neq("id", user.id)
+        .eq("is_visible", true)
+        .or(`handle.ilike.%${term}%,display_name.ilike.%${term}%,city.ilike.%${term}%,bio.ilike.%${term}%`)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (roleFilter?.value) query = query.eq("role", roleFilter.value);
+      if (cityFilter?.value.trim()) query = query.ilike("city", `%${cityFilter.value.trim()}%`);
+      const { data, error } = await query;
+      if (sequence !== searchSequence || !user) return;
+      if (error) {
+        say("Søgningen kunne ikke gennemføres. Prøv igen.", "error");
+        return;
+      }
+      profiles = data || [];
+      await Promise.all(profiles.map(async profile => {
+        if (!profile.avatar_path) return;
+        const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
+        if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
+      }));
+      if (sequence !== searchSequence) return;
+      renderProfiles();
+      say(profiles.length
+        ? `Søgningen fandt ${profiles.length} synlige profiler.`
+        : "Ingen synlige profiler matcher søgningen.");
+    } catch {
+      if (sequence === searchSequence) say("Søgningen kunne ikke gennemføres på grund af en forbindelsesfejl.", "error");
+    }
+  }
+
+  function scheduleProfileSearch() {
+    if (searchTimer) window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(searchProfilesOnServer, 300);
   }
 
   function renderProfiles() {
@@ -520,9 +571,9 @@
     }
   });
 
-  search?.addEventListener("input",renderProfiles);
-  roleFilter?.addEventListener("change",renderProfiles);
-  cityFilter?.addEventListener("input",renderProfiles);
+  search?.addEventListener("input",scheduleProfileSearch);
+  roleFilter?.addEventListener("change",() => search?.value.trim().length >= 2 ? scheduleProfileSearch() : renderProfiles());
+  cityFilter?.addEventListener("input",() => search?.value.trim().length >= 2 ? scheduleProfileSearch() : renderProfiles());
   sortFilter?.addEventListener("change",renderProfiles);
   hideLikedFilter?.addEventListener("change",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
@@ -530,6 +581,9 @@
     if (user?.id !== nextUser?.id) {
       editorSequence++;
       profiles = [];
+      discoveryProfiles = [];
+      searchSequence++;
+      if (searchTimer) window.clearTimeout(searchTimer);
       liked = new Set();
       passed = new Set();
       reportTarget = null;
