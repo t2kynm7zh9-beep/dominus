@@ -1,10 +1,10 @@
-# CONNECT private chat
+# CONNECT identity, discovery and private chat
 
 Migration: `202612040013_match_chat.sql`.
 
 ## User flow
 
-1. Both participants must have current server-recorded age assurance, active sensitive-profile consent and visible eligible profiles.
+1. Both participants must have current server-recorded 18+ assurance, active sensitive-profile consent and visible eligible profiles.
 2. A conversation is available only after reciprocal CONNECT likes create a match.
 3. One participant sends a chat invitation. A unique open-conversation index prevents duplicate pending/active conversations for the pair.
 4. Only the recipient may accept or decline. The requester may withdraw a pending invitation; either participant may close an active chat.
@@ -20,3 +20,8 @@ Conversations are closed when eligibility changes, including blocking, withdrawa
 RLS is enabled on chat tables. Database triggers enforce participant identity and valid state transitions. Message insertion re-checks active conversation, participant identity and current eligibility. Browser clients cannot hard-delete conversations or edit sent messages.
 
 Before public use, add and test message abuse reporting, spam/rate controls, retention/deletion policy, moderator escalation, two-account end-to-end coverage and independent security review. Do not treat this development implementation as an audited messaging service.
+
+
+## Private-by-ID discovery
+
+CONNECT does not expose a public people directory or free-text search by alias, name, city or profile text. Each profile receives a permanent, randomly generated `DOM-<32 hex characters>` public ID, independent of the authentication UUID. The ID is immutable and unique in the database. A user can copy and privately share their own ID; another signed-in, eligible user can look up only that exact ID. Profile RLS still requires the target profile to be visible with active consent and blocks ineligible or blocked accounts. A lookup never creates a relationship automatically: it only enables the user to send a Connect invitation, which the recipient must accept.
