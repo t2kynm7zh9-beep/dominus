@@ -197,45 +197,72 @@
 
   async function setRelationshipContext(relationshipId,partnerId = null) {
     const sequence = ++relationshipContextSequence;
-    if (!relationshipId) {
-      activePartnerId = null;
-      activePartnerName = "Din relation";
-      activeRelationshipStatus = null;
-    } else {
-      const {data,error} = await client.from("relationships").select("initiator_id,invitee_id,status").eq("id",relationshipId).maybeSingle();
-      if (sequence !== relationshipContextSequence) return;
-      if (error || !data || !user || ![data.initiator_id,data.invitee_id].includes(user.id)) {
-        activePartnerId = null;
-        activePartnerName = "Din relation";
-        activeRelationshipStatus = null;
-      } else {
-        activePartnerId = partnerId || (data.initiator_id === user.id ? data.invitee_id : data.initiator_id);
-        activeRelationshipStatus = data.status;
-        activePartnerName = "Din relation";
-        const {data: partnerProfile} = await client.from("profiles").select("display_name,handle").eq("id",activePartnerId).maybeSingle();
-        if (sequence !== relationshipContextSequence) return;
-        activePartnerName = partnerProfile?.display_name || partnerProfile?.handle || "Din relation";
-      }
-    }
-    if (sequence !== relationshipContextSequence) return;
-    activeRelationshipId = relationshipId || null;
+    const requestedUserId = user?.id || null;
+    activePartnerId = null;
+    activePartnerName = "Din relation";
+    activeRelationshipStatus = null;
+    activeRelationshipId = null;
     selectedId = null;
     threadLoadSequence++;
     threadHost.replaceChildren();
-    renderMatches();
-    renderConversations();
-    const activeConversation = activePartnerId
-      ? conversations.find(conversation =>
-          conversation.relationship_id === activeRelationshipId &&
-          otherId(conversation) === activePartnerId &&
-          conversation.status === "active"
-        )
-      : null;
-    if (activeConversation) {
-      selectedId = activeConversation.id;
-      await loadThread(activeConversation.id);
-    } else {
+    try {
+      if (relationshipId) {
+        const {data,error} = await client.from("relationships")
+          .select("initiator_id,invitee_id,status").eq("id",relationshipId).maybeSingle();
+        if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
+        if (error || !data || !requestedUserId || ![data.initiator_id,data.invitee_id].includes(requestedUserId)) {
+          say("Den valgte relation kunne ikke bekræftes. Chatten er låst, indtil relationen kan kontrolleres.",true);
+          renderMatches();
+          renderConversations();
+          renderEmptyThread();
+          return;
+        }
+        activePartnerId = partnerId || (data.initiator_id === requestedUserId ? data.invitee_id : data.initiator_id);
+        activeRelationshipStatus = data.status;
+        const {data: partnerProfile,error: profileError} = await client.from("profiles")
+          .select("display_name,handle").eq("id",activePartnerId).maybeSingle();
+        if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
+        if (profileError) {
+          activePartnerId = null;
+          activeRelationshipStatus = null;
+          say("Modpartens profil kunne ikke bekræftes. Chatten er låst, indtil du prøver igen.",true);
+          renderMatches();
+          renderConversations();
+          renderEmptyThread();
+          return;
+        }
+        activePartnerName = partnerProfile?.display_name || partnerProfile?.handle || "Din relation";
+        activeRelationshipId = relationshipId;
+      }
+      if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
+      renderMatches();
+      renderConversations();
+      const activeConversation = activePartnerId
+        ? conversations.find(conversation =>
+            conversation.relationship_id === activeRelationshipId &&
+            otherId(conversation) === activePartnerId &&
+            conversation.status === "active"
+          )
+        : null;
+      if (activeConversation) {
+        selectedId = activeConversation.id;
+        await loadThread(activeConversation.id);
+      } else {
+        renderEmptyThread();
+      }
+    } catch {
+      if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
+      activePartnerId = null;
+      activePartnerName = "Din relation";
+      activeRelationshipStatus = null;
+      activeRelationshipId = null;
+      selectedId = null;
+      threadLoadSequence++;
+      threadHost.replaceChildren();
+      renderMatches();
+      renderConversations();
       renderEmptyThread();
+      say("Relationens oplysninger kunne ikke indlæses på grund af en forbindelsesfejl. Chatten er midlertidigt låst.",true);
     }
   }
 
