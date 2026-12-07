@@ -401,7 +401,7 @@
       if (sequence !== searchSequence) return;
       renderProfiles();
       say(profiles.length
-        ? "ID'et matcher en synlig profil. Du kan nu sende en Connect-anmodning."
+        ? "ID'et matcher en profil. Du kan nu sende en Connect-anmodning."
         : "Vi fandt ingen synlig profil med det ID. Kontrollér ID'et med personen.");
     } catch {
       if (sequence === searchSequence) say("ID'et kunne ikke kontrolleres på grund af en forbindelsesfejl.", "error");
