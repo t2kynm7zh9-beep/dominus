@@ -779,6 +779,11 @@
       publicIdPanel.classList.remove("hidden");
     } else if (publicIdPanel) {
       publicIdPanel.classList.add("hidden");
+    } else if (ownProfile && publicIdPanel) {
+      publicIdPanel.classList.remove("hidden");
+    }
+    if (ownProfile && !ownProfile.public_id) {
+      editorSay("Din profil mangler et DOMINUS-ID. Kontakt support, før du deler profilen.", "error");
     }
     if (ownProfile) {
       document.getElementById("profileHandle").value = ownProfile.handle || "";
