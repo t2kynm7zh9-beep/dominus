@@ -7,7 +7,7 @@
   if (!statusHost || !invitesHost || !conversationsHost || !threadHost || !client) return;
 
   let user = null;
-  let matches = [];
+  let activePartnerName = "Din relation";
   let conversations = [];
   let selectedId = null;
   let activePartnerId = null;
@@ -38,10 +38,7 @@
   };
   const pair = c => [c.requester_id, c.recipient_id].sort().join(":");
   const otherId = c => c.requester_id === user.id ? c.recipient_id : c.requester_id;
-  const personName = id => {
-    const m = matches.find(x => x.match_user_id === id);
-    return m ? (m.display_name || m.handle || "DOMINUS-medlem") : "DOMINUS-medlem";
-  };
+  const personName = id => id === activePartnerId ? activePartnerName : "DOMINUS-medlem";
   const dateLabel = value => {
     try { return new Date(value).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"}); }
     catch (_) { return ""; }
@@ -79,7 +76,6 @@
         stopRealtime();
         selectedId = null;
         threadLoadSequence++;
-        matches = [];
         conversations = [];
         invitesHost.replaceChildren();
         conversationsHost.replaceChildren();
@@ -88,29 +84,26 @@
       user = nextUser;
       if (!user) {
         stopRealtime();
-        matches = [];
         conversations = [];
         selectedId = null;
         invitesHost.replaceChildren();
         conversationsHost.replaceChildren();
         threadHost.replaceChildren();
-        say("Log ind for at bruge chat. Chat kræver gensidigt match og særskilt accept.");
+        say("Log ind for at bruge chat. Chat kræver en aktiv relation og særskilt accept.");
         return;
       }
 
       const requestedUserId = user.id;
-      const [matchResult,conversationResult] = await Promise.all([
-        client.from("matches").select("match_user_id,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
-        client.from("chat_conversations").select("id,requester_id,recipient_id,relationship_id,status,created_at,responded_at,closed_at").order("created_at",{ascending:false}).limit(100)
-      ]);
+      const conversationResult = await client.from("chat_conversations")
+        .select("id,requester_id,recipient_id,relationship_id,status,created_at,responded_at,closed_at")
+        .order("created_at",{ascending:false}).limit(100);
       if (user?.id !== requestedUserId) return;
-      if (matchResult.error || conversationResult.error) {
+      if (conversationResult.error) {
         say("Chat kunne ikke indlæses. Kontrollér 18+-bekræftelse, samtykke og databaseopsætning.",true);
         conversationsHost.replaceChildren();
         threadHost.replaceChildren();
         return;
       }
-      matches = matchResult.data || [];
       conversations = conversationResult.data || [];
       if (selectedId && !conversations.some(c => c.id === selectedId && c.relationship_id === activeRelationshipId && (c.status === "active" || (c.status === "closed" && activeRelationshipStatus === "ended")))) selectedId = null;
       startRealtime();
@@ -134,32 +127,25 @@
 
   function renderMatches() {
     invitesHost.replaceChildren();
-    const visibleMatches = activePartnerId ? matches.filter(match => match.match_user_id === activePartnerId) : [];
-    if (!activeRelationshipId || activeRelationshipStatus !== "active") {
-      invitesHost.append(el("div","card muted","Vælg en aktiv relation i CONNECT for at starte en relationsspecifik chat. Chatinvitationer kan kun sendes, mens relationen er aktiv."));
+    if (!activeRelationshipId || activeRelationshipStatus !== "active" || !activePartnerId) {
+      invitesHost.append(el("div","card muted","Vælg en aktiv relation i CONNECT for at starte en privat chat."));
       return;
     }
-    if (!visibleMatches.length) {
-      invitesHost.append(el("div","card muted","I skal have et gensidigt CONNECT-match, før I kan invitere til chat."));
-      return;
+    const card = el("article","card chat-invite-card");
+    card.append(el("h3","",activePartnerName));
+    card.append(el("p","small muted","Chatten er knyttet til jeres accepterede DOMINUS-relation – I behøver ikke et gensidigt match."));
+    const existing = conversations.find(c =>
+      c.relationship_id === activeRelationshipId &&
+      pair(c) === [user.id,activePartnerId].sort().join(":") &&
+      ["pending","active"].includes(c.status)
+    );
+    if (!existing) {
+      card.append(button("Invitér til chat","",() => invite(activePartnerId)));
+    } else {
+      card.append(el("p","small muted",existing.status === "active" ? "I har allerede en åben samtale." :
+        existing.requester_id === user.id ? "Din invitation afventer svar." : "Du har en invitation, der afventer dit svar."));
     }
-    for (const match of visibleMatches) {
-      const card = el("article","card chat-invite-card");
-      card.append(el("h3","",match.display_name || match.handle || "DOMINUS-medlem"));
-      card.append(el("div","small muted","@" + (match.handle || "medlem") + (match.role ? " · " + match.role : "") + (match.city ? " · " + match.city : "")));
-      const existing = conversations.find(c =>
-        c.relationship_id === activeRelationshipId &&
-        pair(c) === [user.id,match.match_user_id].sort().join(":") &&
-        ["pending","active"].includes(c.status)
-      );
-      if (!existing) {
-        card.append(button("Invitér til chat","",() => invite(match.match_user_id)));
-      } else {
-        card.append(el("p","small muted",existing.status === "active" ? "I har allerede en åben samtale." :
-          existing.requester_id === user.id ? "Din invitation afventer svar." : "Du har en invitation, der afventer dit svar."));
-      }
-      invitesHost.append(card);
-    }
+    invitesHost.append(card);
   }
 
   function renderConversations() {
@@ -168,7 +154,7 @@
       ? conversations.filter(c => c.relationship_id === activeRelationshipId && (!activePartnerId || otherId(c) === activePartnerId) && (c.status !== "closed" || activeRelationshipStatus === "ended"))
       : [];
     if (!visibleConversations.length) {
-      conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Ingen chatinvitationer eller samtaler endnu. Start en chat fra et gensidigt match."));
+      conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Vælg en aktiv relation for at se jeres chatsamtaler."));
       return;
     }
     for (const c of visibleConversations) {
@@ -211,10 +197,15 @@
       if (sequence !== relationshipContextSequence) return;
       if (error || !data || !user || ![data.initiator_id,data.invitee_id].includes(user.id)) {
         activePartnerId = null;
+        activePartnerName = "Din relation";
         activeRelationshipStatus = null;
       } else {
         activePartnerId = partnerId || (data.initiator_id === user.id ? data.invitee_id : data.initiator_id);
         activeRelationshipStatus = data.status;
+        activePartnerName = "Din relation";
+        const {data: partnerProfile} = await client.from("profiles").select("display_name,handle").eq("id",activePartnerId).maybeSingle();
+        if (sequence !== relationshipContextSequence) return;
+        activePartnerName = partnerProfile?.display_name || partnerProfile?.handle || "Din relation";
       }
     }
     if (sequence !== relationshipContextSequence) return;
@@ -252,7 +243,7 @@
       const {error} = await client.from("chat_conversations").insert({requester_id:requestedUserId,recipient_id:targetId,relationship_id:activeRelationshipId});
       if (user?.id !== requestedUserId) return;
       if (error) {
-        say(error.code === "23505" ? "Der findes allerede en åben invitation eller samtale." : "Invitationen kunne ikke sendes. Kontrollér match, alder og samtykke.",true);
+        say(error.code === "23505" ? "Der findes allerede en åben invitation eller samtale." : "Invitationen kunne ikke sendes. Kontrollér relationens status, 18+-bekræftelse og samtykke.",true);
         return;
       }
       say("Chatinvitation sendt. Samtalen åbnes først, når den anden accepterer.");
