@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(21);
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
@@ -166,6 +166,33 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_trigger where tgname='close_chats_after_unlike' and tgrelid='public.likes'::regclass and not tgisinternal)=false,
   'unlike trigger is removed so likes cannot override accepted relationship chat'
+);
+
+-- Pause makes the relationship chat read-only, not inaccessible.
+insert into public.chat_messages (conversation_id,sender_id,body)
+values ('70000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001','Historik før pause');
+update public.relationships set status='paused'
+where id='63000000-0000-4000-8000-000000000004';
+select extensions.ok(
+  public.can_chat_with('60000000-0000-4000-8000-000000000004'),
+  'paused relationship retains permission to read chat history'
+);
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000004'),
+  1,
+  'participants can read history while relationship is paused'
+);
+update public.relationships set status='ended'
+where id='63000000-0000-4000-8000-000000000004';
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  'closed',
+  'ending the relationship closes its live chat'
+);
+select extensions.is(
+  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000004'),
+  1,
+  'participants retain read-only chat history after relationship ends'
 );
 
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
