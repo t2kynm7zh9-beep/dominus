@@ -9,7 +9,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   existing_provider text;
   existing_status text;
@@ -42,7 +42,7 @@ begin
 
   return true;
 end;
-$;
+$$;
 
 revoke all on function public.declare_adult() from public, anon;
 grant execute on function public.declare_adult() to authenticated;
