@@ -173,10 +173,21 @@
     } catch {
       if (sequence !== refreshSequence) return;
       profiles = [];
+      matches = [];
+      discoveryProfiles = [];
       liked = new Set();
-      say("CONNECT kunne ikke opdateres på grund af en forbindelsesfejl.", "error");
+      passed = new Set();
+      relationships = [];
+      relationshipPeople = [];
+      profilesHost.replaceChildren();
+      matchesHost.replaceChildren();
+      if (discoveryHost) discoveryHost.replaceChildren();
+      if (relationshipRoomsHost) relationshipRoomsHost.replaceChildren();
+      say("CONNECT kunne ikke opdateres på grund af en forbindelsesfejl. Matches, opdagelse og relationer er skjult, indtil data kan indlæses sikkert.", "error");
       cardMessage(profilesHost,"Profiler kunne ikke indlæses. Prøv igen.");
       cardMessage(matchesHost,"Matches kunne ikke indlæses. Prøv igen.");
+      if (discoveryHost) cardMessage(discoveryHost,"Opdagelse er midlertidigt utilgængelig.");
+      if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kunne ikke indlæses. Prøv igen.");
     }
   }
   async function loadDiscoveryProfiles() {
