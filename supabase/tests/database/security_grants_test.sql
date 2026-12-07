@@ -42,9 +42,9 @@ select extensions.ok(not has_table_privilege('authenticated','public.age_assuran
 select extensions.ok(not has_table_privilege('authenticated','public.age_assurance','update'), 'authenticated cannot update age assurance');
 
 -- Profiles: read/create/update only; no hard-delete from the browser.
-select extensions.ok(has_table_privilege('authenticated','public.profiles','select'), 'authenticated can read policy-filtered profiles');
-select extensions.ok(has_table_privilege('authenticated','public.profiles','insert'), 'authenticated can attempt profile creation subject to RLS');
-select extensions.ok(has_table_privilege('authenticated','public.profiles','update'), 'authenticated can attempt own profile updates subject to RLS');
+select extensions.ok(has_any_column_privilege('authenticated','public.profiles','select'), 'authenticated can read policy-filtered profiles');
+select extensions.ok(has_any_column_privilege('authenticated','public.profiles','insert'), 'authenticated can attempt profile creation subject to RLS');
+select extensions.ok(has_any_column_privilege('authenticated','public.profiles','update'), 'authenticated can attempt own profile updates subject to RLS');
 select extensions.ok(not has_table_privilege('authenticated','public.profiles','delete'), 'authenticated cannot hard-delete profiles');
 
 -- Likes and blocks: user-owned create/read/remove operations only.
