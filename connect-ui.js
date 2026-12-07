@@ -147,7 +147,18 @@
       }
       liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
       passed = new Set((passResult.data || []).map(row=>row.passed_user_id));
-      matches = matchResult.error ? [] : (matchResult.data || []);
+      if (matchResult.error) {
+        matches = [];
+        discoveryProfiles = [];
+        if (discoveryHost) discoveryHost.replaceChildren(node("div","card muted","Dine matches kunne ikke indlæses sikkert. Prøv at opdatere CONNECT."));
+        if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+        renderProfiles();
+        cardMessage(matchesHost,"Matchlisten er midlertidigt utilgængelig. Dine relationer er ikke ændret.");
+        renderRelationshipRooms(requestedUser.id);
+        say("Matchlisten kunne ikke indlæses. Prøv igen, før du fortsætter.","error");
+        return;
+      }
+      matches = matchResult.data || [];
       await Promise.all(matches.map(async profile=>{
         if(!profile.avatar_path)return;
         const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path,900);
