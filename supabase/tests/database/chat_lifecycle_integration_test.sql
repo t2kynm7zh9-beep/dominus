@@ -39,6 +39,13 @@ values
   ('60000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000002'),
   ('60000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000001');
 
+-- Pre-seed discovery likes as the database fixture owner. The A/D pair must
+-- later prove that removing their mutual like does not override its relationship.
+insert into public.likes (sender_id,recipient_id)
+values
+  ('60000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001'),
+  ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000004');
+
 set local role authenticated;
 
 -- A can initiate only because both adults are verified, consenting, mutually matched,
@@ -147,10 +154,6 @@ select extensions.is(
 
 -- Likes are unrelated to the already accepted relationship's chat permission.
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
-insert into public.likes (sender_id,recipient_id)
-values
- ('60000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001'),
- ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000004');
 delete from public.likes
 where sender_id='60000000-0000-4000-8000-000000000001'
   and recipient_id='60000000-0000-4000-8000-000000000004';
