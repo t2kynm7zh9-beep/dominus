@@ -101,7 +101,7 @@
       const requestedUserId = user.id;
       const [matchResult,conversationResult] = await Promise.all([
         client.from("matches").select("match_user_id,handle,display_name,role,city,bio").order("matched_at",{ascending:false}).limit(100),
-        client.from("chat_conversations").select("id,requester_id,recipient_id,status,created_at,responded_at,closed_at").order("created_at",{ascending:false}).limit(100)
+        client.from("chat_conversations").select("id,requester_id,recipient_id,relationship_id,status,created_at,responded_at,closed_at").order("created_at",{ascending:false}).limit(100)
       ]);
       if (user?.id !== requestedUserId) return;
       if (matchResult.error || conversationResult.error) {
