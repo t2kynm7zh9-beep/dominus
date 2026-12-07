@@ -104,8 +104,8 @@ begin
   end if;
 
   if not (
-    (r.initiator_id = auth.uid() and r.initiator_relation_role = 'sub')
-    or (r.invitee_id = auth.uid() and r.invitee_relation_role = 'sub')
+    (r.initiator_id = auth.uid() and r.initiator_relation_role = 'slave')
+    or (r.invitee_id = auth.uid() and r.invitee_relation_role = 'slave')
   ) then
     raise exception 'Only the assigned Sub can respond to this task';
   end if;
@@ -113,6 +113,11 @@ begin
   update public.roulette_sessions
   set status = target_decision, resolved_at = now()
   where id = target_session_id;
+
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision)
+  on conflict (session_id,user_id) do update
+    set decision = excluded.decision, responded_at = now();
 
   return target_decision;
 end;
