@@ -274,9 +274,9 @@
     window.dominusActiveRelationshipId = r.id;
     window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
     roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
-    roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : "");
+    roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : r.status === "ended" ? " · Afsluttet" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
-    if (roomRoulette) roomRoulette.querySelector("strong").textContent = r.status === "paused" ? "ROULETTE PÅ PAUSE" : ["sub","slave"].includes(mine) ? "ÅBN ROULETTE" : "START ROULETTE";
+    if (roomRoulette) roomRoulette.querySelector("strong").textContent = r.status === "ended" ? "SE ROULETTE-HISTORIK" : r.status === "paused" ? "SE ROULETTE-HISTORIK" : ["sub","slave"].includes(mine) ? "ÅBN ROULETTE" : "START ROULETTE";
     if (roomPermissions) {
       roomPermissions.textContent = mine === "dominant"
         ? "Dine top-rettigheder: Du kan starte Roulette og foreslå aktiviteter. Modparten skal fortsat kunne acceptere, afslå eller stoppe aktiviteter."
