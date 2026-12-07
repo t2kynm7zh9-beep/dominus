@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(28);
+select extensions.plan(39);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -217,6 +217,73 @@ select extensions.ok(
     and display_mode='shared' and status='revealed'
   order by created_at desc limit 1),
  'in-person shared round only selects a physical or hybrid activity'
+);
+
+
+-- Relationship pause/end must close every in-flight Roulette round.
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared' order by created_at desc limit 1),
+ 'cancelled',
+ 'pausing a relationship cancels a revealed round'
+);
+select extensions.ok(
+ (select resolved_at is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared' order by created_at desc limit 1),
+ 'pausing records a resolution timestamp for the cancelled round'
+);
+update public.relationships set status='active'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.ok(
+ public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
+ 'relationship can create a new round after it is resumed'
+);
+update public.relationships set status='paused'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='cancelled' order by created_at desc limit 1),
+ 'cancelled',
+ 'pausing cancels a waiting round before any activity is revealed'
+);
+update public.relationships set status='active'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.ok(
+ public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
+ 'relationship can start a fresh round after a cancelled waiting round'
+);
+select extensions.is(
+ (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='waiting' order by created_at desc limit 1))),
+ 'waiting',
+ 'first participant can ready a new round after relationship resume'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='waiting' order by created_at desc limit 1))),
+ 'revealed',
+ 'second participant reveals the new round after relationship resume'
+);
+select extensions.is(
+ public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='revealed' order by created_at desc limit 1),'accepted'),
+ 'awaiting_other',
+ 'first participant acceptance is still required after resume'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='revealed' order by created_at desc limit 1),'accepted'),
+ 'accepted',
+ 'both participants can accept a fresh round after resume'
+);
+update public.relationships set status='ended'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='stopped' order by created_at desc limit 1),
+ 'stopped',
+ 'ending a relationship stops a mutually accepted activity'
+);
+select extensions.ok(
+ (select resolved_at is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and status='stopped' order by created_at desc limit 1),
+ 'ending a relationship records a stop timestamp for the accepted activity'
 );
 
 
