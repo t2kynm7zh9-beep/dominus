@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, ownRole = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, selectedRelationshipId = null, busy = false;
+  let user = null, ownRole = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
   let loadSequence = 0;
 
   const el = (tag, cls, value) => {
@@ -46,9 +46,8 @@
       return;
     }
 
-    const [relResult,matchResult,ownProfileResult] = await Promise.all([
+    const [relResult,ownProfileResult] = await Promise.all([
       client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100),
-      client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100),
       client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
@@ -58,7 +57,6 @@
       return;
     }
     relationships = relResult.data || [];
-    matches = matchResult.error ? [] : (matchResult.data || []);
     ownRole = ownProfileResult.data?.role || null;
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
@@ -114,7 +112,7 @@
     roomSelect.setAttribute("aria-label","Vælg aktiv relation");
     active.forEach(r => {
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-      const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+      const person = visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(r);
       const stateLabel=r.status==="paused"?"På pause":r.status==="ended"?"Afsluttet":"Aktiv";
       const option = el("option","",(person?.display_name || person?.handle || "Relation")+" · "+roleName(roles.mine)+" · "+stateLabel);
@@ -133,7 +131,7 @@
     if (selectedRelationshipId) {
       const current = active.find(r => r.id === selectedRelationshipId);
       const otherId = current.initiator_id === user.id ? current.invitee_id : current.initiator_id;
-      const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+      const person = visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(current);
       const roomActions = el("div","row");
       roomActions.append(btn(current.status==="ended"?"Se Roulette-historik":"Åbn Roulette","",() => {
@@ -151,7 +149,7 @@
     host.append(el("h3","section","Invitationer til dig"));
     if (!invitations.length) card("Du har ingen afventende invitationer.");
     invitations.forEach(r => {
-      const sender = matches.find(m => m.match_user_id === r.initiator_id) || visibleProfiles.find(p => p.id === r.initiator_id);
+      const sender = visibleProfiles.find(p => p.id === r.initiator_id);
       const c = el("div","card");
       c.append(el("strong","",sender?.display_name || sender?.handle || "DOMINUS-medlem"));
       const proposedInitiatorRole=r.initiator_relation_role||"undefined";
@@ -182,7 +180,7 @@
     host.append(el("h3","section","Dine invitationer"));
     if (!sent.length) card("Du har ingen afventende invitationer sendt.");
     sent.forEach(r => {
-      const target = matches.find(m => m.match_user_id === r.invitee_id) || visibleProfiles.find(p => p.id === r.invitee_id);
+      const target = visibleProfiles.find(p => p.id === r.invitee_id);
       const c = el("div","card");
       c.append(el("strong","",target?.display_name || target?.handle || "DOMINUS-medlem"));
       c.append(el("p","muted","Afventer den anden parts frivillige svar."));
@@ -192,7 +190,7 @@
 
     host.append(el("h3","section","Dine relationer"));
     if (!active.length) {
-      card("Dine accepterede relationer vises her. Du kan invitere en person fra dine matches nedenfor.");
+      card("Dine accepterede relationer vises her. Send nye forbindelsesanmodninger fra CONNECT.");
     } else {
       const filters = el("div","relationship-filter-bar");
       [["all","Alle"],["slave","Slaver"],["dominant","Herskere"],["undefined","Ubestemt"]].forEach(([value,label]) => {
@@ -223,27 +221,12 @@
       }
     }
 
-    host.append(el("h3","section","Invitér fra dine matches"));
-    const eligibleMatches = matches.filter(m => !relationships.some(r =>
-      [r.initiator_id,r.invitee_id].includes(user.id) &&
-      [r.initiator_id,r.invitee_id].includes(m.match_user_id) &&
-      ["pending","active","paused"].includes(r.status)
-    ));
-    if (!eligibleMatches.length) card("Der er ingen nye matches at invitere lige nu.");
-    eligibleMatches.forEach(m => {
-      const c = el("div","card");
-      c.append(el("strong","",m.display_name || m.handle));
-      c.append(el("div","small muted",roleName(m.role) + (m.city ? " · " + m.city : "")));
-      c.append(el("p","muted","En invitation er kun en forespørgsel. Den anden person skal selv acceptere."));
-      c.append(btn("Send relationsinvitation","",() => invite(m.match_user_id)));
-      host.append(c);
-    });
     say("DYNAMIC er klar. Alle relationer og opgaver er frivillige og kan afslås eller stoppes.");
   }
 
   function renderRelationship(r,target=host) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-    const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
+    const person = visibleProfiles.find(p => p.id === otherId);
     const relationship = el("details","card relationship-card");
     relationship.open = r.id === selectedRelationshipId;
     const heading = el("summary","relationship-summary");
@@ -280,8 +263,9 @@
       ? otherId : null;
     if (r.status === "active" && submissiveAssigneeId) {
       const propose = el("details","dynamic-accordion task-create-accordion");
+      const submissiveLabel = partnerRelationRole === "sub" ? "Sub" : "Slaven";
       const proposeHeading = el("summary","");
-      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til slaven og kræver accept"));
+      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til "+(submissiveLabel==="Sub"?"Sub":"slaven")+" og kræver accept"));
       const form = document.createElement("form");
       form.className = "dynamic-task-form";
       const actionLabel = el("label","","Konkret handling · obligatorisk");
@@ -315,12 +299,12 @@
           ["Slaven skal planlægge de aftalte praktiske opgaver i den ønskede rækkefølge","Lave en opgaveplan"],
           ["Slaven skal gennemgå den aftalte tjekliste og markere hvert punkt","Gennemgå en tjekliste"],
           ["Slaven skal udarbejde tre konkrete forslag til en fælles aktivitet","Foreslå tre fælles aktiviteter"],
-          ["Slaven skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
+          [submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
         ]]
       ];
       actionGroups.forEach(([group,items])=>{
         const optgroup=document.createElement("optgroup");optgroup.label=group;
-        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value;optgroup.append(option);});
+        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value.replace(/^Slaven\\b/,submissiveLabel);optgroup.append(option);});
         action.append(optgroup);
       });
       action.required=true;
@@ -331,7 +315,7 @@
       customAction.addEventListener("input",()=>customAction.setCustomValidity(customAction.value.trim().length>=5?"":"Beskriv handlingen med mindst fem tegn."));
       customLabel.append(customAction);
       customLabel.hidden=true;
-      const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
+      const syncCustomAction=()=>{customLabel.hidden=action.value!==submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
       action.addEventListener("change",syncCustomAction);
       form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
       const completionLabel=el("label","","Hvad skal være opfyldt, før Sub/Slave kan melde opgaven færdig? · obligatorisk");
@@ -370,14 +354,14 @@
       form.addEventListener("submit", async event => {
         event.preventDefault();
         if (!form.reportValidity() || busy) return;
-        if (action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" && customAction.value.trim().length<5) { customAction.setCustomValidity("Beskriv handlingen med mindst fem tegn."); customAction.reportValidity(); return; }
+        if (action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" && customAction.value.trim().length<5) { customAction.setCustomValidity("Beskriv handlingen med mindst fem tegn."); customAction.reportValidity(); return; }
         if (completion.value.trim().length<10) { completion.setCustomValidity("Beskriv et tydeligt afslutningskriterium med mindst ti tegn."); completion.reportValidity(); return; }
         busy = true; submit.disabled = true;
         const {error} = await client.from("relationship_tasks").insert({
           relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
-          title:(action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" ? "Slaven skal "+customAction.value.trim() : action.value),
+          title:(action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" ? submissiveLabel+" skal "+customAction.value.trim() : action.value),
           description:[
-            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : "Slaven har gennemført opgaven, når "+completion.value.trim()),
+            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : submissiveLabel+" har gennemført opgaven, når "+completion.value.trim()),
             outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
             equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
             duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
