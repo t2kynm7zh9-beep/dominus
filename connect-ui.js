@@ -679,14 +679,34 @@
   });
   renderLocalProfilePreview();
 
-  document.getElementById("copyProfilePublicId")?.addEventListener("click", async () => {
+  function currentPublicId() {
     const value = document.getElementById("profilePublicId")?.textContent?.trim();
-    if (!value || value === "Oprettes automatisk, når du gemmer din profil.") return;
+    return value && /^DOM-[0-9A-F]{32}$/.test(value) ? value : null;
+  }
+
+  document.getElementById("copyProfilePublicId")?.addEventListener("click", async () => {
+    const value = currentPublicId();
+    if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
       editorSay("Dit DOMINUS-ID er kopieret. Del det kun med personer, du ønsker skal kunne finde dig.", "success");
     } catch {
       editorSay("Kopiering er ikke tilgængelig her. Markér og kopiér dit DOMINUS-ID manuelt.", "error");
+    }
+  });
+
+  document.getElementById("shareProfilePublicId")?.addEventListener("click", async () => {
+    const value = currentPublicId();
+    if (!value) return;
+    const shareData = { title: "Mit DOMINUS-ID", text: "Du kan finde mig på DOMINUS via dette ID: " + value };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else {
+        await navigator.clipboard.writeText(shareData.text);
+        editorSay("Deling er ikke tilgængelig her. Dit DOMINUS-ID er kopieret, så du kan sende det privat.", "success");
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") editorSay("ID'et kunne ikke deles fra denne enhed.", "error");
     }
   });
 
