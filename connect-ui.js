@@ -99,8 +99,8 @@
         cardMessage(matchesHost,"Matches kunne ikke indlæses.");
         return;
       }
-      discoveryProfiles = p.data || [];
-      profiles = discoveryProfiles;
+      discoveryProfiles = [];
+      profiles = [];
       liked = new Set((l.data || []).map(x => x.recipient_id));
       relationships = rel.data || [];
       const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
@@ -680,6 +680,17 @@
   });
   renderLocalProfilePreview();
 
+  document.getElementById("copyProfilePublicId")?.addEventListener("click", async () => {
+    const value = document.getElementById("profilePublicId")?.textContent?.trim();
+    if (!value || value === "Oprettes automatisk, når du gemmer din profil.") return;
+    try {
+      await navigator.clipboard.writeText(value);
+      editorSay("Dit DOMINUS-ID er kopieret. Del det kun med personer, du ønsker skal kunne finde dig.", "success");
+    } catch {
+      editorSay("Kopiering er ikke tilgængelig her. Markér og kopiér dit DOMINUS-ID manuelt.", "error");
+    }
+  });
+
   async function setupProfileEditor() {
     if (!editorForm || !client) return;
     const request = ++editorSequence;
@@ -733,7 +744,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("handle,display_name,role,city,bio,is_visible,avatar_path")
+      .select("public_id,handle,display_name,role,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -741,6 +752,14 @@
       editorSay("Din profil kunne ikke indlæses. Profilændringer er lukket.", "error");
       editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
       return;
+    }
+    const publicIdPanel = document.getElementById("profilePublicIdPanel");
+    const publicIdValue = document.getElementById("profilePublicId");
+    if (ownProfile?.public_id && publicIdPanel && publicIdValue) {
+      publicIdValue.textContent = ownProfile.public_id;
+      publicIdPanel.classList.remove("hidden");
+    } else if (publicIdPanel) {
+      publicIdPanel.classList.add("hidden");
     }
     if (ownProfile) {
       document.getElementById("profileHandle").value = ownProfile.handle || "";
@@ -929,7 +948,20 @@
       profilePhotoInput.value = "";
       if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
       localProfilePhotoUrl = null;
-      editorSay(wantsPublic ? "Profilen er gemt og synlig for andre godkendte voksne." : "Profilen er gemt privat. Du kan senere vælge at gøre den synlig.", "success");
+      const { data: savedIdentity, error: identityError } = await client.from("profiles")
+        .select("public_id").eq("id", activeUser.id).maybeSingle();
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (identityError || !savedIdentity?.public_id) {
+        editorSay("Profilen er gemt, men dit DOMINUS-ID kunne ikke hentes. Genindlæs profilen.", "error");
+        return;
+      }
+      const publicIdPanel = document.getElementById("profilePublicIdPanel");
+      const publicIdValue = document.getElementById("profilePublicId");
+      if (publicIdValue) publicIdValue.textContent = savedIdentity.public_id;
+      publicIdPanel?.classList.remove("hidden");
+      editorSay(wantsPublic
+        ? "Profilen er gemt og synlig. Dit DOMINUS-ID kan nu deles privat."
+        : "Profilen er gemt privat. Dit DOMINUS-ID er oprettet, men andre kan først finde dig, når du aktivt gør profilen synlig.", "success");
       await refresh();
     } catch {
       if (request === editorSequence && user) editorSay("Profilen kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
