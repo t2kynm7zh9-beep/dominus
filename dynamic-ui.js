@@ -4,6 +4,7 @@
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
   let user = null, ownRole = null, relationships = [], matches = [], visibleProfiles = [], selectedRelationship = null, selectedRelationshipId = null, busy = false;
+  let loadSequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -25,10 +26,13 @@
   const card = (message) => host.append(el("div","card muted",message));
 
   async function load() {
+    const requestId = ++loadSequence;
+    const requestedUserId = user?.id || null;
     host.replaceChildren();
     if (!client) return say("DYNAMIC er ikke forbundet til databasen.","error");
     const {data: sessionData,error: sessionError} = await client.auth.getSession();
     if (sessionError) return say("Loginstatus kunne ikke kontrolleres.","error");
+    if (requestId !== loadSequence) return;
     user = sessionData.session?.user || null;
     if (!user) {
       say("Log ind for at bruge DYNAMIC.");
@@ -47,6 +51,7 @@
       client.from("matches").select("match_user_id,handle,display_name,role,city").limit(100),
       client.from("profiles").select("role").eq("id",user.id).maybeSingle()
     ]);
+    if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (relResult.error) {
       say("Relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
       card("DYNAMIC-databasen er endnu ikke klar.");
@@ -58,10 +63,12 @@
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
       const peopleResult = await client.from("profiles").select("id,handle,display_name,role,city").in("id",otherIds);
+      if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
       visibleProfiles = peopleResult.error ? [] : (peopleResult.data || []);
     } else {
       visibleProfiles = [];
     }
+    if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     render();
   }
 
@@ -890,6 +897,6 @@
     selectedRelationshipId=id;
     render();
   });
-  client?.auth.onAuthStateChange(() => window.setTimeout(load,0));
+  client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
   load();
 })();
