@@ -102,7 +102,7 @@
     host.replaceChildren();
     const invitations = relationships.filter(r => r.status === "pending" && r.invitee_id === user.id);
     const sent = relationships.filter(r => r.status === "pending" && r.initiator_id === user.id);
-    const active = relationships.filter(r => ["active","paused"].includes(r.status));
+    const active = relationships.filter(r => ["active","paused","ended"].includes(r.status));
     if (!active.some(r => r.id === selectedRelationshipId)) {
       selectedRelationshipId = active[0]?.id || null;
     }
@@ -116,7 +116,8 @@
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
       const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(r);
-      const option = el("option","",(person?.display_name || person?.handle || "Relation")+" · "+roleName(roles.mine));
+      const stateLabel=r.status==="paused"?"På pause":r.status==="ended"?"Afsluttet":"Aktiv";
+      const option = el("option","",(person?.display_name || person?.handle || "Relation")+" · "+roleName(roles.mine)+" · "+stateLabel);
       option.value = r.id;
       roomSelect.append(option);
     });
@@ -135,12 +136,12 @@
       const person = matches.find(m => m.match_user_id === otherId) || visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(current);
       const roomActions = el("div","row");
-      roomActions.append(btn("Åbn Roulette","",() => {
+      roomActions.append(btn(current.status==="ended"?"Se Roulette-historik":"Åbn Roulette","",() => {
         window.dominusActiveRelationshipId = current.id;
         window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:current.id}}));
         document.querySelector('#tabs [data-tab="roulette"]')?.click();
       }));
-      roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)));
+      roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)+" · "+(current.status==="active"?"Aktiv":current.status==="paused"?"På pause":"Afsluttet")));
       roomChooser.append(el("strong","","Relationsrum · "+(person?.display_name || person?.handle || "Relation")));
       roomChooser.append(roomActions);
       window.dominusActiveRelationshipId = selectedRelationshipId;
@@ -252,11 +253,11 @@
     const ownRelationRole=assignedRoles.mine;
     const partnerRelationRole=assignedRoles.other;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
-    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : "SAT PÅ PAUSE"));
+    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? "SAT PÅ PAUSE" : "AFSLUTTET"));
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
-    actions.append(btn("Åbn Roulette","secondary",() => {
+    actions.append(btn(r.status==="ended"?"Se Roulette-historik":"Åbn Roulette","secondary",() => {
       selectedRelationshipId = r.id;
       window.dominusActiveRelationshipId = r.id;
       window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
@@ -264,7 +265,8 @@
     }));
     if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
-    actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
+    if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
+    if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
     body.append(actions);
 
     const tasks = el("details","dynamic-accordion");
@@ -403,8 +405,8 @@
     relationship.append(body);
     target.append(relationship);
     loadTasks(r.id,taskHost,r.status === "active");
-    if (r.status === "active") renderRuleset(r,person,otherId,rulesContent);
-    else rulesContent.append(el("p","small muted","Genoptag relationen for at administrere regelsættet."));
+    if (r.status !== "active") rulesContent.append(el("p","small muted",r.status === "paused" ? "Relationen er på pause. Regelsættet vises kun til læsning, indtil relationen genoptages." : "Relationen er afsluttet. Regelsættet vises som historik."));
+    renderRuleset(r,person,otherId,rulesContent);
   }
 
 
@@ -539,6 +541,7 @@
     await renderRulesetMode(relationship,person,otherId,root,"in_person");
   }
   async function renderRulesetMode(relationship,person,otherId,root,mode) {
+    const readOnly = relationship.status !== "active";
     const relationRoles=relationshipRoles(relationship);
     const isDominant=relationRoles.mine==="dominant";
     const isSubmissive=["sub","slave"].includes(relationRoles.mine);
@@ -561,6 +564,7 @@
       if(requestError){
         host.append(el("p","small muted","Forespørgsler til regelsæt er midlertidigt utilgængelige."));
       }
+      if(readOnly){host.append(el("p","small muted","Der findes endnu ikke et regelsæt i denne kategori."));return;}
       const pendingFromMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_by===user.id);
       const pendingToMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_from===user.id);
       const acceptedRequestToMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
@@ -633,6 +637,11 @@
         history.append(item);
       });
       host.append(history);
+    }
+    if(readOnly){
+      const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
+      host.append(hiddenFromRecipient?el("p","small muted","Dette regelsæt er skjult på din enhed efter aftale."):el("pre","ruleset-document",latest.document||"Ingen dokumenttekst gemt."));
+      return;
     }
     if(latest.created_by===user.id && ["draft","changes_requested"].includes(latest.status)){
       host.append(createRulesetForm(relationship,otherId,latest,mode));
