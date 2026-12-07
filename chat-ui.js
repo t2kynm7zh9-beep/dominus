@@ -488,7 +488,6 @@
       relationshipContextSequence++;
       threadLoadSequence++;
       conversations = [];
-      matches = [];
       invitesHost.replaceChildren();
       conversationsHost.replaceChildren();
       threadHost.replaceChildren();
