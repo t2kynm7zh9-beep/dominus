@@ -133,14 +133,21 @@
       const { data, error } = await client.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname, data: { age_declaration: "true" } }
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
       });
       if (error) {
         setStatus("Kontoen kunne ikke oprettes. Kontrollér oplysningerne, og prøv igen.", "error");
       } else if (data.session) {
+        const { error: declarationError } = await client.rpc("declare_adult");
         showSession(data.session);
+        if (declarationError) {
+          setStatus("Kontoen er oprettet, men din 18+-erklæring kunne ikke registreres. Log ind, markér 18+-bekræftelsen, og prøv igen.", "error");
+        } else {
+          setStatus("Kontoen er oprettet, og din 18+-erklæring er registreret.", "success");
+          window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
+        }
       } else {
-        setStatus("Konto oprettet. Tjek din e-mail og bekræft adressen, før du logger ind.", "success");
+        setStatus("Konto oprettet. Bekræft din e-mail, log ind, og registrér derefter din 18+-erklæring her.", "success");
       }
     } catch {
       setStatus("Kontoen kunne ikke oprettes på grund af en forbindelsesfejl. Prøv igen.", "error");
