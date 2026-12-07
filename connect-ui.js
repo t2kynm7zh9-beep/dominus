@@ -77,8 +77,8 @@
         relationships = [];
         relationshipPeople = [];
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver 18+-bekræftelse.");
-        say("CONNECT er låst. Adgang til CONNECT kræver 18+-bekræftelse. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
-        cardMessage(profilesHost,"Profiler vises først, når din konto er aldersverificeret og har givet det nødvendige samtykke.");
+        say("CONNECT er låst. Adgang kræver en aktiv 18+-erklæring. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. Bekræft, at du er 18 år eller ældre, for at fortsætte.");
+        cardMessage(profilesHost,"Profiler vises først, når din konto har en aktiv 18+-erklæring og det nødvendige samtykke.");
         cardMessage(matchesHost,"Matches vises, når din konto opfylder sikkerhedskravene.");
         return;
       }
