@@ -174,7 +174,7 @@
   async function searchProfilesOnServer() {
     const sequence = ++searchSequence;
     const rawTerm = (search?.value || "").trim();
-    const term = rawTerm.replace(/[^\\p{L}\\p{N}\\s@_-]/gu, " ").replace(/\\s+/g, " ").trim();
+    const term = rawTerm.replace(/[^\p{L}\p{N}\s@_-]/gu, " ").replace(/\s+/g, " ").trim();
     if (term.length < 2) {
       profiles = discoveryProfiles;
       renderProfiles();
