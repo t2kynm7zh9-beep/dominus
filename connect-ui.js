@@ -181,13 +181,13 @@
       return;
     }
     if (!user || !client) return;
-    if (!/^[0-9A-F]{32}$/.test(publicId) && !/^DOM[0-9A-F]{32}$/.test(publicId)) {
+    if (!/^DOM-[0-9A-F]{32}$/.test(publicId)) {
       profiles = [];
       renderProfiles();
       say("Indtast det fulde DOMINUS-ID, som personen har delt med dig.");
       return;
     }
-    const exactId = "DOM-" + publicId.replace(/^DOM/, "");
+    const exactId = publicId;
     say("Kontrollerer DOMINUS-ID…");
     try {
       // Exact identifier lookup only. RLS still enforces visibility, age,
@@ -229,7 +229,6 @@
 
   function renderProfiles() {
     profilesHost.replaceChildren();
-    const term = (search?.value || "").trim().toLocaleLowerCase("da");
     const role = roleFilter?.value || "";
     const city = (cityFilter?.value || "").trim().toLocaleLowerCase("da");
     let rows = profiles.filter(p => {
@@ -243,7 +242,7 @@
     } else {
       rows.sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
-    if (resultsCount) resultsCount.textContent = rows.length + (rows.length === 1 ? " profil" : " profiler") + " matcher dine filtre.";
+    if (resultsCount) resultsCount.textContent = rows.length === 1 ? "1 profil fundet via DOMINUS-ID." : rows.length + " profiler";
     if (!rows.length) {
       cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher dine filtre." : "Der er endnu ingen profiler, som er synlige for dig.");
       return;
