@@ -314,7 +314,7 @@
   function renderRelationshipRooms(currentUserId) {
     if (!relationshipRoomsHost) return;
     relationshipRoomsHost.replaceChildren();
-    const active = relationships.filter(r => ["active","paused"].includes(r.status));
+    const active = relationships.filter(r => ["active","paused","ended"].includes(r.status));
     const pending = relationships.filter(r => r.status === "pending");
     if (!active.length && !pending.length) {
       cardMessage(relationshipRoomsHost,"Dine accepterede relationer vises her. Connect med en profil for at oprette en relation.");
@@ -331,7 +331,7 @@
       const identity = node("div","");
       identity.append(node("h3","",person?.display_name || person?.handle || "DOMINUS-medlem"));
       identity.append(node("div","small muted","@" + (person?.handle || "medlem") + (person?.city ? " · " + person.city : "")));
-      header.append(identity,node("span","pill",r.status === "active" ? "AKTIV" : "PAUSE"));
+      header.append(identity,node("span","pill",r.status === "active" ? "AKTIV" : r.status === "paused" ? "PAUSE" : "AFSLUTTET"));
       card.append(header);
       card.append(node("p","small muted",roleLabel(mine)+" · "+roleLabel(theirs)));
       if (person?.bio) card.append(node("p","muted",person.bio));
@@ -354,7 +354,7 @@
           window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"paused"}}));
           await refresh();
         }));
-      } else {
+      } else if (r.status === "paused") {
         actions.append(button("Genoptag","secondary",async () => {
           const requestedUserId = user?.id;
           const {error} = await client.from("relationships").update({status:"active"}).eq("id",r.id);
@@ -365,7 +365,7 @@
           await refresh();
         }));
       }
-      actions.append(button("Afslut relation","danger",async () => {
+      if (r.status !== "ended") actions.append(button("Afslut relation","danger",async () => {
         if (!window.confirm("Afslut relationen permanent? I kan ikke genoptage denne relation bagefter.")) return;
         const requestedUserId = user?.id;
         const {error} = await client.from("relationships").update({status:"ended"}).eq("id",r.id);
@@ -376,7 +376,7 @@
         window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"ended"}}));
         await refresh();
       }));
-      const rouletteLabel = r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
+      const rouletteLabel = r.status === "ended" ? "Se Roulette-historik" : r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
       actions.append(button(rouletteLabel,"secondary",() => {
         window.dominusActiveRelationshipId = r.id;
         window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
