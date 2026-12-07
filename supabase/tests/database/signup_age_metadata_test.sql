@@ -37,8 +37,9 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
 select extensions.is(public.declare_adult(),true,
   'a signed-in user can explicitly record their own 18+ declaration');
+reset role;
 select extensions.is(
-  (select provider from public.age_assurance where user_id=auth.uid()),
+  (select provider from public.age_assurance where user_id='93000000-0000-4000-8000-000000000001'),
   'self_declaration',
   'the declaration is attributed only to the signed-in user'
 );
@@ -46,7 +47,5 @@ select extensions.ok(
   not has_function_privilege('authenticated','public.declare_adult(date)','EXECUTE'),
   'the legacy date-of-birth declaration RPC is unavailable to browser users'
 );
-
-reset role;
 select * from extensions.finish();
 rollback;
