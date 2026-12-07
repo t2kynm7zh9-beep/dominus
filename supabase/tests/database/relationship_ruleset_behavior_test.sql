@@ -200,14 +200,14 @@ select extensions.throws_ok(
    set structured_rules='[{"id":"tampered","category":"Test","label":"Tampered","value":"Changed after acceptance","scope":"in_person"}]'::jsonb
    where id='73000000-0000-4000-8000-000000000001'$ruleset_update$,
  'P0001',
- 'Only the author may edit a draft or requested changes',
+ 'Only the author may edit questionnaire answers before resubmission',
  'accepted structured rules cannot be altered after both participants agreed'
 );
 select extensions.throws_ok(
  $ruleset_identity$update public.relationship_rulesets set mode='remote'
    where id='73000000-0000-4000-8000-000000000001'$ruleset_identity$,
  'P0001',
- 'Ruleset identity is immutable',
+ 'Only the author may edit context and concrete rules before resubmission',
  'a ruleset context cannot be changed after creation'
 );
 select extensions.is(
