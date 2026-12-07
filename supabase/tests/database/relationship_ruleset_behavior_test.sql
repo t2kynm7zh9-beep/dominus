@@ -196,16 +196,16 @@ select extensions.is(
  'accepted ruleset state is stored after recipient response'
 );
 select extensions.throws_ok(
- $update public.relationship_rulesets
+ $ruleset_update$update public.relationship_rulesets
    set structured_rules='[{"id":"tampered","category":"Test","label":"Tampered","value":"Changed after acceptance","scope":"in_person"}]'::jsonb
-   where id='73000000-0000-4000-8000-000000000001'$,
+   where id='73000000-0000-4000-8000-000000000001'$ruleset_update$,
  'P0001',
  'Only the author may edit a draft or requested changes',
  'accepted structured rules cannot be altered after both participants agreed'
 );
 select extensions.throws_ok(
- $update public.relationship_rulesets set mode='remote'
-   where id='73000000-0000-4000-8000-000000000001'$,
+ $ruleset_identity$update public.relationship_rulesets set mode='remote'
+   where id='73000000-0000-4000-8000-000000000001'$ruleset_identity$,
  'P0001',
  'Ruleset identity is immutable',
  'a ruleset context cannot be changed after creation'
