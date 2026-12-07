@@ -129,8 +129,8 @@ select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
     (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003')
   )),
-  0,
-  'profiles hidden by their owner cannot be found by public ID'
+  1,
+  'an eligible private profile can be found by its exact shared public ID'
 );
 select extensions.ok(
   not has_column_privilege('authenticated','public.profiles','public_id','SELECT'),
