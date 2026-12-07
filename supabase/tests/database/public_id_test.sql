@@ -80,6 +80,20 @@ values
  ('91000000-0000-4000-8000-000000000002','public_id_b','Public ID B','sub','Aarhus','Test profile B',true),
  ('91000000-0000-4000-8000-000000000003','public_id_c','Public ID C','slave','Odense','Test profile C',false);
 
+-- Capture test IDs while running as the migration owner. The authenticated
+-- role intentionally has no direct SELECT access to profiles.public_id.
+create temporary table public_id_test_ids (
+  user_id uuid primary key,
+  public_id text not null
+) on commit drop;
+insert into public_id_test_ids(user_id,public_id)
+select id,public_id from public.profiles
+where id in (
+ '91000000-0000-4000-8000-000000000002',
+ '91000000-0000-4000-8000-000000000003'
+);
+grant select on public_id_test_ids to authenticated;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 
@@ -94,7 +108,7 @@ select extensions.is(
 );
 select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
-    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002')
   )),
   1,
   'an eligible user can resolve an exact shared public ID'
@@ -106,14 +120,14 @@ select extensions.is(
 );
 select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(lower(
-    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002')
   ))),
   0,
   'lookup requires the exact canonical public ID'
 );
 select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
-    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000003')
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003')
   )),
   0,
   'profiles hidden by their owner cannot be found by public ID'
@@ -132,7 +146,7 @@ insert into public.blocks(blocker_id,blocked_id)
 values ('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002');
 select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
-    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002')
   )),
   0,
   'blocking a profile immediately prevents public ID lookup'
