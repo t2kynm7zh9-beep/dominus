@@ -141,6 +141,16 @@
     return (relationship.initiator_id === user.id ? relationship.initiator_relation_role : relationship.invitee_relation_role) || "undefined";
   }
 
+  function participantWordForSession(session) {
+    const relationship = relationships.find(r => r.id === session?.relationship_id);
+    return myRoleForRelationship(relationship) === "slave" ? "Slaven" : "Sub";
+  }
+
+  function personalizeActivityText(value, session) {
+    if (typeof value !== "string" || participantWordForSession(session) !== "Slaven") return value || "";
+    return value.replace(/\\bSub\\b/g, "Slaven");
+  }
+
   function canStartNewRound(relationship) {
     return relationship?.status === "active" && ["dominant","undefined"].includes(myRoleForRelationship(relationship));
   }
@@ -198,7 +208,7 @@
       const contextLabel=s.interaction_mode==="in_person"?"Fysisk":"Remote";
       const visibilityLabel=s.display_mode==="top_only"?" · Kun toppen":" · Fælles visning";
       card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + contextLabel + visibilityLabel + " · " + statusLabel(s.status)));
-      if (s.title) { card.append(el("p","muted",s.description || "")); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + s.completion_criteria)); }
+      if (s.title) { card.append(el("p","muted",personalizeActivityText(s.description,s))); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + personalizeActivityText(s.completion_criteria,s))); }
       historyHost.append(card);
     });
   }
@@ -327,8 +337,8 @@
     const card = el("div","card result scenario-result");
     card.append(el("span","pill","RESULTAT · " + categoryLabel(session.category).toUpperCase()));
     card.append(el("h2","",session.title || "Aktivitet"));
-    card.append(el("p","",session.description || ""));
-    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
+    card.append(el("p","",personalizeActivityText(session.description,session)));
+    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele") + " · Intensitet: " + (session.intensity === "low" ? "Lav" : "Moderat")));
     card.append(el("div","notice","Et ja til at spinne er ikke et ja til aktiviteten. Begge skal acceptere separat, og begge kan altid stoppe."));
     if (session.display_mode === "top_only") {
