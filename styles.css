@@ -466,3 +466,35 @@ input::placeholder,textarea::placeholder{color:#89828d}
   .discovery-panel .discover-card-visual{min-height:clamp(260px,44vh,380px)}
 }
 
+
+
+/* Mobile finishing pass: safe areas, touch targets and narrow-screen layout */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
+html,body{width:100%;min-width:0;overflow-x:clip}
+body,.shell{min-height:100dvh}
+.shell{width:100%;max-width:760px;margin-inline:auto}
+main{min-width:0}
+.card,.notice,.view{min-width:0;overflow-wrap:anywhere}
+button{min-height:44px;-webkit-tap-highlight-color:transparent}
+input,select,textarea{min-width:0;max-width:100%;font-size:16px}
+dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));overscroll-behavior:contain}
+#toast{bottom:calc(78px + var(--safe-bottom));max-width:calc(100vw - 28px);white-space:normal;text-align:center}
+@media(max-width:640px){
+  header{padding-top:calc(10px + var(--safe-top));padding-left:max(15px,env(safe-area-inset-left));padding-right:max(15px,env(safe-area-inset-right))}
+  main{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right));padding-bottom:calc(104px + var(--safe-bottom))}
+  .tabs{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));padding-bottom:calc(7px + var(--safe-bottom))}
+  .tabs button{min-height:48px}
+  .card{padding:14px}
+  .row{flex-wrap:wrap}
+  .row>*{min-width:0}
+  .relationship-room-dialog,.role-picker-dialog,.report-dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));overflow-y:auto}
+  #chatThread .chat-message-list{max-height:42svh}
+  .wheel{width:min(176px,52vw);height:min(176px,52vw)}
+  .footer{padding-bottom:calc(20px + var(--safe-bottom))}
+}
+@media(max-width:360px){
+  .brand{font-size:19px;letter-spacing:2.4px}
+  .tabs{gap:0;padding-left:4px;padding-right:4px}
+  .tabs button{font-size:9px}
+}
+@media(hover:none){button:hover:not(:disabled){transform:none;filter:none}}
