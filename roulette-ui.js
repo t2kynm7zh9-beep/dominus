@@ -97,7 +97,7 @@
     if (!client || !user) return;
     const {data,error} = await client.from("relationships")
       .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
-      .eq("status","active")
+      .in("status",["active","paused"])
       .order("accepted_at",{ascending:false});
     if (error) {
       say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
@@ -115,7 +115,7 @@
       return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
     });
     relationships.forEach(r => {
-      const option = el("option","",relationLabel(r));
+      const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":""));
       option.value = r.id;
       relationshipSelect.append(option);
     });
@@ -137,7 +137,7 @@
   }
 
   function canStartNewRound(relationship) {
-    return ["dominant","undefined"].includes(myRoleForRelationship(relationship));
+    return relationship?.status === "active" && ["dominant","undefined"].includes(myRoleForRelationship(relationship));
   }
 
   async function updateDisplayAvailability() {
@@ -156,7 +156,9 @@
       spinButton.title = canControlRoulette ? "" : "Kun toppen eller en ubestemt rolle kan starte Roulette";
     }
     if (!canControlRoulette && !activeSession) {
-      say("Roulette kan kun startes af toppen eller en deltager med ubestemt rolle. Du kan stadig acceptere, afslå og stoppe aktiviteter i din relation.");
+      say(selectedRelationship?.status === "paused"
+        ? "Relationen er på pause. Du kan se tidligere runder, men nye Roulette-aktiviteter er låst, indtil relationen genoptages."
+        : "Roulette kan kun startes af toppen eller en deltager med ubestemt rolle. Du kan stadig acceptere, afslå og stoppe aktiviteter i din relation.");
     }
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
@@ -484,6 +486,12 @@
     await updateDisplayAvailability();
     await refresh();
   });
+  window.addEventListener("dominus:relationship-state-change",async event=>{
+    const id=event.detail?.id;
+    if (!relationships.some(r=>r.id===id)) return;
+    await loadRelationships();
+  });
+
   window.addEventListener("dominus:relationship-change",async event=>{
     const id=event.detail?.id;
     if(!id || !relationships.some(r=>r.id===id))return;
