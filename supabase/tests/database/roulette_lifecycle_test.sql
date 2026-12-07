@@ -224,6 +224,7 @@ select extensions.ok(
 
 -- Create a fresh revealed round so the pause assertion does not inspect
 -- the earlier round that this test intentionally stopped.
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote');
 select public.mark_roulette_ready(
  (select id from public.roulette_sessions
