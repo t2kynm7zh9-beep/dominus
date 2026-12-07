@@ -98,41 +98,53 @@
     placeholder.value = "";
     relationshipSelect.append(placeholder);
     if (!client || !user) return;
-    const {data,error} = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
-      .in("status",["active","paused","ended"])
-      .order("accepted_at",{ascending:false});
-    if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
-    if (error) {
-      say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
-      return;
-    }
-    relationships = data || [];
-    const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
-    const peopleResult = await (otherIds.length
-      ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
-      : Promise.resolve({data:[]}));
-    if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
-    const profiles = peopleResult.data || [];
-    relationships = relationships.map(r => {
-      const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-      const profile = profiles.find(p => p.id === otherId);
-      return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
-    });
-    relationships.forEach(r => {
-      const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":r.status==="ended"?" · Afsluttet":""));
-      option.value = r.id;
-      relationshipSelect.append(option);
-    });
-    if (relationships.length) {
-      const preferred = window.dominusActiveRelationshipId;
-      relationshipSelect.value = relationships.some(r => r.id === preferred) ? preferred : relationships[0].id;
-      await updateDisplayAvailability();
-      await refresh();
-    } else {
-      say("Du har ingen relationer endnu. Find en profil under CONNECT og opret en relation.");
+    try {
+      const {data,error} = await client.from("relationships")
+        .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
+        .in("status",["active","paused","ended"])
+        .order("accepted_at",{ascending:false});
+      if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
+      if (error) {
+        say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
+        return;
+      }
+      relationships = data || [];
+      const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
+      const peopleResult = await (otherIds.length
+        ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
+        : Promise.resolve({data:[]}));
+      if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
+      if (peopleResult.error) {
+        say("Relationerne blev hentet, men profilnavne kunne ikke indlæses. Prøv at opdatere.","error");
+      }
+      const profiles = peopleResult.data || [];
+      relationships = relationships.map(r => {
+        const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
+        const profile = profiles.find(p => p.id === otherId);
+        return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
+      });
+      relationships.forEach(r => {
+        const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":r.status==="ended"?" · Afsluttet":""));
+        option.value = r.id;
+        relationshipSelect.append(option);
+      });
+      if (relationships.length) {
+        const preferred = window.dominusActiveRelationshipId;
+        relationshipSelect.value = relationships.some(r => r.id === preferred) ? preferred : relationships[0].id;
+        await updateDisplayAvailability();
+        await refresh();
+      } else {
+        say("Du har ingen relationer endnu. Find en profil under CONNECT og opret en relation.");
+        resultHost.replaceChildren();
+        historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
+      }
+    } catch {
+      if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
+      relationships = [];
+      relationshipSelect.replaceChildren(placeholder);
       resultHost.replaceChildren();
-      historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
+      historyHost.replaceChildren(el("p","small muted","Roulette kunne ikke hente relationerne. Prøv igen."));
+      say("Roulette kunne ikke hente relationerne på grund af en forbindelsesfejl.","error");
     }
   }
 
@@ -184,33 +196,40 @@
 
   async function loadHistory(relationshipId) {
     const requestId = ++historySequence;
+    const requestedUserId = user?.id;
     historyHost.replaceChildren();
     if (!relationshipId || !user) {
       historyHost.append(el("p","small muted","Vælg en relation for at se historikken."));
       return;
     }
-    const {data,error} = await client.from("roulette_sessions")
-      .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at,resolved_at")
-      .eq("relationship_id",relationshipId)
-      .order("created_at",{ascending:false}).limit(20);
-    if (requestId !== historySequence || relationshipSelect.value !== relationshipId) return;
-    if (error) {
-      historyHost.append(el("p","small muted","Historikken kunne ikke hentes."));
-      return;
+    try {
+      const {data,error} = await client.from("roulette_sessions")
+        .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at,resolved_at")
+        .eq("relationship_id",relationshipId)
+        .order("created_at",{ascending:false}).limit(20);
+      if (requestId !== historySequence || user?.id !== requestedUserId || relationshipSelect.value !== relationshipId) return;
+      if (error) {
+        historyHost.append(el("p","small muted","Historikken kunne ikke hentes. Prøv igen."));
+        return;
+      }
+      if (!data?.length) {
+        historyHost.append(el("p","small muted","Ingen tidligere runder i denne relation."));
+        return;
+      }
+      data.forEach(s => {
+        const card = el("div","card roulette-history-item");
+        card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
+        const contextLabel=s.interaction_mode==="in_person"?"Fysisk":"Remote";
+        const visibilityLabel=s.display_mode==="top_only"?" · Kun toppen":" · Fælles visning";
+        card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + contextLabel + visibilityLabel + " · " + statusLabel(s.status)));
+        if (s.title) { card.append(el("p","muted",personalizeActivityText(s.description,s))); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + personalizeActivityText(s.completion_criteria,s))); }
+        historyHost.append(card);
+      });
+    } catch {
+      if (requestId === historySequence && user?.id === requestedUserId && relationshipSelect.value === relationshipId) {
+        historyHost.replaceChildren(el("p","small muted","Historikken kunne ikke hentes på grund af en forbindelsesfejl. Prøv igen."));
+      }
     }
-    if (!data?.length) {
-      historyHost.append(el("p","small muted","Ingen tidligere runder i denne relation."));
-      return;
-    }
-    data.forEach(s => {
-      const card = el("div","card roulette-history-item");
-      card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
-      const contextLabel=s.interaction_mode==="in_person"?"Fysisk":"Remote";
-      const visibilityLabel=s.display_mode==="top_only"?" · Kun toppen":" · Fælles visning";
-      card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + contextLabel + visibilityLabel + " · " + statusLabel(s.status)));
-      if (s.title) { card.append(el("p","muted",personalizeActivityText(s.description,s))); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + personalizeActivityText(s.completion_criteria,s))); }
-      historyHost.append(card);
-    });
   }
 
   function statusLabel(status) {
