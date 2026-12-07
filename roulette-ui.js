@@ -148,7 +148,7 @@
 
   function personalizeActivityText(value, session) {
     if (typeof value !== "string" || participantWordForSession(session) !== "Slaven") return value || "";
-    return value.replace(/\\bSub\\b/g, "Slaven");
+    return value.replace(/\bSub\b/g, "Slaven");
   }
 
   function canStartNewRound(relationship) {
