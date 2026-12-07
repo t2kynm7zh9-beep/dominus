@@ -278,6 +278,10 @@
       .order("created_at",{ascending:false}).limit(1);
     if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
     if (error) {
+      activeSession = null;
+      spinButton.disabled = true;
+      setWheelLabel("VENTER", "Status kunne ikke bekræftes");
+      resultHost.replaceChildren(el("div","notice error","Den aktuelle Roulette-status kunne ikke bekræftes. Ingen ny aktivitet kan startes, før du har opdateret."));
       say("Roulette kunne ikke hente den aktuelle aktivitet. Prøv igen senere.","error");
       return;
     }
@@ -560,19 +564,29 @@
   }
 
   client?.auth.onAuthStateChange((_event,session) => {
+    const nextUserId=session?.user?.id||null;
+    const previousUserId=user?.id||null;
     relationshipLoadSequence++;
     refreshSequence++;
     historySequence++;
-    user = session?.user || null;
-    if (!user && realtimeChannel) {
-      client.removeChannel(realtimeChannel);
-      realtimeChannel = null;
-      realtimeRelationshipId = null;
+    if (nextUserId !== previousUserId) {
       activeSession = null;
       relationships = [];
+      relationshipSelect.replaceChildren(el("option","","Indlæser relationer…"));
+      resultHost.replaceChildren();
+      historyHost.replaceChildren();
+      if (realtimeChannel) client.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      realtimeRelationshipId = null;
+      spinButton.disabled = true;
+      setWheelLabel("VENTER", "Kontostatus opdateres");
+    }
+    user = session?.user || null;
+    if (!user) {
       relationshipSelect.replaceChildren(el("option","","Log ind for at se relationer"));
       resultHost.replaceChildren();
       historyHost.replaceChildren();
+      say("Log ind for at bruge rouletten.");
     }
     window.setTimeout(() => user ? loadRelationships() : init(),0);
   });
