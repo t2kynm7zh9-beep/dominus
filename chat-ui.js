@@ -112,7 +112,7 @@
       }
       matches = matchResult.data || [];
       conversations = conversationResult.data || [];
-      if (selectedId && !conversations.some(c => c.id === selectedId && c.relationship_id === activeRelationshipId && ["active","closed"].includes(c.status))) selectedId = null;
+      if (selectedId && !conversations.some(c => c.id === selectedId && c.relationship_id === activeRelationshipId && (c.status === "active" || (c.status === "closed" && activeRelationshipStatus === "ended")))) selectedId = null;
       startRealtime();
       renderMatches();
       renderConversations();
@@ -165,7 +165,7 @@
   function renderConversations() {
     conversationsHost.replaceChildren();
     const visibleConversations = activeRelationshipId
-      ? conversations.filter(c => c.relationship_id === activeRelationshipId && (!activePartnerId || otherId(c) === activePartnerId))
+      ? conversations.filter(c => c.relationship_id === activeRelationshipId && (!activePartnerId || otherId(c) === activePartnerId) && (c.status !== "closed" || activeRelationshipStatus === "ended"))
       : [];
     if (!visibleConversations.length) {
       conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Ingen chatinvitationer eller samtaler endnu. Start en chat fra et gensidigt match."));
@@ -188,7 +188,7 @@
       } else if (c.status === "active") {
         actions.append(button(selectedId === c.id ? "Samtale åben" : "Åbn chat","",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
         if (activeRelationshipStatus === "active") actions.append(button("Luk samtale","secondary",() => updateConversation(c.id,"closed")));
-      } else if (c.status === "closed" && c.relationship_id === activeRelationshipId) {
+      } else if (c.status === "closed" && c.relationship_id === activeRelationshipId && activeRelationshipStatus === "ended") {
         actions.append(button(selectedId === c.id ? "Historik åben" : "Se historik","secondary",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
       }
       if (actions.childNodes.length) card.append(actions);
@@ -337,7 +337,7 @@
   }
 
   async function loadThread(id) {
-    const c = conversations.find(x => x.id === id && x.relationship_id === activeRelationshipId && ["active","closed"].includes(x.status));
+    const c = conversations.find(x => x.id === id && x.relationship_id === activeRelationshipId && (x.status === "active" || (x.status === "closed" && activeRelationshipStatus === "ended")));
     if (!c || !user) {
       threadLoadSequence++;
       renderEmptyThread();
