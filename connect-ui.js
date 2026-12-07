@@ -3,6 +3,10 @@
   const status = document.getElementById("connectStatus");
   const profilesHost = document.getElementById("profiles");
   const matchesHost = document.getElementById("matches");
+  const discoveryHost = document.getElementById("discoveryProfiles");
+  const discoveryPanel = document.getElementById("discoveryPanel");
+  const openDiscoveryButton = document.getElementById("openDiscovery");
+  const closeDiscoveryButton = document.getElementById("closeDiscovery");
   const relationshipRoomsHost = document.getElementById("connectRelationshipRooms");
   const search = document.getElementById("connectSearch");
   const roleFilter = document.getElementById("connectRoleFilter");
@@ -18,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null;
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoveryOpen = false;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -58,11 +62,13 @@
       user = requestedUser;
       if (!user) {
         profiles = [];
+        matches = [];
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
         cardMessage(profilesHost,"Log ind for at se profiler.");
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Log ind for at se dine relationer.");
+       if(discoveryHost)cardMessage(discoveryHost,"Log ind for at opdage profiler.");
         cardMessage(matchesHost,"Log ind for at se matches.");
         say("Opret en konto eller log ind øverst på CONNECT for at bruge funktionerne.");
         return;
@@ -73,6 +79,7 @@
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if (eligibilityError || eligible !== true) {
         profiles = [];
+        matches = [];
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
@@ -97,7 +104,6 @@
         cardMessage(matchesHost,"Relationer kunne ikke indlæses.");
         return;
       }
-      discoveryProfiles = [];
       profiles = [];
       liked = new Set();
       relationships = relData || [];
@@ -116,9 +122,23 @@
         if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
       }));
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+      const [likeResult,matchResult] = await Promise.all([
+        client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
+        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100)
+      ]);
+      if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+      liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
+      matches = matchResult.error ? [] : (matchResult.data || []);
+      await Promise.all(matches.map(async profile=>{
+        if(!profile.avatar_path)return;
+        const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path,900);
+        if(signed?.signedUrl)profile.avatar_url=signed.signedUrl;
+      }));
+      if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       renderProfiles();
-      renderMatches([]);
+      renderMatches(matches);
       renderRelationshipRooms(requestedUser.id);
+      if(discoveryOpen) await loadDiscoveryProfiles();
       say("CONNECT er klar. Søg efter den person, der har delt sit DOMINUS-ID med dig.");
     } catch {
       if (sequence !== refreshSequence) return;
@@ -129,9 +149,82 @@
       cardMessage(matchesHost,"Matches kunne ikke indlæses. Prøv igen.");
     }
   }
+  async function loadDiscoveryProfiles() {
+    if(!discoveryHost || !user || !client)return;
+    discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
+    const requestedUserId=user.id;
+    try {
+      const [profileResult,likeResult]=await Promise.all([
+        client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(60),
+        client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500)
+      ]);
+      if(user?.id!==requestedUserId)return;
+      if(profileResult.error || likeResult.error) {
+        discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig. Dine profil- og privatlivsindstillinger er uændrede."));
+        return;
+      }
+      const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
+      const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
+      discoveryProfiles=(profileResult.data||[]).filter(p=>!likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id));
+      await Promise.all(discoveryProfiles.map(async p=>{
+        if(!p.avatar_path)return;
+        const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(p.avatar_path,900);
+        if(signed?.signedUrl)p.avatar_url=signed.signedUrl;
+      }));
+      if(user?.id!==requestedUserId)return;
+      renderDiscovery();
+    } catch {
+      if(user?.id===requestedUserId)discoveryHost.replaceChildren(node("div","card muted","Opdagelse kunne ikke indlæses. Prøv igen."));
+    }
+  }
+
+  function renderDiscovery() {
+    if(!discoveryHost)return;
+    discoveryHost.replaceChildren();
+    if(!discoveryProfiles.length) {
+      cardMessage(discoveryHost,"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.");
+      return;
+    }
+    const p=discoveryProfiles[0];
+    const card=node("article","card discover-card discovery-swipe-card");
+    const visual=node("div","discover-card-visual");
+    if(p.avatar_url) {
+      const image=node("img","discover-card-avatar");
+      image.src=p.avatar_url;image.alt="Profilbillede for "+(p.display_name||p.handle);visual.append(image);
+    } else visual.append(node("div","discover-initials",(p.display_name||p.handle||"D").trim().charAt(0).toLocaleUpperCase("da")));
+    visual.append(node("span","discover-role",roleName(p.role)));
+    card.append(visual);
+    const body=node("div","discover-card-body");
+    body.append(node("h2","",p.display_name||p.handle));
+    body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
+    if(p.bio)body.append(node("p","discover-bio",p.bio));
+    body.append(node("p","small muted","Et swipe til højre viser interesse. Et match opstår kun, hvis interessen er gensidig."));
+    const actions=node("div","discover-actions");
+    actions.append(button("Vis interesse","discover-connect",()=>sendLike(p.id)));
+    actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
+    actions.append(button("Send Connect-anmodning","secondary",()=>sendConnectInvitation(p.id)));
+    const more=node("details","discover-more");more.append(node("summary","","Flere muligheder"));
+    const secondary=node("div","discover-secondary-actions");
+    secondary.append(button("Bloker","secondary",()=>blockUser(p.id)),button("Rapportér","secondary",()=>reportUser(p.id)));
+    more.append(secondary);
+    body.append(actions,more);card.append(body);discoveryHost.append(card);
+    enableCardSwipe(visual,p.id);
+    discoveryHost.append(node("div","small muted","Profil "+(passed.size+liked.size+1)+" · "+discoveryProfiles.length+" tilbage"));
+  }
+
+  openDiscoveryButton?.addEventListener("click",async()=>{
+    discoveryOpen=true;discoveryPanel?.classList.remove("hidden");
+    if(!discoveryProfiles.length)await loadDiscoveryProfiles();
+    discoveryPanel?.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  closeDiscoveryButton?.addEventListener("click",()=>{
+    discoveryOpen=false;discoveryPanel?.classList.add("hidden");
+  });
+
   function skipProfile(id) {
     passed.add(id);
-    renderProfiles();
+    discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
+    renderDiscovery();
     say("Profilen er sprunget over. Du kan fortsat finde den igen ved at genindlæse CONNECT.");
   }
 
@@ -290,6 +383,7 @@
       card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
       card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
+      card.append(button("Send relationsinvitation","",() => sendConnectInvitation(m.match_user_id)));
       card.append(button("Bloker","secondary",() => blockUser(m.match_user_id)));
       matchesHost.append(card);
     }
@@ -444,7 +538,8 @@
         return;
       }
       liked.add(id);
-      renderProfiles();
+      discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
+      renderDiscovery();
       say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
       await refresh();
     } catch {
@@ -575,6 +670,9 @@
       editorSequence++;
       profiles = [];
       discoveryProfiles = [];
+      matches = [];
+      discoveryOpen = false;
+      discoveryPanel?.classList.add("hidden");
       searchSequence++;
       if (searchTimer) window.clearTimeout(searchTimer);
       liked = new Set();
