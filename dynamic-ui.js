@@ -356,23 +356,48 @@
         if (!form.reportValidity() || busy) return;
         if (action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" && customAction.value.trim().length<5) { customAction.setCustomValidity("Beskriv handlingen med mindst fem tegn."); customAction.reportValidity(); return; }
         if (completion.value.trim().length<10) { completion.setCustomValidity("Beskriv et tydeligt afslutningskriterium med mindst ti tegn."); completion.reportValidity(); return; }
-        busy = true; submit.disabled = true;
-        const {error} = await client.from("relationship_tasks").insert({
-          relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
-          title:(action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" ? submissiveLabel+" skal "+customAction.value.trim() : action.value),
-          description:[
-            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : submissiveLabel+" har gennemført opgaven, når "+completion.value.trim()),
-            outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
-            equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
-            duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
-            desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
-          ].filter(Boolean).join("\n\n"),
-          mode:mode.value, intensity:intensity.value,
-          due_at:due.value ? new Date(due.value).toISOString() : null
-        });
-        busy = false; submit.disabled = false;
-        if (error) say("Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv.","error");
-        else { say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success"); form.reset(); propose.open=false; loadTasks(r.id,taskHost,r.status === "active"); }
+        busy = true;
+        submit.disabled = true;
+        const requestedUserId = user?.id;
+        let created = false;
+        try {
+          const {error} = await client.from("relationship_tasks").insert({
+            relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
+            title:(action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" ? submissiveLabel+" skal "+customAction.value.trim() : action.value),
+            description:[
+              "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : submissiveLabel+" har gennemført opgaven, når "+completion.value.trim()),
+              outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
+              equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
+              duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
+              desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
+            ].filter(Boolean).join("\n\n"),
+            mode:mode.value, intensity:intensity.value,
+            due_at:due.value ? new Date(due.value).toISOString() : null
+          });
+          if (user?.id !== requestedUserId) return;
+          if (error) {
+            const message = error.code === "42501" || error.code === "P0001"
+              ? "Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv, og at din rolle giver adgang."
+              : error.code === "23503" || error.code === "23514"
+                ? "Opgaven kunne ikke oprettes, fordi relationens oplysninger har ændret sig. Opdatér siden, og prøv igen."
+                : "Opgaven kunne ikke oprettes lige nu. Dine indtastninger er bevaret – prøv igen.";
+            say(message,"error");
+            return;
+          }
+          created = true;
+        } catch {
+          if (user?.id === requestedUserId) {
+            say("Opgaven kunne ikke oprettes på grund af en forbindelsesfejl. Dine indtastninger er bevaret – prøv igen.","error");
+          }
+        } finally {
+          busy = false;
+          submit.disabled = false;
+        }
+        if (!created || user?.id !== requestedUserId) return;
+        say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success");
+        form.reset();
+        propose.open = false;
+        await loadTasks(r.id,taskHost,r.status === "active");
       });
       propose.append(proposeHeading,form);
       body.append(propose);
