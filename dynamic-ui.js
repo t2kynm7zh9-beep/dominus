@@ -610,6 +610,23 @@
     }
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
     host.append(el("div","pill","Version "+latest.version+" · "+label));
+    const previousVersions=(data||[]).slice(1);
+    if(previousVersions.length){
+      const history=el("details","ruleset-history");
+      history.append(el("summary","","Tidligere versioner ("+previousVersions.length+")"));
+      previousVersions.forEach(version=>{
+        const item=el("details","ruleset-history-item");
+        const versionLabel={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[version.status]||version.status;
+        const date=version.created_at?new Date(version.created_at).toLocaleDateString("da-DK"):"";
+        item.append(el("summary","","Version "+version.version+" · "+versionLabel+(date?" · "+date:"")));
+        const hidden=version.status==="accepted"&&version.hide_after_acceptance&&version.created_by!==user.id;
+        item.append(hidden
+          ? el("p","small muted","Denne version er skjult på din enhed efter aftale.")
+          : el("pre","ruleset-document",version.document||"Ingen dokumenttekst gemt."));
+        history.append(item);
+      });
+      host.append(history);
+    }
     if(latest.created_by===user.id && ["draft","changes_requested"].includes(latest.status)){
       host.append(createRulesetForm(relationship,otherId,latest,mode));
       return;
