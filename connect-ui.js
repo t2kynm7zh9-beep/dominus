@@ -198,7 +198,8 @@
         say("ID'et kunne ikke kontrolleres. Prøv igen.", "error");
         return;
       }
-      profiles = data ? [data] : [];
+      const foundProfile = Array.isArray(data) ? data[0] : data;
+      profiles = foundProfile ? [foundProfile] : [];
       await Promise.all(profiles.map(async profile => {
         if (!profile.avatar_path) return;
         const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
@@ -911,7 +912,6 @@
       }
 
       const payload = {
-        id: activeUser.id,
         handle: document.getElementById("profileHandle").value.trim(),
         display_name: document.getElementById("profileDisplayName").value.trim(),
         role: document.getElementById("profileRole").value,
@@ -948,7 +948,7 @@
       }
       const result = existing
         ? await client.from("profiles").update(payload).eq("id", activeUser.id)
-        : await client.from("profiles").insert(payload);
+        : await client.from("profiles").insert({ ...payload, id: activeUser.id });
       if (request !== editorSequence || user?.id !== activeUser.id) return;
       if (result.error) {
         if (uploadedPhotoPath) await client.storage.from("profile-photos").remove([uploadedPhotoPath]);
