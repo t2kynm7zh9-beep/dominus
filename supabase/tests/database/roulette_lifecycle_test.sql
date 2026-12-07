@@ -221,7 +221,25 @@ select extensions.ok(
 
 
 -- Relationship pause/end must close every in-flight Roulette round.
+
+-- Create a fresh revealed round so the pause assertion does not inspect
+-- the earlier round that this test intentionally stopped.
+select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote');
+select public.mark_roulette_ready(
+ (select id from public.roulette_sessions
+  where relationship_id='82000000-0000-4000-8000-000000000001'
+    and display_mode='shared' and status='waiting'
+  order by created_at desc limit 1)
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.mark_roulette_ready(
+ (select id from public.roulette_sessions
+  where relationship_id='82000000-0000-4000-8000-000000000001'
+    and display_mode='shared' and status='waiting'
+  order by created_at desc limit 1)
+);
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+
 update public.relationships set status='paused'
 where id='82000000-0000-4000-8000-000000000001';
 select extensions.is(
