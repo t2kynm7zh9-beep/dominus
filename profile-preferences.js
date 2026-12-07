@@ -83,7 +83,7 @@
         withdrawButton.disabled = false;
         say("Din 18+-erklæring er ikke længere aktiv. Præferencerne er låst, men du kan stadig trække samtykket tilbage og slette dem.");
       } else {
-        say("Private præferencer er låst, indtil 18+-bekræftelse er gennemført. Bekræft din fødselsdato og 18+-erklæring for at fortsætte.");
+        say("Private præferencer er låst, indtil du har gennemført 18+-erklæringen på din konto. Gå til DOMINUS-konto for at bekræfte, at du er fyldt 18 år.");
       }
       return;
     }
