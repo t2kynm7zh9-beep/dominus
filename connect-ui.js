@@ -63,9 +63,11 @@
       if (!user) {
         profiles = [];
         matches = [];
+        discoveryProfiles = [];
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Log ind for at opdage profiler."));
         cardMessage(profilesHost,"Log ind for at se profiler.");
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Log ind for at se dine relationer.");
        if(discoveryHost)cardMessage(discoveryHost,"Log ind for at opdage profiler.");
@@ -80,9 +82,11 @@
       if (eligibilityError || eligible !== true) {
         profiles = [];
         matches = [];
+        discoveryProfiles = [];
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Opdagelse kræver aktiv 18+-bekræftelse."));
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver 18+-bekræftelse.");
         say("CONNECT er låst. Adgang kræver en aktiv 18+-erklæring. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. Bekræft, at du er 18 år eller ældre, for at fortsætte.");
         cardMessage(profilesHost,"Profiler vises først, når din konto har en aktiv 18+-erklæring og det nødvendige samtykke.");
@@ -97,8 +101,12 @@
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if (relError) {
         profiles = [];
+        matches = [];
+        discoveryProfiles = [];
+        liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig."));
         say("Dine relationer kunne ikke indlæses. Adgangen er lukket, indtil fejlen er løst.", "error");
         cardMessage(profilesHost,"Søg efter en person via vedkommendes DOMINUS-ID.");
         cardMessage(matchesHost,"Relationer kunne ikke indlæses.");
@@ -127,6 +135,14 @@
         client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100)
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
+      if(likeResult.error) {
+        matches = [];
+        liked = new Set();
+        discoveryProfiles = [];
+        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Interesser kunne ikke indlæses sikkert. Opdagelse er derfor låst, indtil du prøver igen."));
+        say("Dine interesser kunne ikke indlæses. Opdagelse er midlertidigt låst.", "error");
+        return;
+      }
       liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
       matches = matchResult.error ? [] : (matchResult.data || []);
       await Promise.all(matches.map(async profile=>{
@@ -160,7 +176,9 @@
       ]);
       if(user?.id!==requestedUserId)return;
       if(profileResult.error || likeResult.error) {
+        discoveryProfiles=[];
         discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig. Dine profil- og privatlivsindstillinger er uændrede."));
+        say("Opdagelse kunne ikke indlæses sikkert. Prøv igen senere.","error");
         return;
       }
       const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
