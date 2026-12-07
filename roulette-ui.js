@@ -94,13 +94,13 @@
     const requestId = ++relationshipLoadSequence;
     const requestedUserId = user?.id;
     relationshipSelect.replaceChildren();
-    const placeholder = el("option","","Vælg en aktiv relation");
+    const placeholder = el("option","","Vælg en relation");
     placeholder.value = "";
     relationshipSelect.append(placeholder);
     if (!client || !user) return;
     const {data,error} = await client.from("relationships")
       .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
-      .in("status",["active","paused"])
+      .in("status",["active","paused","ended"])
       .order("accepted_at",{ascending:false});
     if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
     if (error) {
@@ -120,7 +120,7 @@
       return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
     });
     relationships.forEach(r => {
-      const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":""));
+      const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":r.status==="ended"?" · Afsluttet":""));
       option.value = r.id;
       relationshipSelect.append(option);
     });
@@ -130,7 +130,7 @@
       await updateDisplayAvailability();
       await refresh();
     } else {
-      say("Du har ingen aktive relationer endnu. Find en profil under CONNECT og opret en relation.");
+      say("Du har ingen relationer endnu. Find en profil under CONNECT og opret en relation.");
       resultHost.replaceChildren();
       historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
     }
@@ -255,6 +255,15 @@
     activeSession = sessions?.[0] || null;
     await loadHistory(relationshipId);
     if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
+    if (relation.status !== "active") {
+      activeSession = null;
+      spinButton.disabled = true;
+      setWheelLabel("HISTORIK", "Ingen nye runder");
+      say(relation.status === "paused"
+        ? "Relationen er på pause. Du kan se tidligere runder, men nye Roulette-aktiviteter er låst."
+        : "Relationen er afsluttet. Du kan kun se Roulette-historikken.");
+      return;
+    }
     if (!activeSession) {
       const privateStop = button("Stop privat fysisk aktivitet", "secondary", async () => {
         if (busy || !window.confirm("Send et stop for en eventuel privat fysisk aktivitet? Det er altid i orden at stoppe.")) return;
