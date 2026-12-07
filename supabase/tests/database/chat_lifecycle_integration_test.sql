@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(11);
+select extensions.plan(14);
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
@@ -12,23 +12,27 @@ insert into auth.users (
 ) values
   ('60000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'chat-a@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('60000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'chat-b@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('60000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'chat-c@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now());
+  ('60000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'chat-c@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('60000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'chat-d@example.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now());
 
 insert into public.age_assurance (user_id, provider, status, verified_at)
 values
   ('60000000-0000-4000-8000-000000000001', 'test-fixture', 'verified', now()),
-  ('60000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now());
+  ('60000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now()),
+  ('60000000-0000-4000-8000-000000000004', 'test-fixture', 'verified', now());
 
 insert into public.profile_consents (user_id, purpose, consent_text_version)
 values
   ('60000000-0000-4000-8000-000000000001', 'sensitive_profile', 'chat-test-v1'),
-  ('60000000-0000-4000-8000-000000000002', 'sensitive_profile', 'chat-test-v1');
+  ('60000000-0000-4000-8000-000000000002', 'sensitive_profile', 'chat-test-v1'),
+  ('60000000-0000-4000-8000-000000000004', 'sensitive_profile', 'chat-test-v1');
 
 insert into public.profiles (id, handle, display_name, role, city, is_visible)
 values
   ('60000000-0000-4000-8000-000000000001', 'chat_a_test', 'Chat A', 'dominant', 'Aalborg', true),
   ('60000000-0000-4000-8000-000000000002', 'chat_b_test', 'Chat B', 'sub', 'Aarhus', true),
-  ('60000000-0000-4000-8000-000000000003', 'chat_c_test', 'Chat C', 'switch', 'Odense', true);
+  ('60000000-0000-4000-8000-000000000003', 'chat_c_test', 'Chat C', 'switch', 'Odense', true),
+  ('60000000-0000-4000-8000-000000000004', 'chat_d_test', 'Chat D', 'sub', 'Esbjerg', true);
 
 insert into public.likes (sender_id, recipient_id)
 values
@@ -100,6 +104,45 @@ select extensions.is(
   (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
   1,
   'the other participant can read messages in an active chat'
+);
+
+-- A and D have an accepted relationship but deliberately have no mutual likes.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+insert into public.relationships (
+  id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role
+) values (
+  '63000000-0000-4000-8000-000000000004',
+  '60000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000004',
+  'pending','dominant','sub'
+);
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000004', true);
+update public.relationships set status='active'
+where id='63000000-0000-4000-8000-000000000004';
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+select extensions.ok(
+  public.can_chat_with('60000000-0000-4000-8000-000000000004'),
+  'an accepted relationship permits chat without a mutual match'
+);
+insert into public.chat_conversations (id, requester_id, recipient_id, relationship_id)
+values (
+  '70000000-0000-4000-8000-000000000004',
+  '60000000-0000-4000-8000-000000000001',
+  '60000000-0000-4000-8000-000000000004',
+  '63000000-0000-4000-8000-000000000004'
+);
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  'pending',
+  'a participant can invite their accepted relationship partner to chat without a mutual match'
+);
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000004', true);
+update public.chat_conversations set status='active'
+where id='70000000-0000-4000-8000-000000000004';
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  'active',
+  'the relationship partner can accept chat without a mutual match'
 );
 
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
