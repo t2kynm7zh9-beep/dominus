@@ -232,7 +232,7 @@
     secondary.append(button("Bloker","secondary",()=>blockUser(p.id)),button("Rapportér","secondary",()=>reportUser(p.id)));
     more.append(secondary);
     body.append(actions,more);card.append(body);discoveryHost.append(card);
-    enableCardSwipe(visual,p.id);
+    enableCardSwipe(card,visual,p.id);
     discoveryHost.append(node("div","small muted","Profil "+(passed.size+liked.size+1)+" · "+discoveryProfiles.length+" tilbage"));
   }
 
@@ -262,37 +262,41 @@
     say("Profilen er sprunget over og gemt på din konto.");
   }
 
-  function enableCardSwipe(visual, profileId) {
+  function enableCardSwipe(card, visual, profileId) {
     let start = null;
-    visual.style.touchAction = "pan-y";
-    visual.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.button !== 0) return;
+    card.style.touchAction = "pan-y";
+    card.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || event.target.closest("button,a,input,summary,details")) return;
       start = { x: event.clientX, y: event.clientY };
+      card.classList.remove("swipe-like", "swipe-pass");
       visual.classList.remove("swipe-like", "swipe-pass");
     });
-    visual.addEventListener("pointermove", event => {
+    card.addEventListener("pointermove", event => {
       if (!start || !event.isPrimary) return;
       const dx = event.clientX - start.x;
       const dy = event.clientY - start.y;
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      card.classList.toggle("swipe-like", dx > 0);
+      card.classList.toggle("swipe-pass", dx < 0);
       visual.classList.toggle("swipe-like", dx > 0);
       visual.classList.toggle("swipe-pass", dx < 0);
     });
+    const reset = () => {
+      start = null;
+      card.classList.remove("swipe-like", "swipe-pass");
+      visual.classList.remove("swipe-like", "swipe-pass");
+    };
     const finish = event => {
       if (!start) return;
       const dx = event.clientX - start.x;
       const dy = event.clientY - start.y;
-      start = null;
-      visual.classList.remove("swipe-like", "swipe-pass");
+      reset();
       if (Math.abs(dx) < 85 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
       if (dx > 0) sendLike(profileId);
       else skipProfile(profileId);
     };
-    visual.addEventListener("pointerup", finish);
-    visual.addEventListener("pointercancel", () => {
-      start = null;
-      visual.classList.remove("swipe-like", "swipe-pass");
-    });
+    card.addEventListener("pointerup", finish);
+    card.addEventListener("pointercancel", reset);
   }
 
   async function searchProfilesOnServer() {
