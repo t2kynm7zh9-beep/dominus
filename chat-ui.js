@@ -304,29 +304,44 @@
   }
 
   async function updateConversation(id, status) {
-    if (!user || busy) return;
-    if (status === "active" && activeRelationshipStatus !== "active") {
-      say("En chat kan kun åbnes, mens relationen er aktiv.",true);
-      return;
-    }
-    const target = conversations.find(c => c.id === id && c.relationship_id === activeRelationshipId);
-    if (!target) {
+    if (!user || busy || !["active","declined","closed"].includes(status)) return;
+    const requestedUserId = user.id;
+    const requestedRelationshipId = activeRelationshipId;
+    const requestedRelationshipStatus = activeRelationshipStatus;
+    const target = conversations.find(c => c.id === id && c.relationship_id === requestedRelationshipId);
+    if (!target || !requestedRelationshipId) {
       say("Samtalen hører ikke til den valgte relation.",true);
       return;
     }
-    const requestedUserId = user.id;
+    const isRecipient = target.recipient_id === requestedUserId;
+    const isRequester = target.requester_id === requestedUserId;
+    const canAccept = target.status === "pending" && isRecipient && status === "active" && requestedRelationshipStatus === "active";
+    const canDecline = target.status === "pending" && isRecipient && status === "declined" && ["active","paused"].includes(requestedRelationshipStatus);
+    const canWithdraw = target.status === "pending" && isRequester && status === "closed";
+    const canClose = target.status === "active" && (isRequester || isRecipient) && status === "closed" && requestedRelationshipStatus === "active";
+    if (!(canAccept || canDecline || canWithdraw || canClose)) {
+      say("Handlingen er ikke tilladt for denne samtales aktuelle status eller relation.",true);
+      return;
+    }
     busy = true;
     try {
-      const {error} = await client.from("chat_conversations").update({status}).eq("id",id);
-      if (user?.id !== requestedUserId) return;
+      const {error} = await client.from("chat_conversations").update({status})
+        .eq("id",id).eq("relationship_id",requestedRelationshipId);
+      if (user?.id !== requestedUserId || activeRelationshipId !== requestedRelationshipId) return;
       if (error) {
         say("Handlingen kunne ikke gennemføres. Kontrollér, om samtalen stadig er tilgængelig.",true);
         return;
       }
-      if (status !== "active" && selectedId === id) selectedId = null;
+      if (status !== "active" && selectedId === id) {
+        selectedId = null;
+        threadLoadSequence++;
+        threadHost.replaceChildren();
+      }
       await refresh();
     } catch {
-      if (user?.id === requestedUserId) say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
+      if (user?.id === requestedUserId && activeRelationshipId === requestedRelationshipId) {
+        say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl.",true);
+      }
     } finally {
       busy = false;
     }
