@@ -44,7 +44,7 @@ const hasSubmissiveSubject = (text: string): boolean =>
   /\b(?:sub|slave|submissive|slaven|underkastede)\b/i.test(text);
 
 const assignsTaskToDominant = (text: string): boolean =>
-  /\bdominant(?:en)?\b.{0,45}\b(?:(?:skal|vil|kan|bør|must|will|should)\s+)?(?:perform(?:s|ed)?|do(?:es)?|carry out|complete(?:s|d)?|execute(?:s|d)?|write(?:s)?|send(?:s)?|prepare(?:s)?|clean(?:s)?|serve(?:s)?|gennemfør(?:er|e)|udfør(?:er|e)|skriv(?:er|e)|send(?:er|e)|forbered(?:er|e)|rengør(?:er)?|server(?:er)?)\b/i.test(text);
+  /\\b(?:dominant(?:en)?|dom|hersker(?:en|inden)?|toppen|the dominant)\\b.{0,60}\\b(?:(?:skal|vil|kan|bør|must|will|should)\\s+)?(?:perform(?:s|ed)?|do(?:es)?|carry out|complete(?:s|d)?|execute(?:s|d)?|write(?:s)?|send(?:s)?|prepare(?:s)?|clean(?:s)?|serve(?:s)?|gennemfør(?:er|e)|udfør(?:er|e)|skriv(?:er|e)|send(?:er|e)|forbered(?:er|e)|rengør(?:er)?|server(?:er)?)\\b/i.test(text);
 
 /** Strictly validates untrusted JSON without silently dropping or rewriting user fields. */
 export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
