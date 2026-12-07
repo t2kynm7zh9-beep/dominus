@@ -272,7 +272,7 @@
     if (!relation) return;
     watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
-      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at")
+      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,dominant_approved_at,task_sent_at,created_at")
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
@@ -335,10 +335,31 @@
       }
       resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
     } else {
+      if (activeSession.status === "revealed" && activeSession.display_mode === "shared") {
+        if (myRoleForRelationship(relation) === "dominant" && activeSession.created_by === user?.id) {
+          renderDominantApproval(activeSession);
+          say(activeSession.task_sent_at ? "Opgaven er sendt til chatten." : "Gennemgå resultatet. Godkend først, når du vil sende opgaven til slaven.");
+          setWheelLabel("OPGAVE", "Godkend eller gennemgå resultatet");
+          spinButton.disabled = true;
+          return;
+        }
+        if (!activeSession.task_sent_at) {
+          renderWaitingForTask(activeSession);
+          say("Den dominante gennemgår resultatet. Opgaven bliver først sendt til chatten, når den er godkendt.");
+          setWheelLabel("AFVENTER", "Venter på godkendelse");
+          spinButton.disabled = true;
+          return;
+        }
+        renderSlaveTaskResponse(activeSession);
+        say("Du har modtaget en opgave i chatten. Dit svar er frivilligt, og du kan afslå.");
+        setWheelLabel("OPGAVE", "Se opgaven og svar");
+        spinButton.disabled = true;
+        return;
+      }
       const {data: personal,error: personalError} = await client.rpc("get_my_roulette_state",{target_session_id:activeSession.id});
       if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
       if (personalError) {
-        say("Din svarstatus kunne ikke hentes. Prøv at opdatere.","error");
+        say("Din svarstatus kunne ikke hentes. Opdatér status.","error");
         return;
       }
       const state = Array.isArray(personal) ? personal[0] : personal;
@@ -353,6 +374,80 @@
         setWheelLabel("OPDATÉR", "Tryk for at hente rundens status");
       }
     }
+  }
+
+  function renderDominantApproval(session) {
+    resultHost.replaceChildren();
+    const card=el("div","card result scenario-result");
+    card.append(el("span","pill","RESULTAT · "+categoryLabel(session.category).toUpperCase()));
+    card.append(el("h2","",session.title||"Aktivitet"));
+    card.append(el("p","",personalizeActivityText(session.description,session)));
+    if(session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: "+personalizeActivityText(session.completion_criteria,session)));
+    card.append(el("p","small muted","◷ "+session.duration_minutes+" min · "+(session.interaction_mode==="in_person"?"Fysisk":"Remote")));
+    if(session.task_sent_at) {
+      card.append(el("div","notice success","Opgaven er allerede sendt til chatten."));
+    } else {
+      card.append(el("div","notice","Resultatet er kun et forslag. Når du godkender, sendes det til slaven som en besked fra dig. Slaven kan acceptere eller afslå."));
+      card.append(button("Godkend og send til chat","",()=>approveAndSendTask(session)));
+      card.append(button("Afslå resultat","secondary",()=>declineDominantTask(session)));
+    }
+    resultHost.append(card);
+  }
+
+  function renderWaitingForTask(session) {
+    resultHost.replaceChildren();
+    const card=el("div","card result scenario-result");
+    card.append(el("span","pill","AFVENTER GODKENDELSE"));
+    card.append(el("h2","",session.title||"Roulette-opgave"));
+    card.append(el("p","muted","Den dominante gennemgår resultatet. Du får en besked i chatten, hvis opgaven bliver godkendt og sendt."));
+    card.append(el("div","notice","Du har ikke accepteret noget ved at modtage eller se resultatet. Du kan altid afslå en opgave."));
+    resultHost.append(card);
+  }
+
+  function renderSlaveTaskResponse(session) {
+    resultHost.replaceChildren();
+    const card=el("div","card result scenario-result");
+    card.append(el("span","pill","OPGAVE MODTAGET"));
+    card.append(el("h2","",session.title||"Roulette-opgave"));
+    card.append(el("p","",personalizeActivityText(session.description,session)));
+    if(session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: "+personalizeActivityText(session.completion_criteria,session)));
+    card.append(el("div","notice","Det er frivilligt at acceptere. Du kan afslå eller stoppe uden straf."));
+    card.append(button("Acceptér opgaven","",()=>respondToTask(session,"accepted")));
+    card.append(button("Afslå opgaven","secondary",()=>respondToTask(session,"declined")));
+    resultHost.append(card);
+  }
+
+  async function approveAndSendTask(session) {
+    if(!session || busy) return;
+    await runAction(async requestedUserId=>{
+      const {error}=await client.rpc("approve_roulette_and_send_task",{target_session_id:session.id});
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Opgaven kunne ikke sendes. Kontrollér, at chatten er aktiv, og prøv igen.","error");
+      say("Opgaven er sendt til chatten som en besked fra dig.","success");
+      await refresh();
+    },"Opgaven kunne ikke sendes på grund af en forbindelsesfejl.");
+  }
+
+  async function declineDominantTask(session) {
+    if(!session || busy || !window.confirm("Afslå dette Roulette-resultat? Det sendes ikke til slaven.")) return;
+    await runAction(async requestedUserId=>{
+      const {error}=await client.rpc("cancel_roulette_session",{target_session_id:session.id});
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Resultatet kunne ikke afslås.","error");
+      say("Resultatet er afslået og bliver ikke sendt.");
+      await refresh();
+    },"Resultatet kunne ikke afslås på grund af en forbindelsesfejl.");
+  }
+
+  async function respondToTask(session,decision) {
+    if(!session || busy) return;
+    await runAction(async requestedUserId=>{
+      const {data,error}=await client.rpc("respond_to_dominant_roulette_task",{target_session_id:session.id,target_decision:decision});
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
+      say(data==="accepted"?"Du har accepteret opgaven. Husk, at du altid kan stoppe.":"Du har afslået opgaven. Ingen skal gennemføre den.",data==="accepted"?"success":"");
+      await refresh();
+    },"Dit svar kunne ikke gemmes på grund af en forbindelsesfejl.");
   }
 
   function renderRevealed(session,myDecision) {
