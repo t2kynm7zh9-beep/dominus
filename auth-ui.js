@@ -159,13 +159,13 @@
     try {
       const { data, error } = await client.rpc("declare_adult");
       if (error || data !== true) {
-        setStatus("Aldersbekræftelsen kunne ikke gemmes. Kontrollér datoen, og prøv igen.", "error");
+        setStatus("Din 18+-erklæring kunne ikke gemmes. Prøv igen.", "error");
       } else {
         setStatus("Din 18+-erklæring er registreret.", "success");
         window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
       }
     } catch {
-      setStatus("Aldersbekræftelsen kunne ikke gemmes på grund af en forbindelsesfejl.", "error");
+      setStatus("Din 18+-erklæring kunne ikke gemmes på grund af en forbindelsesfejl.", "error");
     } finally {
       setBusy(false);
     }
