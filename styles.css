@@ -390,3 +390,58 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .discover-card-visual:has(.discover-card-avatar){padding:0;overflow:hidden;position:relative}
 .match-card-avatar{display:block;width:84px;height:84px;object-fit:cover;border-radius:18px;margin:0 0 12px;border:1px solid var(--line)}
 .own-profile-preview-image{display:block;width:min(100%,240px);height:240px;object-fit:cover;border-radius:18px;margin:0 auto 12px;border:1px solid var(--line)}
+
+
+/* DOMINUS visual system — quieter surfaces, clearer hierarchy, less ornament */
+:root{
+  --bg:#111014;
+  --panel:#19171d;
+  --panel2:#211e26;
+  --gold:#c8ad83;
+  --cream:#f1ede6;
+  --muted:#a9a2ad;
+  --line:#35313b;
+  --green:#83b89a;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--cream);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.01em}
+.shell{background:var(--bg)}
+header{background:rgba(25,23,29,.94);border-bottom-color:var(--line)}
+.brand{font-size:25px;letter-spacing:3.2px;color:var(--cream);font-weight:750}
+.tag{letter-spacing:1.6px;color:var(--muted)}
+.tabs{gap:5px}
+.tabs button{border-radius:10px;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.tabs button.active{background:#302b35;color:var(--gold)}
+.tabs button:not(.active){background:transparent;color:var(--muted)}
+.tabs button:not(.active):hover{background:var(--panel2);color:var(--cream)}
+main{padding-top:22px}
+.intro h1{font-size:clamp(24px,5vw,29px);letter-spacing:-.035em;font-weight:650}
+.section{color:var(--muted);font-size:11px;letter-spacing:1.15px;text-transform:uppercase;font-weight:700}
+.card{background:var(--panel);border-color:var(--line);border-radius:15px;box-shadow:0 4px 18px rgba(0,0,0,.10)}
+button{border-radius:10px;background:var(--gold);color:#17151a;font-weight:650;transition:transform .16s ease,filter .16s ease,background .16s ease}
+button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+button.secondary{background:transparent;border:1px solid var(--line);color:var(--cream)}
+button.secondary:hover:not(:disabled){background:var(--panel2);border-color:#5a5260}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex="0"]:focus-visible{
+  outline:2px solid var(--gold);outline-offset:3px
+}
+input,select,textarea{background:#141218;color:var(--cream);border-color:var(--line);border-radius:10px}
+input::placeholder,textarea::placeholder{color:#89828d}
+.pill{background:#2b2730;color:var(--gold);border:1px solid #3c3542}
+.notice{background:#201d24;border:1px solid var(--line);color:var(--muted)}
+.discover-card{background:var(--panel);border-color:var(--line);box-shadow:0 12px 36px rgba(0,0,0,.22)}
+.discover-card-visual,.own-profile-preview-visual{background:linear-gradient(145deg,#29232d,#19171d)}
+.discover-initials{color:#e8e0d4;text-shadow:none}
+.discover-role{background:rgba(17,16,20,.82);border-color:#ffffff30}
+.relationship-room-card{background:var(--panel);border-color:var(--line)}
+.relationship-room-dialog{background:#19171d;border-color:var(--line);border-radius:18px;box-shadow:0 24px 70px #0009}
+.relationship-room-module{background:var(--panel2);border-color:var(--line);border-radius:13px}
+.relationship-room-module:hover{border-color:var(--gold);transform:translateY(-1px)}
+.relationship-room-permissions{background:#25211e;border-color:#51483b;color:#e3d6c2}
+.wheel{border-color:#78684f;background:radial-gradient(circle,#302b35 0 48%,#24212a 49% 70%,#302b35 71%);box-shadow:0 0 24px rgba(200,173,131,.08)}
+.result{border-color:var(--gold);background:#211e26}
+.navbottom{background:rgba(25,23,29,.96);border-color:var(--line)}
+.toast{background:var(--gold);color:#17151a}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
