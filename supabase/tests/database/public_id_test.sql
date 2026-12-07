@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(5);
+select extensions.plan(14);
 
 select extensions.ok(
   exists (
@@ -52,6 +52,94 @@ select extensions.ok(
   not has_function_privilege('authenticated','public.guard_profile_public_id()','execute'),
   'authenticated users cannot call the internal public ID trigger function'
 );
+
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('91000000-0000-4000-8000-000000000001','authenticated','authenticated','public-id-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('91000000-0000-4000-8000-000000000002','authenticated','authenticated','public-id-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('91000000-0000-4000-8000-000000000003','authenticated','authenticated','public-id-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('91000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('91000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('91000000-0000-4000-8000-000000000003','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('91000000-0000-4000-8000-000000000001','sensitive_profile','public-id-v1'),
+ ('91000000-0000-4000-8000-000000000002','sensitive_profile','public-id-v1'),
+ ('91000000-0000-4000-8000-000000000003','sensitive_profile','public-id-v1');
+
+insert into public.profiles(id,handle,display_name,role,city,bio,is_visible)
+values
+ ('91000000-0000-4000-8000-000000000001','public_id_a','Public ID A','dominant','Aalborg','Test profile A',true),
+ ('91000000-0000-4000-8000-000000000002','public_id_b','Public ID B','sub','Aarhus','Test profile B',true),
+ ('91000000-0000-4000-8000-000000000003','public_id_c','Public ID C','slave','Odense','Test profile C',false);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+
+select extensions.like(
+  public.get_my_public_id(),
+  'DOM-%',
+  'authenticated users can retrieve their own public ID'
+);
+select extensions.is(
+  length(public.get_my_public_id()),
+  36,
+  'public ID uses the expected fixed-length DOMINUS format'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  )),
+  1,
+  'an eligible user can resolve an exact shared public ID'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id('DOM-NOT-A-VALID-ID')),
+  0,
+  'malformed identifiers never resolve a profile'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(lower(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  ))),
+  0,
+  'lookup requires the exact canonical public ID'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000003')
+  )),
+  0,
+  'profiles hidden by their owner cannot be found by public ID'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated','public.profiles','public_id','SELECT'),
+  'public IDs cannot be enumerated through direct profile reads'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated','public.profiles','public_id','INSERT')
+  and not has_column_privilege('authenticated','public.profiles','public_id','UPDATE'),
+  'users cannot choose or change their public ID through profile writes'
+);
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002');
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  )),
+  0,
+  'blocking a profile immediately prevents public ID lookup'
+);
+
+reset role;
 
 select * from extensions.finish();
 rollback;
