@@ -104,8 +104,8 @@ begin
   end if;
 
   if not (
-    (r.initiator_id = auth.uid() and r.initiator_relation_role = 'slave')
-    or (r.invitee_id = auth.uid() and r.invitee_relation_role = 'slave')
+    (r.initiator_id = auth.uid() and r.initiator_relation_role in ('sub','slave'))
+    or (r.invitee_id = auth.uid() and r.invitee_relation_role in ('sub','slave'))
   ) then
     raise exception 'Only the assigned Sub can respond to this task';
   end if;
