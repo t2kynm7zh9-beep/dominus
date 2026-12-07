@@ -72,7 +72,7 @@ select extensions.throws_ok(
   $fn$update public.chat_conversations set status='active'
       where id='22000000-0000-4000-8000-000000000001'$fn$,
   'P0001',
-  'Only the recipient can accept or decline a chat invitation',
+  'Only an eligible recipient can accept or decline a chat invitation',
   'the requester cannot accept their own invitation'
 );
 
@@ -128,7 +128,7 @@ select extensions.throws_ok(
   $fn$insert into public.chat_conversations (requester_id,recipient_id)
       values ('21000000-0000-4000-8000-000000000003','21000000-0000-4000-8000-000000000001')$fn$,
   'P0001',
-  'A chat invitation requires an eligible mutual match and an accepted relationship',
+  'A chat invitation requires an eligible participant and accepted relationship',
   'age verification and consent alone do not permit chat without a mutual match'
 );
 
