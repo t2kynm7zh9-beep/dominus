@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(21);
+select extensions.plan(25);
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
@@ -19,12 +19,14 @@ insert into public.age_assurance (user_id, provider, status, verified_at)
 values
   ('60000000-0000-4000-8000-000000000001', 'test-fixture', 'verified', now()),
   ('60000000-0000-4000-8000-000000000002', 'test-fixture', 'verified', now()),
+  ('60000000-0000-4000-8000-000000000003', 'test-fixture', 'verified', now()),
   ('60000000-0000-4000-8000-000000000004', 'test-fixture', 'verified', now());
 
 insert into public.profile_consents (user_id, purpose, consent_text_version)
 values
   ('60000000-0000-4000-8000-000000000001', 'sensitive_profile', 'chat-test-v1'),
   ('60000000-0000-4000-8000-000000000002', 'sensitive_profile', 'chat-test-v1'),
+  ('60000000-0000-4000-8000-000000000003', 'sensitive_profile', 'chat-test-v1'),
   ('60000000-0000-4000-8000-000000000004', 'sensitive_profile', 'chat-test-v1');
 
 insert into public.profiles (id, handle, display_name, role, city, is_visible)
@@ -150,6 +152,53 @@ select extensions.is(
   (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
   'active',
   'the relationship partner can accept chat without a mutual match'
+);
+
+-- A pending chat invitation remains dismissible after its relationship is paused.
+-- It must not be accepted until the relationship is active again.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
+insert into public.relationships (
+  id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role
+) values (
+  '63000000-0000-4000-8000-000000000003',
+  '60000000-0000-4000-8000-000000000002',
+  '60000000-0000-4000-8000-000000000003',
+  'pending','dominant','sub'
+);
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
+update public.relationships set status='active'
+where id='63000000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
+select extensions.ok(
+  public.can_chat_with('60000000-0000-4000-8000-000000000003'),
+  'an accepted relationship permits chat without a mutual match'
+);
+insert into public.chat_conversations (id,requester_id,recipient_id,relationship_id)
+values (
+  '70000000-0000-4000-8000-000000000003',
+  '60000000-0000-4000-8000-000000000002',
+  '60000000-0000-4000-8000-000000000003',
+  '63000000-0000-4000-8000-000000000003'
+);
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
+  'pending',
+  'a chat invitation can be created in an active relationship'
+);
+update public.relationships set status='paused'
+where id='63000000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
+update public.chat_conversations set status='declined'
+where id='70000000-0000-4000-8000-000000000003';
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
+  'declined',
+  'the recipient can decline a pending invitation while the relationship is paused'
+);
+select extensions.ok(
+  (select responded_at is not null and closed_at is not null
+   from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
+  'declining while paused records response and closure timestamps'
 );
 
 -- Likes are unrelated to the already accepted relationship's chat permission.
