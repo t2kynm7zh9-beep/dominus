@@ -832,27 +832,39 @@
       if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
       const actions = el("div","row");
       if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
-        actions.append(btn("Acceptér", "", () => updateTask(task.id,"accepted",relationshipId,target,relationshipActive)));
-        actions.append(btn("Afslå","secondary",() => updateTask(task.id,"declined",relationshipId,target,relationshipActive)));
+        actions.append(btn("Acceptér", "", () => updateTask(task,"accepted",relationshipId,target,relationshipActive)));
+        actions.append(btn("Afslå","secondary",() => updateTask(task,"declined",relationshipId,target,relationshipActive)));
       }
-      if (relationshipActive && task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
-      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target,relationshipActive)));
+      if (relationshipActive && task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task,"cancelled",relationshipId,target,relationshipActive)));
+      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task,"completed",relationshipId,target,relationshipActive)));
       if (relationshipActive && task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
         const cancelLabel = task.assigned_to === user.id ? "Stop opgaven" : "Annullér";
-        actions.append(btn(cancelLabel,"secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
+        actions.append(btn(cancelLabel,"secondary",() => updateTask(task,"cancelled",relationshipId,target,relationshipActive)));
       }
       if (actions.childNodes.length) item.append(actions);
       target.append(item);
     });
   }
 
-  async function updateTask(id,state,relationshipId,target,relationshipActive) {
+  async function updateTask(task,nextStatus,relationshipId,target,relationshipActive) {
     if (!relationshipActive) return say("Relationen er ikke aktiv. Opgavehistorik kan kun læses, når relationen er sat på pause eller afsluttet.");
-    if (busy || !user) return;
+    if (busy || !user || !task || task.relationship_id && task.relationship_id !== relationshipId) return;
     const requestedUserId = user.id;
+    const isCreator = task.created_by === requestedUserId;
+    const isAssignee = task.assigned_to === requestedUserId;
+    const allowed =
+      task.status === "proposed" && isAssignee && ["accepted","declined"].includes(nextStatus) ||
+      task.status === "proposed" && isCreator && nextStatus === "cancelled" ||
+      task.status === "accepted" && isAssignee && nextStatus === "completed" ||
+      task.status === "accepted" && (isCreator || isAssignee) && nextStatus === "cancelled";
+    if (!allowed) {
+      say("Handlingen er ikke tilladt for din rolle eller opgavens aktuelle status.","error");
+      return;
+    }
     busy = true;
     try {
-      const {error} = await client.from("relationship_tasks").update({status:state}).eq("id",id);
+      const {error} = await client.from("relationship_tasks").update({status:nextStatus})
+        .eq("id",task.id).eq("relationship_id",relationshipId).eq("status",task.status);
       if (user?.id !== requestedUserId) return;
       if (error) {
         say("Opgavens status kunne ikke ændres. Kontrollér deltagernes rettigheder og relationens status.","error");
