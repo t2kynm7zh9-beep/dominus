@@ -37,6 +37,8 @@
   let busy = false;
   let realtimeChannel = null;
   let realtimeRelationshipId = null;
+  let refreshSequence = 0;
+  let historySequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -164,6 +166,7 @@
   }
 
   async function loadHistory(relationshipId) {
+    const requestId = ++historySequence;
     historyHost.replaceChildren();
     if (!relationshipId || !user) {
       historyHost.append(el("p","small muted","Vælg en relation for at se historikken."));
@@ -173,6 +176,7 @@
       .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at,resolved_at")
       .eq("relationship_id",relationshipId)
       .order("created_at",{ascending:false}).limit(20);
+    if (requestId !== historySequence || relationshipSelect.value !== relationshipId) return;
     if (error) {
       historyHost.append(el("p","small muted","Historikken kunne ikke hentes."));
       return;
@@ -215,6 +219,7 @@
   }
 
   async function refresh() {
+    const requestId = ++refreshSequence;
     if (!client || !user) {
       say("Log ind for at bruge rouletten.");
       return;
@@ -235,12 +240,14 @@
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
+    if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
     if (error) {
       say("Roulette kunne ikke hente den aktuelle aktivitet. Prøv igen senere.","error");
       return;
     }
     activeSession = sessions?.[0] || null;
     await loadHistory(relationshipId);
+    if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
     if (!activeSession) {
       const privateStop = button("Stop privat fysisk aktivitet", "secondary", async () => {
         if (busy || !window.confirm("Send et stop for en eventuel privat fysisk aktivitet? Det er altid i orden at stoppe.")) return;
@@ -263,6 +270,7 @@
     spinButton.disabled = false;
     if (activeSession.status === "waiting") {
       const {data: personal,error: personalError} = await client.rpc("get_my_roulette_state",{target_session_id:activeSession.id});
+      if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
       if (personalError) {
         say("Din status kunne ikke hentes. Prøv at opdatere.","error");
         return;
@@ -279,6 +287,7 @@
       resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
     } else {
       const {data: personal,error: personalError} = await client.rpc("get_my_roulette_state",{target_session_id:activeSession.id});
+      if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
       if (personalError) {
         say("Din svarstatus kunne ikke hentes. Prøv at opdatere.","error");
         return;
