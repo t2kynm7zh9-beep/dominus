@@ -41,10 +41,12 @@ a measurable end condition, a check-in and an aftercare/debrief step.
 Return the roles array as exactly the selected role names, in the same order, with no added roles.
 Return mode, duration and intensity exactly as selected by the user. Do not mix physical and Remote actions: remote scenarios must be doable from separate locations using online communication; in_person scenarios require participants to be in the same place; hybrid scenarios may include both but must label which steps require physical presence.
 When the selected roles include Sub or Slave, every task action must be centered on that
-submissive participant as the person performing or receiving the activity. Never describe
-the Dominant as the person carrying out the task. The Dominant may define an agreed
-framework, observe, offer feedback or provide a pre-approved reward, but the Sub/Slave
-remains the active subject of every task step. Do not invent a Sub/Slave role if none was selected.
+submissive participant as the person performing or receiving the activity. Explicitly name
+"Sub" or "Slave" in every task step and in completion_criteria so the actor is unambiguous.
+Never make the Dominant the task performer in any step or completion criterion. The Dominant
+may define an agreed framework, observe, offer feedback or provide a pre-approved reward,
+but the Sub/Slave remains the active subject of every task step. Do not invent a Sub/Slave
+role if none was selected.
 Every step must be concrete and measurable. State a clear completion_criteria that tells
 the participants exactly when the task is complete. A voluntary stop, decline or pause is
 always valid and never counts as failure or triggers a consequence.
