@@ -1,4 +1,4 @@
-const CACHE = "dominus-shell-v18";
+const CACHE = "dominus-shell-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -58,14 +58,18 @@ self.addEventListener("fetch", event => {
   }
 
   if (!ASSET_PATHS.has(url.pathname)) return;
+  // Network-first keeps installed app shells current after a deployment,
+  // while retaining an offline fallback for every known local asset.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE);
-      await cache.put(request, response.clone());
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(request, { cache: "no-cache" });
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    } catch {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      throw new Error("DOMINUS asset unavailable online and offline");
     }
-    return response;
   })());
 });
