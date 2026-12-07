@@ -217,6 +217,9 @@
   }
 
   function scheduleProfileSearch() {
+    // Invalidate any in-flight request immediately so stale results cannot flash
+    // while the debounce timer waits for the user's next keystroke.
+    searchSequence++;
     if (searchTimer) window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(searchProfilesOnServer, 300);
   }
