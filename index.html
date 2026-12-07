@@ -38,17 +38,10 @@
 <div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
 </div>
 <div class="card">
-<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
-<details class="filter-details"><summary>Filtre og sortering</summary>
-<div class="connect-filters">
-<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Hersker/herskerinde</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
-<label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
-<label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
-<label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
-</div>
-</details>
+<label>Find en person via DOMINUS-ID<input id="connectSearch" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" placeholder="DOM-XXXXXXXXXXXX"></label>
+<p class="muted small">Du kan kun finde en person med vedkommendes præcise, personlige DOMINUS-ID. Bed personen om at dele det med dig.</p>
 <div id="connectResultsCount" class="muted small" aria-live="polite"></div>
-<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at se profiler.</div>
+<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og indtast et DOMINUS-ID for at sende en Connect-anmodning.</div>
 </div>
 <div class="section">Profiler til dig</div><div id="profiles"></div>
 <div class="section">Dine matches</div><div id="matches"></div>
@@ -122,6 +115,12 @@
 <p class="muted small">Du kan oprette en privat profil efter 18+-bekræftelse. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
 <div id="profileEditorStatus" class="notice">Log ind og bekræft, at du er 18 år eller ældre, for at fortsætte.</div>
 <div class="own-profile-preview" id="profilePhotoPreview" aria-live="polite"></div>
+<div id="profilePublicIdPanel" class="notice hidden" aria-live="polite">
+<strong>Dit unikke DOMINUS-ID</strong>
+<p id="profilePublicId" class="small">Oprettes automatisk, når du gemmer din profil.</p>
+<button type="button" class="secondary" id="copyProfilePublicId">Kopiér ID</button>
+<p class="small muted">Del kun dit ID med personer, du selv ønsker skal kunne finde dig på CONNECT.</p>
+</div>
 <form id="profileEditorForm">
 <label class="photo-picker">Vælg profilbillede<input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <p class="muted small">Billedet gemmes privat og vises kun til dig og andre godkendte voksne, når din profil er synlig. Du kan til enhver tid fjerne det.</p>
