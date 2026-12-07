@@ -85,6 +85,8 @@
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        passed = new Set();
+        ++discoverySequence;
         if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Log ind for at opdage profiler."));
         cardMessage(profilesHost,"Log ind for at se profiler.");
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Log ind for at se dine relationer.");
@@ -104,6 +106,8 @@
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        passed = new Set();
+        ++discoverySequence;
         if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Opdagelse kræver aktiv 18+-bekræftelse."));
         if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer kræver 18+-bekræftelse.");
         say("CONNECT er låst. Adgang kræver en aktiv 18+-erklæring. Offentlig profilvisning kræver desuden profilens ejers aktive samtykke. Bekræft, at du er 18 år eller ældre, for at fortsætte.");
@@ -124,6 +128,8 @@
         liked = new Set();
         relationships = [];
         relationshipPeople = [];
+        passed = new Set();
+        ++discoverySequence;
         if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig."));
         say("Dine relationer kunne ikke indlæses. Adgangen er lukket, indtil fejlen er løst.", "error");
         cardMessage(profilesHost,"Søg efter en person via vedkommendes DOMINUS-ID.");
@@ -159,6 +165,7 @@
         liked = new Set();
         passed = new Set();
         discoveryProfiles = [];
+        ++discoverySequence;
         if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Interesser eller swipehistorik kunne ikke indlæses sikkert. Opdagelse er derfor låst, indtil du prøver igen."));
         say("Din CONNECT-historik kunne ikke indlæses sikkert. Opdagelse er midlertidigt låst.", "error");
         return;
