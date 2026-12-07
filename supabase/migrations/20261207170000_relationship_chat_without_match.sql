@@ -57,7 +57,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 declare
   target_user_id uuid;
 begin
@@ -107,4 +107,4 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
