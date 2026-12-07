@@ -202,7 +202,7 @@
         ["undefined","Ubestemt"]
       ];
       groups.forEach(([key,label])=>{
-        const group=active.filter(r=>r.id===selectedRelationshipId && relationshipCategory(r)===key);
+        const group=active.filter(r=>relationshipCategory(r)===key);
         if(relationshipFilter!=="all" && relationshipFilter!==key)return;
         if(!group.length)return;
         const section=el("section","relationship-group");
