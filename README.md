@@ -4,7 +4,7 @@ DOMINUS is a privacy-first adult BDSM connection and relationship-tools concept 
 
 ## Repository status
 
-**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. However, trusted age assurance is not integrated, the Intelligence Edge Function is not deployed, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
+**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. The Intelligence Edge Function is deployed to the staging Supabase project only. The current 18+ control is a self-declaration, not independent identity or age verification, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
 
 ## Product direction
 
@@ -18,7 +18,7 @@ The onboarding principle is minimum necessary data: account access is separate f
 - `styles.css` — presentation
 - `app.js` — prototype interactions
 - `auth-ui.js` — Supabase email authentication UI
-- `connect-ui.js` — gated profile editor, CONNECT search/role/city filters, likes, matches, blocking and reporting
+- `connect-ui.js` — gated profile editor, private DOMINUS-ID lookup, likes, matches, blocking and reporting
 - `profile-preferences.js` — private owner-only preference settings and revocable consent
 - `chat-ui.js` — mutual-match chat invitations, acceptance, private messages and realtime updates
 - `dynamic-ui.js` — relationship invitations, optional questionnaire-based rulesets with recipient acceptance, active/paused relationships and consensual task workflow
@@ -50,3 +50,8 @@ Never commit credentials, API keys, service-role keys, personal data, or real us
 
 
 Migration 032 removes the temporary DYNAMIC-ruleset requirement from Roulette. Roulette is a spontaneous activity feature that works without a ruleset. Only the Dominant/top or an undefined relationship role may start shared Roulette; only the Dominant may start private top-only physical Roulette. Sub/Slave participants can still accept, decline and stop activities. These checks are enforced server-side. The empty-project bootstrap includes the corrective migration.
+
+
+### CONNECT identity and privacy
+
+Profiles are not discoverable through a public directory or arbitrary alias/name search. Every profile receives a permanent random `DOM-<32 hex characters>` identifier, separate from the account UUID and immutable after creation. Users may copy and share this ID privately; CONNECT accepts only an exact ID lookup. Existing profile visibility, consent, age-eligibility and block checks remain enforced by row-level security. Finding an ID does not create a relationship; the recipient must accept a Connect invitation.
