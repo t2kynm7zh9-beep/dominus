@@ -130,20 +130,23 @@
         if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
       }));
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const [likeResult,matchResult] = await Promise.all([
+      const [likeResult,passResult,matchResult] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
+        client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUser.id).limit(1000),
         client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100)
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      if(likeResult.error) {
+      if(likeResult.error || passResult.error) {
         matches = [];
         liked = new Set();
+        passed = new Set();
         discoveryProfiles = [];
-        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Interesser kunne ikke indlæses sikkert. Opdagelse er derfor låst, indtil du prøver igen."));
-        say("Dine interesser kunne ikke indlæses. Opdagelse er midlertidigt låst.", "error");
+        if(discoveryHost)discoveryHost.replaceChildren(node("div","card muted","Interesser eller swipehistorik kunne ikke indlæses sikkert. Opdagelse er derfor låst, indtil du prøver igen."));
+        say("Din CONNECT-historik kunne ikke indlæses sikkert. Opdagelse er midlertidigt låst.", "error");
         return;
       }
       liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
+      passed = new Set((passResult.data || []).map(row=>row.passed_user_id));
       matches = matchResult.error ? [] : (matchResult.data || []);
       await Promise.all(matches.map(async profile=>{
         if(!profile.avatar_path)return;
@@ -239,11 +242,21 @@
     discoveryOpen=false;discoveryPanel?.classList.add("hidden");
   });
 
-  function skipProfile(id) {
+  async function skipProfile(id) {
+    if (!user || !client || passed.has(id)) return;
+    const { error } = await client.from("profile_passes").insert({
+      user_id: user.id,
+      passed_user_id: id
+    });
+    // A duplicate means the pass was already saved on another device/session.
+    if (error && error.code !== "23505") {
+      say("Dit swipe kunne ikke gemmes. Profilen er ikke sprunget over.", "error");
+      return;
+    }
     passed.add(id);
     discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
     renderDiscovery();
-    say("Profilen er sprunget over. Du kan fortsat finde den igen ved at genindlæse CONNECT.");
+    say("Profilen er sprunget over og gemt på din konto.");
   }
 
   function enableCardSwipe(visual, profileId) {
