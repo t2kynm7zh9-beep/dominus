@@ -246,20 +246,29 @@
   });
 
   async function skipProfile(id) {
-    if (!user || !client || passed.has(id)) return;
-    const { error } = await client.from("profile_passes").insert({
-      user_id: user.id,
-      passed_user_id: id
-    });
-    // A duplicate means the pass was already saved on another device/session.
-    if (error && error.code !== "23505") {
-      say("Dit swipe kunne ikke gemmes. Profilen er ikke sprunget over.", "error");
-      return;
+    if (!user || !client || busy || passed.has(id)) return;
+    const requestedUserId = user.id;
+    busy = true;
+    try {
+      const { error } = await client.from("profile_passes").insert({
+        user_id: requestedUserId,
+        passed_user_id: id
+      });
+      if (user?.id !== requestedUserId) return;
+      // A duplicate means the pass was already saved on another device/session.
+      if (error && error.code !== "23505") {
+        say("Dit swipe kunne ikke gemmes. Profilen er ikke sprunget over.", "error");
+        return;
+      }
+      passed.add(id);
+      discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
+      renderDiscovery();
+      say("Profilen er sprunget over og gemt på din konto.");
+    } catch {
+      if (user?.id === requestedUserId) say("Dit swipe kunne ikke gemmes på grund af en forbindelsesfejl.", "error");
+    } finally {
+      busy = false;
     }
-    passed.add(id);
-    discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
-    renderDiscovery();
-    say("Profilen er sprunget over og gemt på din konto.");
   }
 
   function enableCardSwipe(card, visual, profileId) {
