@@ -192,12 +192,7 @@
     try {
       // Exact identifier lookup only. RLS still enforces visibility, age,
       // active consent and block rules; no aliases or free-text search.
-      const { data, error } = await client.from("profiles")
-        .select("id,public_id,handle,display_name,role,city,bio,avatar_path,created_at")
-        .eq("public_id", exactId)
-        .neq("id", user.id)
-        .eq("is_visible", true)
-        .maybeSingle();
+      const { data, error } = await client.rpc("lookup_profile_by_public_id", { p_public_id: exactId });
       if (sequence !== searchSequence || !user) return;
       if (error) {
         say("ID'et kunne ikke kontrolleres. Prøv igen.", "error");
@@ -763,7 +758,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("public_id,handle,display_name,role,city,bio,is_visible,avatar_path")
+      .select("handle,display_name,role,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -774,16 +769,16 @@
     }
     const publicIdPanel = document.getElementById("profilePublicIdPanel");
     const publicIdValue = document.getElementById("profilePublicId");
-    if (ownProfile?.public_id && publicIdPanel && publicIdValue) {
-      publicIdValue.textContent = ownProfile.public_id;
+    const { data: ownPublicId, error: ownPublicIdError } = await client.rpc("get_my_public_id");
+    if (request !== editorSequence || user?.id !== activeUser.id) return;
+    if (ownPublicId && !ownPublicIdError && publicIdPanel && publicIdValue) {
+      publicIdValue.textContent = ownPublicId;
       publicIdPanel.classList.remove("hidden");
     } else if (publicIdPanel) {
       publicIdPanel.classList.add("hidden");
-    } else if (ownProfile && publicIdPanel) {
-      publicIdPanel.classList.remove("hidden");
     }
-    if (ownProfile && !ownProfile.public_id) {
-      editorSay("Din profil mangler et DOMINUS-ID. Kontakt support, før du deler profilen.", "error");
+    if (ownProfile && (ownPublicIdError || !ownPublicId)) {
+      editorSay("Dit DOMINUS-ID kunne ikke hentes. Kontakt support, før du deler profilen.", "error");
     }
     if (ownProfile) {
       document.getElementById("profileHandle").value = ownProfile.handle || "";
@@ -972,16 +967,15 @@
       profilePhotoInput.value = "";
       if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
       localProfilePhotoUrl = null;
-      const { data: savedIdentity, error: identityError } = await client.from("profiles")
-        .select("public_id").eq("id", activeUser.id).maybeSingle();
+      const { data: savedIdentity, error: identityError } = await client.rpc("get_my_public_id");
       if (request !== editorSequence || user?.id !== activeUser.id) return;
-      if (identityError || !savedIdentity?.public_id) {
+      if (identityError || !savedIdentity) {
         editorSay("Profilen er gemt, men dit DOMINUS-ID kunne ikke hentes. Genindlæs profilen.", "error");
         return;
       }
       const publicIdPanel = document.getElementById("profilePublicIdPanel");
       const publicIdValue = document.getElementById("profilePublicId");
-      if (publicIdValue) publicIdValue.textContent = savedIdentity.public_id;
+      if (publicIdValue) publicIdValue.textContent = savedIdentity;
       publicIdPanel?.classList.remove("hidden");
       editorSay(wantsPublic
         ? "Profilen er gemt og synlig. Dit DOMINUS-ID kan nu deles privat."
