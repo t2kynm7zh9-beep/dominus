@@ -39,6 +39,7 @@
   let realtimeRelationshipId = null;
   let refreshSequence = 0;
   let historySequence = 0;
+  let relationshipLoadSequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -90,6 +91,8 @@
   }
 
   async function loadRelationships() {
+    const requestId = ++relationshipLoadSequence;
+    const requestedUserId = user?.id;
     relationshipSelect.replaceChildren();
     const placeholder = el("option","","Vælg en aktiv relation");
     placeholder.value = "";
@@ -99,6 +102,7 @@
       .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
       .in("status",["active","paused"])
       .order("accepted_at",{ascending:false});
+    if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
     if (error) {
       say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
       return;
@@ -108,6 +112,7 @@
     const peopleResult = await (otherIds.length
       ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
       : Promise.resolve({data:[]}));
+    if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
     const profiles = peopleResult.data || [];
     relationships = relationships.map(r => {
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
@@ -517,6 +522,9 @@
   }
 
   client?.auth.onAuthStateChange((_event,session) => {
+    relationshipLoadSequence++;
+    refreshSequence++;
+    historySequence++;
     user = session?.user || null;
     if (!user && realtimeChannel) {
       client.removeChannel(realtimeChannel);
