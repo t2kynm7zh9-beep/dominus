@@ -17,7 +17,7 @@ const validOutput: ScenarioOutput = {
   roles: ["Dominant", "Sub"],
   preparation: ["Aftal stopord og rammer."],
   steps: ["Sub læser aftalen højt.", "Sub gennemfører den valgte opgave.", "Sub bekræfter afslutningen."],
-  completion_criteria: "Forløbet er afsluttet, når alle tre trin er gennemført eller frivilligt stoppet.",
+  completion_criteria: "Sub har gennemført alle tre trin eller frivilligt stoppet forløbet.",
   duration: "30 minutter",
   intensity: "Lav",
   mode: "in_person",
@@ -102,4 +102,37 @@ Deno.test("rejects an unclear completion criterion", () => {
 Deno.test("rejects malformed step and preparation entries", () => {
   assertEquals(parseScenarioOutput({ ...validOutput, steps: ["Ok", 4, "Ok"] }, validRequest), null);
   assertEquals(parseScenarioOutput({ ...validOutput, preparation: [" ".repeat(1)] }, validRequest), null);
+});
+
+Deno.test("requires the Sub or Slave to be explicit in every task step and the completion criterion", () => {
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    steps: ["Sub læser aftalen højt.", "Den anden deltager venter.", "Sub bekræfter afslutningen."],
+  }, validRequest), null);
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    completion_criteria: "Forløbet er afsluttet, når alle trin er gennemført.",
+  }, validRequest), null);
+});
+
+Deno.test("rejects task steps that assign performance to the Dominant", () => {
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    steps: ["Sub læser aftalen højt.", "Dominant gennemfører opgaven.", "Sub bekræfter afslutningen."],
+  }, validRequest), null);
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    completion_criteria: "Dominant gennemfører alle tre trin før forløbet afsluttes.",
+  }, validRequest), null);
+});
+
+Deno.test("keeps scenarios without Sub or Slave role unaffected by submissive-actor checks", () => {
+  const request: ScenarioRequest = { ...validRequest, roles: ["Dominant", "Switch"] };
+  const output: ScenarioOutput = {
+    ...validOutput,
+    roles: ["Dominant", "Switch"],
+    steps: ["Dominant forbereder rammen.", "Switch vælger en aktivitet.", "Begge afslutter sammen."],
+    completion_criteria: "Forløbet er afsluttet, når begge deltagere er færdige.",
+  };
+  assertEquals(parseScenarioOutput(output, request), output);
 });
