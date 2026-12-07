@@ -12,6 +12,7 @@
   let selectedId = null;
   let activePartnerId = null;
   let activeRelationshipId = null;
+  let activeRelationshipStatus = null;
   let relationshipContextSequence = 0;
   let busy = false;
   let channel = null;
@@ -111,7 +112,7 @@
       }
       matches = matchResult.data || [];
       conversations = conversationResult.data || [];
-      if (selectedId && !conversations.some(c => c.id === selectedId && c.status === "active")) selectedId = null;
+      if (selectedId && !conversations.some(c => c.id === selectedId && ["active","closed"].includes(c.status) && c.relationship_id === activeRelationshipId)) selectedId = null;
       startRealtime();
       renderMatches();
       renderConversations();
@@ -133,9 +134,13 @@
 
   function renderMatches() {
     invitesHost.replaceChildren();
-    const visibleMatches = activePartnerId ? matches.filter(match => match.match_user_id === activePartnerId) : matches;
+    const visibleMatches = activePartnerId ? matches.filter(match => match.match_user_id === activePartnerId) : [];
+    if (!activeRelationshipId || activeRelationshipStatus !== "active") {
+      invitesHost.append(el("div","card muted","Vælg en aktiv relation i CONNECT for at starte en relationsspecifik chat. Chatinvitationer kan kun sendes, mens relationen er aktiv."));
+      return;
+    }
     if (!visibleMatches.length) {
-      invitesHost.append(el("div","card muted",activePartnerId ? "I skal have et gensidigt CONNECT-match, før I kan invitere til chat." : "Dine gensidige matches vises her, når I begge har vist interesse."));
+      invitesHost.append(el("div","card muted","I skal have et gensidigt CONNECT-match, før I kan invitere til chat."));
       return;
     }
     for (const match of visibleMatches) {
@@ -143,6 +148,7 @@
       card.append(el("h3","",match.display_name || match.handle || "DOMINUS-medlem"));
       card.append(el("div","small muted","@" + (match.handle || "medlem") + (match.role ? " · " + match.role : "") + (match.city ? " · " + match.city : "")));
       const existing = conversations.find(c =>
+        c.relationship_id === activeRelationshipId &&
         pair(c) === [user.id,match.match_user_id].sort().join(":") &&
         ["pending","active"].includes(c.status)
       );
@@ -158,7 +164,9 @@
 
   function renderConversations() {
     conversationsHost.replaceChildren();
-    const visibleConversations = activePartnerId ? conversations.filter(c => otherId(c) === activePartnerId) : conversations;
+    const visibleConversations = activeRelationshipId
+      ? conversations.filter(c => c.relationship_id === activeRelationshipId && (!activePartnerId || otherId(c) === activePartnerId))
+      : [];
     if (!visibleConversations.length) {
       conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Ingen chatinvitationer eller samtaler endnu. Start en chat fra et gensidigt match."));
       return;
@@ -166,7 +174,7 @@
     for (const c of visibleConversations) {
       const card = el("article","card chat-conversation");
       const name = personName(otherId(c));
-      const state = c.status === "active" ? "Aktiv samtale" :
+      const state = c.status === "active" ? (activeRelationshipStatus === "active" ? "Aktiv samtale" : "Samtale – kun historik") :
         c.status === "pending" ? (c.recipient_id === user.id ? "Afventer dit svar" : "Invitation sendt") :
         c.status === "declined" ? "Invitation afslået" : "Samtale lukket";
       card.append(el("h3","",name));
@@ -179,7 +187,9 @@
         actions.append(button("Træk invitation tilbage","secondary",() => updateConversation(c.id,"closed")));
       } else if (c.status === "active") {
         actions.append(button(selectedId === c.id ? "Samtale åben" : "Åbn chat","",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
-        actions.append(button("Luk samtale","secondary",() => updateConversation(c.id,"closed")));
+        if (activeRelationshipStatus === "active") actions.append(button("Luk samtale","secondary",() => updateConversation(c.id,"closed")));
+      } else if (c.status === "closed" && c.relationship_id === activeRelationshipId) {
+        actions.append(button(selectedId === c.id ? "Historik åben" : "Se historik","secondary",() => { selectedId = c.id; loadThread(c.id); renderConversations(); }));
       }
       if (actions.childNodes.length) card.append(actions);
       conversationsHost.append(card);
@@ -188,18 +198,18 @@
 
   async function setRelationshipContext(relationshipId,partnerId = null) {
     const sequence = ++relationshipContextSequence;
-    if (relationshipId === activeRelationshipId && (!partnerId || activePartnerId === partnerId)) return;
     if (!relationshipId) {
       activePartnerId = null;
-    } else if (partnerId) {
-      activePartnerId = partnerId;
+      activeRelationshipStatus = null;
     } else {
-      const {data,error} = await client.from("relationships").select("initiator_id,invitee_id").eq("id",relationshipId).maybeSingle();
+      const {data,error} = await client.from("relationships").select("initiator_id,invitee_id,status").eq("id",relationshipId).maybeSingle();
       if (sequence !== relationshipContextSequence) return;
-      if (error || !data || !user) {
+      if (error || !data || !user || ![data.initiator_id,data.invitee_id].includes(user.id)) {
         activePartnerId = null;
+        activeRelationshipStatus = null;
       } else {
-        activePartnerId = data.initiator_id === user.id ? data.invitee_id : data.initiator_id;
+        activePartnerId = partnerId || (data.initiator_id === user.id ? data.invitee_id : data.initiator_id);
+        activeRelationshipStatus = data.status;
       }
     }
     if (sequence !== relationshipContextSequence) return;
@@ -227,10 +237,14 @@
 
   async function invite(targetId) {
     if (!user || busy) return;
+    if (!activeRelationshipId || activeRelationshipStatus !== "active" || !activePartnerId || targetId !== activePartnerId) {
+      say("Vælg en aktiv relation med denne person, før du sender en chatinvitation.",true);
+      return;
+    }
     const requestedUserId = user.id;
     busy = true;
     try {
-      const {error} = await client.from("chat_conversations").insert({requester_id:requestedUserId,recipient_id:targetId});
+      const {error} = await client.from("chat_conversations").insert({requester_id:requestedUserId,recipient_id:targetId,relationship_id:activeRelationshipId});
       if (user?.id !== requestedUserId) return;
       if (error) {
         say(error.code === "23505" ? "Der findes allerede en åben invitation eller samtale." : "Invitationen kunne ikke sendes. Kontrollér match, alder og samtykke.",true);
@@ -314,7 +328,7 @@
   }
 
   async function loadThread(id) {
-    const c = conversations.find(x => x.id === id && x.status === "active");
+    const c = conversations.find(x => x.id === id && ["active","closed"].includes(x.status) && x.relationship_id === activeRelationshipId);
     if (!c || !user) {
       threadLoadSequence++;
       renderEmptyThread();
@@ -394,17 +408,23 @@
     }
     if (!data?.length) list.append(el("p","muted","Samtalen er åbnet. Send den første besked."));
     card.append(list);
-    const form = el("form","chat-thread-form");
-    const input = el("textarea");
-    input.maxLength = 3000;
-    input.required = true;
-    input.rows = 3;
-    input.placeholder = "Skriv en besked…";
-    input.setAttribute("aria-label","Skriv en besked");
-    const submit = el("button","","Send besked");
-    submit.type = "submit";
-    form.append(input,submit);
-    form.addEventListener("submit",async event => {
+    const canSend = c.status === "active" && activeRelationshipStatus === "active";
+    if (!canSend) {
+      card.append(el("p","small muted",activeRelationshipStatus === "paused"
+        ? "Relationen er på pause. Beskeder kan læses, men nye beskeder er midlertidigt låst."
+        : "Denne samtale er skrivebeskyttet. Historikken kan fortsat læses."));
+    } else {
+      const form = el("form","chat-thread-form");
+      const input = el("textarea");
+      input.maxLength = 3000;
+      input.required = true;
+      input.rows = 3;
+      input.placeholder = "Skriv en besked…";
+      input.setAttribute("aria-label","Skriv en besked");
+      const submit = el("button","","Send besked");
+      submit.type = "submit";
+      form.append(input,submit);
+      form.addEventListener("submit",async event => {
       event.preventDefault();
       const body = input.value.trim();
       if (!body || busy) return;
@@ -426,8 +446,9 @@
         busy = false;
         submit.disabled = false;
       }
-    });
-    card.append(form);
+      });
+      card.append(form);
+    }
     threadHost.append(card);
     list.scrollTop = list.scrollHeight;
   }
@@ -437,6 +458,12 @@
     const partnerId = event.detail?.partnerId || null;
     setRelationshipContext(relationshipId,partnerId);
   });
+  window.addEventListener("dominus:relationship-state-change",event => {
+    if (event.detail?.id !== activeRelationshipId) return;
+    activeRelationshipStatus = event.detail?.status || activeRelationshipStatus;
+    if (activeRelationshipStatus !== "active") selectedId = null;
+    refresh();
+  });
 
   client.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
@@ -445,6 +472,7 @@
       selectedId = null;
       activePartnerId = null;
       activeRelationshipId = null;
+      activeRelationshipStatus = null;
       window.dominusActiveRelationshipId = null;
       window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:null}}));
       relationshipContextSequence++;
