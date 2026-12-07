@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(19);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -194,6 +194,21 @@ select extensions.is(
  (select status from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
  'accepted',
  'accepted ruleset state is stored after recipient response'
+);
+select extensions.throws_ok(
+ $update public.relationship_rulesets
+   set structured_rules='[{"id":"tampered","category":"Test","label":"Tampered","value":"Changed after acceptance","scope":"in_person"}]'::jsonb
+   where id='73000000-0000-4000-8000-000000000001'$,
+ 'P0001',
+ 'Only the author may edit a draft or requested changes',
+ 'accepted structured rules cannot be altered after both participants agreed'
+);
+select extensions.throws_ok(
+ $update public.relationship_rulesets set mode='remote'
+   where id='73000000-0000-4000-8000-000000000001'$,
+ 'P0001',
+ 'Ruleset identity is immutable',
+ 'a ruleset context cannot be changed after creation'
 );
 select extensions.is(
  (select count(*)::int from public.relationship_rulesets where id='73000000-0000-4000-8000-000000000001'),
