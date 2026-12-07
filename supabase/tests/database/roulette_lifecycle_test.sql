@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(39);
+select extensions.plan(41);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -222,9 +222,21 @@ select extensions.ok(
 
 -- Relationship pause/end must close every in-flight Roulette round.
 
--- Create a fresh revealed round so the pause assertion does not inspect
--- the earlier round that this test intentionally stopped.
+-- Pause first to close the already revealed round before creating another.
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared' order by created_at desc limit 1),
+ 'cancelled',
+ 'pausing cancels the previously revealed round'
+);
+select extensions.ok(
+ (select resolved_at is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared' order by created_at desc limit 1),
+ 'pausing timestamps the previously revealed round'
+);
+update public.relationships set status='active'
+where id='82000000-0000-4000-8000-000000000001';
 select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote');
 select public.mark_roulette_ready(
  (select id from public.roulette_sessions
