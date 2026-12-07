@@ -164,7 +164,7 @@
   }
 
   function canStartNewRound(relationship) {
-    return relationship?.status === "active" && ["dominant","undefined"].includes(myRoleForRelationship(relationship));
+    return relationship?.status === "active" && myRoleForRelationship(relationship) === "dominant";
   }
 
   async function updateDisplayAvailability() {
@@ -421,37 +421,22 @@
       return say("Kun toppen eller en deltager med ubestemt rolle kan starte en ny Roulette-runde.");
     }
     const context=contextSelect?.value||"remote";
-    const topOnly=context==="in_person" && displaySelect?.value==="top_only";
     await runAction(async requestedUserId => {
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const rpcName=topOnly?"create_top_only_roulette_session":"create_roulette_session";
-          const args=topOnly
-            ? {target_relationship_id:relationshipId,target_category:selected}
-            : {target_relationship_id:relationshipId,target_category:selected,target_mode:context};
-          const {data:sessionId,error}=await client.rpc(rpcName,args);
+          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session",{
+            target_relationship_id:relationshipId,
+            target_category:selected,
+            target_mode:context
+          });
           if (user?.id !== requestedUserId) return;
           if(error) {
-            say(topOnly
-              ? "Privat fysisk Roulette kunne ikke startes. Kontrollér din rolle i relationen, 18+-bekræftelse og at der findes aktiviteter i den valgte kontekst."
-              : "Runden kunne ikke oprettes. Kontrollér at du er toppen eller har ubestemt rolle, at relationen er aktiv, og at der findes aktiviteter i den valgte kontekst.","error");
+            say("Runden kunne ikke oprettes. Kun den dominante i en aktiv, aldersbekræftet relation kan spinne, og der skal findes en aktivitet i den valgte kontekst.","error");
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
-          if(topOnly) {
-            say("Det fysiske resultat er oprettet og vises kun på din enhed.","success");
-            await refresh();
-            return;
-          }
-          const {error:readyError}=await client.rpc("mark_roulette_ready",{target_session_id:sessionId});
-          if (user?.id !== requestedUserId) return;
-          if(readyError) {
-            say("Runden blev oprettet, men din Klar-status kunne ikke gemmes. Opdatér status.","error");
-            await refresh();
-            return;
-          }
-          say("Du er klar. Den anden deltager skal også markere sig klar, før resultatet afsløres.");
+          say("Resultatet er afsløret for jer begge. Den dominante skal gennemgå og godkende opgaven, før den sendes videre.","success");
           await refresh();
           return;
         }
