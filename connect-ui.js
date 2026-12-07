@@ -22,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoveryOpen = false;
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoveryOpen = false, exactIdSearch = false;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -284,6 +284,7 @@
     const entered = (search?.value || "").trim().toUpperCase();
     const publicId = entered.replace(/\s/g, "");
     if (!entered) {
+      exactIdSearch = false;
       profiles = [];
       renderProfiles();
       say("Indtast et personligt DOMINUS-ID for at finde en bruger.");
@@ -291,6 +292,7 @@
     }
     if (!user || !client) return;
     if (!/^DOM-[0-9A-F]{32}$/.test(publicId)) {
+      exactIdSearch = false;
       profiles = [];
       renderProfiles();
       say("Indtast det fulde DOMINUS-ID, som personen har delt med dig.");
@@ -308,6 +310,7 @@
         return;
       }
       const foundProfile = Array.isArray(data) ? data[0] : data;
+      exactIdSearch = Boolean(foundProfile);
       profiles = foundProfile ? [foundProfile] : [];
       await Promise.all(profiles.map(async profile => {
         if (!profile.avatar_path) return;
@@ -336,7 +339,9 @@
     profilesHost.replaceChildren();
     const role = roleFilter?.value || "";
     const city = (cityFilter?.value || "").trim().toLocaleLowerCase("da");
-    let rows = profiles.filter(p => {
+    // An exact, privately shared ID is an explicit lookup, not a discovery
+    // result. Never hide that one result behind discovery filters or swipe state.
+    let rows = exactIdSearch ? profiles.slice() : profiles.filter(p => {
       return (!role || p.role === role)
         && (!city || (p.city || "").toLocaleLowerCase("da").includes(city))
         && (!hideLikedFilter?.checked || !liked.has(p.id))
