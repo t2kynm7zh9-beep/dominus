@@ -191,6 +191,7 @@
     const sequence = ++relationshipContextSequence;
     if (!relationshipId) {
       activePartnerId = null;
+      activePartnerName = "Din relation";
       activeRelationshipStatus = null;
     } else {
       const {data,error} = await client.from("relationships").select("initiator_id,invitee_id,status").eq("id",relationshipId).maybeSingle();
@@ -216,7 +217,11 @@
     renderMatches();
     renderConversations();
     const activeConversation = activePartnerId
-      ? conversations.find(conversation => otherId(conversation) === activePartnerId && conversation.status === "active")
+      ? conversations.find(conversation =>
+          conversation.relationship_id === activeRelationshipId &&
+          otherId(conversation) === activePartnerId &&
+          conversation.status === "active"
+        )
       : null;
     if (activeConversation) {
       selectedId = activeConversation.id;
@@ -228,7 +233,7 @@
 
   function renderEmptyThread() {
     threadHost.replaceChildren();
-    threadHost.append(el("div","card muted","Vælg en aktiv samtale for at læse og sende beskeder."));
+    threadHost.append(el("div","card muted","Vælg en samtale i denne relation for at læse og sende beskeder."));
   }
 
   async function invite(targetId) {
