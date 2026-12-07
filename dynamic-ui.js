@@ -826,9 +826,9 @@
         actions.append(btn("Acceptér", "", () => updateTask(task.id,"accepted",relationshipId,target,relationshipActive)));
         actions.append(btn("Afslå","secondary",() => updateTask(task.id,"declined",relationshipId,target,relationshipActive)));
       }
-      if (task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
+      if (relationshipActive && task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task.id,"cancelled",relationshipId,target,relationshipActive)));
       if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task.id,"completed",relationshipId,target,relationshipActive)));
-      if (task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
+      if (relationshipActive && task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
         const cancelLabel = task.assigned_to === user.id ? "Stop opgaven" : "Annullér";
         actions.append(btn(cancelLabel,"secondary",() => updateTask(task.id,"cancelled",relationshipId,target)));
       }
@@ -838,6 +838,7 @@
   }
 
   async function updateTask(id,state,relationshipId,target,relationshipActive) {
+    if (!relationshipActive) return say("Relationen er ikke aktiv. Opgavehistorik kan kun læses, når relationen er sat på pause eller afsluttet.");
     if (busy || !user) return;
     const requestedUserId = user.id;
     busy = true;
