@@ -38,13 +38,20 @@ values
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000001', true);
+insert into public.relationships (id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('23000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000002','pending','dominant','sub');
+select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000002', true);
+update public.relationships set status='active'
+where id='23000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000001', true);
 
 insert into public.chat_conversations (
-  id, requester_id, recipient_id
+  id, requester_id, recipient_id, relationship_id
 ) values (
   '22000000-0000-4000-8000-000000000001',
   '21000000-0000-4000-8000-000000000001',
-  '21000000-0000-4000-8000-000000000002'
+  '21000000-0000-4000-8000-000000000002',
+  '23000000-0000-4000-8000-000000000001'
 );
 
 select extensions.is(
@@ -54,8 +61,8 @@ select extensions.is(
 );
 
 select extensions.throws_ok(
-  $fn$insert into public.chat_conversations (requester_id,recipient_id)
-      values ('21000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000002')$fn$,
+  $fn$insert into public.chat_conversations (requester_id,recipient_id,relationship_id)
+      values ('21000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000002','23000000-0000-4000-8000-000000000001')$fn$,
   '23505',
   null,
   'a pair cannot create a duplicate pending or active conversation'
@@ -121,7 +128,7 @@ select extensions.throws_ok(
   $fn$insert into public.chat_conversations (requester_id,recipient_id)
       values ('21000000-0000-4000-8000-000000000003','21000000-0000-4000-8000-000000000001')$fn$,
   'P0001',
-  'A chat invitation requires a mutual match and eligible adults',
+  'A chat invitation requires an eligible mutual match and an accepted relationship',
   'age verification and consent alone do not permit chat without a mutual match'
 );
 
@@ -163,11 +170,12 @@ select extensions.is(
 );
 
 insert into public.chat_conversations (
-  id, requester_id, recipient_id
+  id, requester_id, recipient_id, relationship_id
 ) values (
   '22000000-0000-4000-8000-000000000002',
   '21000000-0000-4000-8000-000000000001',
-  '21000000-0000-4000-8000-000000000002'
+  '21000000-0000-4000-8000-000000000002',
+  '23000000-0000-4000-8000-000000000001'
 );
 
 select extensions.is(
