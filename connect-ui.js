@@ -401,7 +401,22 @@
       card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
       card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
-      card.append(button("Send relationsinvitation","",() => sendConnectInvitation(m.match_user_id)));
+      const existing = relationships.find(r =>
+        [r.initiator_id,r.invitee_id].includes(user.id) &&
+        [r.initiator_id,r.invitee_id].includes(m.match_user_id)
+      );
+      if (!existing) {
+        card.append(button("Send relationsinvitation","",() => sendConnectInvitation(m.match_user_id)));
+      } else if (existing.status === "pending") {
+        card.append(node("p","small muted",existing.invitee_id===user.id
+          ? "Denne person har sendt dig en relationsinvitation. Du kan besvare den under DYNAMIC."
+          : "Din relationsinvitation afventer svar."));
+      } else if (existing.status === "active" || existing.status === "paused") {
+        card.append(node("p","small muted",existing.status==="active"?"I har allerede en aktiv relation.":"Jeres relation er sat på pause."));
+        card.append(button("Åbn relationsrum","",()=>openRelationshipRoom(existing)));
+      } else {
+        card.append(node("p","small muted","I har tidligere haft en relation, som nu er afsluttet."));
+      }
       card.append(button("Bloker","secondary",() => blockUser(m.match_user_id)));
       matchesHost.append(card);
     }
