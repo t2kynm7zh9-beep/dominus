@@ -447,19 +447,27 @@
       const body = input.value.trim();
       if (!body || busy) return;
       const requestedUserId = user?.id;
+      const requestedRelationshipId = activeRelationshipId;
+      const requestedConversationId = id;
       busy = true;
       submit.disabled = true;
       try {
-        const {error:sendError} = await client.from("chat_messages").insert({conversation_id:id,sender_id:user.id,body});
+        const {error:sendError} = await client.from("chat_messages").insert({conversation_id:id,sender_id:requestedUserId,body});
+        if (user?.id !== requestedUserId ||
+            activeRelationshipId !== requestedRelationshipId ||
+            selectedId !== requestedConversationId) return;
         if (sendError) {
           say("Beskeden kunne ikke sendes. Samtalen kan være lukket eller adgangsbetingelserne ændret.",true);
           return;
         }
-        if (selectedId !== id || user?.id !== requestedUserId) return;
         input.value = "";
         await loadThread(id);
       } catch {
-        say("Beskeden kunne ikke sendes på grund af en forbindelsesfejl. Prøv igen.",true);
+        if (user?.id === requestedUserId &&
+            activeRelationshipId === requestedRelationshipId &&
+            selectedId === requestedConversationId) {
+          say("Beskeden kunne ikke sendes på grund af en forbindelsesfejl. Prøv igen.",true);
+        }
       } finally {
         busy = false;
         submit.disabled = false;
