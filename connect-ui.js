@@ -22,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoveryOpen = false, exactIdSearch = false;
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false;
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -44,6 +44,7 @@
 
   async function refresh() {
     const sequence = ++refreshSequence;
+    ++discoverySequence;
     profilesHost.replaceChildren();
     matchesHost.replaceChildren();
     if (!client) {
@@ -192,15 +193,17 @@
   }
   async function loadDiscoveryProfiles() {
     if(!discoveryHost || !user || !client)return;
-    discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
+    const sequence=++discoverySequence;
     const requestedUserId=user.id;
+    discoveryProfiles=[];
+    discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
     try {
       const [profileResult,likeResult,passResult]=await Promise.all([
         client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(60),
         client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
       ]);
-      if(user?.id!==requestedUserId)return;
+      if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
       if(profileResult.error || likeResult.error || passResult.error) {
         discoveryProfiles=[];
         passed=new Set();
@@ -217,10 +220,13 @@
         const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(p.avatar_path,900);
         if(signed?.signedUrl)p.avatar_url=signed.signedUrl;
       }));
-      if(user?.id!==requestedUserId)return;
+      if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
       renderDiscovery();
     } catch {
-      if(user?.id===requestedUserId)discoveryHost.replaceChildren(node("div","card muted","Opdagelse kunne ikke indlæses. Prøv igen."));
+      if(sequence===discoverySequence && user?.id===requestedUserId) {
+        discoveryProfiles=[];
+        discoveryHost.replaceChildren(node("div","card muted","Opdagelse kunne ikke indlæses. Prøv igen."));
+      }
     }
   }
 
@@ -757,6 +763,8 @@
     const nextUser = session?.user || null;
     if (user?.id !== nextUser?.id) {
       editorSequence++;
+      ++refreshSequence;
+      ++discoverySequence;
       profiles = [];
       discoveryProfiles = [];
       matches = [];
