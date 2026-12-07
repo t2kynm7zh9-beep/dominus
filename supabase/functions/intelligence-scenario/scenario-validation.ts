@@ -40,6 +40,12 @@ const isTextArray = (value: unknown, minItems: number, maxItems: number, maxLeng
   Array.isArray(value) && value.length >= minItems && value.length <= maxItems &&
   value.every(item => isText(item, 1, maxLength));
 
+const hasSubmissiveSubject = (text: string): boolean =>
+  /\\b(?:sub|slave|submissive|slaven|underkastede)\\b/i.test(text);
+
+const assignsTaskToDominant = (text: string): boolean =>
+  /\\bdominant(?:en)?\\b.{0,45}\\b(?:(?:skal|vil|kan|bør|must|will|should)\\s+)?(?:perform(?:s|ed)?|do(?:es)?|carry out|complete(?:s|d)?|execute(?:s|d)?|write(?:s)?|send(?:s)?|prepare(?:s)?|clean(?:s)?|serve(?:s)?|gennemfør(?:er|e)|udfør(?:er|e)|skriv(?:er|e)|send(?:er|e)|forbered(?:er|e)|rengør(?:er)?|server(?:er)?)\\b/i.test(text);
+
 /** Strictly validates untrusted JSON without silently dropping or rewriting user fields. */
 export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -87,6 +93,10 @@ export function parseScenarioOutput(value: unknown, request: ScenarioRequest): S
       !item.roles.every((role, index) => role === request.roles[index])) return null;
   if (!isTextArray(item.preparation, 0, 10, 300) || !isTextArray(item.steps, 3, 6, 500)) return null;
   if (!isText(item.completion_criteria, 10, 500)) return null;
+  if (request.roles.some(role => role === "Sub" || role === "Slave")) {
+    if (!item.steps.every(step => hasSubmissiveSubject(step) && !assignsTaskToDominant(step))) return null;
+    if (!hasSubmissiveSubject(item.completion_criteria) || assignsTaskToDominant(item.completion_criteria)) return null;
+  }
   if (item.duration !== request.duration || item.intensity !== request.intensity || item.mode !== request.mode) return null;
   if (!isText(item.consent_check, 10, 800) ||
       !isText(item.stop_rule, 10, 800) ||
