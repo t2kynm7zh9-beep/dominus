@@ -365,8 +365,8 @@
     const card = el("div","card result scenario-result");
     card.append(el("span","pill","AKTIVITET · " + categoryLabel(session.category).toUpperCase()));
     card.append(el("h2","",session.title || "Aktivitet"));
-    card.append(el("p","",session.description || ""));
-    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + session.completion_criteria));
+    card.append(el("p","",personalizeActivityText(session.description,session)));
+    if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
     card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på toppens enhed. Dette er et spontant forslag, ikke en fast regel. Forklar aktiviteten og få et tydeligt mundtligt ja, før den begynder. Den anden deltager behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
     card.append(button(session.display_mode === "top_only" ? "Registrér stop / mundtligt stop" : "Stop aktiviteten","secondary",stopSession));
