@@ -190,6 +190,7 @@
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
     if (contextSelect?.value === "remote") displaySelect.value = "shared";
+    if (displaySelect) displaySelect.disabled = contextSelect?.value !== "in_person" || !topOnlyAllowed;
     if (!activeSession) spinButton.setAttribute("aria-label", displaySelect.value === "top_only"
       ? "Spin privat – kun toppen ser resultatet" : "Opret fælles roulette-runde");
   }
@@ -311,7 +312,7 @@
         privateStop.disabled = false;
       });
       resultHost.append(privateStop);
-      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg kontekst og visning. Du kan altid bruge knappen til at stoppe en eventuel privat fysisk aktivitet.");
+      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg Remote eller fysisk. Ved fysisk fremmøde kan du vælge privat visning, hvis slaven er til stede uden telefon.");
       spinButton.disabled = !canStartNewRound(relation);
       setWheelLabel(displaySelect?.value === "top_only" ? "PRIVAT SPIN" : "SPIN", "Tryk på hjulet for at starte");
       return;
@@ -520,18 +521,19 @@
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session",{
-            target_relationship_id:relationshipId,
-            target_category:selected,
-            target_mode:context
-          });
+          const privateInPerson = context === "in_person" && displaySelect?.value === "top_only";
+          const rpcName = privateInPerson ? "create_top_only_roulette_session" : "create_dominant_roulette_session";
+          const rpcArgs = privateInPerson
+            ? {target_relationship_id:relationshipId,target_category:selected}
+            : {target_relationship_id:relationshipId,target_category:selected,target_mode:context};
+          const {data:sessionId,error}=await client.rpc(rpcName,rpcArgs);
           if (user?.id !== requestedUserId) return;
           if(error) {
             say("Runden kunne ikke oprettes. Kun den dominante i en aktiv, aldersbekræftet relation kan spinne, og der skal findes en aktivitet i den valgte kontekst.","error");
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
-          say("Resultatet er afsløret for jer begge. Den dominante skal gennemgå og godkende opgaven, før den sendes videre.","success");
+          say(privateInPerson ? "Privat fysisk Roulette er startet. Resultatet vises kun her på din enhed – intet sendes til chatten." : "Resultatet er afsløret for jer begge. Den dominante skal gennemgå og godkende opgaven, før den sendes videre.","success");
           await refresh();
           return;
         }
