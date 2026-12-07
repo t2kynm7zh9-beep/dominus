@@ -351,6 +351,7 @@
           if (user?.id !== requestedUserId) return;
           if (error) return say("Relationen kunne ikke sættes på pause. Prøv igen.","error");
           say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil relationen genoptages.","success");
+          window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"paused"}}));
           await refresh();
         }));
       } else {
@@ -360,6 +361,7 @@
           if (user?.id !== requestedUserId) return;
           if (error) return say("Relationen kunne ikke genoptages. Prøv igen.","error");
           say("Relationen er genoptaget.","success");
+          window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"active"}}));
           await refresh();
         }));
       }
@@ -371,6 +373,7 @@
         if (error) return say("Relationen kunne ikke afsluttes. Prøv igen.","error");
         if (window.dominusActiveRelationshipId === r.id) window.dominusActiveRelationshipId = null;
         say("Relationen er afsluttet. Dens historik bevares, men nye aktiviteter kan ikke oprettes.","success");
+        window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"ended"}}));
         await refresh();
       }));
       const rouletteLabel = r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
