@@ -83,26 +83,24 @@
         return;
       }
 
-      say("Henter godkendte profiler og matches…");
-      const [l,m,rel] = await Promise.all([
-        client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id),
-        client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio,avatar_path").order("matched_at",{ascending:false}).limit(100),
-        client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100)
-      ]);
+      say("Henter dine relationer…");
+      const {data: relData,error: relError} = await client.from("relationships")
+        .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role")
+        .order("created_at",{ascending:false}).limit(100);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const err = l.error || m.error || rel.error;
-      if (err) {
+      if (relError) {
         profiles = [];
-        liked = new Set();
-        say("CONNECT kunne ikke hente data. Adgangen er lukket, indtil fejlen er løst.", "error");
-        cardMessage(profilesHost,"Profiler kunne ikke indlæses.");
-        cardMessage(matchesHost,"Matches kunne ikke indlæses.");
+        relationships = [];
+        relationshipPeople = [];
+        say("Dine relationer kunne ikke indlæses. Adgangen er lukket, indtil fejlen er løst.", "error");
+        cardMessage(profilesHost,"Søg efter en person via vedkommendes DOMINUS-ID.");
+        cardMessage(matchesHost,"Relationer kunne ikke indlæses.");
         return;
       }
       discoveryProfiles = [];
       profiles = [];
-      liked = new Set((l.data || []).map(x => x.recipient_id));
-      relationships = rel.data || [];
+      liked = new Set();
+      relationships = relData || [];
       const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
       if (relationIds.length) {
         const people = await client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path").in("id",relationIds);
@@ -111,7 +109,7 @@
       } else {
         relationshipPeople = [];
       }
-      const photoRows = [...(m.data || []), ...(relationshipPeople || [])];
+      const photoRows = [...(relationshipPeople || [])];
       await Promise.all(photoRows.map(async profile => {
         if (!profile.avatar_path) return;
         const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
@@ -119,9 +117,9 @@
       }));
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       renderProfiles();
-      renderMatches(m.data || []);
+      renderMatches([]);
       renderRelationshipRooms(requestedUser.id);
-      say("CONNECT er klar. Et like er kun et udtryk for interesse.");
+      say("CONNECT er klar. Søg efter den person, der har delt sit DOMINUS-ID med dig.");
     } catch {
       if (sequence !== refreshSequence) return;
       profiles = [];
