@@ -5,6 +5,7 @@
   if (!host || !status) return;
   let user = null, ownRole = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
   let loadSequence = 0;
+  const taskLoadSequences = new WeakMap();
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -814,10 +815,14 @@
   }
 
   async function loadTasks(relationshipId, target, relationshipActive) {
+    const requestId=(taskLoadSequences.get(target)||0)+1;
+    taskLoadSequences.set(target,requestId);
+    const requestedUserId=user?.id;
     target.replaceChildren();
     const {data,error} = await client.from("relationship_tasks")
       .select("id,created_by,assigned_to,title,description,mode,intensity,status,due_at,created_at")
       .eq("relationship_id",relationshipId).order("created_at",{ascending:false}).limit(100);
+    if (taskLoadSequences.get(target)!==requestId || user?.id!==requestedUserId || !target.isConnected) return;
     if (error) { target.append(el("p","small muted","Opgaver er midlertidigt utilgængelige. Prøv igen senere.")); return; }
     target.append(el("h4","section","Opgaver"));
     if (!data?.length) { target.append(el("p","small muted","Ingen opgaver endnu.")); return; }
