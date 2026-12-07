@@ -881,6 +881,8 @@
     else { say(state === "active" ? "Relationen er aktiv." : state === "paused" ? "Relationen er sat på pause." : state === "declined" ? "Invitationen er afslået." : "Relationen er afsluttet.","success"); await load(); }
   }
 
+  window.addEventListener("dominus:relationship-state-change",()=>{ load(); });
+
   window.addEventListener("dominus:relationship-change",event=>{
     const id=event.detail?.id;
     if(!id || !relationships.some(r=>r.id===id))return;
