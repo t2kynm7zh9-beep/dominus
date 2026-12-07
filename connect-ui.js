@@ -173,7 +173,7 @@
   async function searchProfilesOnServer() {
     const sequence = ++searchSequence;
     const entered = (search?.value || "").trim().toUpperCase();
-    const publicId = entered.replace(/[\s-]/g, "");
+    const publicId = entered.replace(/\s/g, "");
     if (!entered) {
       profiles = [];
       renderProfiles();
@@ -256,23 +256,19 @@
         visual.append(node("div","discover-initials",initial));
       }
       visual.append(node("span","discover-role",roleName(p.role)));
-      enableCardSwipe(visual,p.id);
       card.append(visual);
       const body = node("div","discover-card-body");
       body.append(node("h2","",p.display_name || p.handle));
       body.append(node("div","small muted","@" + p.handle + (p.city ? " · " + p.city : "")));
       if (p.bio) body.append(node("p","discover-bio",p.bio));
       const actions = node("div","discover-actions");
-      const swipeHint = node("p","discover-swipe-hint","Swipe højre for interesse · venstre for at springe over");
-      const like = button(liked.has(p.id) ? "✓ Interesse sendt" : "♡ Vis interesse",liked.has(p.id) ? "secondary" : "discover-like",() => sendLike(p.id));
-      like.disabled = liked.has(p.id) || busy;
-      actions.append(like,button("Connect","secondary discover-connect",() => sendConnectInvitation(p.id)));
+      actions.append(button("Send Connect-anmodning","discover-connect",() => sendConnectInvitation(p.id)));
       const more = node("details","discover-more");
       more.append(node("summary","","Flere muligheder"));
       const secondaryActions = node("div","discover-secondary-actions");
-      secondaryActions.append(button("Spring over","secondary",() => skipProfile(p.id)),button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
+      secondaryActions.append(button("Bloker","secondary",() => blockUser(p.id)),button("Rapportér","secondary",() => reportUser(p.id)));
       more.append(secondaryActions);
-      body.append(actions,swipeHint,more);
+      body.append(actions,more);
       card.append(body);
       profilesHost.append(card);
     }
