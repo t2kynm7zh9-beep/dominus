@@ -6,16 +6,21 @@ alter table public.chat_conversations
   add column if not exists relationship_id uuid references public.relationships(id) on delete set null;
 
 update public.chat_conversations c
-set relationship_id = matched.id
-from lateral (
+set relationship_id = (
   select r.id
   from public.relationships r
   where (r.initiator_id = c.requester_id and r.invitee_id = c.recipient_id)
      or (r.initiator_id = c.recipient_id and r.invitee_id = c.requester_id)
   order by r.created_at desc
   limit 1
-) matched
-where c.relationship_id is null;
+)
+where c.relationship_id is null
+  and exists (
+    select 1
+    from public.relationships r
+    where (r.initiator_id = c.requester_id and r.invitee_id = c.recipient_id)
+       or (r.initiator_id = c.recipient_id and r.invitee_id = c.requester_id)
+  );
 
 drop index if exists public.chat_one_open_conversation_per_pair;
 create unique index if not exists chat_one_open_conversation_per_relationship
@@ -109,13 +114,17 @@ end;
 $$;
 
 drop policy if exists "participants read active chat messages" on public.chat_messages;
-create policy "participants read active or closed chat messages"
+drop policy if exists "participants read active or closed chat messages" on public.chat_messages;
+create policy "participants read active chat messages"
 on public.chat_messages for select to authenticated
 using (
   exists (
-    select 1 from public.chat_conversations c
+    select 1
+    from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
     where c.id = conversation_id
       and c.status in ('active','closed')
+      and r.status in ('active','paused','ended')
       and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
       and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
   )
