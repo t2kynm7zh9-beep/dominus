@@ -56,7 +56,24 @@
       const {data: sessionData,error: sessionError} = await client.auth.getSession();
       if (sequence !== refreshSequence) return;
       if (sessionError) {
-        say("Loginstatus kunne ikke kontrolleres.", "error");
+        user = null;
+        profiles = [];
+        matches = [];
+        discoveryProfiles = [];
+        liked = new Set();
+        passed = new Set();
+        relationships = [];
+        relationshipPeople = [];
+        ++discoverySequence;
+        if (discoveryHost) discoveryHost.replaceChildren();
+        if (relationshipRoomsHost) relationshipRoomsHost.replaceChildren();
+        profilesHost.replaceChildren();
+        matchesHost.replaceChildren();
+        say("Loginstatus kunne ikke kontrolleres. CONNECT er låst, indtil kontoen kan bekræftes.", "error");
+        cardMessage(profilesHost,"Log ind igen, når forbindelsen er genoprettet.");
+        cardMessage(matchesHost,"Matches er skjult, indtil loginstatus kan bekræftes.");
+        if (discoveryHost) cardMessage(discoveryHost,"Opdagelse er midlertidigt låst.");
+        if (relationshipRoomsHost) cardMessage(relationshipRoomsHost,"Relationer er skjult, indtil loginstatus kan bekræftes.");
         return;
       }
       const requestedUser = sessionData.session?.user || null;
