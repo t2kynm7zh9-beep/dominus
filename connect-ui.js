@@ -84,14 +84,13 @@
       }
 
       say("Henter godkendte profiler og matches…");
-      const [p,l,m,rel] = await Promise.all([
-        client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").neq("id",requestedUser.id).eq("is_visible",true).order("created_at",{ascending:false}).limit(100),
+      const [l,m,rel] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id),
         client.from("matches").select("match_user_id,matched_at,handle,display_name,role,city,bio,avatar_path").order("matched_at",{ascending:false}).limit(100),
         client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100)
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const err = p.error || l.error || m.error || rel.error;
+      const err = l.error || m.error || rel.error;
       if (err) {
         profiles = [];
         liked = new Set();
@@ -112,7 +111,7 @@
       } else {
         relationshipPeople = [];
       }
-      const photoRows = [...(p.data || []), ...(m.data || []), ...(relationshipPeople || [])];
+      const photoRows = [...(m.data || []), ...(relationshipPeople || [])];
       await Promise.all(photoRows.map(async profile => {
         if (!profile.avatar_path) return;
         const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
@@ -173,34 +172,38 @@
 
   async function searchProfilesOnServer() {
     const sequence = ++searchSequence;
-    const rawTerm = (search?.value || "").trim();
-    const term = rawTerm.replace(/[^\p{L}\p{N}\s@_-]/gu, " ").replace(/\s+/g, " ").trim();
-    if (term.length < 2) {
-      profiles = discoveryProfiles;
+    const entered = (search?.value || "").trim().toUpperCase();
+    const publicId = entered.replace(/[\s-]/g, "");
+    if (!entered) {
+      profiles = [];
       renderProfiles();
+      say("Indtast et personligt DOMINUS-ID for at finde en bruger.");
       return;
     }
     if (!user || !client) return;
-    say("Søger blandt alle synlige profiler…");
+    if (!/^[0-9A-F]{32}$/.test(publicId) && !/^DOM[0-9A-F]{32}$/.test(publicId)) {
+      profiles = [];
+      renderProfiles();
+      say("Indtast det fulde DOMINUS-ID, som personen har delt med dig.");
+      return;
+    }
+    const exactId = "DOM-" + publicId.replace(/^DOM/, "");
+    say("Kontrollerer DOMINUS-ID…");
     try {
-      // The same profiles SELECT policy (can_view_profile) applies here:
-      // only visible, age-eligible, consenting, non-blocked profiles are returned.
-      let query = client.from("profiles")
-        .select("id,handle,display_name,role,city,bio,avatar_path,created_at")
+      // Exact identifier lookup only. RLS still enforces visibility, age,
+      // active consent and block rules; no aliases or free-text search.
+      const { data, error } = await client.from("profiles")
+        .select("id,public_id,handle,display_name,role,city,bio,avatar_path,created_at")
+        .eq("public_id", exactId)
         .neq("id", user.id)
         .eq("is_visible", true)
-        .or(`handle.ilike.%${term}%,display_name.ilike.%${term}%,city.ilike.%${term}%,bio.ilike.%${term}%`)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (roleFilter?.value) query = query.eq("role", roleFilter.value);
-      if (cityFilter?.value.trim()) query = query.ilike("city", `%${cityFilter.value.trim()}%`);
-      const { data, error } = await query;
+        .maybeSingle();
       if (sequence !== searchSequence || !user) return;
       if (error) {
-        say("Søgningen kunne ikke gennemføres. Prøv igen.", "error");
+        say("ID'et kunne ikke kontrolleres. Prøv igen.", "error");
         return;
       }
-      profiles = data || [];
+      profiles = data ? [data] : [];
       await Promise.all(profiles.map(async profile => {
         if (!profile.avatar_path) return;
         const { data: signed } = await client.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 900);
@@ -209,10 +212,10 @@
       if (sequence !== searchSequence) return;
       renderProfiles();
       say(profiles.length
-        ? `Søgningen fandt ${profiles.length} synlige profiler.`
-        : "Ingen synlige profiler matcher søgningen.");
+        ? "ID'et matcher en synlig profil. Du kan nu sende en Connect-anmodning."
+        : "Vi fandt ingen synlig profil med det ID. Kontrollér ID'et med personen.");
     } catch {
-      if (sequence === searchSequence) say("Søgningen kunne ikke gennemføres på grund af en forbindelsesfejl.", "error");
+      if (sequence === searchSequence) say("ID'et kunne ikke kontrolleres på grund af en forbindelsesfejl.", "error");
     }
   }
 
@@ -230,9 +233,7 @@
     const role = roleFilter?.value || "";
     const city = (cityFilter?.value || "").trim().toLocaleLowerCase("da");
     let rows = profiles.filter(p => {
-      const haystack = [p.handle,p.display_name,p.role,p.city,p.bio].filter(Boolean).join(" ").toLocaleLowerCase("da");
-      return (!term || haystack.includes(term))
-        && (!role || p.role === role)
+      return (!role || p.role === role)
         && (!city || (p.city || "").toLocaleLowerCase("da").includes(city))
         && (!hideLikedFilter?.checked || !liked.has(p.id))
         && !passed.has(p.id);
@@ -575,8 +576,8 @@
   });
 
   search?.addEventListener("input",scheduleProfileSearch);
-  roleFilter?.addEventListener("change",() => search?.value.trim().length >= 2 ? scheduleProfileSearch() : renderProfiles());
-  cityFilter?.addEventListener("input",() => search?.value.trim().length >= 2 ? scheduleProfileSearch() : renderProfiles());
+  roleFilter?.addEventListener("change",renderProfiles);
+  cityFilter?.addEventListener("input",renderProfiles);
   sortFilter?.addEventListener("change",renderProfiles);
   hideLikedFilter?.addEventListener("change",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
