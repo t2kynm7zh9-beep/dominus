@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 select has_table('public', 'roulette_activity_pool', 'Roulette activity pool exists');
 
@@ -28,6 +28,30 @@ select ok(
       and description not like 'Sub %'
   ),
   'Every activity places Sub at the centre of the task description'
+);
+
+select ok(
+  not exists (
+    select 1 from public.roulette_activity_pool
+    where active = true
+      and (
+        completion_criteria !~* '\\m(Sub|Slave|Slaven)\\M'
+        or char_length(completion_criteria) < 10
+      )
+  ),
+  'Every completion criterion explicitly identifies the Sub or Slave as the actor'
+);
+
+select ok(
+  not exists (
+    select 1 from public.roulette_activity_pool
+    where active = true
+      and (
+        description ~* '\\m(Dominant|Dom)\\M.{0,60}\\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\\M'
+        or completion_criteria ~* '\\m(Dominant|Dom)\\M.{0,60}\\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\\M'
+      )
+  ),
+  'Neither description nor completion criterion assigns task performance to the Dominant'
 );
 
 select is(
