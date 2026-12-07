@@ -217,10 +217,18 @@
           renderEmptyThread();
           return;
         }
-        activePartnerId = partnerId || (data.initiator_id === requestedUserId ? data.invitee_id : data.initiator_id);
+        const verifiedPartnerId = data.initiator_id === requestedUserId ? data.invitee_id : data.initiator_id;
+        if (partnerId && partnerId !== verifiedPartnerId) {
+          say("Modparten stemmer ikke med den valgte relation. Chatten er låst, indtil relationen vælges igen.",true);
+          renderMatches();
+          renderConversations();
+          renderEmptyThread();
+          return;
+        }
+        activePartnerId = verifiedPartnerId;
         activeRelationshipStatus = data.status;
         const {data: partnerProfile,error: profileError} = await client.from("profiles")
-          .select("display_name,handle").eq("id",activePartnerId).maybeSingle();
+          .select("display_name,handle").eq("id",verifiedPartnerId).maybeSingle();
         if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
         if (profileError) {
           activePartnerId = null;
