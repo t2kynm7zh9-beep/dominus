@@ -15,7 +15,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 
 ## Required before public launch
 
-- [ ] Select and integrate a trusted age-assurance provider with signed callbacks, expiry and replay protection.
+- [ ] Document and approve the proportionality of the current 18+ self-declaration for DOMINUS's adult-only service. If the legal/risk assessment requires stronger assurance, integrate a trusted provider with signed callbacks, expiry and replay protection; retain only the minimum age-threshold result.
 - [ ] Review all SQL migrations and SECURITY DEFINER functions with a PostgreSQL/Supabase security specialist.
 - [ ] Verify RLS is enabled on every sensitive table and no anonymous role can read user data.
 - [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
@@ -33,7 +33,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 
 Use independent accounts A and B plus an unauthenticated browser:
 - Anonymous access to private profile, consent, chat, task and relationship records is denied.
-- A cannot create/publish a profile without current trusted age assurance and active profile consent.
+- A cannot create/publish a profile without an active server-recorded 18+ declaration and active profile consent. Confirm the selected assurance level is appropriate for the service before public launch.
 - B sees A only when A is visible, eligible and not blocked in either direction.
 - A cannot read B's private consent, age-assurance or report records.
 - A cannot alter moderation outcomes or another user's state.
