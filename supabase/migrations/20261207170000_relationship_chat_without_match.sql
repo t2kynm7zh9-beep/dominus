@@ -33,7 +33,7 @@ as $$
     and (
       exists (
         select 1 from public.relationships r
-        where r.status = 'active'
+        where r.status in ('active','paused','ended')
           and auth.uid() in (r.initiator_id,r.invitee_id)
           and target_user_id in (r.initiator_id,r.invitee_id)
           and r.initiator_id <> r.invitee_id
@@ -93,7 +93,7 @@ begin
            )
            and not exists (
              select 1 from public.relationships r
-             where r.status = 'active'
+             where r.status in ('active','paused','ended')
                and c.requester_id in (r.initiator_id,r.invitee_id)
                and c.recipient_id in (r.initiator_id,r.invitee_id)
            )
