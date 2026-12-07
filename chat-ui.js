@@ -161,14 +161,22 @@
       const card = el("article","card chat-conversation");
       const name = personName(otherId(c));
       const state = c.status === "active" ? (activeRelationshipStatus === "active" ? "Aktiv samtale" : "Samtale – kun historik") :
-        c.status === "pending" ? (c.recipient_id === user.id ? "Afventer dit svar" : "Invitation sendt") :
+        c.status === "pending" ? (c.recipient_id === user.id
+          ? (activeRelationshipStatus === "paused" ? "Afventer dit svar · relation på pause" : "Afventer dit svar")
+          : "Invitation sendt") :
         c.status === "declined" ? "Invitation afslået" : "Samtale lukket";
       card.append(el("h3","",name));
       card.append(el("div","small muted",state + " · " + dateLabel(c.created_at)));
       const actions = el("div","chat-actions");
       if (c.status === "pending" && c.recipient_id === user.id) {
-        actions.append(button("Acceptér invitation", "", () => updateConversation(c.id,"active")));
-        actions.append(button("Afslå","secondary",() => updateConversation(c.id,"declined")));
+        // A paused relationship is read-only: the recipient may dismiss an
+        // outstanding invitation, but cannot open a new chat until resumed.
+        if (activeRelationshipStatus === "active") {
+          actions.append(button("Acceptér invitation", "", () => updateConversation(c.id,"active")));
+        }
+        if (["active","paused"].includes(activeRelationshipStatus)) {
+          actions.append(button("Afslå","secondary",() => updateConversation(c.id,"declined")));
+        }
       } else if (c.status === "pending" && c.requester_id === user.id) {
         actions.append(button("Træk invitation tilbage","secondary",() => updateConversation(c.id,"closed")));
       } else if (c.status === "active") {
