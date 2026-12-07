@@ -35,7 +35,7 @@ select ok(
     select 1 from public.roulette_activity_pool
     where active = true
       and (
-        completion_criteria !~* '\\m(Sub|Slave|Slaven)\\M'
+        completion_criteria !~* '\m(Sub|Slave|Slaven)\M'
         or char_length(completion_criteria) < 10
       )
   ),
@@ -47,8 +47,8 @@ select ok(
     select 1 from public.roulette_activity_pool
     where active = true
       and (
-        description ~* '\\m(Dominant|Dom)\\M.{0,60}\\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\\M'
-        or completion_criteria ~* '\\m(Dominant|Dom)\\M.{0,60}\\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\\M'
+        description ~* '\m(Dominant|Dom)\M.{0,60}\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\M'
+        or completion_criteria ~* '\m(Dominant|Dom)\M.{0,60}\m(does|performs|completes|executes|writes|sends|prepares|cleans|serves|gør|udfører|gennemfører|skriver|sender|forbereder|rengør|serverer)\M'
       )
   ),
   'Neither description nor completion criterion assigns task performance to the Dominant'
