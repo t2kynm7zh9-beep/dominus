@@ -47,6 +47,7 @@
     signupBtn.disabled = value;
     resetBtn.disabled = value;
     logoutBtn.disabled = value;
+    declareAgeBtn.disabled = value;
     saveNewPasswordBtn.disabled = value;
   };
 
@@ -159,11 +160,15 @@
   declareAgeBtn.addEventListener("click", async () => {
     if (busy) return;
     if (!ageCheck.checked) return setStatus("Markér bekræftelsen af, at du er fyldt 18 år.", "error");
-    const { data: sessionData, error: sessionError } = await client.auth.getSession();
-    if (sessionError || !sessionData.session?.user) return setStatus("Log ind på din konto først.", "error");
     setBusy(true);
-    setStatus("Registrerer din 18+-erklæring…");
+    setStatus("Kontrollerer din konto…");
     try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError || !sessionData.session?.user) {
+        setStatus("Log ind på din konto først.", "error");
+        return;
+      }
+      setStatus("Registrerer din 18+-erklæring…");
       const { data, error } = await client.rpc("declare_adult");
       if (error || data !== true) {
         setStatus("Din 18+-erklæring kunne ikke gemmes. Prøv igen.", "error");
@@ -172,7 +177,7 @@
         window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
       }
     } catch {
-      setStatus("Din 18+-erklæring kunne ikke gemmes på grund af en forbindelsesfejl.", "error");
+      setStatus("Din 18+-erklæring kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
     } finally {
       setBusy(false);
     }
