@@ -83,9 +83,64 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 
-select extensions.like(
-  public.get_my_public_id(),
-  'DOM-%',
+select extensions.ok(
+  public.get_my_public_id() ~ '^DOM-[0-9A-F]{32}
+select extensions.is(
+  length(public.get_my_public_id()),
+  36,
+  'public ID uses the expected fixed-length DOMINUS format'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  )),
+  1,
+  'an eligible user can resolve an exact shared public ID'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id('DOM-NOT-A-VALID-ID')),
+  0,
+  'malformed identifiers never resolve a profile'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(lower(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  ))),
+  0,
+  'lookup requires the exact canonical public ID'
+);
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000003')
+  )),
+  0,
+  'profiles hidden by their owner cannot be found by public ID'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated','public.profiles','public_id','SELECT'),
+  'public IDs cannot be enumerated through direct profile reads'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated','public.profiles','public_id','INSERT')
+  and not has_column_privilege('authenticated','public.profiles','public_id','UPDATE'),
+  'users cannot choose or change their public ID through profile writes'
+);
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002');
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000002')
+  )),
+  0,
+  'blocking a profile immediately prevents public ID lookup'
+);
+
+reset role;
+
+select * from extensions.finish();
+rollback;
+,
   'authenticated users can retrieve their own public ID'
 );
 select extensions.is(
