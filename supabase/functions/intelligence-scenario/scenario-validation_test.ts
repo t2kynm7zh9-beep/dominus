@@ -126,6 +126,21 @@ Deno.test("rejects task steps that assign performance to the Dominant", () => {
   }, validRequest), null);
 });
 
+Deno.test("supports Slave wording while keeping the submissive participant central", () => {
+  const request: ScenarioRequest = { ...validRequest, roles: ["Dominant", "Slave"] };
+  const output: ScenarioOutput = {
+    ...validOutput,
+    roles: ["Dominant", "Slave"],
+    steps: ["Slaven læser aftalen højt.", "Slaven gennemfører den valgte opgave.", "Slaven bekræfter afslutningen."],
+    completion_criteria: "Slaven har gennemført alle tre trin eller frivilligt stoppet forløbet.",
+  };
+  assertEquals(parseScenarioOutput(output, request), output);
+  assertEquals(parseScenarioOutput({
+    ...output,
+    steps: ["Slaven læser aftalen højt.", "Dominant udfører opgaven.", "Slaven bekræfter afslutningen."],
+  }, request), null);
+});
+
 Deno.test("keeps scenarios without Sub or Slave role unaffected by submissive-actor checks", () => {
   const request: ScenarioRequest = { ...validRequest, roles: ["Dominant", "Switch"] };
   const output: ScenarioOutput = {
