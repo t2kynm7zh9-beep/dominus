@@ -334,7 +334,7 @@
       const syncCustomAction=()=>{customLabel.hidden=action.value!=="Slaven skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
       action.addEventListener("change",syncCustomAction);
       form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
-      const completionLabel=el("label","","Hvornår er opgaven gennemført? · obligatorisk");
+      const completionLabel=el("label","","Hvad skal være opfyldt, før Sub/Slave kan melde opgaven færdig? · obligatorisk");
       const completion=el("input");
       completion.required=true;completion.minLength=10;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
       completion.addEventListener("input",()=>completion.setCustomValidity(completion.value.trim().length>=10?"":"Beskriv et tydeligt afslutningskriterium med mindst ti tegn."));
@@ -377,7 +377,7 @@
           relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
           title:(action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" ? "Slaven skal "+customAction.value.trim() : action.value),
           description:[
-            "Gennemførelseskriterium: "+completion.value.trim(),
+            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\\b/i.test(completion.value.trim()) ? completion.value.trim() : "Slaven har gennemført opgaven, når "+completion.value.trim()),
             outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
             equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
             duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
