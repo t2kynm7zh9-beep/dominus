@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(14);
+select extensions.plan(17);
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
@@ -143,6 +143,29 @@ select extensions.is(
   (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
   'active',
   'the relationship partner can accept chat without a mutual match'
+);
+
+-- Likes are unrelated to the already accepted relationship's chat permission.
+select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
+insert into public.likes (sender_id,recipient_id)
+values
+ ('60000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001'),
+ ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000004');
+delete from public.likes
+where sender_id='60000000-0000-4000-8000-000000000001'
+  and recipient_id='60000000-0000-4000-8000-000000000004';
+select extensions.is(
+  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  'active',
+  'removing a like does not close chat within an accepted relationship'
+);
+select extensions.ok(
+  public.can_chat_with('60000000-0000-4000-8000-000000000004'),
+  'accepted relationship continues to authorize chat after unlike'
+);
+select extensions.ok(
+  exists(select 1 from pg_trigger where tgname='close_chats_after_unlike' and tgrelid='public.likes'::regclass and not tgisinternal)=false,
+  'unlike trigger is removed so likes cannot override accepted relationship chat'
 );
 
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
