@@ -377,7 +377,7 @@
           relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
           title:(action.value==="Slaven skal udføre en anden konkret handling, som beskrives nedenfor" ? "Slaven skal "+customAction.value.trim() : action.value),
           description:[
-            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\\b/i.test(completion.value.trim()) ? completion.value.trim() : "Slaven har gennemført opgaven, når "+completion.value.trim()),
+            "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : "Slaven har gennemført opgaven, når "+completion.value.trim()),
             outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
             equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
             duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
