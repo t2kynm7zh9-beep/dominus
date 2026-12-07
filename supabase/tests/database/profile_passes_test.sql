@@ -56,9 +56,9 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
   $$insert into public.profile_passes(user_id,passed_user_id) values (auth.uid(),auth.uid())$$,
-  '23514',
+  '42501',
   null,
-  'a member cannot pass themselves'
+  'row-level security rejects a self-pass'
 );
 select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000002',true);
 select extensions.is(
