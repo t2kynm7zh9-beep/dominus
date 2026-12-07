@@ -173,7 +173,9 @@ input:focus-visible,
 .eyebrow{display:block;color:var(--gold);font-size:10px;font-weight:800;letter-spacing:2.4px;margin-bottom:8px}
 .connect-hero h1{font-size:clamp(28px,7vw,38px);letter-spacing:-.7px;line-height:1.12}
 .connect-hero .muted{max-width:34rem;margin-top:8px}
-.discover-card{padding:0;overflow:hidden;border-radius:24px;border-color:#554452;background:#211a25;max-width:560px;margin:16px auto 22px;box-shadow:0 18px 48px #08060b55}
+.discover-card{padding:0;overflow:hidden;border-radius:24px;border-color:#554452;background:#211a25;max-width:560px;margin:16px auto 22px;box-shadow:0 18px 48px #08060b55;transition:transform .18s ease,box-shadow .18s ease;will-change:transform}
+.discover-card.swipe-like{transform:translateX(12px) rotate(1.5deg);box-shadow:0 20px 52px #78c69a33}
+.discover-card.swipe-pass{transform:translateX(-12px) rotate(-1.5deg);box-shadow:0 20px 52px #d98b8b33}
 .discover-card-visual{position:relative;min-height:clamp(300px,54vh,470px);display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#78566d 0,#493347 38%,#2b2230 72%,#1d1822 100%)}
 .discover-card-visual:before,.discover-card-visual:after{content:"";position:absolute;border:1px solid #f1e6d922;border-radius:50%;width:72%;aspect-ratio:1;transform:rotate(-18deg)}
 .discover-card-visual:after{width:96%;transform:rotate(28deg)}
