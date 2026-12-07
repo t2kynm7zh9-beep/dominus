@@ -934,7 +934,7 @@
         payload.avatar_path = uploadedPhotoPath;
       }
       const { data: existing, error: lookupError } = await client.from("profiles")
-        .select("id")
+        .select("id,avatar_path")
         .eq("id", activeUser.id)
         .maybeSingle();
       if (request !== editorSequence || user?.id !== activeUser.id) return;
