@@ -241,10 +241,10 @@
       passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
       const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
       const expectedPreference = connectRolePreference === "dominant" ? "slave"
-        : connectRolePreference === "slave" ? "dominant" : "undetermined";
+        : connectRolePreference === "slave" ? "dominant" : null;
       discoveryProfiles=(profileResult.data||[]).filter(p=>
         !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)&&
-        (p.connect_role_preference || "undetermined") === expectedPreference
+        (!expectedPreference || (p.connect_role_preference || "undetermined") === expectedPreference)
       );
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
@@ -684,7 +684,7 @@
       form.append(node("p","small muted","Du foreslår din rolle. Den anden person kan acceptere eller vælge en anden rollefordeling."));
       const label=node("label","","Jeg ønsker at være");
       const select=node("select","role-picker-select");
-      [["undefined","Ubestemt – lad os aftale det senere"],["dominant","Hersker/herskerinde"],["sub","Sub"],["slave","Slave"]].forEach(([value,text])=>{const option=node("option","",text);option.value=value;select.append(option);});
+      [["undefined","Ubestemt – lad os aftale det senere"],["dominant","Hersker/herskerinde"],["slave","Slave"]].forEach(([value,text])=>{const option=node("option","",text);option.value=value;select.append(option);});
       label.append(select);form.append(label);
       const actions=node("div","row");
       const cancel=node("button","secondary","Annullér");cancel.type="button";
