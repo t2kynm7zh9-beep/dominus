@@ -173,8 +173,9 @@
       roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
       actions.append(btn("Godkend rollefordelingen", "", () => {
-        if(suggested!==proposedInviteeRole) {
-          updateRelationship(r.id,"counter_proposed",rolePairForInviteeChoice(suggested,proposedInitiatorRole));
+        const chosen=roleChoice.value;
+        if(chosen!==proposedInviteeRole) {
+          updateRelationship(r.id,"counter_proposed",rolePairForInviteeChoice(chosen,proposedInitiatorRole));
         } else {
           updateRelationship(r.id,"active");
         }
