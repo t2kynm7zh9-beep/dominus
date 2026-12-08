@@ -156,14 +156,13 @@
       const proposedInitiatorRole=r.initiator_relation_role||"undefined";
       const proposedInviteeRole=r.invitee_relation_role||"undefined";
       c.append(el("p","small muted","Rolleforslag: "+rolePairLabel(proposedInitiatorRole,proposedInviteeRole)));
-      c.append(el("p","muted","Du bestemmer selv, om du vil acceptere, og du kan ændre rollefordelingen inden accept."));
-      const roleLabel=el("label","role-choice-label","Din rolle i relationen");
+      c.append(el("p","muted","Tag stilling til forslaget. Du kan godkende det, eller afvise rollefordelingen ved at vælge den modsatte rolle eller ubestemt."));
+      const roleLabel=el("label","role-choice-label","Dit valg i relationen");
       const roleChoice=el("select","role-choice-select");
       const compatibleChoices=[
-        ["undefined","Ubestemt – ingen roller aftalt"],
-        ["dominant","Hersker/herskerinde"],
-        ["sub","Sub"],
-        ["slave","Slave"]
+        ["undefined","Jeg vil forblive ubestemt"],
+        ["dominant","Jeg vil være hersker/herskerinde"],
+        ["slave","Jeg vil være slave"]
       ];
       compatibleChoices.forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
       const suggested=proposedInviteeRole!=="undefined"
@@ -173,8 +172,16 @@
       roleChoice.value=suggested;
       roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
-      actions.append(btn("Acceptér", "", () => updateRelationship(r.id,"active",rolePairForInviteeChoice(roleChoice.value,proposedInitiatorRole))));
-      actions.append(btn("Afslå","secondary",() => updateRelationship(r.id,"declined")));
+      actions.append(btn("Godkend rollefordelingen", "", () => updateRelationship(r.id,"active",rolePairForInviteeChoice(suggested,proposedInitiatorRole))));
+      actions.append(btn("Afvis og vælg mit alternativ","secondary",() => {
+        const chosen=roleChoice.value;
+        if(chosen===suggested) {
+          say("Vælg en anden rolle eller ubestemt, hvis du vil afvise det oprindelige forslag.","error");
+          return;
+        }
+        updateRelationship(r.id,"active",rolePairForInviteeChoice(chosen,proposedInitiatorRole));
+      }));
+      actions.append(btn("Afslå helt","secondary",() => updateRelationship(r.id,"declined")));
       c.append(actions); host.append(c);
     });
 
