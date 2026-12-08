@@ -173,13 +173,13 @@
       roleLabel.append(roleChoice);c.append(roleLabel);
       const actions = el("div","row");
       actions.append(btn("Godkend rollefordelingen", "", () => updateRelationship(r.id,"active",rolePairForInviteeChoice(suggested,proposedInitiatorRole))));
-      actions.append(btn("Afvis og vælg mit alternativ","secondary",() => {
+      actions.append(btn("Foreslå en anden rollefordeling","secondary",() => {
         const chosen=roleChoice.value;
         if(chosen===suggested) {
-          say("Vælg en anden rolle eller ubestemt, hvis du vil afvise det oprindelige forslag.","error");
+          say("Vælg en anden rolle eller ubestemt, hvis du vil sende et modforslag.","error");
           return;
         }
-        updateRelationship(r.id,"active",rolePairForInviteeChoice(chosen,proposedInitiatorRole));
+        updateRelationship(r.id,"counter_proposed",rolePairForInviteeChoice(chosen,proposedInitiatorRole));
       }));
       actions.append(btn("Afslå helt","secondary",() => updateRelationship(r.id,"declined")));
       c.append(actions); host.append(c);
@@ -923,12 +923,33 @@
   async function updateRelationship(id,state,rolePair=null) {
     if (!user || busy) return;
     if (state === "ended" && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
+    const current = relationships.find(r=>r.id===id);
+    if (!current) return;
+    if (state==="active" && current.status==="pending" && current.initiator_id===user.id) {
+      say("Kun modtageren kan acceptere den oprindelige invitation.","error");
+      return;
+    }
+    if (state==="counter_proposed" && !(current.status==="pending" && current.invitee_id===user.id)) {
+      say("Kun modtageren kan sende et modforslag til en afventende invitation.","error");
+      return;
+    }
+    if (state==="active" && current.status==="counter_proposed" && current.invitee_id===user.id) {
+      say("Modforslaget skal godkendes af den oprindelige afsender.","error");
+      return;
+    }
     busy = true;
     const payload={status:state,...(rolePair||{})};
     const {error} = await client.from("relationships").update(payload).eq("id",id);
     busy = false;
     if (error) say("Relationens status kunne ikke ændres.","error");
-    else { say(state === "active" ? "Relationen er aktiv." : state === "paused" ? "Relationen er sat på pause." : state === "declined" ? "Invitationen er afslået." : "Relationen er afsluttet.","success"); await load(); }
+    else {
+      const message = state==="active" ? "Relationen er aktiv."
+        : state==="counter_proposed" ? "Dit modforslag er sendt og afventer den anden parts accept."
+        : state==="paused" ? "Relationen er sat på pause."
+        : state==="declined" ? "Invitationen er afslået."
+        : "Relationen er afsluttet.";
+      say(message,"success"); await load();
+    }
   }
 
   window.addEventListener("dominus:relationship-state-change",()=>{ load(); });
