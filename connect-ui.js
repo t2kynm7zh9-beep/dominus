@@ -859,12 +859,11 @@
     const identity = node("div","own-profile-preview-identity");
     const displayName = document.getElementById("profileDisplayName")?.value.trim();
     const handle = document.getElementById("profileHandle")?.value.trim();
-    const role = document.getElementById("profileRole")?.value;
+    
     const city = document.getElementById("profileCity")?.value.trim();
     identity.append(node("h3","",displayName || "Dit visningsnavn"));
     identity.append(node("div","small",[
       handle ? "@" + handle : "@ditalias",
-      role ? roleName(role) : "Vælg rolle",
       city || ""
     ].filter(Boolean).join(" · ")));
     const bio = document.getElementById("profileBio")?.value.trim();
@@ -902,7 +901,7 @@
     renderLocalProfilePreview();
     editorSay("Billedet er valgt og bliver gemt privat, når du gemmer profilen.");
   });
-  ["profileDisplayName","profileHandle","profileRole","profileCity","profileBio"].forEach(id => {
+  ["profileDisplayName","profileHandle","profileCity","profileBio"].forEach(id => {
     document.getElementById(id)?.addEventListener("input",renderLocalProfilePreview);
     document.getElementById(id)?.addEventListener("change",renderLocalProfilePreview);
   });
@@ -995,7 +994,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("handle,display_name,role,connect_role_preference,city,bio,is_visible,avatar_path")
+      .select("handle,display_name,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -1020,9 +1019,6 @@
     if (ownProfile) {
       document.getElementById("profileHandle").value = ownProfile.handle || "";
       document.getElementById("profileDisplayName").value = ownProfile.display_name || "";
-      document.getElementById("profileRole").value = ownProfile.role || "";
-      const preferenceSelect = document.getElementById("profileConnectPreference");
-      if (preferenceSelect) preferenceSelect.value = ownProfile.connect_role_preference || "undetermined";
       document.getElementById("profileCity").value = ownProfile.city || "";
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
@@ -1152,8 +1148,6 @@
       const payload = {
         handle: document.getElementById("profileHandle").value.trim(),
         display_name: document.getElementById("profileDisplayName").value.trim(),
-        role: document.getElementById("profileRole").value,
-        connect_role_preference: document.getElementById("profileConnectPreference")?.value || "undetermined",
         city: document.getElementById("profileCity").value.trim() || null,
         bio: document.getElementById("profileBio").value.trim() || null,
         is_visible: wantsPublic,
