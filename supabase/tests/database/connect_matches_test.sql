@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(7);
+select extensions.plan(6);
 
 select extensions.ok(
   exists (
