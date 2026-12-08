@@ -157,7 +157,7 @@
       const [likeResult,passResult,matchResult] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUser.id).limit(1000),
-        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100),
+        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at,my_intent,their_intent").order("matched_at",{ascending:false}).limit(100),
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if(likeResult.error || passResult.error) {
@@ -502,13 +502,15 @@
       card.append(node("h3","",m.display_name || m.handle));
       card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
+      const intentLabel = value => ({slave:"Vil være slave",dominant:"Vil være hersker/herskerinde",normal:"Normalt match"}[value] || "Ikke angivet");
+      card.append(node("p","small muted","Dit valg: "+intentLabel(m.my_intent)+" · Deres valg: "+intentLabel(m.their_intent)));
       card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
       const existing = relationships.find(r =>
         [r.initiator_id,r.invitee_id].includes(user.id) &&
         [r.initiator_id,r.invitee_id].includes(m.match_user_id)
       );
       if (!existing) {
-        card.append(button("Send relationsinvitation","",() => sendConnectInvitation(m.match_user_id)));
+        card.append(button("Aftal relation","",() => sendConnectInvitation(m.match_user_id, suggestedRoleFromIntents(m.my_intent,m.their_intent))));
       } else if (existing.status === "pending") {
         card.append(node("p","small muted",existing.invitee_id===user.id
           ? "Denne person har sendt dig en relationsinvitation. Du kan besvare den under DYNAMIC."
@@ -684,7 +686,13 @@
     }
   }
 
-  async function chooseRelationshipRole() {
+  function suggestedRoleFromIntents(mine,theirs) {
+    if(mine==="slave" && theirs==="dominant") return "slave";
+    if(mine==="dominant" && theirs==="slave") return "dominant";
+    return "undefined";
+  }
+
+  async function chooseRelationshipRole(suggestedRole = "undefined") {
     return new Promise(resolve => {
       const dialog=node("dialog","role-picker-dialog");
       const form=node("form","role-picker-form");
@@ -694,6 +702,7 @@
       const label=node("label","","Jeg ønsker at være");
       const select=node("select","role-picker-select");
       [["undefined","Ubestemt – lad os aftale det senere"],["dominant","Hersker/herskerinde"],["slave","Slave"]].forEach(([value,text])=>{const option=node("option","",text);option.value=value;select.append(option);});
+      select.value=["slave","dominant","undefined"].includes(suggestedRole)?suggestedRole:"undefined";
       label.append(select);form.append(label);
       const actions=node("div","row");
       const cancel=node("button","secondary","Annullér");cancel.type="button";
@@ -706,11 +715,11 @@
     });
   }
 
-  async function sendConnectInvitation(id) {
+  async function sendConnectInvitation(id, suggestedRole = "undefined") {
     if (!user || busy) return;
     const requestedUserId = user.id;
     let initiatorRole;
-    try { initiatorRole = await chooseRelationshipRole(); } catch { return; }
+    try { initiatorRole = await chooseRelationshipRole(suggestedRole); } catch { return; }
     if (initiatorRole===null || user?.id !== requestedUserId) return;
     const inviteeRole=initiatorRole==="dominant"?"slave":["sub","slave"].includes(initiatorRole)?"dominant":"undefined";
     busy = true;
