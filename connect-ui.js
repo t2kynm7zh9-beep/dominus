@@ -22,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false;
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, connectRolePreference = "undetermined";
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -154,10 +154,11 @@
         if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
       }));
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const [likeResult,passResult,matchResult] = await Promise.all([
+      const [likeResult,passResult,matchResult,ownPreferenceResult] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUser.id).limit(1000),
-        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100)
+        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100),
+        client.from("profiles").select("connect_role_preference").eq("id",requestedUser.id).maybeSingle()
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if(likeResult.error || passResult.error) {
@@ -172,6 +173,7 @@
       }
       liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
       passed = new Set((passResult.data || []).map(row=>row.passed_user_id));
+      connectRolePreference = ownPreferenceResult.error ? "undetermined" : (ownPreferenceResult.data?.connect_role_preference || "undetermined");
       if (matchResult.error) {
         matches = [];
         discoveryProfiles = [];
@@ -223,7 +225,7 @@
     discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
     try {
       const [profileResult,likeResult,passResult]=await Promise.all([
-        client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(60),
+        client.from("profiles").select("id,handle,display_name,role,connect_role_preference,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(100),
         client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
       ]);
@@ -238,7 +240,12 @@
       const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
       passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
       const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
-      discoveryProfiles=(profileResult.data||[]).filter(p=>!likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id));
+      const expectedPreference = connectRolePreference === "dominant" ? "slave"
+        : connectRolePreference === "slave" ? "dominant" : "undetermined";
+      discoveryProfiles=(profileResult.data||[]).filter(p=>
+        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)&&
+        (p.connect_role_preference || "undetermined") === expectedPreference
+      );
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
         const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(p.avatar_path,900);
@@ -972,7 +979,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("handle,display_name,role,city,bio,is_visible,avatar_path")
+      .select("handle,display_name,role,connect_role_preference,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -998,6 +1005,8 @@
       document.getElementById("profileHandle").value = ownProfile.handle || "";
       document.getElementById("profileDisplayName").value = ownProfile.display_name || "";
       document.getElementById("profileRole").value = ownProfile.role || "";
+      const preferenceSelect = document.getElementById("profileConnectPreference");
+      if (preferenceSelect) preferenceSelect.value = ownProfile.connect_role_preference || "undetermined";
       document.getElementById("profileCity").value = ownProfile.city || "";
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
@@ -1128,6 +1137,7 @@
         handle: document.getElementById("profileHandle").value.trim(),
         display_name: document.getElementById("profileDisplayName").value.trim(),
         role: document.getElementById("profileRole").value,
+        connect_role_preference: document.getElementById("profileConnectPreference")?.value || "undetermined",
         city: document.getElementById("profileCity").value.trim() || null,
         bio: document.getElementById("profileBio").value.trim() || null,
         is_visible: wantsPublic,
