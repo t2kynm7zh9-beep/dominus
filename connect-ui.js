@@ -22,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, connectRolePreference = "undetermined";
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, connectRolePreference = "undetermined", discoveryTargetPreference = "all";
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -240,10 +240,12 @@
       const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
       passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
       const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
-      // Tinder-style discovery always includes every eligible profile,
-      // regardless of the role preference selected on either profile.
+      // A member's preference describes the role they want to take.
+      // The browsing member independently chooses which preference to view.
       discoveryProfiles=(profileResult.data||[]).filter(p=>
-        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)
+        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)&&
+        (discoveryTargetPreference==="all" ||
+          (p.connect_role_preference||"undetermined")===discoveryTargetPreference)
       );
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
@@ -263,6 +265,18 @@
   function renderDiscovery() {
     if(!discoveryHost)return;
     discoveryHost.replaceChildren();
+    const targetFilter=node("label","discovery-target-filter","Jeg vil gerne se");
+    const targetSelect=node("select","discovery-target-select");
+    [["all","Alle rolleønsker"],["slave","Personer, der ønsker at være min slave"],["dominant","Personer, der ønsker at være min hersker/herskerinde"],["undetermined","Personer, der er ubestemte"]].forEach(([value,label])=>{
+      const option=node("option","",label);option.value=value;targetSelect.append(option);
+    });
+    targetSelect.value=discoveryTargetPreference;
+    targetSelect.addEventListener("change",()=>{
+      discoveryTargetPreference=targetSelect.value;
+      loadDiscoveryProfiles();
+    });
+    targetFilter.append(targetSelect);
+    discoveryHost.append(targetFilter);
     if(!discoveryProfiles.length) {
       cardMessage(discoveryHost,"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.");
       return;
@@ -279,8 +293,8 @@
     const body=node("div","discover-card-body");
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
-    const preferenceLabel = p.connect_role_preference === "slave" ? "Søger en hersker/herskerinde"
-      : p.connect_role_preference === "dominant" ? "Søger en slave" : "Ubestemt · åben for alle roller";
+    const preferenceLabel = p.connect_role_preference === "slave" ? "Ønsker at være slave"
+      : p.connect_role_preference === "dominant" ? "Ønsker at være hersker/herskerinde" : "Ubestemt";
     body.append(node("span","pill discover-preference",preferenceLabel));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
     body.append(node("p","small muted","Et swipe til højre viser interesse. Et match opstår kun, hvis interessen er gensidig."));
