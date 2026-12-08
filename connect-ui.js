@@ -240,11 +240,10 @@
       const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
       passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
       const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
-      const expectedPreference = connectRolePreference === "dominant" ? "slave"
-        : connectRolePreference === "slave" ? "dominant" : null;
+      // Tinder-style discovery always includes every eligible profile,
+      // regardless of the role preference selected on either profile.
       discoveryProfiles=(profileResult.data||[]).filter(p=>
-        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)&&
-        (!expectedPreference || (p.connect_role_preference || "undetermined") === expectedPreference)
+        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)
       );
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
@@ -280,6 +279,9 @@
     const body=node("div","discover-card-body");
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
+    const preferenceLabel = p.connect_role_preference === "slave" ? "Søger en hersker/herskerinde"
+      : p.connect_role_preference === "dominant" ? "Søger en slave" : "Ubestemt · åben for alle roller";
+    body.append(node("span","pill discover-preference",preferenceLabel));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
     body.append(node("p","small muted","Et swipe til højre viser interesse. Et match opstår kun, hvis interessen er gensidig."));
     const actions=node("div","discover-actions");
