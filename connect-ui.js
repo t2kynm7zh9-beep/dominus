@@ -22,7 +22,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, connectRolePreference = "undetermined", discoveryTargetPreference = "all";
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, discoveryTargetPreference = "all";
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -154,11 +154,10 @@
         if (signed?.signedUrl) profile.avatar_url = signed.signedUrl;
       }));
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
-      const [likeResult,passResult,matchResult,ownPreferenceResult] = await Promise.all([
+      const [likeResult,passResult,matchResult] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUser.id).limit(1000),
         client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at").order("matched_at",{ascending:false}).limit(100),
-        client.from("profiles").select("connect_role_preference").eq("id",requestedUser.id).maybeSingle()
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if(likeResult.error || passResult.error) {
@@ -173,7 +172,6 @@
       }
       liked = new Set((likeResult.data || []).map(row=>row.recipient_id));
       passed = new Set((passResult.data || []).map(row=>row.passed_user_id));
-      connectRolePreference = ownPreferenceResult.error ? "undetermined" : (ownPreferenceResult.data?.connect_role_preference || "undetermined");
       if (matchResult.error) {
         matches = [];
         discoveryProfiles = [];
@@ -224,29 +222,26 @@
     discoveryProfiles=[];
     discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
     try {
-      const [profileResult,likeResult,passResult]=await Promise.all([
-        client.from("profiles").select("id,handle,display_name,role,connect_role_preference,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(100),
-        client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
-        client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
-      ]);
-      if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
-      if(profileResult.error || likeResult.error || passResult.error) {
-        discoveryProfiles=[];
-        passed=new Set();
-        discoveryHost.replaceChildren(node("div","card muted","Opdagelse er midlertidigt utilgængelig. Din CONNECT-historik kunne ikke indlæses sikkert."));
-        say("CONNECT-historikken kunne ikke indlæses sikkert. Prøv igen senere.","error");
-        return;
+      if(discoveryTargetPreference==="slave_pool") {
+        const {data,error}=await client.rpc("get_slave_interest_pool");
+        if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
+        if(error) throw error;
+        discoveryProfiles=data||[];
+      } else {
+        const [profileResult,likeResult,passResult]=await Promise.all([
+          client.from("profiles").select("id,handle,display_name,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(100),
+          client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
+          client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
+        ]);
+        if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
+        if(profileResult.error || likeResult.error || passResult.error) throw (profileResult.error||likeResult.error||passResult.error);
+        const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
+        passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
+        const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
+        discoveryProfiles=(profileResult.data||[]).filter(p=>
+          !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)
+        );
       }
-      const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
-      passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
-      const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
-      // A member's preference describes the role they want to take.
-      // The browsing member independently chooses which preference to view.
-      discoveryProfiles=(profileResult.data||[]).filter(p=>
-        !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)&&
-        (discoveryTargetPreference==="all" ||
-          (p.connect_role_preference||"undetermined")===discoveryTargetPreference)
-      );
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
         const {data:signed}=await client.storage.from("profile-photos").createSignedUrl(p.avatar_path,900);
@@ -265,9 +260,9 @@
   function renderDiscovery() {
     if(!discoveryHost)return;
     discoveryHost.replaceChildren();
-    const targetFilter=node("label","discovery-target-filter","Jeg vil gerne se");
+    const targetFilter=node("label","discovery-target-filter","Visning");
     const targetSelect=node("select","discovery-target-select");
-    [["all","Alle rolleønsker"],["slave","Personer, der ønsker at være min slave"],["dominant","Personer, der ønsker at være min hersker/herskerinde"],["undetermined","Personer, der er ubestemte"]].forEach(([value,label])=>{
+    [["all","Alle profiler · almindeligt swipe"],["slave_pool","Min slave-pulje · personer der har valgt mig"]].forEach(([value,label])=>{
       const option=node("option","",label);option.value=value;targetSelect.append(option);
     });
     targetSelect.value=discoveryTargetPreference;
@@ -278,7 +273,7 @@
     targetFilter.append(targetSelect);
     discoveryHost.append(targetFilter);
     if(!discoveryProfiles.length) {
-      cardMessage(discoveryHost,"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.");
+      cardMessage(discoveryHost,discoveryTargetPreference==="slave_pool"?"Ingen har endnu valgt at ville være slave for dig.":"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.");
       return;
     }
     const p=discoveryProfiles[0];
@@ -288,18 +283,16 @@
       const image=node("img","discover-card-avatar");
       image.src=p.avatar_url;image.alt="Profilbillede for "+(p.display_name||p.handle);visual.append(image);
     } else visual.append(node("div","discover-initials",(p.display_name||p.handle||"D").trim().charAt(0).toLocaleUpperCase("da")));
-    visual.append(node("span","discover-role",roleName(p.role)));
     card.append(visual);
     const body=node("div","discover-card-body");
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
-    const preferenceLabel = p.connect_role_preference === "slave" ? "Ønsker at være slave"
-      : p.connect_role_preference === "dominant" ? "Ønsker at være hersker/herskerinde" : "Ubestemt";
-    body.append(node("span","pill discover-preference",preferenceLabel));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
-    body.append(node("p","small muted","Et swipe til højre viser interesse. Et match opstår kun, hvis interessen er gensidig."));
+    body.append(node("p","small muted",discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt, at vedkommende ønsker at være slave for dig.":"Vælg hvilken dynamik du ønsker med netop denne person. Et match kræver gensidig interesse."));
     const actions=node("div","discover-actions");
-    actions.append(button("Vis interesse","discover-connect",()=>sendLike(p.id)));
+    actions.append(button("Jeg vil være slave for hende","discover-connect",()=>sendLike(p.id,"slave")));
+    actions.append(button("Jeg vil være hersker for hende","secondary",()=>sendLike(p.id,"dominant")));
+    actions.append(button("Match normalt","secondary",()=>sendLike(p.id,"normal")));
     actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
     actions.append(button("Send Connect-anmodning","secondary",()=>sendConnectInvitation(p.id)));
     const more=node("details","discover-more");more.append(node("summary","","Flere muligheder"));
@@ -376,7 +369,7 @@
       const dy = event.clientY - start.y;
       reset();
       if (Math.abs(dx) < 85 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
-      if (dx > 0) sendLike(profileId);
+      if (dx > 0) sendLike(profileId,"normal");
       else skipProfile(profileId);
     };
     card.addEventListener("pointerup", finish);
@@ -668,12 +661,12 @@
     if (pending.length) relationshipRoomsHost.append(node("div","notice small",pending.length+" relationsinvitation(er) afventer svar. Håndtér dem under DYNAMIC."));
   }
 
-  async function sendLike(id) {
+  async function sendLike(id, relationIntent = "normal") {
     if (!user || busy || liked.has(id)) return;
     const requestedUserId = user.id;
     busy = true;
     try {
-      const {error} = await client.from("likes").insert({sender_id:requestedUserId,recipient_id:id});
+      const {error} = await client.from("likes").insert({sender_id:requestedUserId,recipient_id:id,relation_intent:relationIntent});
       if (user?.id !== requestedUserId) return;
       if (error) {
         say(error.code === "23505" ? "Du har allerede vist interesse." : "Interessen kunne ikke sendes.",error.code === "23505" ? "" : "error");
@@ -682,7 +675,7 @@
       liked.add(id);
       discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
       renderDiscovery();
-      say("Interessen er registreret. Et match opstår kun, hvis den anden også viser interesse.","success");
+      say(relationIntent==="slave"?"Dit ønske om at være slave for profilen er sendt.":relationIntent==="dominant"?"Dit ønske om at være hersker for profilen er sendt.":"Din normale matchinteresse er sendt.","success");
       await refresh();
     } catch {
       if (user?.id === requestedUserId) say("Interessen kunne ikke sendes på grund af en forbindelsesfejl.","error");
