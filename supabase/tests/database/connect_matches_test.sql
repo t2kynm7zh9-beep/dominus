@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(6);
+select extensions.plan(7);
 
 select extensions.ok(
   exists (
@@ -23,6 +23,8 @@ select extensions.ok(
   ),
   'matches view runs with invoker security'
 );
+
+
 
 select extensions.ok(
   has_table_privilege('authenticated', 'public.matches', 'select'),
