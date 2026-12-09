@@ -10,7 +10,7 @@
  * incrementally to existing databases.
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { join } from "node:path";
 
 const root = process.cwd();
 const migrationDir = join(root, "supabase", "migrations");
@@ -36,7 +36,7 @@ for (const name of names) {
   const path = join(migrationDir, name);
   const sql = (await readFile(path, "utf8")).trim();
   if (!sql) throw new Error(`Migration is empty: ${name}`);
-  sections.push(`-- ===== ${relative(root, path).replaceAll("\\\\", "/")} =====\n\n${sql}\n`);
+  sections.push(`-- ===== ${`supabase/migrations/${name}`} =====\n\n${sql}\n`);
 }
 
 const generated = header + sections
