@@ -406,7 +406,7 @@
         row.append(el("strong","",item.title+" · "+category),el("span","small muted",state));
         row.append(el("p","small muted",item.details));
         if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
-        if(item.response_note) row.append(el("p","small muted","Svar: "+item.response_note));
+        if(item.response_note) row.append(el("p","small muted","Seneste svar: "+item.response_note));
         if(item.requested_for) row.append(el("p","small muted","Ønsket tidspunkt: "+new Date(item.requested_for).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
         if(relationship.status==="active" && item.status==="clarification_requested" && item.requested_by===user.id) {
           const followUp=el("textarea","permission-request-details");
@@ -545,7 +545,7 @@
         row.append(el("span","small muted",new Date(item.start_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})+" · "+repeat+" · "+state));
         row.append(el("p","small muted",item.details));
         if(item.recurrence_until)row.append(el("span","small muted","Gentager indtil "+new Date(item.recurrence_until).toLocaleDateString("da-DK")));
-        if(item.response_note)row.append(el("p","small muted","Svar: "+item.response_note));
+        if(item.response_note)row.append(el("p","small muted","Seneste svar: "+item.response_note));
         const actions=el("div","row schedule-item-actions");
         if(relationship.status==="active" && item.status==="pending" && item.created_by!==user.id) {
           actions.append(btn("Godkend","",()=>respondScheduleItem(item.id,"accept")));
