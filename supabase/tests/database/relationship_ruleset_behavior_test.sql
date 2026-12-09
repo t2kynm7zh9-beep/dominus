@@ -325,22 +325,22 @@ select set_config('test.ruleset_role_change_from_undecided',
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 select public.respond_relationship_role_change(current_setting('test.ruleset_role_change_from_undecided')::uuid,'approve');
 select extensions.throws_ok(
- $update public.relationship_rulesets set status='accepted'
-   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided proposed ruleset'$,
+ $fn$update public.relationship_rulesets set status='accepted'
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided proposed ruleset'$fn$,
  'P0001',
  'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
  'the new Top cannot accept a stale proposal authored by the participant who became Sub/Slave'
 );
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationship_rulesets set title='Uautoriseret redigering'
-   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$,
+ $fn$update public.relationship_rulesets set title='Uautoriseret redigering'
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$fn$,
  'P0001',
  'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
  'an undecided author who becomes Sub/Slave cannot keep editing the draft'
 );
 select extensions.throws_ok(
- $update public.relationship_rulesets set status='proposed'
+ $fn$update public.relationship_rulesets set status='proposed'
    where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$,
  'P0001',
  'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
