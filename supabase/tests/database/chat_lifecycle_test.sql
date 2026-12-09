@@ -45,19 +45,15 @@ update public.relationships set status='active'
 where id='23000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000001', true);
 
-insert into public.chat_conversations (
-  id, requester_id, recipient_id, relationship_id
-) values (
-  '22000000-0000-4000-8000-000000000001',
-  '21000000-0000-4000-8000-000000000001',
-  '21000000-0000-4000-8000-000000000002',
-  '23000000-0000-4000-8000-000000000001'
-);
+create temp table chat_fixture_ids (conversation_id uuid not null);
+insert into chat_fixture_ids
+select id from public.chat_conversations
+where relationship_id='23000000-0000-4000-8000-000000000001';
 
 select extensions.is(
-  (select status from public.chat_conversations where id='22000000-0000-4000-8000-000000000001'),
-  'pending',
-  'a matched eligible adult can create a pending chat invitation'
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids limit 1)),
+  'active',
+  'an accepted relationship automatically opens the chat'
 );
 
 select extensions.throws_ok(
@@ -69,40 +65,41 @@ select extensions.throws_ok(
 );
 
 select extensions.throws_ok(
-  $fn$update public.chat_conversations set status='active'
-      where id='22000000-0000-4000-8000-000000000001'$fn$,
+  $fn$update public.chat_conversations
+      set requester_id='21000000-0000-4000-8000-000000000002'
+      where id=(select conversation_id from chat_fixture_ids limit 1)$fn$,
   'P0001',
-  'Only an eligible recipient can accept or decline a chat invitation',
-  'the requester cannot accept their own invitation'
+  'Conversation identity is immutable',
+  'a participant cannot rewrite conversation ownership'
 );
 
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000002', true);
 update public.chat_conversations set status='active'
-where id='22000000-0000-4000-8000-000000000001';
+where id=(select conversation_id from chat_fixture_ids limit 1);
 
 select extensions.is(
-  (select status from public.chat_conversations where id='22000000-0000-4000-8000-000000000001'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids limit 1)),
   'active',
-  'only the recipient can accept the pending invitation'
+  'the chat remains open after the invitee accepts the relationship'
 );
 
 insert into public.chat_messages (conversation_id,sender_id,body)
 values (
-  '22000000-0000-4000-8000-000000000001',
+  (select conversation_id from chat_fixture_ids limit 1),
   '21000000-0000-4000-8000-000000000002',
   'Hej, dette er en testbesked.'
 );
 
 select extensions.is(
   (select body from public.chat_messages
-   where conversation_id='22000000-0000-4000-8000-000000000001'),
+   where conversation_id=(select conversation_id from chat_fixture_ids limit 1)),
   'Hej, dette er en testbesked.',
   'an accepted participant can send a text message'
 );
 
 select extensions.throws_ok(
   $fn$insert into public.chat_messages (conversation_id,sender_id,body)
-      values ('22000000-0000-4000-8000-000000000001',
+      values ((select conversation_id from chat_fixture_ids limit 1),
               '21000000-0000-4000-8000-000000000001','spoofed sender')$fn$,
   'P0001',
   'Messages must be sent by the authenticated participant',
@@ -112,14 +109,14 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000003', true);
 select extensions.is(
   (select count(*)::int from public.chat_conversations
-   where id='22000000-0000-4000-8000-000000000001'),
+   where id=(select conversation_id from chat_fixture_ids limit 1)),
   0,
   'a non-participant cannot read a conversation'
 );
 
 select extensions.is(
   (select count(*)::int from public.chat_messages
-   where conversation_id='22000000-0000-4000-8000-000000000001'),
+   where conversation_id=(select conversation_id from chat_fixture_ids limit 1)),
   0,
   'a non-participant cannot read private messages'
 );
@@ -148,23 +145,23 @@ select extensions.ok(
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000001', true);
 update public.chat_conversations set status='closed'
-where id='22000000-0000-4000-8000-000000000001';
+where id=(select conversation_id from chat_fixture_ids limit 1);
 
 select extensions.is(
-  (select status from public.chat_conversations where id='22000000-0000-4000-8000-000000000001'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids limit 1)),
   'closed',
   'either participant can close an active conversation'
 );
 
 select extensions.ok(
   (select closed_at is not null from public.chat_conversations
-   where id='22000000-0000-4000-8000-000000000001'),
+   where id=(select conversation_id from chat_fixture_ids limit 1)),
   'closing an active conversation records its closure time'
 );
 
 select extensions.is(
   (select count(*)::int from public.chat_messages
-   where conversation_id='22000000-0000-4000-8000-000000000001'),
+   where conversation_id=(select conversation_id from chat_fixture_ids limit 1)),
   0,
   'messages are no longer readable after a conversation is closed'
 );
