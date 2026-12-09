@@ -300,8 +300,8 @@
     const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være hersker for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
     body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
-    actions.append(button("Jeg vil være slave for hende","discover-connect",()=>sendLike(p.id,"slave")));
-    actions.append(button("Jeg vil være hersker for hende","secondary",()=>sendLike(p.id,"dominant")));
+    actions.append(button("Jeg vil være slave for personen","discover-connect",()=>sendLike(p.id,"slave")));
+    actions.append(button("Jeg vil være hersker for personen","secondary",()=>sendLike(p.id,"dominant")));
     actions.append(button("Match normalt","secondary",()=>sendLike(p.id,"normal")));
     actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
     actions.append(button("Send Connect-anmodning","secondary",()=>sendConnectInvitation(p.id)));
