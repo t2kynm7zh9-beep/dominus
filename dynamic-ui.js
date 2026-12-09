@@ -5,7 +5,6 @@
   if (!host || !status) return;
   let user = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
   let loadSequence = 0;
-  const taskLoadSequences = new WeakMap();
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -277,159 +276,11 @@
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
     body.append(actions);
 
-    const tasks = el("details","dynamic-accordion");
-    const tasksHeading = el("summary","");
-    tasksHeading.append(el("strong","","Opgaver"),el("span","small muted","Se og håndtér opgaver"));
-    const taskHost = el("div","dynamic-tasks");
-    tasks.append(tasksHeading,taskHost);
+    const tasks = el("div","dynamic-accordion");
+    tasks.append(el("strong","","Opgaver fra Roulette"));
+    tasks.append(el("p","small muted","Alle nye opgaver oprettes via Roulette. Når Top godkender et resultat, sendes opgaven til relationschatten, hvor modtageren selv kan acceptere eller afslå. Der oprettes ikke separate opgaver her."));
     body.append(tasks);
 
-    const submissiveAssigneeId = ownRelationRole === "dominant" && ["sub","slave"].includes(partnerRelationRole)
-      ? otherId : null;
-    if (r.status === "active" && submissiveAssigneeId) {
-      const propose = el("details","dynamic-accordion task-create-accordion");
-      const submissiveLabel = partnerRelationRole === "sub" ? "Sub" : "Slaven";
-      const proposeHeading = el("summary","");
-      proposeHeading.append(el("strong","","Foreslå en opgave"),el("span","small muted","Opgaven sendes til "+(submissiveLabel==="Sub"?"Sub":"slaven")+" og kræver accept"));
-      const form = document.createElement("form");
-      form.className = "dynamic-task-form";
-      const actionLabel = el("label","","Konkret handling · obligatorisk");
-      const action = el("select");
-      const actionGroups = [
-        ["Hverdagsopgaver",[
-          ["Slaven skal vaske gulvet i det aftalte rum","Vaske gulvet"],
-          ["Slaven skal rede sengen og lægge sengetøjet pænt på plads","Rede sengen"],
-          ["Slaven skal folde det aftalte tøj og lægge det på plads","Folde tøj"],
-          ["Slaven skal gøre det aftalte rum rent og rydde op","Rydde op og gøre rent"],
-          ["Slaven skal tørre de aftalte overflader af og efterlade området ryddeligt","Rengøre aftalte overflader"],
-          ["Slaven skal klargøre det aftalte område og lægge nødvendige ting frem","Klargøre et aftalt område"],
-          ["Slaven skal organisere de aftalte genstande på deres bestemte pladser","Organisere aftalte genstande"],
-          ["Slaven skal klargøre det aftalte måltid og dække bord","Klargøre et måltid"]
-        ]],
-        ["Ritualer og rutiner",[
-          ["Slaven skal bruge den aftalte hilsen ved næste fysiske møde","Bruge den aftalte hilsen"],
-          ["Slaven skal gennemføre den aftalte morgenrutine og melde afslutning","Gennemføre morgenrutinen"],
-          ["Slaven skal gennemføre den aftalte aftenrutine og melde afslutning","Gennemføre aftenrutinen"],
-          ["Slaven skal lægge det på forhånd aftalte tøj frem på den valgte plads","Lægge aftalt tøj frem"],
-          ["Slaven skal forberede og servere den aftalte alkoholfri drik","Forberede og servere en drik"]
-        ]],
-        ["Kommunikation og refleksion",[
-          ["Slaven skal skrive en kort status med de aftalte punkter","Skrive en status"],
-          ["Slaven skal sende en kort afslutningsstatus med resultat og eventuelle spørgsmål","Sende afslutningsstatus"],
-          ["Slaven skal skrive en kort refleksion med tre aftalte punkter","Skrive en refleksion"],
-          ["Slaven skal formulere ét ønske, én grænse og ét spørgsmål til næste samtale","Formulere ønske, grænse og spørgsmål"],
-          ["Slaven skal udarbejde en indkøbsliste med de aftalte varer og mængder","Udarbejde en indkøbsliste"]
-        ]],
-        ["Planlægning og opfølgning",[
-          ["Slaven skal planlægge de aftalte praktiske opgaver i den ønskede rækkefølge","Lave en opgaveplan"],
-          ["Slaven skal gennemgå den aftalte tjekliste og markere hvert punkt","Gennemgå en tjekliste"],
-          ["Slaven skal udarbejde tre konkrete forslag til en fælles aktivitet","Foreslå tre fælles aktiviteter"],
-          [submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor","Anden handling …"]
-        ]]
-      ];
-      actionGroups.forEach(([group,items])=>{
-        const optgroup=document.createElement("optgroup");optgroup.label=group;
-        items.forEach(([value,label])=>{const option=el("option","",label);option.value=value.startsWith("Slaven skal ")?submissiveLabel+value.slice("Slaven".length):value;optgroup.append(option);});
-        action.append(optgroup);
-      });
-      action.required=true;
-      actionLabel.append(action);
-      const customLabel=el("label","","Beskriv den konkrete handling");
-      const customAction=el("input");
-      customAction.maxLength=100;customAction.minLength=5;customAction.placeholder="Fx vaske køkkenbordet eller folde tøjet";customAction.required=false;
-      customAction.addEventListener("input",()=>customAction.setCustomValidity(customAction.value.trim().length>=5?"":"Beskriv handlingen med mindst fem tegn."));
-      customLabel.append(customAction);
-      customLabel.hidden=true;
-      const syncCustomAction=()=>{customLabel.hidden=action.value!==submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor";customAction.required=!customLabel.hidden;};
-      action.addEventListener("change",syncCustomAction);
-      form.addEventListener("reset",()=>window.setTimeout(syncCustomAction,0));
-      const completionLabel=el("label","","Hvad skal være opfyldt, før Sub/Slave kan melde opgaven færdig? · obligatorisk");
-      const completion=el("input");
-      completion.required=true;completion.minLength=10;completion.maxLength=240;completion.placeholder="Fx hele gulvet er vasket, og redskaberne er sat på plads";
-      completion.addEventListener("input",()=>completion.setCustomValidity(completion.value.trim().length>=10?"":"Beskriv et tydeligt afslutningskriterium med mindst ti tegn."));
-      completionLabel.append(completion);
-      const optionsHeading=el("p","small muted task-options-heading","Valgfrie tilvalg – handlingen ovenfor ændres ikke");
-      const outfitLabel=el("label","","Påklædning (valgfrit)");
-      const outfit=el("input");outfit.maxLength=120;outfit.placeholder="Fx aftalt stuepigekostume";
-      outfitLabel.append(outfit);
-      const equipmentLabel=el("label","","Remedier (valgfrit)");
-      const equipment=el("input");equipment.maxLength=120;equipment.placeholder="Fx handsker eller et aftalt hjælpemiddel";
-      equipmentLabel.append(equipment);
-      const durationLabel=el("label","","Tidsramme (valgfri)");
-      const duration=el("select");
-      [["","Ingen fast tidsramme"],["15","15 minutter"],["30","30 minutter"],["45","45 minutter"],["60","1 time"],["90","1 time og 30 minutter"],["120","2 timer"]].forEach(([v,t])=>{const o=el("option","",t);o.value=v;duration.append(o);});
-      durationLabel.append(duration);
-      const descLabel = el("label","","Supplerende instruktioner (valgfrit)");
-      const desc = el("textarea");
-      desc.maxLength = 1500; desc.rows = 3; desc.placeholder = "Tilføj kun oplysninger, der er nødvendige for at udføre opgaven sikkert og tydeligt.";
-      descLabel.append(desc);
-      const modeLabel = el("label","","Hvor gælder opgaven?");
-      const mode = el("select");
-      [["remote","På afstand"],["in_person","Fysisk møde"],["hybrid","Begge dele"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;mode.append(o); });
-      modeLabel.append(mode);
-      const intensityLabel = el("label","","Intensitet");
-      const intensity = el("select");
-      [["low","Rolig"],["moderate","Mellem"],["high","Høj"]].forEach(([v,t]) => { const o=el("option","",t);o.value=v;intensity.append(o); });
-      intensityLabel.append(intensity);
-      const dueLabel = el("label","","Frist (valgfri)");
-      const due = el("input"); due.type="datetime-local"; due.min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16); dueLabel.append(due);
-      const consentNote=el("p","small muted task-consent-note","Opgaven er kun et forslag. Modtageren skal acceptere den særskilt, før den udføres, og kan altid afslå eller stoppe.");
-      const submit = el("button","","Send opgave til accept"); submit.type="submit";
-      form.append(actionLabel,customLabel,completionLabel,optionsHeading,outfitLabel,equipmentLabel,durationLabel,descLabel,modeLabel,intensityLabel,dueLabel,consentNote,submit);
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        if (!form.reportValidity() || busy) return;
-        if (action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" && customAction.value.trim().length<5) { customAction.setCustomValidity("Beskriv handlingen med mindst fem tegn."); customAction.reportValidity(); return; }
-        if (completion.value.trim().length<10) { completion.setCustomValidity("Beskriv et tydeligt afslutningskriterium med mindst ti tegn."); completion.reportValidity(); return; }
-        busy = true;
-        submit.disabled = true;
-        const requestedUserId = user?.id;
-        let created = false;
-        try {
-          const {error} = await client.from("relationship_tasks").insert({
-            relationship_id:r.id, created_by:user.id, assigned_to:submissiveAssigneeId,
-            title:(action.value===submissiveLabel+" skal udføre en anden konkret handling, som beskrives nedenfor" ? submissiveLabel+" skal "+customAction.value.trim() : action.value),
-            description:[
-              "Gennemførelseskriterium: "+(/^(?:Sub|Slaven)\b/i.test(completion.value.trim()) ? completion.value.trim() : submissiveLabel+" har gennemført opgaven, når "+completion.value.trim()),
-              outfit.value.trim() ? "Påklædning: "+outfit.value.trim() : "",
-              equipment.value.trim() ? "Remedier: "+equipment.value.trim() : "",
-              duration.value ? "Tidsramme: "+duration.options[duration.selectedIndex].text : "",
-              desc.value.trim() ? "Supplerende instruktioner: "+desc.value.trim() : ""
-            ].filter(Boolean).join("\n\n"),
-            mode:mode.value, intensity:intensity.value,
-            due_at:due.value ? new Date(due.value).toISOString() : null
-          });
-          if (user?.id !== requestedUserId) return;
-          if (error) {
-            const message = error.code === "42501" || error.code === "P0001"
-              ? "Opgaven kunne ikke oprettes. Kontrollér, at relationen stadig er aktiv, og at din rolle giver adgang."
-              : error.code === "23503" || error.code === "23514"
-                ? "Opgaven kunne ikke oprettes, fordi relationens oplysninger har ændret sig. Opdatér siden, og prøv igen."
-                : "Opgaven kunne ikke oprettes lige nu. Dine indtastninger er bevaret – prøv igen.";
-            say(message,"error");
-            return;
-          }
-          created = true;
-        } catch {
-          if (user?.id === requestedUserId) {
-            say("Opgaven kunne ikke oprettes på grund af en forbindelsesfejl. Dine indtastninger er bevaret – prøv igen.","error");
-          }
-        } finally {
-          busy = false;
-          submit.disabled = false;
-        }
-        if (!created || user?.id !== requestedUserId) return;
-        say("Opgaven er sendt. Den anden part skal acceptere den, før den kan gennemføres.","success");
-        form.reset();
-        propose.open = false;
-        await loadTasks(r.id,taskHost,r.status === "active");
-      });
-      propose.append(proposeHeading,form);
-      body.append(propose);
-    } else if (r.status === "active") {
-      const isSubmissive=["sub","slave"].includes(ownRelationRole);
-      body.append(el("p","small muted",isSubmissive && partnerRelationRole==="dominant" ? "Opgaver, som din hersker foreslår til dig, vises her. Du bestemmer selv, om du vil acceptere dem." : "Opgaver kan foreslås, når relationen har en hersker og en Sub/Slave."));
-    }
     const rules = el("details","dynamic-accordion ruleset-panel");
     const rulesHeading = el("summary","");
     rulesHeading.append(el("strong","","Regelsæt"),el("span","small muted","Remote og fysisk – hver for sig"));
@@ -438,7 +289,6 @@
     body.append(rules);
     relationship.append(body);
     target.append(relationship);
-    loadTasks(r.id,taskHost,r.status === "active");
     if (r.status !== "active") rulesContent.append(el("p","small muted",r.status === "paused" ? "Relationen er på pause. Regelsættet vises kun til læsning, indtil relationen genoptages." : "Relationen er afsluttet. Regelsættet vises som historik."));
     renderRuleset(r,person,otherId,rulesContent);
   }
@@ -818,76 +668,6 @@
     busy=false;
     if(error||data!==nextStatus){say("Regelsættets status kunne ikke ændres. Kontrollér, at forslaget stadig afventer dit svar.","error");return;}
     say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");await load();
-  }
-
-  async function loadTasks(relationshipId, target, relationshipActive) {
-    const requestId=(taskLoadSequences.get(target)||0)+1;
-    taskLoadSequences.set(target,requestId);
-    const requestedUserId=user?.id;
-    target.replaceChildren();
-    const {data,error} = await client.from("relationship_tasks")
-      .select("id,created_by,assigned_to,title,description,mode,intensity,status,due_at,created_at")
-      .eq("relationship_id",relationshipId).order("created_at",{ascending:false}).limit(100);
-    if (taskLoadSequences.get(target)!==requestId || user?.id!==requestedUserId || !target.isConnected) return;
-    if (error) { target.append(el("p","small muted","Opgaver er midlertidigt utilgængelige. Prøv igen senere.")); return; }
-    target.append(el("h4","section","Opgaver"));
-    if (!data?.length) { target.append(el("p","small muted","Ingen opgaver endnu.")); return; }
-    data.forEach(task => {
-      const item = el("div","card task-card");
-      item.append(el("strong","task-title",task.title));
-      const taskStatus={proposed:"Afventer accept",accepted:"Accepteret",declined:"Afslået",completed:"Gennemført",cancelled:"Annulleret"}[task.status]||task.status;
-      const taskMode={remote:"Remote",in_person:"Fysisk",hybrid:"Remote og fysisk"}[task.mode]||task.mode;
-      const taskIntensity={low:"Rolig",moderate:"Mellem",high:"Høj"}[task.intensity]||task.intensity;
-      item.append(el("div","small muted",taskStatus+" · "+taskMode+" · "+taskIntensity));
-      if (task.description) item.append(el("p","muted task-description",task.description));
-      if (task.due_at) item.append(el("div","small muted","Frist: " + new Date(task.due_at).toLocaleString("da-DK")));
-      const actions = el("div","row");
-      if (relationshipActive && task.status === "proposed" && task.assigned_to === user.id) {
-        actions.append(btn("Acceptér", "", () => updateTask(task,"accepted",relationshipId,target,relationshipActive)));
-        actions.append(btn("Afslå","secondary",() => updateTask(task,"declined",relationshipId,target,relationshipActive)));
-      }
-      if (relationshipActive && task.status === "proposed" && task.created_by === user.id) actions.append(btn("Annullér","secondary",() => updateTask(task,"cancelled",relationshipId,target,relationshipActive)));
-      if (relationshipActive && task.status === "accepted" && task.assigned_to === user.id) actions.append(btn("Markér udført","",() => updateTask(task,"completed",relationshipId,target,relationshipActive)));
-      if (relationshipActive && task.status === "accepted" && (task.created_by === user.id || task.assigned_to === user.id)) {
-        const cancelLabel = task.assigned_to === user.id ? "Stop opgaven" : "Annullér";
-        actions.append(btn(cancelLabel,"secondary",() => updateTask(task,"cancelled",relationshipId,target,relationshipActive)));
-      }
-      if (actions.childNodes.length) item.append(actions);
-      target.append(item);
-    });
-  }
-
-  async function updateTask(task,nextStatus,relationshipId,target,relationshipActive) {
-    if (!relationshipActive) return say("Relationen er ikke aktiv. Opgavehistorik kan kun læses, når relationen er sat på pause eller afsluttet.");
-    if (busy || !user || !task || task.relationship_id && task.relationship_id !== relationshipId) return;
-    const requestedUserId = user.id;
-    const isCreator = task.created_by === requestedUserId;
-    const isAssignee = task.assigned_to === requestedUserId;
-    const allowed =
-      task.status === "proposed" && isAssignee && ["accepted","declined"].includes(nextStatus) ||
-      task.status === "proposed" && isCreator && nextStatus === "cancelled" ||
-      task.status === "accepted" && isAssignee && nextStatus === "completed" ||
-      task.status === "accepted" && (isCreator || isAssignee) && nextStatus === "cancelled";
-    if (!allowed) {
-      say("Handlingen er ikke tilladt for din rolle eller opgavens aktuelle status.","error");
-      return;
-    }
-    busy = true;
-    try {
-      const {error} = await client.from("relationship_tasks").update({status:nextStatus})
-        .eq("id",task.id).eq("relationship_id",relationshipId).eq("status",task.status);
-      if (user?.id !== requestedUserId) return;
-      if (error) {
-        say("Opgavens status kunne ikke ændres. Kontrollér deltagernes rettigheder og relationens status.","error");
-        return;
-      }
-      say("Opgaven er opdateret.","success");
-      await loadTasks(relationshipId,target,relationshipActive);
-    } catch {
-      if (user?.id === requestedUserId) say("Opgavens status kunne ikke ændres på grund af en forbindelsesfejl.","error");
-    } finally {
-      busy = false;
-    }
   }
 
   async function invite(inviteeId) {
