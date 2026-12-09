@@ -9239,7 +9239,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role not in ('sub','slave') or other_role<>'dominant' then
+  if coalesce(my_role,'undefined') not in ('sub','slave') or coalesce(other_role,'undefined')<>'dominant' then
     raise exception 'Only the Sub/Slave can submit a permission request';
   end if;
   if request_category not in ('activity','schedule','purchase','communication','other') then
@@ -9276,7 +9276,7 @@ declare
   next_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if decision not in ('approve','decline','clarification') then
+  if decision is null or decision not in ('approve','decline','clarification') then
     raise exception 'Unsupported permission decision';
   end if;
   if length(coalesce(response_note,''))>500
@@ -9299,7 +9299,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role<>'dominant' or other_role not in ('sub','slave')
+  if coalesce(my_role,'undefined')<>'dominant' or coalesce(other_role,'undefined') not in ('sub','slave')
      or auth.uid()=req.requested_by then
     raise exception 'Only the assigned Top can decide this request';
   end if;
@@ -9349,7 +9349,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role not in ('sub','slave') or other_role<>'dominant' then
+  if coalesce(my_role,'undefined') not in ('sub','slave') or coalesce(other_role,'undefined')<>'dominant' then
     raise exception 'Only the assigned Sub/Slave can clarify this request';
   end if;
   update public.relationship_permission_requests
@@ -9470,8 +9470,8 @@ begin
      or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
     raise exception 'An active relationship is required';
   end if;
-  if chosen_kind not in ('appointment','routine')
-     or chosen_recurrence not in ('none','daily','weekly','monthly') then
+  if chosen_kind is null or chosen_kind not in ('appointment','routine')
+     or chosen_recurrence is null or chosen_recurrence not in ('none','daily','weekly','monthly') then
     raise exception 'Invalid schedule item type';
   end if;
   if length(btrim(coalesce(chosen_title,''))) not between 3 and 100
@@ -9518,7 +9518,7 @@ declare
   next_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if decision not in ('accept','decline') then raise exception 'Unsupported schedule response'; end if;
+  if decision is null or decision not in ('accept','decline') then raise exception 'Unsupported schedule response'; end if;
   if length(coalesce(response_note,''))>500 then raise exception 'Response note is too long'; end if;
   select * into item from public.relationship_schedule_items
     where id=target_item_id for update;
