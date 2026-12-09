@@ -437,12 +437,17 @@
     const host=el("div","ruleset-mode-content");
     panel.append(host);
     root.append(panel);
-    const {data,error}=await client.from("relationship_rulesets")
-      .select("id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
-      .eq("relationship_id",relationship.id).eq("mode",mode)
-      .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(20);
-    if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes lige nu. Prøv igen senere."));return;}
-    const latest=(data||[])[0]||null;
+    const rulesetFields="id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at";
+    const [latestResult,acceptedResult]=await Promise.all([
+      client.from("relationship_rulesets").select(rulesetFields)
+        .eq("relationship_id",relationship.id).eq("mode",mode)
+        .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(1),
+      client.from("relationship_rulesets").select(rulesetFields)
+        .eq("relationship_id",relationship.id).eq("mode",mode).eq("status","accepted")
+        .order("version",{ascending:false}).order("created_at",{ascending:false}).limit(1)
+    ]);
+    if(latestResult.error||acceptedResult.error){host.append(el("p","small muted","Regelsættet kunne ikke hentes lige nu. Prøv igen senere."));return;}
+    const latest=latestResult.data?.[0]||null;
     if(!latest){
       if(readOnly){host.append(el("p","small muted","Der findes endnu ikke et regelsæt i denne kategori."));return;}
       if(isDominant && partnerIsSubmissive){
@@ -457,7 +462,7 @@
     }
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
     host.append(el("div","pill","Version "+latest.version+" · "+label));
-    const acceptedVersion=(data||[]).find(version=>version.status==="accepted")||null;
+    const acceptedVersion=acceptedResult.data?.[0]||null;
     if(!readOnly && latest.status!=="accepted" && acceptedVersion) {
       host.append(el("div","notice success","Gældende regelsæt · version "+acceptedVersion.version));
       const acceptedHidden=acceptedVersion.hide_after_acceptance&&acceptedVersion.created_by!==user.id;
