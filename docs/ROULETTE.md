@@ -1,10 +1,10 @@
 # Roulette
 
-Roulette is a relationship-scoped feature, opened from that relationship's room. It is not a standalone navigation destination and is not part of the global profile. The relationship room controls access; database permissions enforce the same rule.
+Roulette is available only from the other participant's relationship profile after that profile is opened from the active chat. It is not a standalone tab, page, or general relationship-room module. The profile button is shown to the assigned Top, or to both participants while both roles are undecided; database permissions enforce the same rule.
 
 ## Current flow
 
-1. A participant opens the relevant relationship room and selects Roulette.
+1. A participant opens the other person's profile from the active chat. Eligible users see the Roulette button on that profile.
 2. They choose a category, Remote or physical context, and optional clothing, equipment and timeframe preferences.
 3. The participant spins. The result is immediately available only to the person who created it.
 4. The creator reviews the concrete task and chooses one explicit delivery action:
@@ -24,12 +24,12 @@ Spinning is not consent to perform the result. A task is a proposal, not an inst
 
 ## Privacy and database enforcement
 
-Migration `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` adds `delivery_mode` (`local` or `chat`) and `local_approved_at`.
+Migrations `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` and `20261209230000_roulette_chat_only_entry_and_privacy.sql` enforce private-by-default delivery, chat-only entry, and `local_approved_at`.
 
 - All new Roulette spins are creator-private by default, whether the relationship is undecided or roles are fixed.
 - RLS permits a creator to read their own local result, and permits eligible Top/undecided participants to read only chat-delivered, non-top-only sessions.
 - Assigned Sub/Slave users cannot read Roulette session rows, including local sessions created before role finalization.
-- The former chat-side pending-result helper returns no task content. A task appears in chat only after the send RPC inserts the message.
+- The legacy pre-approval pending-result RPC is revoked. A task appears in chat only after the send RPC inserts the message; local rounds are inaccessible to the other participant through RLS, RPCs, and realtime.
 - The send RPC locks the session row, validates relationship roles and age assurance, inserts the linked chat message, and marks the task sent in the same transaction.
 - Task options, local approval, chat approval, readiness and task response functions enforce the relationship-specific role pair. Stop functions remain available to either participant.
 
