@@ -71,7 +71,7 @@
   }
 
   async function loadMyVisibility() {
-    const { data, error } = await client.from("relationship_presence_preferences").select("relationship_id,enabled").eq("enabled", true);
+    const { data, error } = await client.rpc("get_my_online_visibility");
     if (error) throw error;
     const enabled = new Set((data || []).map(row => row.relationship_id));
     document.querySelectorAll("[data-relationship-online-toggle]").forEach(input => {
