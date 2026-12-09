@@ -592,66 +592,15 @@
     if(error){host.append(el("p","small muted","Regelsættet kunne ikke hentes lige nu. Prøv igen senere."));return;}
     const latest=(data||[])[0]||null;
     if(!latest){
-      const {data:requests,error:requestError}=await client.from("relationship_ruleset_requests")
-        .select("id,requested_by,requested_from,mode,status,created_at")
-        .eq("relationship_id",relationship.id).eq("mode",mode)
-        .in("status",["pending","accepted"]).order("created_at",{ascending:false}).limit(5);
-      if(requestError){
-        host.append(el("p","small muted","Forespørgsler til regelsæt er midlertidigt utilgængelige."));
-      }
       if(readOnly){host.append(el("p","small muted","Der findes endnu ikke et regelsæt i denne kategori."));return;}
-      const pendingFromMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_by===user.id);
-      const pendingToMe=(requests||[]).find(q=>q.status==="pending"&&q.requested_from===user.id);
-      const acceptedRequestToMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_from===user.id);
-      const acceptedRequestFromMe=(requests||[]).find(q=>q.status==="accepted"&&q.requested_by===user.id);
-      if(pendingToMe && isDominant){
-        host.append(el("p","small muted","Din relation har bedt om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
-        const actions=el("div","row");
-        actions.append(btn("Accepter forespørgsel","",async()=>{
-          if(busy)return;busy=true;
-          const {error}=await client.from("relationship_ruleset_requests").update({status:"accepted"}).eq("id",pendingToMe.id);
-          busy=false;
-          if(error)say("Forespørgslen kunne ikke accepteres.","error");
-          else {say("Forespørgslen er accepteret. Du kan nu udarbejde et forslag.","success");await load();}
-        }));
-        actions.append(btn("Afslå","secondary",async()=>{
-          if(busy)return;busy=true;
-          const {error}=await client.from("relationship_ruleset_requests").update({status:"declined"}).eq("id",pendingToMe.id);
-          busy=false;
-          if(error)say("Forespørgslen kunne ikke afslås.","error");else await load();
-        }));
-        host.append(actions);
-      }
-      if(pendingFromMe){
-        host.append(el("p","small muted","Din forespørgsel afventer svar fra din hersker."));
-        host.append(btn("Træk forespørgslen tilbage","secondary",async()=>{
-          if(busy)return;busy=true;
-          const {error}=await client.from("relationship_ruleset_requests").update({status:"cancelled"}).eq("id",pendingFromMe.id);
-          busy=false;
-          if(error)say("Forespørgslen kunne ikke trækkes tilbage.","error");else await load();
-        }));
-      }
       if(isDominant && partnerIsSubmissive){
-        host.append(el("p","small muted",acceptedRequestToMe?"Du har accepteret forespørgslen. Udarbejd nu et forslag, som din relation kan gennemgå og acceptere.":"Vælg konkrete regler. DOMINUS samler dem i et forslag, som modtageren kan læse og acceptere."));
+        host.append(el("p","small muted","Udarbejd et konkret forslag. Det bliver først gældende, når din relation har accepteret det."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
       } else if (isSubmissive && partnerIsDominant) {
-        if(acceptedRequestFromMe){
-          host.append(el("p","small muted","Din hersker har accepteret forespørgslen. Der mangler nu et forslag til gennemgang."));
-        } else if(!pendingFromMe && !pendingToMe) {
-          host.append(el("p","small muted","Du kan bede din hersker om et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt. Det er en forespørgsel – der gælder ingen regler, før I begge har accepteret."));
-          const request=btn("Bed om regelsæt","secondary",async()=>{
-            if(busy)return;
-            busy=true;request.disabled=true;
-            const {error}=await client.from("relationship_ruleset_requests").insert({
-              relationship_id:relationship.id,requested_by:user.id,requested_from:otherId,mode
-            });
-            busy=false;request.disabled=false;
-            if(error)say("Forespørgslen kunne ikke sendes. Prøv igen senere.","error");
-            else {say("Din forespørgsel er sendt.","success");await load();}
-          });
-          host.append(request);
-        }
-      } else host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
+        host.append(el("p","small muted","Din herskerinde kan oprette og foreslå et regelsæt. Skriv i chatten, hvis du ønsker at drøfte rammer eller ændringer."));
+      } else {
+        host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
+      }
       return;
     }
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
