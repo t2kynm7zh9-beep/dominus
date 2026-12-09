@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(33);
+select extensions.plan(34);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -244,13 +244,19 @@ update public.relationships set status='cancelled' where id='30000000-0000-4000-
 select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancelled','initiator can cancel pending invitation');
 select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancellation sets end timestamp');
 
--- Either participant may pause, resume, and end an active relationship.
+-- The assigned Top controls app-level pause/resume; either participant can end the relationship.
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='paused' where id='30000000-0000-4000-8000-000000000001';
-select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','participant can pause active relationship');
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','assigned Top can pause active relationship');
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+  $fn$update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$fn$,
+  'P0001','Only the assigned Top or a participant in an undecided relationship may resume it',
+  'assigned Sub/Slave cannot resume a paused relationship'
+);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001';
-select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'active','other participant can resume paused relationship');
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'active','assigned Top can resume paused relationship');
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='ended' where id='30000000-0000-4000-8000-000000000001';
 select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'ended','participant can end active relationship');
