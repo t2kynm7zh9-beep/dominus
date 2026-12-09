@@ -8455,7 +8455,7 @@ create table if not exists public.notifications (
   conversation_id uuid references public.chat_conversations(id) on delete cascade,
   event_type text not null check (event_type in (
     'connect_interest','connect_request','connect_counterproposal',
-    'role_change','ruleset_request','ruleset_proposal','roulette_task'
+    'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
   )),
   title text not null check (length(title) between 1 and 100),
   body text not null check (length(body) between 1 and 240),
@@ -8547,7 +8547,7 @@ begin
   if target_recipient_id is null or target_recipient_id=target_actor_id
      or target_event_type not in (
        'connect_interest','connect_request','connect_counterproposal',
-       'role_change','ruleset_request','ruleset_proposal','roulette_task'
+       'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
      )
      or target_tab not in ('connect','dynamic')
      or target_event_key is null then
@@ -8714,11 +8714,19 @@ set search_path = ''
 as $$
 declare
   conversation public.chat_conversations%rowtype;
+  delivered_session public.roulette_sessions%rowtype;
   recipient uuid;
 begin
   if new.roulette_session_id is null then return new; end if;
   select * into conversation from public.chat_conversations
     where id=new.conversation_id;
+  if not found or new.sender_id not in (conversation.requester_id,conversation.recipient_id) then return new; end if;
+  select * into delivered_session from public.roulette_sessions
+    where id=new.roulette_session_id
+      and relationship_id=conversation.relationship_id
+      and created_by=new.sender_id
+      and task_sent_at is not null
+      and delivery_mode='chat';
   if not found then return new; end if;
   recipient:=case when new.sender_id=conversation.requester_id
     then conversation.recipient_id else conversation.requester_id end;
@@ -8750,3 +8758,47 @@ end $$;
 
 comment on table public.notifications is
   'Recipient-only in-app notification metadata. Never store private Roulette content or message bodies here.';
+
+
+-- The assigned Top is notified when the recipient accepts or declines a task
+-- that was explicitly delivered to chat. No local/private round is involved.
+create or replace function public.notify_roulette_task_response()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  task_message public.chat_messages%rowtype;
+begin
+  if old.status is distinct from new.status
+     and new.status in ('accepted','declined')
+     and new.task_sent_at is not null then
+    select * into task_message from public.chat_messages
+      where roulette_session_id=new.id
+      order by created_at desc limit 1;
+    if found then
+      perform public.enqueue_notification(
+        new.created_by,
+        case when task_message.sender_id=new.created_by then
+          (select case when new.created_by=r.initiator_id then r.invitee_id else r.initiator_id end
+           from public.relationships r where r.id=new.relationship_id)
+        else task_message.sender_id end,
+        new.relationship_id,task_message.conversation_id,
+        'roulette_task_response','Svar på Roulette-opgave',
+        case when new.status='accepted'
+          then 'Modtageren har accepteret opgaven. Åbn jeres chat for at følge op.'
+          else 'Modtageren har afslået opgaven. Respekter svaret, og tal sammen, hvis det er nødvendigt.' end,
+        'connect','roulette_sessions',new.id,
+        'roulette-task-response:'||new.id::text||':'||new.status
+      );
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists notify_roulette_task_response on public.roulette_sessions;
+create trigger notify_roulette_task_response
+after update of status on public.roulette_sessions
+for each row execute function public.notify_roulette_task_response();
+revoke all on function public.notify_roulette_task_response() from public,anon,authenticated;
