@@ -695,50 +695,59 @@
   async function updateRelationship(id,state,rolePair=null) {
     if (!user || busy) return;
     if (state === "ended" && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
+    const requestedUserId=user.id;
     const current = relationships.find(r=>r.id===id);
     if (!current) return;
     busy = true;
-    let error = null;
-    if (["active","counter_proposed","accept_counter","declined"].includes(state)) {
-      const args={target_relationship_id:id,response:null,chosen_initiator_role:null,chosen_invitee_role:null};
-      if(state==="counter_proposed") {
-        if(current.status!=="pending" || current.invitee_id!==user.id || !rolePair) {
-          busy=false; say("Kun modtageren kan sende et modforslag.","error"); return;
+    try {
+      let error = null;
+      if (["active","counter_proposed","accept_counter","declined"].includes(state)) {
+        const args={target_relationship_id:id,response:null,chosen_initiator_role:null,chosen_invitee_role:null};
+        if(state==="counter_proposed") {
+          if(current.status!=="pending" || current.invitee_id!==requestedUserId || !rolePair) {
+            say("Kun modtageren kan sende et modforslag.","error"); return;
+          }
+          args.response="counter";
+          args.chosen_initiator_role=rolePair.initiator_relation_role;
+          args.chosen_invitee_role=rolePair.invitee_relation_role;
+        } else if(state==="active") {
+          if(current.status!=="pending" || current.invitee_id!==requestedUserId) {
+            say("Kun modtageren kan acceptere den oprindelige invitation.","error"); return;
+          }
+          args.response="accept";
+        } else if(state==="accept_counter") {
+          if(current.status!=="counter_proposed" || current.initiator_id!==requestedUserId) {
+            say("Kun den oprindelige afsender kan godkende modforslaget.","error"); return;
+          }
+          args.response="accept_counter";
+        } else {
+          if(!["pending","counter_proposed"].includes(current.status) || ![current.initiator_id,current.invitee_id].includes(requestedUserId)) {
+            say("Invitationen kan ikke afslås af denne bruger.","error"); return;
+          }
+          args.response="decline";
         }
-        args.response="counter";
-        args.chosen_initiator_role=rolePair.initiator_relation_role;
-        args.chosen_invitee_role=rolePair.invitee_relation_role;
-      } else if(state==="active") {
-        if(current.status!=="pending" || current.invitee_id!==user.id) {
-          busy=false; say("Kun modtageren kan acceptere den oprindelige invitation.","error"); return;
-        }
-        args.response="accept";
-      } else if(state==="accept_counter") {
-        if(current.status!=="counter_proposed" || current.initiator_id!==user.id) {
-          busy=false; say("Kun den oprindelige afsender kan godkende modforslaget.","error"); return;
-        }
-        args.response="accept_counter";
+        const result=await client.rpc("respond_to_relationship_invitation",args);
+        error=result.error;
       } else {
-        if(!["pending","counter_proposed"].includes(current.status) || ![current.initiator_id,current.invitee_id].includes(user.id)) {
-          busy=false; say("Invitationen kan ikke afslås af denne bruger.","error"); return;
-        }
-        args.response="decline";
+        const result=await client.from("relationships").update({status:state}).eq("id",id);
+        error=result.error;
       }
-      const result=await client.rpc("respond_to_relationship_invitation",args);
-      error=result.error;
-    } else {
-      const result=await client.from("relationships").update({status:state}).eq("id",id);
-      error=result.error;
-    }
-    busy = false;
-    if (error) say("Relationens status kunne ikke ændres.","error");
-    else {
+      if(user?.id!==requestedUserId) return;
+      if (error) {
+        say("Relationens status kunne ikke ændres. Kontrollér forbindelsen, og prøv igen.","error");
+        return;
+      }
       const message = state==="active" || state==="accept_counter" ? "Rollefordelingen er godkendt. Relationen er nu aktiv."
         : state==="counter_proposed" ? "Dit modforslag er sendt og afventer den oprindelige afsenders accept."
         : state==="paused" ? "Relationen er sat på pause."
         : state==="declined" ? "Invitationen er afslået."
         : "Relationen er afsluttet.";
-      say(message,"success"); await load();
+      say(message,"success");
+      await load();
+    } catch {
+      if(user?.id===requestedUserId) say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl. Dine valg er ikke bekræftet – prøv igen.","error");
+    } finally {
+      if(user?.id===requestedUserId) busy=false;
     }
   }
 
