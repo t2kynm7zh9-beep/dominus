@@ -579,9 +579,12 @@
     const isSubmissive=["sub","slave"].includes(relationRoles.mine);
     const partnerIsDominant=relationRoles.other==="dominant";
     const partnerIsSubmissive=["sub","slave"].includes(relationRoles.other);
-    const host=el("div","ruleset-mode");
-    host.append(el("h4","",mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted"));
-    root.append(host);
+    const panel=el("details","ruleset-mode");
+    panel.open=mode==="remote";
+    panel.append(el("summary","",mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted"));
+    const host=el("div","ruleset-mode-content");
+    panel.append(host);
+    root.append(panel);
     const {data,error}=await client.from("relationship_rulesets")
       .select("id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at")
       .eq("relationship_id",relationship.id).eq("mode",mode)
@@ -757,7 +760,7 @@
     });
     const nextQuestion=btn("Næste","",()=>{
       if(wizardIndex<wizardSteps.length-1){wizardIndex++;showWizardStep();}
-      else {wizardNav.hidden=true;wizardSteps.forEach(step=>step.hidden=false);form.querySelector(".ruleset-preview")?.scrollIntoView?.({behavior:"smooth",block:"nearest"});}
+      else {wizardNav.hidden=true;wizardSteps.forEach(step=>step.hidden=false);preview.click();}
     });
     function showWizardStep(){
       wizardSteps.forEach((step,index)=>step.hidden=index!==wizardIndex);
@@ -770,7 +773,7 @@
       });
       wizardProgress.textContent="Spørgsmål "+(wizardIndex+1)+" af "+wizardSteps.length;
       previousQuestion.disabled=wizardIndex===0;
-      nextQuestion.textContent=wizardIndex===wizardSteps.length-1?"Afslut spørgsmål":"Næste";
+      nextQuestion.textContent=wizardIndex===wizardSteps.length-1?"Gennemgå regelsættet":"Næste";
     }
     wizardNav.append(previousQuestion,wizardProgress,nextQuestion);
     if(wizardSteps.length){form.append(wizardNav);showWizardStep();}
