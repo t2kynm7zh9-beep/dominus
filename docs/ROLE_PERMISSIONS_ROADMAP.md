@@ -14,7 +14,8 @@ This document separates current role authority from ideas for future development
 | Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol | Both can configure future Sub/Slave settings; neither is restricted while both remain Ubestemt |
 | Relationship display names | Manage Top and Sub/Slave names | Uses the agreed names | Either participant can edit the shared prospective role names |
 | Role changes | Propose; cannot apply alone | Propose; cannot apply alone | Either can propose; the other must explicitly approve |
-| Relationship exit and stop | Must respect either participant's stop/exit | Same rights to stop, pause, block, report and exit | Same rights to stop, pause, block, report and exit |
+| Relationship pause / resume | Controls pause and resume in a fixed role pairing | Cannot pause or resume the shared relationship state | Both participants can pause or resume while undecided |
+| Relationship exit and safety | Either participant can end the relationship, block, report, and withdraw consent | Same rights to end, block, report, and withdraw consent | Same rights to end, block, report, and withdraw consent |
 
 ## High-value future capabilities
 
@@ -46,9 +47,9 @@ A private journal for the Sub/Slave and a separate private journal for the Top. 
 
 ## Non-negotiable safeguards
 
-- No app feature can override a person's no, stop, pause, withdrawal of consent, or ability to leave a relationship.
+- No app feature can override a person's no, withdrawal of consent, or ability to leave a relationship. Either participant can always end the relationship, block, or report. In a fixed role pairing, the assigned Top controls the app's shared pause/resume state; while both are Ubestemt, both have equal pause/resume controls.
 - No remote control of devices, location tracking, financial accounts, medical decisions, employment, contacts, or access to emergency help.
-- Communication limits must be time-bounded and visible. DOMINUS does not provide an in-chat STOP/HELP bypass that interrupts an agreed roleplay protocol. Consent can always be withdrawn in real life; no app setting can prevent a person from leaving, ending the relationship, or seeking outside help.
+- Communication limits must be time-bounded and visible. DOMINUS does not provide an in-chat STOP/HELP bypass that interrupts an agreed roleplay protocol. App-level pause/resume authority does not restrict anyone from withdrawing consent in real life, ending the relationship, or seeking outside help.
 - Every permission change must be logged and auditable.
 - The Sub/Slave retains control over personal data, account security, blocking, reporting and relationship exit.
 - Role changes and changes to boundaries require explicit agreement; a Top-only action cannot silently expand the agreed scope.
