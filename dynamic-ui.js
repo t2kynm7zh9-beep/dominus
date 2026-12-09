@@ -653,22 +653,13 @@
     }
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
     host.append(el("div","pill","Version "+latest.version+" · "+label));
-    const previousVersions=(data||[]).slice(1);
-    if(previousVersions.length){
-      const history=el("details","ruleset-history");
-      history.append(el("summary","","Tidligere versioner ("+previousVersions.length+")"));
-      previousVersions.forEach(version=>{
-        const item=el("details","ruleset-history-item");
-        const versionLabel={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[version.status]||version.status;
-        const date=version.created_at?new Date(version.created_at).toLocaleDateString("da-DK"):"";
-        item.append(el("summary","","Version "+version.version+" · "+versionLabel+(date?" · "+date:"")));
-        const hidden=version.status==="accepted"&&version.hide_after_acceptance&&version.created_by!==user.id;
-        item.append(hidden
-          ? el("p","small muted","Denne version er skjult på din enhed efter aftale.")
-          : el("pre","ruleset-document",version.document||"Ingen dokumenttekst gemt."));
-        history.append(item);
-      });
-      host.append(history);
+    const acceptedVersion=(data||[]).find(version=>version.status==="accepted")||null;
+    if(latest.status!=="accepted" && acceptedVersion) {
+      host.append(el("div","notice success","Gældende regelsæt · version "+acceptedVersion.version));
+      const acceptedHidden=acceptedVersion.hide_after_acceptance&&acceptedVersion.created_by!==user.id;
+      host.append(acceptedHidden
+        ? el("p","small muted","Det gældende fysiske regelsæt er skjult på din enhed efter aftale.")
+        : el("pre","ruleset-document",acceptedVersion.document||"Ingen dokumenttekst gemt."));
     }
     if(readOnly){
       const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
@@ -748,7 +739,7 @@
     form.append(baseHeading,baseIntro);
     Object.entries(RULE_OPTIONS).forEach(([key,options])=>{
       const choices=Array.isArray(options)?options:options[mode];
-      const label=el("label","",RULE_LABELS[key]);
+      const label=el("label","ruleset-question",RULE_LABELS[key]);
       const select=el("select","ruleset-answer");
       const neutral=el("option","","Ingen særskilt regel aftalt");neutral.value="Ingen særskilt regel aftalt";select.append(neutral);
       choices.forEach(value=>{const option=el("option","",value);option.value=value;select.append(option);});
@@ -756,6 +747,33 @@
       if(custom&&!choices.includes(custom)&&custom!=="Ingen særskilt regel aftalt"){const option=el("option","",custom);option.value=custom;select.append(option);}
       select.value=custom||"Ingen særskilt regel aftalt";label.append(select);form.append(label);rules[key]=select;
     });
+
+    const wizardSteps=[...form.querySelectorAll(".ruleset-question")];
+    let wizardIndex=0;
+    const wizardNav=el("div","ruleset-wizard-nav");
+    const wizardProgress=el("div","small muted");
+    const previousQuestion=btn("Forrige","secondary",()=>{
+      if(wizardIndex>0){wizardIndex--;showWizardStep();}
+    });
+    const nextQuestion=btn("Næste","",()=>{
+      if(wizardIndex<wizardSteps.length-1){wizardIndex++;showWizardStep();}
+      else {wizardNav.hidden=true;wizardSteps.forEach(step=>step.hidden=false);form.querySelector(".ruleset-preview")?.scrollIntoView?.({behavior:"smooth",block:"nearest"});}
+    });
+    function showWizardStep(){
+      wizardSteps.forEach((step,index)=>step.hidden=index!==wizardIndex);
+      bankGroups.forEach(group=>{
+        const parent=group.parentElement;
+        if(parent?.tagName==="DETAILS") {
+          parent.hidden=!group.querySelector(".ruleset-question:not([hidden])");
+          parent.open=!parent.hidden;
+        }
+      });
+      wizardProgress.textContent="Spørgsmål "+(wizardIndex+1)+" af "+wizardSteps.length;
+      previousQuestion.disabled=wizardIndex===0;
+      nextQuestion.textContent=wizardIndex===wizardSteps.length-1?"Afslut spørgsmål":"Næste";
+    }
+    wizardNav.append(previousQuestion,wizardProgress,nextQuestion);
+    if(wizardSteps.length){form.append(wizardNav);showWizardStep();}
 
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
     const hide=document.createElement("input");hide.type="checkbox";hide.checked=source?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
