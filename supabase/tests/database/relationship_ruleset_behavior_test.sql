@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(19);
+select extensions.plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -272,6 +272,36 @@ select extensions.is(
  'proposed',
  'author can submit the revised version without overwriting accepted history'
 );
+
+
+-- Both undecided participants have the same ruleset authoring capability as the Top.
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+select set_config('test.ruleset_role_change',
+ public.request_relationship_role_change('72000000-0000-4000-8000-000000000001','undefined')::text,true);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select public.respond_relationship_role_change(current_setting('test.ruleset_role_change')::uuid,'approve');
+insert into public.relationship_rulesets(
+ relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+) values (
+ '72000000-0000-4000-8000-000000000001',1,
+ '71000000-0000-4000-8000-000000000002',
+ '71000000-0000-4000-8000-000000000001',
+ 'Undecided ruleset',
+ '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
+ 'DOMINUS undecided ruleset test document. A mutual draft which is only active after the other participant accepts.',
+ 'draft','remote','{}'::jsonb,false,
+ '{"remote_first_message":"Aftalt hilsen"}'::jsonb,
+ '[{"id":"remote_first_message","category":"Første hilsen","label":"Remote greeting","value":"Aftalt hilsen","scope":"remote"}]'::jsonb
+);
+select extensions.is(
+ (select status from public.relationship_rulesets
+  where relationship_id='72000000-0000-4000-8000-000000000001'
+    and title='Undecided ruleset'),
+ 'draft',
+ 'an undecided participant can create a ruleset for the other participant to review'
+);
+
 
 reset role;
 select * from extensions.finish();
