@@ -92,7 +92,7 @@ select extensions.is((select status from changed),'paused',
 
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationships set status='active' where id='87100000-0000-4000-8000-000000000001'$,
+ $q$update public.relationships set status='active' where id='87100000-0000-4000-8000-000000000001'$q$,
  'P0001','Only the assigned Top or a participant in an undecided relationship may resume it',
  'the assigned Sub/Slave cannot resume a paused relationship'
 );
@@ -105,7 +105,7 @@ where id='87100000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationships set status='paused' where id='87100000-0000-4000-8000-000000000001'$,
+ $q$update public.relationships set status='paused' where id='87100000-0000-4000-8000-000000000001'$q$,
  'P0001','Only the assigned Top or a participant in an undecided relationship may pause it',
  'the assigned Sub/Slave cannot pause an active relationship'
 );
