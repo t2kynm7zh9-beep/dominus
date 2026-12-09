@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(14);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -122,6 +122,24 @@ select extensions.is(
  'approved','an undecided participant retains Top-level permission decision rights'
 );
 
+-- The other undecided participant has the same decision authority as well.
+reset role;
+insert into public.relationship_permission_requests(
+ relationship_id,requested_by,request_category,title,details
+) values (
+ '89000000-0000-4000-8000-000000000001',
+ '88000000-0000-4000-8000-000000000001',
+ 'activity','Anden Uafklaret forespørgsel','Oprettet som test af den anden parts beslutningsret.'
+) returning id;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_permission((
+   select id from public.relationship_permission_requests
+   where title='Anden Uafklaret forespørgsel'
+ ),'decline','Afslået efter fælles vurdering.'),
+ 'declined','the other undecided participant has the same permission decision authority'
+);
 
 reset role;
 select * from extensions.finish();
