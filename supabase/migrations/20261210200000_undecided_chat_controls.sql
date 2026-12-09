@@ -1,13 +1,4 @@
--- The Dominant can configure how many consecutive messages the Sub/Slave
--- may send and can temporarily pause their ability to write in chat.
-alter table public.relationships
-  add column if not exists submissive_message_limit smallint,
-  add column if not exists submissive_silenced_until timestamptz;
-
-alter table public.relationships
-  add constraint relationships_submissive_message_limit_check
-  check (submissive_message_limit is null or submissive_message_limit between 1 and 3)
-  not valid;
+-- Extend chat-control authorization to both participants while the relationship is undecided.
 
 create or replace function public.update_submissive_chat_controls(
   target_relationship_id uuid,
