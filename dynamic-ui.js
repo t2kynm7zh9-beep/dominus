@@ -297,12 +297,13 @@
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater vises ikke her, medmindre du selv har adgang til dem."));
     const protocol = el("div","control-room-protocol");
     protocol.append(el("strong","","Protokoloversigt"));
+    const bothUndecided=roles.mine==="undefined" && roles.other==="undefined";
     const limitText=relationship.submissive_message_limit
-      ? "Beskedgrænse: "+relationship.submissive_message_limit+" beskeder i træk."
+      ? "Beskedgrænse: "+relationship.submissive_message_limit+" beskeder i træk."+(bothUndecided?" (gælder først ved en eventuel Sub/Slave-rolle).":"")
       : "Beskedgrænse: ingen fast grænse.";
     const silenceDate=relationship.submissive_silenced_until ? new Date(relationship.submissive_silenced_until) : null;
     const silenceText=silenceDate && silenceDate.getTime()>Date.now()
-      ? "Skammekrog aktiv til "+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+"."
+      ? (bothUndecided?"Planlagt skammekrog til ":"Skammekrog aktiv til ")+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+(bothUndecided?" (ingen af jer begrænses endnu).":".")
       : "Ingen aktiv chatpause.";
     protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?"På pause":"Afsluttet")+". "+limitText+" "+silenceText));
     root.append(protocol);
