@@ -696,7 +696,9 @@
     if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
       renderPermissionRequestForm(r,body);
     }
-    if(r.status==="active" && ownRelationRole!=="dominant") {
+    // Top and both Ubestemt participants get the shared calendar in the control room.
+    // Only the assigned Sub/Slave needs the relationship-card entry point.
+    if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
       renderSchedulePanel(r,body);
     }
 
