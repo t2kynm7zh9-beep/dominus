@@ -10,6 +10,7 @@ This document separates current role authority from ideas for future development
 | Roulette while both roles are undefined | Both participants have equal Top-level controls | Not applicable until roles are agreed |
 | Rulesets | Propose rulesets and manage the Top-side workflow | Review, accept, decline, or request a ruleset |
 | Delivered Roulette task | Send and follow status | Accept or decline in chat |
+| Herskerindens control room | Private relationship-level task and ruleset overview | Not visible; retains the same task and ruleset rights as already agreed |
 | Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol; the app does not add a shortcut that breaks a configured silence |
 | Role changes | Propose; cannot apply alone | Propose; cannot apply alone |
 | Relationship exit and stop | Must respect either participant's stop/exit | Same rights to stop, pause, block, report and exit |
@@ -17,11 +18,7 @@ This document separates current role authority from ideas for future development
 ## High-value future capabilities
 
 ### 1. Herskerindens control room
-A private dashboard for the Top with:
-- A relationship-specific summary of Roulette tasks awaiting a response, accepted tasks and recent outcomes.
-- Ruleset status, versions and requested changes.
-- A simple overview of agreed limits and current protocol mode.
-- Future additions: recurring routines, scheduled check-ins and a permission-request queue.
+Implemented first version: a private, relationship-specific overview of Roulette tasks awaiting a response, accepted tasks and recent outcomes, plus ruleset versions and pending changes. Future additions: agreed limits and protocol mode, recurring routines, scheduled check-ins and a permission-request queue.
 
 The dashboard is an organizer, not a way to silently create obligations. A task should be visible to the recipient only after it is explicitly sent.
 
