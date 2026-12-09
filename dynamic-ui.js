@@ -256,7 +256,7 @@
       card("Dine accepterede relationer vises her. Send nye forbindelsesanmodninger fra CONNECT.");
     } else {
       const filters = el("div","relationship-filter-bar");
-      [["all","Alle"],["slave","Slaver"],["dominant","Herskere"],["undefined","Ubestemt"]].forEach(([value,label]) => {
+      [["all","Alle"],["slave","Slaver"],["dominant","Styrende parter"],["undefined","Ubestemt"]].forEach(([value,label]) => {
         const control=btn(label,relationshipFilter===value?"filter-active":"secondary",()=>{
           relationshipFilter=value;
           render();
@@ -267,7 +267,7 @@
       host.append(filters);
       const groups=[
         ["slave","Slaver"],
-        ["dominant","Herskere"],
+        ["dominant","Styrende parter"],
         ["undefined","Ubestemt"]
       ];
       groups.forEach(([key,label])=>{
@@ -1297,7 +1297,7 @@
       const roles=relationshipRoles(current);
       const bothUndecided=roles.mine==="undefined"&&roles.other==="undefined";
       if (roles.mine!=="dominant"&&!bothUndecided) {
-        say("Pause og genoptagelse styres af den tildelte Herskerinde.","error");
+        say("Pause og genoptagelse styres af den tildelte styrende part.","error");
         return;
       }
     }
