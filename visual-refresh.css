@@ -290,3 +290,9 @@ hr{border:0;border-top:1px solid var(--line)}
 .ruleset-document{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;padding:16px;border:1px solid var(--line);border-radius:12px;background:#141218;color:var(--cream);font:inherit;font-size:13px}
 .ruleset-preview{border-color:#77664d}
 @media(max-width:480px){.ruleset-wizard-nav{gap:7px;padding:10px}.ruleset-wizard-nav>button{padding:8px 10px;font-size:12px}}
+
+
+/* Roulette is a relationship-room tool, never a global destination. */
+.roulette-dialog{width:min(96vw,800px);max-width:800px}
+.roulette-dialog .roulette-view{display:block}
+.roulette-dialog .roulette-panel{margin-top:12px}
