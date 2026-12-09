@@ -6,13 +6,12 @@ create extension if not exists pgtap with schema extensions;
 select extensions.plan(11);
 
 select extensions.ok(
-  exists (
+  not exists (
     select 1 from information_schema.columns
     where table_schema='public' and table_name='profiles'
       and column_name='show_online_status'
-      and column_default in ('false','false::boolean')
   ),
-  'online visibility is an explicit opt-in and defaults off'
+  'online visibility is no longer controlled by a profile-wide preference'
 );
 
 select extensions.ok(
