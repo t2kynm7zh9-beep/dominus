@@ -6865,3 +6865,520 @@ grant execute on function public.create_dominant_roulette_session(uuid,text,text
 
 comment on function public.create_dominant_roulette_session(uuid,text,text) is
   'Lets the Dominant spin without the other participant being online. Reveals the result to both participants; the Dominant must explicitly approve it and the assignee may independently accept or decline.';
+
+-- ===== supabase/migrations/20261207250000_roulette_task_chat_approval.sql =====
+
+-- Dominant approval sends the task into the existing relationship chat.
+alter table public.roulette_sessions
+  add column if not exists dominant_approved_at timestamptz,
+  add column if not exists task_sent_at timestamptz;
+
+create or replace function public.approve_roulette_and_send_task(target_session_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  c public.chat_conversations%rowtype;
+  message_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into s from public.roulette_sessions
+  where id = target_session_id for update;
+  if not found or s.status <> 'revealed' or s.display_mode <> 'shared'
+     or s.created_by <> auth.uid() then
+    raise exception 'Only the Dominant who created a revealed shared task can approve it';
+  end if;
+
+  select * into r from public.relationships
+  where id = s.relationship_id for update;
+  if not found or r.status <> 'active'
+     or auth.uid() not in (r.initiator_id,r.invitee_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+
+  if not (
+    (r.initiator_id = auth.uid() and r.initiator_relation_role = 'dominant')
+    or (r.invitee_id = auth.uid() and r.invitee_relation_role = 'dominant')
+  ) then
+    raise exception 'Only the assigned Dominant can approve this task';
+  end if;
+
+  if s.task_sent_at is not null then
+    raise exception 'This task has already been sent';
+  end if;
+
+  select * into c from public.chat_conversations
+  where relationship_id = s.relationship_id and status = 'active'
+    and (requester_id = auth.uid() or recipient_id = auth.uid())
+  order by created_at desc limit 1 for update;
+
+  if not found then
+    raise exception 'An active chat must be opened before sending a Roulette task';
+  end if;
+
+  insert into public.chat_messages(conversation_id,sender_id,body)
+  values (
+    c.id,
+    auth.uid(),
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
+    'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.'
+  ) returning id into message_id;
+
+  update public.roulette_sessions
+  set dominant_approved_at = now(), task_sent_at = now()
+  where id = target_session_id;
+
+  return message_id;
+end;
+$$;
+
+create or replace function public.respond_to_dominant_roulette_task(
+  target_session_id uuid,
+  target_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then
+    raise exception 'Invalid task response';
+  end if;
+
+  select * into s from public.roulette_sessions
+  where id = target_session_id for update;
+  if not found or s.status <> 'revealed' or s.task_sent_at is null then
+    raise exception 'No sent task is awaiting your response';
+  end if;
+
+  select * into r from public.relationships
+  where id = s.relationship_id for update;
+  if not found or r.status <> 'active'
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'The relationship is no longer active';
+  end if;
+
+  if not (
+    (r.initiator_id = auth.uid() and r.initiator_relation_role in ('sub','slave'))
+    or (r.invitee_id = auth.uid() and r.invitee_relation_role in ('sub','slave'))
+  ) then
+    raise exception 'Only the assigned Sub can respond to this task';
+  end if;
+
+  update public.roulette_sessions
+  set status = target_decision, resolved_at = now()
+  where id = target_session_id;
+
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision)
+  on conflict (session_id,user_id) do update
+    set decision = excluded.decision, responded_at = now();
+
+  return target_decision;
+end;
+$$;
+
+revoke all on function public.approve_roulette_and_send_task(uuid) from public,anon;
+revoke all on function public.respond_to_dominant_roulette_task(uuid,text) from public,anon;
+grant execute on function public.approve_roulette_and_send_task(uuid) to authenticated;
+grant execute on function public.respond_to_dominant_roulette_task(uuid,text) to authenticated;
+
+
+-- ===== supabase/migrations/20261208080000_connect_role_preferences.sql =====
+
+-- CONNECT role intent is separate from the user's general profile role.
+alter table public.profiles
+  add column if not exists connect_role_preference text not null default 'undetermined'
+  check (connect_role_preference in ('dominant','slave','undetermined'));
+
+comment on column public.profiles.connect_role_preference is
+  'Preferred role when matching on CONNECT. A dominant preference is paired with slave preference and vice versa; undetermined users use unrestricted discovery.';
+
+
+-- ===== supabase/migrations/20261208142000_profile_pair_connect_intents.sql =====
+
+-- Relationship intent belongs to a specific profile pair, never to the user's profile.
+alter table public.likes
+  add column if not exists relation_intent text not null default 'normal'
+  check (relation_intent in ('slave', 'dominant', 'normal'));
+
+comment on column public.likes.relation_intent is
+  'The sender intent for this specific recipient: slave, dominant, or normal. It is not a permanent profile role.';
+
+-- Profile roles are not part of profile creation; relationship roles are agreed later.
+alter table public.profiles alter column role drop not null;
+
+-- Remove the earlier, now-obsolete profile-level preference if that migration was applied.
+alter table public.profiles drop column if exists connect_role_preference;
+
+create index if not exists likes_recipient_intent_created_idx
+  on public.likes (recipient_id, relation_intent, created_at desc);
+
+-- The recipient can browse only people who explicitly selected "slave for me".
+-- SECURITY INVOKER preserves the existing RLS rules on likes, profiles and relationships.
+create or replace function public.get_slave_interest_pool()
+returns table (
+  id uuid,
+  handle text,
+  display_name text,
+  city text,
+  bio text,
+  avatar_path text,
+  created_at timestamptz
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select p.id, p.handle, p.display_name, p.city, p.bio, p.avatar_path, p.created_at
+  from public.likes l
+  join public.profiles p on p.id = l.sender_id
+  where auth.uid() is not null
+    and l.recipient_id = auth.uid()
+    and l.relation_intent = 'slave'
+    and public.can_view_profile(p.id)
+    and not exists (
+      select 1
+      from public.relationships r
+      where (r.initiator_id = auth.uid() and r.invitee_id = p.id)
+         or (r.initiator_id = p.id and r.invitee_id = auth.uid())
+    )
+  order by l.created_at desc
+  limit 500;
+$$;
+
+revoke all on function public.get_slave_interest_pool() from public, anon;
+grant execute on function public.get_slave_interest_pool() to authenticated;
+
+comment on function public.get_slave_interest_pool() is
+  'Returns profiles that have explicitly selected the current user as the person they want to be a slave for, subject to normal profile visibility, age, consent, and block policies.';
+
+
+-- ===== supabase/migrations/20261208153000_match_intent_context.sql =====
+
+-- Expose both sides' per-profile swipe intent on mutual matches.
+create or replace view public.matches as
+select
+  outgoing.recipient_id as match_user_id,
+  greatest(outgoing.created_at, incoming.created_at) as matched_at,
+  profile.handle,
+  profile.display_name,
+  profile.role,
+  profile.city,
+  profile.bio,
+  profile.avatar_path,
+  outgoing.relation_intent as my_intent,
+  incoming.relation_intent as their_intent
+from public.likes outgoing
+join public.likes incoming
+  on incoming.sender_id = outgoing.recipient_id
+ and incoming.recipient_id = outgoing.sender_id
+join public.profiles profile on profile.id = outgoing.recipient_id
+where outgoing.sender_id = auth.uid()
+  and public.can_view_profile(outgoing.recipient_id);
+
+comment on view public.matches is
+  'Mutual likes with each participant’s intent for this specific profile pair.';
+
+
+-- ===== supabase/migrations/20261208170000_relationship_counterproposal_acceptance.sql =====
+
+-- A counterproposal must be accepted by the original proposer before activation.
+alter table public.relationships
+  drop constraint if exists relationships_status_check;
+
+alter table public.relationships
+  add constraint relationships_status_check
+  check (status in ('pending','counter_proposed','active','paused','ended','declined','cancelled'));
+
+create or replace function public.respond_to_relationship_invitation(
+  target_relationship_id uuid,
+  response text,
+  chosen_initiator_role text default null,
+  chosen_invitee_role text default null
+)
+returns public.relationships
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select * into rel
+  from public.relationships
+  where id = target_relationship_id
+  for update;
+
+  if not found then raise exception 'Relationship not found'; end if;
+
+  if response = 'accept' then
+    if rel.status <> 'pending' or rel.invitee_id <> auth.uid() then
+      raise exception 'Only the invitee can accept a pending invitation';
+    end if;
+    update public.relationships
+      set status='active', accepted_at=now()
+      where id=rel.id
+      returning * into rel;
+  elsif response = 'counter' then
+    if rel.status <> 'pending' or rel.invitee_id <> auth.uid() then
+      raise exception 'Only the invitee can counter a pending invitation';
+    end if;
+    if chosen_initiator_role not in ('dominant','slave','undefined')
+       or chosen_invitee_role not in ('dominant','slave','undefined') then
+      raise exception 'Invalid role selection';
+    end if;
+    if chosen_initiator_role='dominant' and chosen_invitee_role<>'slave'
+       or chosen_initiator_role='slave' and chosen_invitee_role<>'dominant'
+       or chosen_initiator_role='undefined' and chosen_invitee_role<>'undefined' then
+      raise exception 'Role pairing is not complementary';
+    end if;
+    update public.relationships
+      set status='counter_proposed',
+          initiator_relation_role=chosen_initiator_role,
+          invitee_relation_role=chosen_invitee_role
+      where id=rel.id
+      returning * into rel;
+  elsif response = 'accept_counter' then
+    if rel.status <> 'counter_proposed' or rel.initiator_id <> auth.uid() then
+      raise exception 'Only the original proposer can accept a counterproposal';
+    end if;
+    update public.relationships
+      set status='active', accepted_at=now()
+      where id=rel.id
+      returning * into rel;
+  elsif response = 'decline' then
+    if rel.status not in ('pending','counter_proposed')
+       or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+      raise exception 'Invitation cannot be declined by this user';
+    end if;
+    update public.relationships set status='declined'
+      where id=rel.id returning * into rel;
+  else
+    raise exception 'Unsupported response';
+  end if;
+  return rel;
+end;
+$$;
+
+revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
+grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
+
+
+-- ===== supabase/migrations/20261208183000_counterproposal_acceptance_constraint.sql =====
+
+-- Counterproposals remain pending until the original proposer accepts them.
+alter table public.relationships
+  drop constraint if exists relationships_acceptance_time;
+
+alter table public.relationships
+  add constraint relationships_acceptance_time
+  check (
+    ((status in ('pending','counter_proposed','declined','cancelled')) and accepted_at is null)
+    or
+    ((status in ('active','paused','ended')) and accepted_at is not null)
+  );
+
+-- Ensure every transition to active is only possible after an explicit acceptance.
+create or replace function public.respond_to_relationship_invitation(
+  target_relationship_id uuid,
+  response text,
+  chosen_initiator_role text default null,
+  chosen_invitee_role text default null
+)
+returns public.relationships
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into rel from public.relationships
+  where id = target_relationship_id for update;
+  if not found then raise exception 'Relationship not found'; end if;
+
+  if response = 'accept' then
+    if rel.status <> 'pending' or rel.invitee_id <> auth.uid() then
+      raise exception 'Only the invitee can accept a pending invitation';
+    end if;
+    update public.relationships set status='active', accepted_at=now()
+      where id=rel.id returning * into rel;
+
+  elsif response = 'counter' then
+    if rel.status <> 'pending' or rel.invitee_id <> auth.uid() then
+      raise exception 'Only the invitee can counter a pending invitation';
+    end if;
+    if chosen_initiator_role not in ('dominant','slave','undefined')
+       or chosen_invitee_role not in ('dominant','slave','undefined') then
+      raise exception 'Invalid role selection';
+    end if;
+    if not (
+      (chosen_initiator_role='undefined' and chosen_invitee_role='undefined')
+      or (chosen_initiator_role='dominant' and chosen_invitee_role='slave')
+      or (chosen_initiator_role='slave' and chosen_invitee_role='dominant')
+    ) then raise exception 'Role pairing is not complementary'; end if;
+
+    update public.relationships
+      set status='counter_proposed',
+          initiator_relation_role=chosen_initiator_role,
+          invitee_relation_role=chosen_invitee_role,
+          accepted_at=null
+      where id=rel.id returning * into rel;
+
+  elsif response = 'accept_counter' then
+    if rel.status <> 'counter_proposed' or rel.initiator_id <> auth.uid() then
+      raise exception 'Only the original proposer can accept a counterproposal';
+    end if;
+    update public.relationships set status='active', accepted_at=now()
+      where id=rel.id returning * into rel;
+
+  elsif response = 'decline' then
+    if rel.status not in ('pending','counter_proposed')
+       or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+      raise exception 'Invitation cannot be declined by this user';
+    end if;
+    update public.relationships set status='declined', ended_at=now()
+      where id=rel.id returning * into rel;
+  else
+    raise exception 'Unsupported response';
+  end if;
+  return rel;
+end;
+$$;
+
+revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
+grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
+
+
+-- ===== supabase/migrations/20261208190000_matches_security_invoker.sql =====
+
+-- Keep match results subject to the querying user's RLS policies.
+alter view public.matches set (security_invoker = true);
+
+
+-- ===== supabase/migrations/20261208191000_guard_counterproposal_transitions.sql =====
+
+-- Permit a relationship counterproposal while preserving explicit two-party acceptance.
+-- The invitee may counter with a valid role pairing; only the original initiator
+-- may accept that counterproposal. Either participant may decline it.
+
+create or replace function public.guard_relationship_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.initiator_id <> auth.uid()
+       or new.status <> 'pending'
+       or new.accepted_at is not null
+       or new.ended_at is not null then
+      raise exception 'Relationship invitations must be created by the initiator in pending state';
+    end if;
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+     or new.initiator_id is distinct from old.initiator_id
+     or new.invitee_id is distinct from old.invitee_id
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Relationship identity is immutable';
+  end if;
+
+  if new.initiator_relation_role is distinct from old.initiator_relation_role
+     or new.invitee_relation_role is distinct from old.invitee_relation_role then
+    if old.status <> 'pending'
+       or new.status not in ('active','counter_proposed')
+       or auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee may set or counter the role pairing before acceptance';
+    end if;
+  end if;
+
+  if new.status = old.status then
+    if new.accepted_at is distinct from old.accepted_at
+       or new.ended_at is distinct from old.ended_at then
+      raise exception 'Relationship timestamps are system-managed';
+    end if;
+    if new.initiator_relation_role is distinct from old.initiator_relation_role
+       or new.invitee_relation_role is distinct from old.invitee_relation_role then
+      raise exception 'Relationship roles cannot change without an explicit response';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'pending' and new.status = 'active' then
+    if auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee can accept a relationship invitation';
+    end if;
+    new.accepted_at := now();
+    new.ended_at := null;
+  elsif old.status = 'pending' and new.status = 'counter_proposed' then
+    if auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee can counter a relationship invitation';
+    end if;
+    new.accepted_at := null;
+    new.ended_at := null;
+  elsif old.status = 'counter_proposed' and new.status = 'active' then
+    if auth.uid() <> old.initiator_id then
+      raise exception 'Only the original proposer can accept a counterproposal';
+    end if;
+    new.accepted_at := now();
+    new.ended_at := null;
+  elsif old.status in ('pending','counter_proposed') and new.status = 'declined' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can decline an invitation';
+    end if;
+    new.accepted_at := null;
+    new.ended_at := now();
+  elsif old.status = 'pending' and new.status = 'cancelled' then
+    if auth.uid() <> old.initiator_id then
+      raise exception 'Only the initiator can cancel a pending relationship invitation';
+    end if;
+    new.accepted_at := null;
+    new.ended_at := now();
+  elsif old.status = 'active' and new.status in ('paused','ended') then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can change its state';
+    end if;
+    if new.status = 'ended' then new.ended_at := now(); end if;
+  elsif old.status = 'paused' and new.status = 'active' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can resume it';
+    end if;
+    new.ended_at := null;
+  elsif old.status = 'paused' and new.status = 'ended' then
+    if auth.uid() not in (old.initiator_id, old.invitee_id) then
+      raise exception 'Only a relationship participant can end it';
+    end if;
+    new.ended_at := now();
+  else
+    raise exception 'Invalid relationship state transition';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_relationship_state() from public, anon, authenticated;
