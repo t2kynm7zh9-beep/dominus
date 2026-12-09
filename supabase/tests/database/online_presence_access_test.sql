@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(17);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -111,11 +111,21 @@ select extensions.is(
  (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000003'::uuid])),
  0,'clearing the heartbeat immediately removes the online indicator'
 );
-select extensions.ok(
- (insert into public.blocks(blocker_id,blocked_id)
-  values('84100000-0000-4000-8000-000000000004','84100000-0000-4000-8000-000000000003')
-  returning true),
- 'a participant can block the other participant'
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',true),
+ true,'the first Ubestemt participant can opt in again after clearing presence'
+);
+select extensions.is(
+ public.set_my_online_presence(),true,'the first Ubestemt participant can publish a fresh heartbeat'
+);
+
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000004',true);
+insert into public.blocks(blocker_id,blocked_id)
+values('84100000-0000-4000-8000-000000000004','84100000-0000-4000-8000-000000000003');
+select extensions.is(
+ (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000003'::uuid])),
+ 0,'a block in either direction immediately hides online presence'
 );
 
 select * from extensions.finish();
