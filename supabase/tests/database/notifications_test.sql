@@ -12,7 +12,7 @@ select extensions.ok(
   'authenticated users can read their own notification rows'
 );
 select extensions.ok(
-  has_table_privilege('authenticated','public.notifications','UPDATE')
+  has_column_privilege('authenticated','public.notifications','read_at','UPDATE')
   and not has_table_privilege('authenticated','public.notifications','INSERT')
   and not has_table_privilege('authenticated','public.notifications','DELETE'),
   'clients can only update read state and cannot create or delete notifications'
