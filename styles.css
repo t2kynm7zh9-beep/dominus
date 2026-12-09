@@ -580,3 +580,6 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 /* Minimal, consent-based online presence */
 .online-presence{display:inline-flex;align-items:center;gap:5px;margin-left:7px;color:var(--green);font-size:11px;font-weight:650;vertical-align:middle;white-space:nowrap}
 .online-presence-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px #78c69a22;display:inline-block}
+
+.relationship-online-setting{display:flex;align-items:center;gap:9px;margin:12px 0;padding:10px 12px;border:1px solid var(--border,#dedbd4);border-radius:12px;cursor:pointer}
+.relationship-online-setting input{width:18px;height:18px;accent-color:var(--accent,#567b62);flex:0 0 auto}
