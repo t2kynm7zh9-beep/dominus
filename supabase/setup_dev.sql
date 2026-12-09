@@ -6348,3 +6348,520 @@ revoke all on function public.guard_profile_public_id() from public, anon, authe
 
 comment on column public.profiles.public_id is
   'Permanent random DOMINUS identifier, independent of the auth UUID. Share only with people the user wants to be discoverable by.';
+
+-- ===== supabase/migrations/20261207170100_relationship_chat_without_match.sql =====
+
+-- Let an accepted DOMINUS relationship authorize private chat without a CONNECT match.
+-- Mutual likes remain a separate route for future discovery-based chat, but are not
+-- required once both people have accepted a relationship invitation.
+
+create or replace function public.can_chat_with(target_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    auth.uid() is not null
+    and target_user_id is not null
+    and target_user_id <> auth.uid()
+    and public.is_age_verified(auth.uid())
+    and public.is_age_verified(target_user_id)
+    and public.has_active_profile_consent(auth.uid())
+    and public.has_active_profile_consent(target_user_id)
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.is_visible = true
+    )
+    and exists (
+      select 1 from public.profiles p
+      where p.id = target_user_id and p.is_visible = true
+    )
+    and not exists (
+      select 1 from public.blocks bl
+      where (bl.blocker_id = auth.uid() and bl.blocked_id = target_user_id)
+         or (bl.blocker_id = target_user_id and bl.blocked_id = auth.uid())
+    )
+    and (
+      exists (
+        select 1 from public.relationships r
+        where r.status in ('active','paused','ended')
+          and auth.uid() in (r.initiator_id,r.invitee_id)
+          and target_user_id in (r.initiator_id,r.invitee_id)
+          and r.initiator_id <> r.invitee_id
+      )
+      or exists (
+        select 1 from public.likes a
+        join public.likes b
+          on b.sender_id = a.recipient_id
+         and b.recipient_id = a.sender_id
+        where a.sender_id = auth.uid()
+          and a.recipient_id = target_user_id
+      )
+    );
+$$;
+
+-- Preserve the existing cleanup trigger, but make its access test aware of
+-- accepted relationships. Removing a discovery like must not terminate a chat
+-- independently authorized by an active relationship. Other safeguards remain.
+create or replace function public.close_chats_for_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  target_user_id uuid;
+begin
+  if tg_table_name = 'blocks' then
+    target_user_id := new.blocker_id;
+  elsif tg_table_name = 'profile_consents' then
+    target_user_id := new.user_id;
+  elsif tg_table_name = 'age_assurance' then
+    target_user_id := new.user_id;
+  elsif tg_table_name = 'likes' then
+    target_user_id := old.sender_id;
+  elsif tg_table_name = 'profiles' then
+    target_user_id := new.id;
+  end if;
+
+  if target_user_id is not null then
+    update public.chat_conversations c
+       set status = 'closed', closed_at = now()
+     where c.status in ('pending','active')
+       and (c.requester_id = target_user_id or c.recipient_id = target_user_id)
+       and (
+         not public.is_age_verified(c.requester_id)
+         or not public.is_age_verified(c.recipient_id)
+         or not public.has_active_profile_consent(c.requester_id)
+         or not public.has_active_profile_consent(c.recipient_id)
+         or not exists (select 1 from public.profiles p where p.id = c.requester_id and p.is_visible = true)
+         or not exists (select 1 from public.profiles p where p.id = c.recipient_id and p.is_visible = true)
+         or (
+           not exists (
+             select 1 from public.likes a
+             join public.likes b on b.sender_id = a.recipient_id and b.recipient_id = a.sender_id
+             where a.sender_id = c.requester_id and a.recipient_id = c.recipient_id
+           )
+           and not exists (
+             select 1 from public.relationships r
+             where r.status in ('active','paused','ended')
+               and c.requester_id in (r.initiator_id,r.invitee_id)
+               and c.recipient_id in (r.initiator_id,r.invitee_id)
+           )
+         )
+         or exists (
+           select 1 from public.blocks b
+           where (b.blocker_id = c.requester_id and b.blocked_id = c.recipient_id)
+              or (b.blocker_id = c.recipient_id and b.blocked_id = c.requester_id)
+         )
+       );
+  end if;
+  return new;
+end;
+$function$;
+
+
+-- ===== supabase/migrations/20261207170200_allow_chat_invitation_decline_when_paused.sql =====
+
+-- A pending chat invitation must remain dismissible if its relationship is paused.
+-- Acceptance still requires an active relationship; decline is allowed while paused.
+
+create or replace function public.guard_chat_conversation_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  relationship_row public.relationships%rowtype;
+begin
+  if tg_op = 'UPDATE' and new.status = 'closed' and current_user = 'postgres' then
+    new.closed_at := coalesce(new.closed_at, now());
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.requester_id <> auth.uid()
+       or new.status <> 'pending'
+       or new.responded_at is not null
+       or new.closed_at is not null
+       or new.relationship_id is null
+       or not public.can_chat_with(new.recipient_id) then
+      raise exception 'A chat invitation requires an eligible participant and accepted relationship';
+    end if;
+    select * into relationship_row
+    from public.relationships r
+    where r.id = new.relationship_id
+      and r.status = 'active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.recipient_id in (r.initiator_id,r.invitee_id)
+      and new.recipient_id <> auth.uid();
+    if not found then
+      raise exception 'A chat invitation must belong to the selected active relationship';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.requester_id <> old.requester_id
+     or new.recipient_id <> old.recipient_id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.created_at <> old.created_at then
+    raise exception 'Conversation identity and relationship are immutable';
+  end if;
+
+  if new.status = old.status then
+    if new.responded_at is distinct from old.responded_at
+       or new.closed_at is distinct from old.closed_at then
+      raise exception 'Conversation timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'pending' and new.status in ('active','declined') then
+    if auth.uid() <> old.recipient_id or not public.can_chat_with(old.requester_id) then
+      raise exception 'Only an eligible recipient can accept or decline a chat invitation';
+    end if;
+    select * into relationship_row
+    from public.relationships r
+    where r.id = old.relationship_id
+      and r.status in ('active','paused')
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and old.requester_id in (r.initiator_id,r.invitee_id);
+    if not found then
+      raise exception 'The relationship is no longer available for this invitation';
+    end if;
+    if new.status = 'active' and relationship_row.status <> 'active' then
+      raise exception 'A paused relationship cannot open a new chat';
+    end if;
+    new.responded_at := now();
+    if new.status = 'declined' then new.closed_at := now(); end if;
+  elsif old.status = 'pending' and new.status = 'closed' then
+    if auth.uid() <> old.requester_id then
+      raise exception 'Only the requester can withdraw a pending invitation';
+    end if;
+    new.closed_at := now();
+  elsif old.status = 'active' and new.status = 'closed' then
+    if auth.uid() not in (old.requester_id,old.recipient_id) then
+      raise exception 'Only a participant can close the chat';
+    end if;
+    new.closed_at := now();
+  else
+    raise exception 'Invalid chat conversation state transition';
+  end if;
+  return new;
+end;
+$$;
+
+
+-- ===== supabase/migrations/20261207180000_private_public_id_lookup.sql =====
+
+-- Keep public IDs unenumerable through the general profiles REST endpoint.
+-- Users can only retrieve their own ID or resolve one exact ID through a
+-- narrowly scoped function that reuses the established profile visibility rules.
+
+revoke select on table public.profiles from public, anon, authenticated;
+
+grant select (
+  id, handle, display_name, role, city, bio, is_visible,
+  show_online_status, created_at, updated_at, avatar_path
+) on table public.profiles to authenticated;
+
+create or replace function public.get_my_public_id()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.public_id
+  from public.profiles p
+  where auth.uid() is not null
+    and p.id = auth.uid()
+  limit 1;
+$$;
+
+create or replace function public.lookup_profile_by_public_id(p_public_id text)
+returns table (
+  id uuid,
+  handle text,
+  display_name text,
+  role text,
+  city text,
+  bio text,
+  avatar_path text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.handle, p.display_name, p.role, p.city, p.bio, p.avatar_path, p.created_at
+  from public.profiles p
+  where auth.uid() is not null
+    and p_public_id ~ '^DOM-[0-9A-F]{32}$'
+    and p.public_id = p_public_id
+    and p.is_visible = true
+    and public.can_view_profile(p.id)
+  limit 1;
+$$;
+
+revoke all on function public.get_my_public_id() from public, anon, authenticated;
+revoke all on function public.lookup_profile_by_public_id(text) from public, anon, authenticated;
+grant execute on function public.get_my_public_id() to authenticated;
+grant execute on function public.lookup_profile_by_public_id(text) to authenticated;
+
+comment on function public.get_my_public_id() is
+  'Returns only the authenticated user own permanent DOMINUS public ID.';
+comment on function public.lookup_profile_by_public_id(text) is
+  'Resolves one exact shared DOMINUS ID, subject to existing profile visibility, adult eligibility, consent and block checks.';
+
+
+-- ===== supabase/migrations/20261207190000_lock_public_profile_id_writes.sql =====
+
+-- Restrict profile writes to editable columns; public_id and account timestamps
+-- are server-managed. INSERT/UPDATE table grants would otherwise implicitly
+-- grant column-level writes to public_id despite its trigger.
+revoke insert, update on table public.profiles from public, anon, authenticated;
+
+grant insert (
+  id, handle, display_name, role, city, bio, is_visible, show_online_status, avatar_path
+) on table public.profiles to authenticated;
+
+grant update (
+  handle, display_name, role, city, bio, is_visible, show_online_status, avatar_path
+) on table public.profiles to authenticated;
+
+
+-- ===== supabase/migrations/20261207200000_persistent_discovery_passes.sql =====
+
+-- Persist discovery passes so swipe-left decisions remain respected
+-- across sessions and devices. A pass is private to its author.
+create table if not exists public.profile_passes (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  passed_user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint profile_passes_not_self check (user_id <> passed_user_id),
+  constraint profile_passes_pkey primary key (user_id, passed_user_id)
+);
+
+create index if not exists profile_passes_passed_user_idx
+  on public.profile_passes (passed_user_id, user_id);
+
+alter table public.profile_passes enable row level security;
+
+revoke all on table public.profile_passes from public, anon, authenticated;
+grant select, insert on table public.profile_passes to authenticated;
+
+drop policy if exists "users read their own discovery passes" on public.profile_passes;
+create policy "users read their own discovery passes"
+on public.profile_passes for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "users save passes for eligible profiles" on public.profile_passes;
+create policy "users save passes for eligible profiles"
+on public.profile_passes for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and public.can_view_profile(passed_user_id)
+  and not exists (
+    select 1 from public.relationships r
+    where r.status in ('pending','active','paused','ended')
+      and user_id in (r.initiator_id,r.invitee_id)
+      and passed_user_id in (r.initiator_id,r.invitee_id)
+  )
+);
+
+comment on table public.profile_passes is
+  'Private discovery pass decisions. A pass is visible only to the member who made it.';
+
+
+-- ===== supabase/migrations/20261207210000_remove_untrusted_signup_age_metadata.sql =====
+
+-- Age assurance must be recorded only through the authenticated,
+-- explicit 18+ declaration flow. Never trust user-editable signup metadata.
+
+-- The active UI uses an explicit checkbox declaration without collecting
+-- date of birth. Keep this RPC self-scoped to auth.uid(); it is not identity
+-- verification and cannot be invoked for another account.
+create or replace function public.declare_adult()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  existing_provider text;
+  existing_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select aa.provider, aa.status
+    into existing_provider, existing_status
+  from public.age_assurance aa
+  where aa.user_id = auth.uid()
+  for update;
+
+  if found then
+    if existing_status = 'verified' and existing_provider <> 'self_declaration' then
+      return true;
+    end if;
+    update public.age_assurance
+       set provider = 'self_declaration',
+           status = 'verified',
+           verified_at = coalesce(verified_at, now()),
+           expires_at = null,
+           date_of_birth = null
+     where user_id = auth.uid();
+  else
+    insert into public.age_assurance(user_id, provider, status, verified_at, expires_at, date_of_birth)
+    values (auth.uid(), 'self_declaration', 'verified', now(), null, null);
+  end if;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.declare_adult() from public, anon;
+grant execute on function public.declare_adult() to authenticated;
+
+drop trigger if exists on_auth_user_created_age_declaration on auth.users;
+drop function if exists public.handle_new_user_age_declaration();
+
+comment on function public.declare_adult() is
+  'Records the signed-in user''s explicit 18+ self-declaration. Signup metadata is never trusted.';
+
+
+-- ===== supabase/migrations/20261207230000_exact_private_id_lookup.sql =====
+
+-- Exact, privately shared DOMINUS IDs resolve profiles even when the owner
+-- has disabled public discovery. This does not bypass age, consent or block checks.
+-- General discovery continues to use can_view_profile() and its visibility gate.
+
+create or replace function public.lookup_profile_by_public_id(p_public_id text)
+returns table (
+  id uuid,
+  handle text,
+  display_name text,
+  role text,
+  city text,
+  bio text,
+  avatar_path text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.handle, p.display_name, p.role, p.city, p.bio, p.avatar_path, p.created_at
+  from public.profiles p
+  where auth.uid() is not null
+    and p_public_id ~ '^DOM-[0-9A-F]{32}$'
+    and p.public_id = p_public_id
+    and p.id <> auth.uid()
+    and public.is_age_verified(auth.uid())
+    and public.is_age_verified(p.id)
+    and public.has_active_profile_consent(p.id)
+    and not exists (
+      select 1 from public.blocks b
+      where (b.blocker_id = auth.uid() and b.blocked_id = p.id)
+         or (b.blocker_id = p.id and b.blocked_id = auth.uid())
+    )
+  limit 1;
+$$;
+
+revoke all on function public.lookup_profile_by_public_id(text) from public, anon, authenticated;
+grant execute on function public.lookup_profile_by_public_id(text) to authenticated;
+
+comment on function public.lookup_profile_by_public_id(text) is
+  'Resolves one exact privately shared DOMINUS ID regardless of discovery visibility, while preserving age assurance, active profile consent and mutual block protections.';
+
+
+-- ===== supabase/migrations/20261207240000_dominant_led_roulette.sql =====
+
+-- Dominant-led Roulette: the Dominant can spin without the submissive
+-- being online or marking readiness. The result is revealed to both participants;
+-- the Dominant's explicit approval is recorded separately from the Slave's decision.
+
+create or replace function public.create_dominant_roulette_session(
+  target_relationship_id uuid,
+  target_category text,
+  target_mode text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  caller_relation_role text;
+  chosen public.roulette_activity_pool%rowtype;
+  new_session_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise')
+     or target_mode not in ('remote','in_person') then
+    raise exception 'Invalid Roulette category or context';
+  end if;
+
+  select * into rel
+  from public.relationships r
+  where r.id = target_relationship_id
+  for update;
+
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+
+  caller_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.initiator_relation_role,'undefined')
+    else coalesce(rel.invitee_relation_role,'undefined') end;
+
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may spin a Dominant-led Roulette round';
+  end if;
+
+  select * into chosen
+  from public.roulette_activity_pool p
+  where p.category = target_category
+    and p.active = true
+    and p.mode in (target_mode,'hybrid')
+  order by random()
+  limit 1;
+
+  if not found then
+    raise exception 'No Roulette activities available for this category and context';
+  end if;
+
+  insert into public.roulette_sessions(
+    relationship_id,created_by,category,status,activity_id,title,description,
+    duration_minutes,intensity,mode,completion_criteria,revealed_at,resolved_at,
+    interaction_mode,display_mode
+  ) values (
+    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,
+    chosen.title,chosen.description,chosen.duration_minutes,chosen.intensity,
+    chosen.mode,chosen.completion_criteria,now(),null,target_mode,'shared'
+  )
+  returning id into new_session_id;
+
+  return new_session_id;
+end;
+$$;
+
+revoke all on function public.create_dominant_roulette_session(uuid,text,text) from public,anon;
+grant execute on function public.create_dominant_roulette_session(uuid,text,text) to authenticated;
+
+comment on function public.create_dominant_roulette_session(uuid,text,text) is
+  'Lets the Dominant spin without the other participant being online. Reveals the result to both participants; the Dominant must explicitly approve it and the assignee may independently accept or decline.';
