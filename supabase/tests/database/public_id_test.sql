@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(14);
+select extensions.plan(18);
 
 select extensions.ok(
   exists (
@@ -93,6 +93,8 @@ where id in (
  '91000000-0000-4000-8000-000000000003'
 );
 grant select on public_id_test_ids to authenticated;
+create temporary table private_id_invite_result (relationship_id uuid not null) on commit drop;
+grant select,insert on private_id_invite_result to authenticated;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
@@ -142,8 +144,34 @@ select extensions.ok(
   'users cannot choose or change their public ID through profile writes'
 );
 
+insert into private_id_invite_result
+select public.create_connect_invitation_by_public_id(
+  (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003'),
+  'slave'
+);
+select extensions.is(
+  (select status from public.relationships where id=(select relationship_id from private_id_invite_result)),
+  'pending',
+  'an exact privately shared ID can create a Connect request to a hidden profile'
+);
+select extensions.is(
+  (select initiator_relation_role||'/'||invitee_relation_role
+   from public.relationships where id=(select relationship_id from private_id_invite_result)),
+  'slave/dominant',
+  'the private-ID Connect request stores the role proposal for this pair'
+);
+
 insert into public.blocks(blocker_id,blocked_id)
 values ('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002');
+select extensions.throws_ok(
+  $fn$select public.create_connect_invitation_by_public_id(
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002'),
+    'undefined'
+  )$fn$,
+  'P0001',
+  'This profile is not available for Connect',
+  'a block prevents Connect even when the exact private ID is known'
+);
 select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
     (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002')
