@@ -580,7 +580,9 @@
           });
           if (user?.id !== requestedUserId) return;
           if(error) {
-            say("Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret Top eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
+            say(error.code === "23505"
+              ? "Der er allerede en åben Roulette-runde i relationen. Opdatér status, eller vent på, at den anden deltager afslutter eller sender sin private runde."
+              : "Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret Top eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
