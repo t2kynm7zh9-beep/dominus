@@ -185,7 +185,7 @@ select extensions.ok(
 
 
 select extensions.throws_ok(
- $fn$select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','invalid')$fn$,
+ $fn$select public.create_roulette_session('82000000-0000-4000-8000-000000000002','challenge','invalid')$fn$,
  'P0001',
  'Invalid Roulette category or context',
  'shared Roulette rejects unsupported interaction contexts'
@@ -193,7 +193,7 @@ select extensions.throws_ok(
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select set_config('test.in_person_session_id',
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','in_person')::text, true);
+ public.create_roulette_session('82000000-0000-4000-8000-000000000002','challenge','in_person')::text, true);
 select extensions.ok(
  current_setting('test.in_person_session_id') <> '',
  'participant can create a shared in-person round'
@@ -211,11 +211,11 @@ select extensions.is(
  'waiting',
  'in-person round remains hidden after the first readiness response'
 );
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
  (select session_status from public.mark_roulette_ready(
   (select id from public.roulette_sessions
-   where relationship_id='82000000-0000-4000-8000-000000000001'
+   where relationship_id='82000000-0000-4000-8000-000000000002'
      and display_mode='shared' and status='waiting'
    order by created_at desc limit 1))),
  'revealed',
