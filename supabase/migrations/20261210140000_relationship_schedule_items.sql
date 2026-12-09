@@ -23,6 +23,9 @@ create table if not exists public.relationship_schedule_items (
     (recurrence='none' and recurrence_until is null)
     or (recurrence<>'none' and recurrence_until is not null and recurrence_until>=start_at)
   ),
+  constraint relationship_schedule_routine_repeats check (
+    item_kind<>'routine' or recurrence<>'none'
+  ),
   constraint relationship_schedule_response_note_length check (response_note is null or length(response_note)<=500)
 );
 
@@ -82,6 +85,9 @@ begin
   end if;
   if chosen_end_at is not null and chosen_end_at<=chosen_start_at then
     raise exception 'The end time must be after the start time';
+  end if;
+  if chosen_kind='routine' and chosen_recurrence='none' then
+    raise exception 'A routine must have a repeat frequency';
   end if;
   if chosen_recurrence='none' and chosen_recurrence_until is not null then
     raise exception 'A one-time appointment cannot have a recurrence end date';
