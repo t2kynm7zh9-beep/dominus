@@ -633,6 +633,7 @@
           if(item.status==="clarification_requested") {
             const follow=el("textarea","permission-request-details");
             follow.rows=2;follow.maxLength=1200;follow.placeholder="Skriv den ønskede uddybning";
+            follow.setAttribute("aria-label","Uddybning af din tilladelsesforespørgsel");
             const send=btn("Send uddybning","secondary",()=>revisePermissionRequest(item.id,follow.value));
             row.append(follow,send);
           }
