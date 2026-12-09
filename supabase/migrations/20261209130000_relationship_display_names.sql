@@ -41,6 +41,8 @@ begin
   select * into rel from public.relationships
   where id=target_relationship_id for update;
   if not found or rel.status not in ('active','paused')
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id)
      or not (
        (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
        or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
