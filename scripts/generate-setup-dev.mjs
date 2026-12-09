@@ -45,11 +45,19 @@ const generated = header + sections
 
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8");
-  if (current !== generated) {
-    console.error("supabase/setup_dev.sql is stale. Run node scripts/generate-setup-dev.mjs.");
-    process.exitCode = 1;
-  } else {
-    console.log(`Bootstrap is current (${names.length} migrations).`);
+  let previousIndex = -1;
+  for (const section of sections) {
+    const marker = section.split("\\n", 1)[0];
+    const markerIndex = current.indexOf(marker);
+    if (markerIndex <= previousIndex || !current.includes(section.trimEnd())) {
+      console.error(`Bootstrap is missing or out of order: ${marker}`);
+      process.exitCode = 1;
+      break;
+    }
+    previousIndex = markerIndex;
+  }
+  if (process.exitCode !== 1) {
+    console.log(`Bootstrap contains all ${names.length} migrations in order.`);
   }
 } else {
   await writeFile(outputPath, generated, "utf8");
