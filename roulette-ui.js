@@ -198,8 +198,7 @@
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
     if (contextSelect?.value === "remote") displaySelect.value = "shared";
     if (displaySelect) displaySelect.disabled = contextSelect?.value !== "in_person" || !topOnlyAllowed;
-    if (!activeSession) spinButton.setAttribute("aria-label", displaySelect.value === "top_only"
-      ? "Spin privat – kun toppen ser resultatet" : "Opret fælles roulette-runde");
+    if (!activeSession) spinButton.setAttribute("aria-label", "Spin – resultatet er privat indtil du vælger levering");
   }
 
   async function loadHistory(relationshipId) {
@@ -574,16 +573,15 @@
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session",{
-            target_relationship_id:relationshipId,target_category:selected,target_mode:context
+          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session_with_options",{
+            target_relationship_id:relationshipId,target_category:selected,target_mode:context,
+            target_options:readTaskOptions()
           });
           if (user?.id !== requestedUserId) return;
           if(error) {
             say("Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret Top eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
             return;
           }
-          try { await saveTaskOptions(sessionId); }
-          catch { say("Spinnet er gennemført, men tilpasningerne kunne ikke gemmes. Opdatér status og prøv igen.","error"); }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
           say("Resultatet er trukket og er kun synligt for dig. Vælg selv, om det skal sendes til chatten eller blive privat.","success");
           await refresh();
