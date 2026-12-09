@@ -568,15 +568,27 @@
       limitSelect.value=relationship.submissive_message_limit==null?"":String(relationship.submissive_message_limit);
       limitLabel.append(limitSelect);
       const saveLimit=button("Gem beskedgrænse","secondary",async()=>{
+        const relationshipId=activeRelationshipId;
+        const partnerId=activePartnerId;
+        const requestedUserId=user?.id;
+        if(!relationshipId||!requestedUserId)return;
         saveLimit.disabled=true;
-        const {error}=await client.rpc("update_submissive_chat_controls",{
-          target_relationship_id:activeRelationshipId,
-          target_message_limit:limitSelect.value===""?null:Number(limitSelect.value)
-        });
-        saveLimit.disabled=false;
-        if(error){say("Beskedgrænsen kunne ikke gemmes. Kontrollér relationen og prøv igen.",true);return;}
-        say("Chatgrænsen er opdateret.","success");
-        await setRelationshipContext(activeRelationshipId,activePartnerId);
+        try {
+          const {error}=await client.rpc("update_submissive_chat_controls",{
+            target_relationship_id:relationshipId,
+            target_message_limit:limitSelect.value===""?null:Number(limitSelect.value)
+          });
+          if(user?.id!==requestedUserId||activeRelationshipId!==relationshipId)return;
+          if(error){say("Beskedgrænsen kunne ikke gemmes. Kontrollér relationen og prøv igen.",true);return;}
+          say("Chatgrænsen er opdateret.","success");
+          await setRelationshipContext(relationshipId,partnerId);
+        } catch {
+          if(user?.id===requestedUserId&&activeRelationshipId===relationshipId)
+            say("Beskedgrænsen kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.",true);
+        } finally {
+          if(user?.id===requestedUserId&&activeRelationshipId===relationshipId)
+            saveLimit.disabled=false;
+        }
       });
       const silenceLabel=el("label","","Skammekrog");
       const silenceSelect=el("select","");
@@ -585,16 +597,27 @@
       }
       silenceLabel.append(silenceSelect);
       const applySilence=button("Anvend skammekrog","secondary",async()=>{
+        const relationshipId=activeRelationshipId;
+        const requestedUserId=user?.id;
+        if(!relationshipId||!requestedUserId)return;
         applySilence.disabled=true;
-        const {data,error}=await client.rpc("set_submissive_chat_silence",{
-          target_relationship_id:activeRelationshipId,
-          target_duration_minutes:Number(silenceSelect.value)
-        });
-        applySilence.disabled=false;
-        if(error){say("Skammekrogen kunne ikke ændres. Kontrollér relationen og prøv igen.",true);return;}
-        relationship.submissive_silenced_until=data;
-        say(data?"Skammekrog er aktiveret. Begge kan følge nedtællingen her.":"Skammekrog er ophævet.","success");
-        await loadThread(id);
+        try {
+          const {data,error}=await client.rpc("set_submissive_chat_silence",{
+            target_relationship_id:relationshipId,
+            target_duration_minutes:Number(silenceSelect.value)
+          });
+          if(user?.id!==requestedUserId||activeRelationshipId!==relationshipId||selectedId!==id)return;
+          if(error){say("Skammekrogen kunne ikke ændres. Kontrollér relationen og prøv igen.",true);return;}
+          relationship.submissive_silenced_until=data;
+          say(data?"Skammekrog er aktiveret. Begge kan følge nedtællingen her.":"Skammekrog er ophævet.","success");
+          await loadThread(id);
+        } catch {
+          if(user?.id===requestedUserId&&activeRelationshipId===relationshipId&&selectedId===id)
+            say("Skammekrogen kunne ikke ændres på grund af en forbindelsesfejl. Prøv igen.",true);
+        } finally {
+          if(user?.id===requestedUserId&&activeRelationshipId===relationshipId&&selectedId===id)
+            applySilence.disabled=false;
+        }
       });
       controls.append(limitLabel,saveLimit,silenceLabel,applySilence);
       card.append(controls);
