@@ -405,7 +405,7 @@
         if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
         if(item.response_note) row.append(el("p","small muted","Dit seneste svar: "+item.response_note));
         if(item.requested_for) row.append(el("p","small muted","Ønsket tidspunkt: "+new Date(item.requested_for).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
-        if(item.status==="pending" && item.requested_by!==user.id) {
+        if(relationship.status==="active" && item.status==="pending" && item.requested_by!==user.id) {
           const controls=el("div","row permission-request-actions");
           controls.append(btn("Godkend","",()=>respondPermissionRequest(item.id,"approve")));
           controls.append(btn("Afslå","secondary",()=>respondPermissionRequest(item.id,"decline")));
@@ -514,7 +514,20 @@
     target.append(panel);
     const renderItems=(rows)=>{
       if(!rows?.length){list.append(el("p","small muted","Der er ingen aftaler eller rutiner endnu."));return;}
-      rows.slice().sort((a,b)=>new Date(a.start_at)-new Date(b.start_at)).forEach(item=>{
+      const now=Date.now();
+      const priority=item=>{
+        const startsAt=new Date(item.start_at).getTime();
+        if(item.status==="accepted" && startsAt>=now)return 0;
+        if(item.status==="pending")return 1;
+        if(item.status==="accepted")return 2;
+        return 3;
+      };
+      rows.slice().sort((a,b)=>{
+        const order=priority(a)-priority(b);
+        if(order!==0)return order;
+        const delta=new Date(a.start_at)-new Date(b.start_at);
+        return priority(a)>=2?-delta:delta;
+      }).forEach(item=>{
         const row=el("div","control-room-row schedule-item-row");
         const state=({pending:"Afventer godkendelse",accepted:"Aftalt",declined:"Afslået",cancelled:"Annulleret",completed:"Gennemført"})[item.status]||item.status;
         const repeat=({none:"Én gang",daily:"Dagligt",weekly:"Ugentligt",monthly:"Månedligt"})[item.recurrence]||item.recurrence;
