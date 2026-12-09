@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(35);
+select extensions.plan(37);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -116,10 +116,22 @@ select extensions.throws_ok(
  'an assigned Slave cannot invoke the private Roulette creation RPC'
 );
 select extensions.throws_ok(
- $$select * from public.get_my_roulette_state(current_setting('test.fixed_session')::uuid)$$,
+ $select * from public.get_my_roulette_state(current_setting('test.fixed_session')::uuid)$,
  'P0001',
  'Roulette session not found',
  'an assigned Slave cannot query the private Roulette state RPC'
+);
+select extensions.throws_ok(
+ $select * from public.mark_roulette_ready(current_setting('test.fixed_session')::uuid)$,
+ 'P0001',
+ 'Shared Roulette session not found',
+ 'an assigned Slave cannot call the legacy shared-round readiness RPC'
+);
+select extensions.throws_ok(
+ $select public.respond_roulette(current_setting('test.fixed_session')::uuid,'accepted')$,
+ 'P0001',
+ 'Shared Roulette session not found',
+ 'an assigned Slave cannot call the legacy shared-round response RPC'
 );
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
