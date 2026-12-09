@@ -765,7 +765,7 @@
       }
       say(signal==="stop"
         ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
-        :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.","success");
+        :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.",false);
       await loadThread(conversationId);
     } catch {
       if(user?.id===requestedUserId)
