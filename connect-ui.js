@@ -483,7 +483,9 @@
       body.append(node("div","small muted","@" + p.handle + (p.city ? " · " + p.city : "")));
       if (p.bio) body.append(node("p","discover-bio",p.bio));
       const actions = node("div","discover-actions");
-      actions.append(button("Send Connect-anmodning","discover-connect",() => sendConnectInvitation(p.id)));
+      actions.append(button("Jeg vil være slave for personen","discover-connect",() => sendConnectInvitation(p.id,"slave")));
+      actions.append(button("Jeg vil være hersker for personen","secondary",() => sendConnectInvitation(p.id,"dominant")));
+      actions.append(button("Match normalt","secondary",() => sendConnectInvitation(p.id,"undefined")));
       const more = node("details","discover-more");
       more.append(node("summary","","Flere muligheder"));
       const secondaryActions = node("div","discover-secondary-actions");
@@ -767,10 +769,10 @@
   async function sendConnectInvitation(id, suggestedRole = "undefined") {
     if (!user || busy) return;
     const requestedUserId = user.id;
-    let initiatorRole;
-    try { initiatorRole = await chooseRelationshipRole(suggestedRole); } catch { return; }
-    if (initiatorRole===null || user?.id !== requestedUserId) return;
-    const inviteeRole=initiatorRole==="dominant"?"slave":["sub","slave"].includes(initiatorRole)?"dominant":"undefined";
+    // Role intent is selected on the individual profile action, not during Connect.
+    const initiatorRole=suggestedRole;
+    if (!["dominant","slave","undefined"].includes(initiatorRole) || user?.id !== requestedUserId) return;
+    const inviteeRole=initiatorRole==="dominant"?"slave":initiatorRole==="slave"?"dominant":"undefined";
     busy = true;
     try {
       const {error} = await client.from("relationships").insert({
@@ -783,7 +785,7 @@
         say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér din 18+-bekræftelse og profilens synlighed.", "error");
         return;
       }
-      say("Connect-anmodningen er sendt med dit rolleønske. Modtageren kan acceptere eller ændre rollefordelingen.", "success");
+      say(initiatorRole==="slave"?"Du har foreslået at være slave for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":initiatorRole==="dominant"?"Du har foreslået at være hersker for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":"Du har sendt en almindelig Connect-anmodning. I kan aftale roller senere.", "success");
       await refresh();
     } catch {
       if (user?.id === requestedUserId) say("Connect-anmodningen kunne ikke sendes på grund af en forbindelsesfejl.","error");
