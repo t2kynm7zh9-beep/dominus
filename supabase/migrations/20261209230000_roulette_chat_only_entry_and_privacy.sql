@@ -14,6 +14,11 @@ create unique index if not exists chat_messages_one_roulette_delivery_idx
 revoke all on function public.get_my_pending_roulette_tasks(uuid)
   from public, anon, authenticated;
 
+-- Disable the former shared-round creator. All new rounds must use the
+-- private-by-default creator and explicit delivery flow above.
+revoke all on function public.create_roulette_session(uuid,text,text)
+  from public, anon, authenticated;
+
 -- Roulette can only be initiated from an active relationship chat. The browser
 -- exposes the button only in the eligible participant's chat profile; this
 -- database check prevents direct RPC calls from bypassing that placement rule.
