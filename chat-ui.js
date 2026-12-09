@@ -492,10 +492,10 @@
     const rouletteMessageIds=[...new Set((data||[]).map(message=>message.roulette_session_id).filter(Boolean))];
     let rouletteTaskStates=new Map();
     if(rouletteMessageIds.length) {
-      const taskResult=await client.from("roulette_sessions")
-        .select("id,status,task_sent_at,relationship_id")
-        .in("id",rouletteMessageIds)
-        .eq("relationship_id",activeRelationshipId);
+      const taskResult=await client.rpc("get_my_roulette_task_states",{
+        target_conversation_id:id,
+        target_session_ids:rouletteMessageIds
+      });
       if(taskResult.error) {
         say("Roulette-opgavens svarstatus kunne ikke hentes. Opdatér chatten.",true);
       } else {
