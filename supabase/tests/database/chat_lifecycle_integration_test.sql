@@ -6,6 +6,7 @@ create extension if not exists pgtap with schema extensions;
 select extensions.plan(25);
 
 create temp table chat_fixture_ids (relationship_key text primary key, conversation_id uuid not null);
+grant select,insert,update on chat_fixture_ids to authenticated;
 
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
