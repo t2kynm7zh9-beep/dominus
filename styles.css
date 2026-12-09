@@ -521,8 +521,17 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .notification-actions button{padding:8px 12px;font-size:12px}
 @media(max-width:520px){.notification-toolbar{align-items:stretch;flex-direction:column}.notification-toolbar button{width:100%}}
 
-.chat-safety-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;margin:12px 0;border:1px solid #a85f5f;border-radius:12px;background:#3a2529}
-.chat-safety-actions p{flex:1 0 100%;margin:0}
-.chat-safety-actions button{flex:1 1 130px;border-color:#a85f5f;color:#ffd9d9}
-.chat-message.safety-signal{border:1px solid #d27b70;background:#3a2529}
-.safety-signal-label{display:block;color:#ffe1dc;font-weight:800;letter-spacing:.2px}
+
+/* Herskerindens private relationship control room */
+.dominus-control-room{border-color:var(--gold);margin:14px 0}
+.dominus-control-room h3{margin:4px 0 6px}
+.control-room-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.control-room-stat{display:flex;flex-direction:column;gap:3px;padding:12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+.control-room-stat strong{font-size:22px;color:var(--gold)}
+.control-room-row{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}
+.control-room-row:last-child{border-bottom:0}
+.control-room-row strong{font-size:14px}
+.control-room-activity{margin-bottom:10px}
+.control-room-actions{display:flex;gap:8px;margin-top:12px}
+.control-room-actions button{width:100%}
+@media(max-width:420px){.control-room-stats{gap:6px}.control-room-stat{padding:10px 7px}.control-room-stat strong{font-size:19px}}
