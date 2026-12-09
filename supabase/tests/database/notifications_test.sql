@@ -28,8 +28,9 @@ select extensions.ok(
 );
 select extensions.ok(
   exists(select 1 from pg_trigger where tgrelid='public.likes'::regclass and tgname='notify_connect_interest' and not tgisinternal)
-  and exists(select 1 from pg_trigger where tgrelid='public.relationships'::regclass and tgname='notify_relationship_action' and not tgisinternal),
-  'Connect interest and relationship invitations generate notifications'
+  and exists(select 1 from pg_trigger where tgrelid='public.relationships'::regclass and tgname='notify_relationship_action' and not tgisinternal)
+  and position('connect_response' in pg_get_functiondef('public.notify_relationship_action()'::regprocedure))>0,
+  'Connect interest, invitations and invitation responses generate notifications'
 );
 select extensions.ok(
   exists(select 1 from pg_trigger where tgrelid='public.relationship_role_change_requests'::regclass and tgname='notify_role_change_request' and not tgisinternal),
@@ -37,8 +38,10 @@ select extensions.ok(
 );
 select extensions.ok(
   exists(select 1 from pg_trigger where tgrelid='public.relationship_ruleset_requests'::regclass and tgname='notify_ruleset_request' and not tgisinternal)
-  and exists(select 1 from pg_trigger where tgrelid='public.relationship_rulesets'::regclass and tgname='notify_ruleset_proposal_notification' and not tgisinternal),
-  'ruleset requests and proposals generate recipient notifications'
+  and exists(select 1 from pg_trigger where tgrelid='public.relationship_rulesets'::regclass and tgname='notify_ruleset_proposal_notification' and not tgisinternal)
+  and position('changes_requested' in pg_get_functiondef('public.notify_ruleset_proposal()'::regprocedure))>0
+  and position('ruleset_response' in pg_get_functiondef('public.notify_ruleset_proposal()'::regprocedure))>0,
+  'ruleset requests, proposals, change requests and decisions generate notifications'
 );
 select extensions.ok(
   exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='notify_roulette_task_delivery' and not tgisinternal)
