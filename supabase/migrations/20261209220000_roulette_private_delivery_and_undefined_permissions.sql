@@ -380,7 +380,8 @@ begin
   select * into s from public.roulette_sessions where id=target_session_id for update;
   if not found or not public.is_relationship_participant(s.relationship_id)
      or (s.delivery_mode='local' and s.created_by<>auth.uid())
-     or (s.display_mode='top_only' and s.created_by<>auth.uid()) then
+     or (s.display_mode='top_only' and s.created_by<>auth.uid())
+     or not public.can_manage_roulette_relationship(s.relationship_id) then
     raise exception 'Roulette session not found';
   end if;
   if s.status not in ('waiting','revealed') then return false; end if;
