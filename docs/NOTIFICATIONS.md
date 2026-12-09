@@ -6,8 +6,8 @@ The Activity tab is a recipient-only inbox for important relationship events.
 
 - Incoming Connect interest and direct relationship invitations.
 - Incoming Connect interests/invitations, counterproposals and responses.
-- Active-relationship role-change requests and approvals.
-- Ruleset requests, proposals, change requests, acceptances and declines.
+- Active-relationship role-change requests, approvals and declines.
+- Ruleset requests, responses, proposals, change requests, acceptances and declines.
 - Roulette tasks explicitly delivered to the relationship chat.
 - The recipient's accept/decline response to a delivered Roulette task, sent to the assigned Top.
 
