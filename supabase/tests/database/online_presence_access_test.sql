@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(16);
+select extensions.plan(17);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -126,6 +126,18 @@ values('84100000-0000-4000-8000-000000000004','84100000-0000-4000-8000-000000000
 select extensions.is(
  (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000003'::uuid])),
  0,'a block in either direction immediately hides online presence'
+);
+
+-- Expired heartbeats must disappear even if the participant remains opted in.
+reset role;
+update public.user_presence
+set last_heartbeat_at=clock_timestamp()-interval '91 seconds'
+where user_id='84100000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000001'::uuid])),
+ 0,'a heartbeat older than 90 seconds is treated as offline'
 );
 
 select * from extensions.finish();
