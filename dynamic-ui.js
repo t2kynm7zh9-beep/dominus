@@ -400,11 +400,13 @@
       requests.forEach(item=>{
         const row=el("div","control-room-row permission-request-row");
         const category=({activity:"Aktivitet",schedule:"Planlægning",purchase:"Køb",communication:"Kommunikation",other:"Andet"})[item.request_category]||"Forespørgsel";
-        const state=({pending:"Afventer dig",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
+        const state=item.status==="pending"
+          ? (item.requested_by===user.id?"Afventer modparten":"Afventer dig")
+          : ({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
         row.append(el("strong","",item.title+" · "+category),el("span","small muted",state));
         row.append(el("p","small muted",item.details));
         if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
-        if(item.response_note) row.append(el("p","small muted","Dit seneste svar: "+item.response_note));
+        if(item.response_note) row.append(el("p","small muted","Svar: "+item.response_note));
         if(item.requested_for) row.append(el("p","small muted","Ønsket tidspunkt: "+new Date(item.requested_for).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
         if(relationship.status==="active" && item.status==="pending" && item.requested_by!==user.id) {
           const controls=el("div","row permission-request-actions");
