@@ -361,7 +361,7 @@
         }
         if (!activeSession.task_sent_at) {
           renderWaitingForTask(activeSession);
-          say("Den dominante gennemgår resultatet. Opgaven bliver først sendt til chatten, når den er godkendt.");
+          say("Afsenderen gennemgår resultatet. Opgaven bliver først sendt til chatten, når den er godkendt.");
           setWheelLabel("AFVENTER", "Venter på godkendelse");
           spinButton.disabled = true;
           return;
