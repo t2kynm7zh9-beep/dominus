@@ -13,6 +13,7 @@ This document separates current role authority from ideas for future development
 | Control room | Full relationship-level workspace | Not visible; retains participant-side rights | Both have the same control-room access and controls |
 | Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol | Both can configure future Sub/Slave settings; neither is restricted while both remain Ubestemt |
 | Relationship display names | Manage Top and Sub/Slave names | Uses the agreed names | Either participant can edit the shared prospective role names |
+| Online presence | Chooses per active relationship whether to appear online; no last-active history | Cannot publish or control own online presence; can see the Top only when the Top has opted in for that relationship | Each participant controls their own visibility per relationship |
 | Role changes | Propose; cannot apply alone | Propose; cannot apply alone | Either can propose; the other must explicitly approve |
 | Relationship pause / resume | Controls pause and resume in a fixed role pairing | Cannot pause or resume the shared relationship state | Both participants can pause or resume while undecided |
 | Relationship exit and safety | Either participant can end the relationship, block, report, and withdraw consent | Same rights to end, block, report, and withdraw consent | Same rights to end, block, report, and withdraw consent |
