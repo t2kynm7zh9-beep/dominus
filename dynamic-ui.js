@@ -870,6 +870,19 @@
     ]);
     if(latestResult.error||acceptedResult.error){host.append(el("p","small muted","Regelsættet kunne ikke hentes lige nu. Prøv igen senere."));return;}
     const latest=latestResult.data?.[0]||null;
+    const latestAuthorRole=latest
+      ? (latest.created_by===relationship.initiator_id
+        ? (relationship.initiator_relation_role||"undefined")
+        : (relationship.invitee_relation_role||"undefined"))
+      : null;
+    const latestRecipientRole=latest
+      ? (latest.assigned_to===relationship.initiator_id
+        ? (relationship.initiator_relation_role||"undefined")
+        : (relationship.invitee_relation_role||"undefined"))
+      : null;
+    const latestHasCurrentAuthority=!!latest && (
+      bothUndecided || (latestAuthorRole==="dominant" && ["sub","slave"].includes(latestRecipientRole))
+    );
     if(!latest){
       if(readOnly){host.append(el("p","small muted","Der findes endnu ikke et regelsæt i denne kategori."));return;}
       if(isDominant && (partnerIsSubmissive || bothUndecided)){
@@ -933,8 +946,11 @@
     }
     if(latest.status==="proposed" && latest.assigned_to===user.id){
       const actions=el("div","row");
-      actions.append(btn("Acceptér","",()=>respondRuleset(latest.id,"accepted")));
-
+      if(latestHasCurrentAuthority) {
+        actions.append(btn("Acceptér","",()=>respondRuleset(latest.id,"accepted")));
+      } else {
+        host.append(el("p","small muted","Forslaget blev oprettet under en anden rollefordeling og kan ikke accepteres efter de nuværende rettigheder."));
+      }
       actions.append(btn("Afslå","secondary",()=>respondRuleset(latest.id,"declined")));
       host.append(actions);
     }else if(latest.status==="proposed" && latest.created_by===user.id){
