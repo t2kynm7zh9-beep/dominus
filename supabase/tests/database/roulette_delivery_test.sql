@@ -72,10 +72,11 @@ select extensions.is(
  0,
  'the assigned Slave cannot read a local result row'
 );
-select extensions.is(
- (select count(*)::int from public.get_my_pending_roulette_tasks('87000000-0000-4000-8000-000000000001')),
- 0,
- 'the chat helper reveals no unapproved local result'
+select extensions.throws_ok(
+ $select * from public.get_my_pending_roulette_tasks('87000000-0000-4000-8000-000000000001')$,
+ '42501',
+ 'permission denied for function get_my_pending_roulette_tasks',
+ 'the assigned Slave cannot call the legacy pre-approval task disclosure RPC'
 );
 select extensions.throws_ok(
  $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')$$,
