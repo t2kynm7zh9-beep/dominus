@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(15);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -123,6 +123,14 @@ select extensions.is(
 select extensions.is(
  (select status from public.relationship_schedule_items where id=current_setting('test.schedule_complete_item')::uuid),
  'completed','completion is retained in schedule history'
+);
+
+select extensions.throws_ok(
+ $select public.propose_relationship_schedule_item(
+ '91000000-0000-4000-8000-000000000001','routine','Rutine uden gentagelse','En rutine skal gentages.',
+ now()+interval '2 days',null,'none',null)$,
+ 'P0001','A routine must have a repeat frequency',
+ 'a routine must have a repeat frequency'
 );
 
 reset role;
