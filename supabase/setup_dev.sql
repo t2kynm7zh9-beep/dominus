@@ -4800,8 +4800,6 @@ end;
 $function$;
 
 revoke all on function public.guard_relationship_ruleset() from public, anon, authenticated;
-
-
 -- ===== supabase/migrations/20261207120000_close_chat_on_relationship_end.sql =====
 
 -- Close an open pair chat when its DOMINUS relationship is permanently ended.
@@ -4840,8 +4838,6 @@ execute function public.close_chat_when_relationship_ended();
 
 comment on function public.close_chat_when_relationship_ended() is
   'Closes pending or active pair chat when their DOMINUS relationship is permanently ended, allowing a later relationship to begin a fresh chat.';
-
-
 -- ===== supabase/migrations/20261207130000_scope_chat_to_relationship.sql =====
 
 -- Scope new CONNECT conversations to one accepted DOMINUS relationship.
@@ -5007,8 +5003,6 @@ with check (
 
 comment on column public.chat_conversations.relationship_id is
   'DOMINUS relationship that owns this conversation. Null only for legacy pair chats created before relationship-scoped chat.';
-
-
 -- ===== supabase/migrations/20261207133000_chat_per_relationship.sql =====
 
 -- Bind every new chat to exactly one accepted DOMINUS relationship.
@@ -5165,8 +5159,6 @@ revoke all on function public.close_chat_when_relationship_ended() from public, 
 
 comment on column public.chat_conversations.relationship_id is
   'The accepted DOMINUS relationship that owns this conversation. New conversations must reference an active relationship; legacy rows may be null.';
-
-
 -- ===== supabase/migrations/20261207140000_refine_chat_history_rls.sql =====
 
 -- Preserve message history only for relationships paused or permanently ended.
@@ -5211,8 +5203,6 @@ with check (
       )
   )
 );
-
-
 -- ===== supabase/migrations/20261207150000_roulette_completion_subject.sql =====
 
 -- Make the submissive participant explicit in every curated Roulette
@@ -5238,8 +5228,6 @@ begin
   end if;
 end
 $$;
-
-
 -- ===== supabase/migrations/20261207170000_unique_dominus_public_ids.sql =====
 
 -- Give every profile a permanent, independently random public identifier.
@@ -5284,7 +5272,6 @@ revoke all on function public.guard_profile_public_id() from public, anon, authe
 
 comment on column public.profiles.public_id is
   'Permanent random DOMINUS identifier, independent of the auth UUID. Share only with people the user wants to be discoverable by.';
-
 -- ===== supabase/migrations/20261207170100_relationship_chat_without_match.sql =====
 
 -- Let an accepted DOMINUS relationship authorize private chat without a CONNECT match.
@@ -5397,8 +5384,6 @@ begin
   return new;
 end;
 $function$;
-
-
 -- ===== supabase/migrations/20261207170200_allow_chat_invitation_decline_when_paused.sql =====
 
 -- A pending chat invitation must remain dismissible if its relationship is paused.
