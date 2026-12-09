@@ -441,7 +441,10 @@
     if (requestSequence !== threadLoadSequence || !user || user.id !== requestedUserId || selectedId !== id) return;
     threadHost.replaceChildren();
     const card = el("section","card chat-thread");
-    card.append(el("h3","", "Chat med " + personName(otherId(c))));
+    const threadHeader=el("div","chat-thread-header");
+    threadHeader.append(el("h3","", "Chat med " + personName(otherId(c))));
+    threadHeader.append(button("Opdatér","secondary",()=>loadThread(id)));
+    card.append(threadHeader);
     const safetyActions = el("div","chat-actions");
     const reportDialog = el("dialog","report-dialog");
     const reportForm = el("form","");
@@ -711,6 +714,17 @@
     threadHost.append(card);
     list.scrollTop = list.scrollHeight;
   }
+
+  const chatAccordion=document.querySelector(".chat-accordion");
+  chatAccordion?.addEventListener("toggle",()=>{
+    if(chatAccordion.open && selectedId) loadThread(selectedId);
+  });
+  window.addEventListener("focus",()=>{
+    if(chatAccordion?.open && selectedId) loadThread(selectedId);
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden && chatAccordion?.open && selectedId) loadThread(selectedId);
+  });
 
   window.addEventListener("dominus:relationship-change",event => {
     const relationshipId = event.detail?.id || null;
