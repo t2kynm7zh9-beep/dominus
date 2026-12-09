@@ -535,3 +535,7 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .control-room-actions{display:flex;gap:8px;margin-top:12px}
 .control-room-actions button{width:100%}
 @media(max-width:420px){.control-room-stats{gap:6px}.control-room-stat{padding:10px 7px}.control-room-stat strong{font-size:19px}}
+
+.control-room-protocol{margin:12px 0;padding:13px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
+.control-room-protocol strong{display:block;font-size:12px;margin-bottom:4px}
+.control-room-protocol p{margin:0;line-height:1.55}
