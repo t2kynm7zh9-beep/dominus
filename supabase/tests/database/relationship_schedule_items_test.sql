@@ -141,12 +141,12 @@ update public.relationships set status='paused'
 where id='91000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.cancel_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$,
+ $$select public.cancel_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$$,
  'P0001','An active relationship is required',
  'schedule cancellation is blocked while the relationship is paused'
 );
 select extensions.throws_ok(
- $select public.complete_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$,
+ $$select public.complete_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$$,
  'P0001','An active relationship is required',
  'schedule completion is blocked while the relationship is paused'
 );
