@@ -294,7 +294,7 @@
     const root = el("section","card dominus-control-room");
     root.append(el("span","eyebrow","HERSKERINDENS OVERBLIK"));
     root.append(el("h3","","Kontrolrum"));
-    root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater forbliver kun synlige her."));
+    root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater vises ikke her, medmindre du selv har adgang til dem."));
     const protocol = el("div","control-room-protocol");
     protocol.append(el("strong","","Protokoloversigt"));
     const limitText=relationship.submissive_message_limit
