@@ -246,6 +246,7 @@ using (sender_id = auth.uid());
 -- No public message, media, payment, AI-preference, or Findom tables yet.
 -- These require separate threat modelling, retention rules, and legal/provider review.
 
+
 -- ===== supabase/migrations/202612040002_rls_hardening.sql =====
 
 -- DOMINUS RLS hardening follow-up
@@ -328,6 +329,7 @@ using (
   )
 );
 
+
 -- ===== supabase/migrations/202612040003_policy_helper_correction.sql =====
 
 -- Correct policy helper usage after restricting internal helper execution.
@@ -367,6 +369,7 @@ with check (
   )
 );
 
+
 -- ===== supabase/migrations/202612040004_policy_correctness.sql =====
 
 -- DOMINUS policy correctness follow-up
@@ -392,6 +395,7 @@ with check (
   reporter_id = auth.uid()
   and status = 'received'
 );
+
 
 -- ===== supabase/migrations/202612040005_adult_only_discovery.sql =====
 
@@ -420,6 +424,7 @@ as $$
          or (b.blocker_id = target_user_id and b.blocked_id = auth.uid())
     );
 $$;
+
 
 -- ===== supabase/migrations/202612040006_immutable_consent_history.sql =====
 
@@ -456,6 +461,7 @@ create policy "users may withdraw their own consent"
 on public.profile_consents for update to authenticated
 using (user_id = auth.uid() and withdrawn_at is null)
 with check (user_id = auth.uid() and withdrawn_at is not null);
+
 
 -- ===== supabase/migrations/202612040007_explicit_api_grants.sql =====
 
@@ -503,6 +509,7 @@ alter default privileges in schema public
 alter default privileges in schema public
   revoke execute on functions from public, anon, authenticated;
 
+
 -- ===== supabase/migrations/202612040008_harden_function_search_paths.sql =====
 
 -- DOMINUS hardened function search paths
@@ -518,6 +525,7 @@ alter function public.can_publish_own_profile() set search_path = '';
 
 alter function public.guard_profile_consent_update() set search_path = '';
 alter function public.set_updated_at() set search_path = '';
+
 
 -- ===== supabase/migrations/202612040009_connect_matches_view.sql =====
 
