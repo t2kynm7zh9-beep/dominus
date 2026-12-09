@@ -27,6 +27,8 @@
     if (focus) activeTab.focus();
   }
 
+  window.dominusShowTab = id => showTab(id, false, true);
+
   const initialTab = window.location.hash.slice(1);
   showTab(panels.some(panel => panel.id === initialTab) ? initialTab : 'connect');
   window.addEventListener('popstate', () => {
