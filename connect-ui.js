@@ -583,7 +583,7 @@
     roomTitle.textContent = relationshipPersonLabel(r,mine,person);
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : r.status === "ended" ? " · Afsluttet" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
-    const bothUndecided=(mine||"undefined")==="undefined"&&(theirs||"undefined")==="undefined";
+
     const hasRouletteAccess=bothUndecided||(mine==="dominant"&&["sub","slave"].includes(theirs));
     if(roomRoulette) roomRoulette.hidden=source!=="chat"||r.status!=="active"||!hasRouletteAccess;
     if (roomPermissions) {
