@@ -306,6 +306,8 @@
       ? (bothUndecided?"Planlagt skammekrog til ":"Skammekrog aktiv til ")+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+(bothUndecided?" (ingen af jer begrænses endnu).":".")
       : "Ingen aktiv chatpause.";
     protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?"På pause":"Afsluttet")+". "+limitText+" "+silenceText));
+    const protocolModes=el("div","control-room-activity");
+    protocol.append(protocolModes);
     root.append(protocol);
     const permissionHost = el("div","control-room-activity");
     const scheduleHost = el("div","control-room-activity");
@@ -336,7 +338,7 @@
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(20),
       client.from("relationship_rulesets")
-        .select("id,title,status,version,created_at,assigned_to,created_by")
+        .select("id,title,status,version,mode,created_at,assigned_to,created_by")
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(12),
       client.from("relationship_permission_requests")
@@ -383,9 +385,25 @@
       if (!rulesets.length) rulesHost.append(el("p","small muted","Der er endnu ikke oprettet et regelsæt."));
       else rulesets.slice(0,4).forEach(rule=>{
         const row=el("div","control-room-row");
-        const label=({draft:"Kladde",proposed:"Afventer gennemgang",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[rule.status]||rule.status;
-        row.append(el("strong","",rule.title||"Fælles regelsæt"),el("span","small muted","Version "+rule.version+" · "+label));
+        const label=({draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[rule.status]||rule.status;
+        const modeLabel=rule.mode==="in_person"?"Fysisk":rule.mode==="remote"?"Remote":"";
+        row.append(el("strong","",rule.title||"Fælles regelsæt"),el("span","small muted","Version "+rule.version+(modeLabel?" · "+modeLabel:"")+" · "+label));
         rulesHost.append(row);
+      });
+      ["remote","in_person"].forEach(mode=>{
+        const modeRules=rulesets.filter(rule=>rule.mode===mode);
+        const accepted=modeRules.filter(rule=>rule.status==="accepted")
+          .sort((a,b)=>(b.version-a.version)||new Date(b.created_at)-new Date(a.created_at))[0];
+        const pending=modeRules.filter(rule=>["draft","proposed","changes_requested"].includes(rule.status))
+          .sort((a,b)=>(b.version-a.version)||new Date(b.created_at)-new Date(a.created_at))[0];
+        const row=el("div","control-room-row");
+        const label=mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted";
+        const currentText=accepted?"Gældende version "+accepted.version:"Intet accepteret regelsæt";
+        const pendingText=pending
+          ? " · "+({draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes"}[pending.status])+" · version "+pending.version
+          : "";
+        row.append(el("strong","",label),el("span","small muted",modeRules.length?currentText+pendingText:"Intet regelsæt oprettet"));
+        protocolModes.append(row);
       });
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
