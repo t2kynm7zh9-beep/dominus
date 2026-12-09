@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(11);
 
 select extensions.ok(
   exists (
@@ -69,6 +69,19 @@ select extensions.ok(
       and pg_get_functiondef(oid) ilike '%public.likes%'
   ),
   'online lookup expires stale heartbeats and scopes visibility to matches or active relationships without blocks'
+);
+
+
+select extensions.ok(
+  not has_table_privilege('authenticated','public.relationship_presence_preferences','select')
+  and has_function_privilege('authenticated','public.get_my_online_visibility()','execute'),
+  'clients cannot read raw relationship visibility rows and use the owner-scoped RPC'
+);
+
+select extensions.ok(
+  (select pg_get_functiondef('public.set_relationship_online_visibility(uuid,boolean)'::regprocedure)
+    ilike '%my_role not in (''dominant'',''undefined'')%'),
+  'only Dominant and Undefined roles may change their own visibility'
 );
 
 select * from extensions.finish();
