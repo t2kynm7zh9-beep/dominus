@@ -294,6 +294,15 @@
       : "Ingen aktiv chatpause.";
     protocol.append(el("p","small muted",limitText+" "+silenceText));
     root.append(protocol);
+    const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
+    if(pendingRoleChange) {
+      const roleNotice=el("div","notice");
+      const proposed=rolePairLabel(pendingRoleChange.requested_initiator_role,pendingRoleChange.requested_invitee_role);
+      roleNotice.textContent=pendingRoleChange.requested_by===user.id
+        ? "Dit rolleforslag ("+proposed+") afventer den anden parts godkendelse."
+        : "Modpartens rolleforslag ("+proposed+") afventer din stillingtagen.";
+      root.append(roleNotice);
+    }
     const stats = el("div","control-room-stats");
     const taskHost = el("div","control-room-activity");
     const rulesHost = el("div","control-room-activity");
