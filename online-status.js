@@ -5,6 +5,7 @@
   let userId = null;
   let timer = null;
   let busy = false;
+  let authSequence = 0;
 
   const targets = () => [...new Set(
     [...document.querySelectorAll("[data-online-user-id]")]
@@ -106,11 +107,16 @@
   window.addEventListener("pagehide", goOffline);
   window.addEventListener("dominus:online-preference-changed", refresh);
   client.auth.onAuthStateChange((_event, session) => {
+    const sequence = ++authSequence;
     const nextUserId = session?.user?.id || null;
-    if (userId && userId !== nextUserId) goOffline();
-    userId = nextUserId;
-    paint(new Set());
-    refresh();
+    // Leave Supabase's auth-state lock before making RPC/getSession calls.
+    window.setTimeout(() => {
+      if (sequence !== authSequence) return;
+      if (userId && userId !== nextUserId) goOffline();
+      userId = nextUserId;
+      paint(new Set());
+      refresh();
+    }, 0);
   });
   start();
 })();
