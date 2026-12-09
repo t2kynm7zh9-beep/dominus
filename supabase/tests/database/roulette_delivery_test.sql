@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(39);
+select extensions.plan(40);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -292,6 +292,18 @@ select extensions.is(
  'the new Top does not inherit the other participant private result'
 );
 
+reset role;
+update public.chat_conversations
+set status='closed'
+where relationship_id='87000000-0000-4000-8000-000000000002' and status='active';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$,
+ 'P0001',
+ 'Open the active relationship chat before using Roulette',
+ 'the database blocks direct Roulette creation without an active chat'
+);
 reset role;
 select * from extensions.finish();
 rollback;
