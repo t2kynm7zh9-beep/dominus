@@ -49,8 +49,8 @@ select extensions.ok(exists(select 1 from pg_proc where oid='public.respond_roul
 select extensions.ok(exists(select 1 from pg_proc where oid='public.cancel_roulette_session(uuid)'::regprocedure and prosecdef),'session cancellation is guarded server-side');
 select extensions.ok(exists(select 1 from pg_proc where oid='public.get_my_roulette_state(uuid)'::regprocedure and prosecdef),'private session state is returned only through the guarded RPC');
 
-select extensions.ok(position('caller_relation_role <> ''dominant''' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'private top-only Roulette is restricted to the Dominant relationship role');
-select extensions.ok(position('caller_relation_role <> ''dominant''' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'only the Dominant relationship role can confirm a private top-only activity');
+select extensions.ok(position('can_manage_roulette_relationship(target_relationship_id)' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'private top-only Roulette is available to the assigned Top or either undecided participant');
+select extensions.ok(position('can_manage_roulette_relationship(session_row.relationship_id)' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,'only the assigned Top or an undecided participant can confirm a private top-only activity');
 
 select extensions.ok(position('created_by <> auth.uid()' in pg_get_functiondef('public.stop_roulette_session(uuid)'::regprocedure)) = 0,'either relationship participant can stop an accepted top-only activity');
 
