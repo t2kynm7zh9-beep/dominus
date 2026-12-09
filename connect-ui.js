@@ -18,7 +18,7 @@
   const saveProfileBtn = document.getElementById("saveProfileBtn");
   if (!status || !profilesHost || !matchesHost) return;
 
-  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, discoveryTargetPreference = "all";
+  let user = null, profiles = [], discoveryProfiles = [], matches = [], liked = new Set(), passed = new Set(), busy = false, reportTarget = null, refreshSequence = 0, editorSequence = 0, relationships = [], relationshipPeople = [], searchSequence = 0, searchTimer = null, discoverySequence = 0, discoveryOpen = false, exactIdSearch = false, exactPublicId = null, discoveryTargetPreference = "all";
   const node = (tag, cls, value) => {
     const item = document.createElement(tag);
     if (cls) item.className = cls;
@@ -392,6 +392,7 @@
     const publicId = entered.replace(/\s/g, "");
     if (!entered) {
       exactIdSearch = false;
+      exactPublicId = null;
       profiles = [];
       renderProfiles();
       say("Indtast et personligt DOMINUS-ID for at finde en bruger.");
@@ -400,6 +401,7 @@
     if (!user || !client) return;
     if (!/^DOM-[0-9A-F]{32}$/.test(publicId)) {
       exactIdSearch = false;
+      exactPublicId = null;
       profiles = [];
       renderProfiles();
       say("Indtast det fulde DOMINUS-ID, som personen har delt med dig.");
@@ -418,6 +420,7 @@
       }
       const foundProfile = Array.isArray(data) ? data[0] : data;
       exactIdSearch = Boolean(foundProfile);
+      exactPublicId = foundProfile ? exactId : null;
       profiles = foundProfile ? [foundProfile] : [];
       await Promise.all(profiles.map(async profile => {
         if (!profile.avatar_path) return;
@@ -438,6 +441,8 @@
     // Invalidate any in-flight request immediately so stale results cannot flash
     // while the debounce timer waits for the user's next keystroke.
     searchSequence++;
+    exactIdSearch = false;
+    exactPublicId = null;
     if (searchTimer) window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(searchProfilesOnServer, 300);
   }
@@ -771,14 +776,24 @@
     const inviteeRole=initiatorRole==="dominant"?"slave":initiatorRole==="slave"?"dominant":"undefined";
     busy = true;
     try {
-      const {error} = await client.from("relationships").insert({
-        initiator_id:requestedUserId,invitee_id:id,
-        initiator_relation_role:initiatorRole,
-        invitee_relation_role:inviteeRole
-      });
+      let error=null;
+      if(exactIdSearch && exactPublicId && profiles.some(profile=>profile.id===id)) {
+        const {error:rpcError}=await client.rpc("create_connect_invitation_by_public_id",{
+          target_public_id:exactPublicId,
+          target_initiator_role:initiatorRole
+        });
+        error=rpcError;
+      } else {
+        const result=await client.from("relationships").insert({
+          initiator_id:requestedUserId,invitee_id:id,
+          initiator_relation_role:initiatorRole,
+          invitee_relation_role:inviteeRole
+        });
+        error=result.error;
+      }
       if (user?.id !== requestedUserId) return;
       if (error) {
-        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : "Connect-anmodningen kunne ikke sendes. Kontrollér din 18+-bekræftelse og profilens synlighed.", "error");
+        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : error.message?.includes("not available") ? "Denne profil er ikke tilgængelig for Connect." : "Connect-anmodningen kunne ikke sendes. Kontrollér 18+-bekræftelse, aktivt samtykke og at din egen profil er synlig.", "error");
         return;
       }
       say(initiatorRole==="slave"?"Du har foreslået at være slave for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":initiatorRole==="dominant"?"Du har foreslået at være hersker for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":"Du har sendt en almindelig Connect-anmodning. I kan aftale roller senere.", "success");
