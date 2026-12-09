@@ -12,6 +12,10 @@ CONNECT is the single account entry point, not a requirement to publish a profil
 
 The onboarding principle is minimum necessary data: account access is separate from profile publication, matching, AI processing and private preferences. Each of those purposes has its own access checks and, where applicable, consent.
 
+## Activity center
+
+The in-app activity center aggregates incoming Connect interest and invitations, counterproposals, role-change approvals, ruleset requests/proposals, and explicitly delivered Roulette tasks. Notifications contain metadata only and are visible only to the recipient. Private/local Roulette results never create notifications. The activity center supports unread counts, mark-read actions, realtime refresh, and navigation to the relevant relationship or chat.
+
 ## Files
 
 - `index.html` — app shell
@@ -21,6 +25,7 @@ The onboarding principle is minimum necessary data: account access is separate f
 - `connect-ui.js` — gated profile editor, private DOMINUS-ID lookup, likes, matches, blocking and reporting
 - `profile-preferences.js` — private owner-only preference settings and revocable consent
 - `chat-ui.js` — mutual-match chat invitations, acceptance, private messages and realtime updates
+- `notifications-ui.js` — recipient-only activity center for Connect, role, ruleset and delivered Roulette events
 - `dynamic-ui.js` — relationship invitations, optional questionnaire-based rulesets with recipient acceptance, active/paused relationships and consensual task workflow
 - `roulette-ui.js` — shared Roulette with readiness, separate accept/decline and round history
 - `intelligence-ui.js` — separate AI-processing consent and Scenario Creator
