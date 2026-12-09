@@ -43,6 +43,12 @@
         const row = payload.new || payload.old;
         if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
       })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_schedule_items"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
+      })
       .subscribe();
   }
 
@@ -301,8 +307,11 @@
     protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?"På pause":"Afsluttet")+". "+limitText+" "+silenceText));
     root.append(protocol);
     const permissionHost = el("div","control-room-activity");
+    const scheduleHost = el("div","control-room-activity");
     const historyHost = el("div","control-room-activity");
-    root.append(el("h4","section","Tilladelsescenter"),permissionHost,el("h4","section","Historik"),historyHost);
+    root.append(el("h4","section","Tilladelsescenter"),permissionHost,
+      el("h4","section","Opgaveplanlægning"),scheduleHost,
+      el("h4","section","Historik"),historyHost);
     const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
     if(pendingRoleChange) {
       const roleNotice=el("div","notice");
@@ -320,7 +329,7 @@
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
-    const [tasksResult,rulesResult,permissionResult,roleHistoryResult] = await Promise.all([
+    const [tasksResult,rulesResult,permissionResult,roleHistoryResult,scheduleResult] = await Promise.all([
       client.from("roulette_sessions")
         .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationship.id)
@@ -336,7 +345,11 @@
       client.from("relationship_role_change_requests")
         .select("id,requested_by,status,requested_initiator_role,requested_invitee_role,created_at,responded_at,applied_at")
         .eq("relationship_id",relationship.id)
-        .order("created_at",{ascending:false}).limit(20)
+        .order("created_at",{ascending:false}).limit(20),
+      client.from("relationship_schedule_items")
+        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
+        .eq("relationship_id",relationship.id)
+        .order("start_at",{ascending:true}).limit(30)
     ]);
     if (sequence !== controlRoomSequence || selectedRelationshipId !== relationship.id || !root.isConnected) return;
     if (tasksResult.error) {
@@ -375,6 +388,7 @@
       });
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
+    renderSchedulePanel(relationship,scheduleHost,scheduleResult.data||[],scheduleResult.error);
     if(permissionResult.error) {
       permissionHost.append(el("p","small muted","Tilladelsesforespørgsler kunne ikke indlæses lige nu."));
     } else {
@@ -417,6 +431,10 @@
       historyItems.push({at:item.created_at,title:"Rolleforslag",detail:rolePairLabel(item.requested_initiator_role,item.requested_invitee_role)+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Rollebeslutning",detail:({approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]||item.status});
     });
+    if(!scheduleResult.error) (scheduleResult.data||[]).forEach(item=>{
+      historyItems.push({at:item.created_at,title:(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title,detail:({pending:"Afventer godkendelse",accepted:"Aftalt",declined:"Afslået",cancelled:"Annulleret",completed:"Gennemført"})[item.status]||item.status});
+      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Planlægningssvar · "+item.title,detail:item.response_note||item.status});
+    });
     historyItems.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
     if(!historyItems.length) historyHost.append(el("p","small muted","Der er endnu ingen registrerede hændelser."));
     else historyItems.slice(0,15).forEach(item=>{
@@ -432,6 +450,98 @@
     root.append(actions);
   }
 
+
+
+  function renderSchedulePanel(relationship,target,items=null,loadError=null) {
+    const panel=el("div","dynamic-accordion relationship-schedule-panel");
+    panel.append(el("strong","","Kalender og rutiner"));
+    panel.append(el("p","small muted","Foreslå aftaler eller gentagne rutiner. Den anden part skal godkende, før de bliver fælles aftaler. Begge kan annullere en aftale."));
+    const kind=el("select","schedule-kind");
+    [["appointment","Enkelt aftale"],["routine","Gentagen rutine"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;kind.append(option);});
+    const title=el("input","schedule-title");title.type="text";title.maxLength=100;title.placeholder="Titel på aftalen";
+    const details=el("textarea","schedule-details");details.rows=3;details.maxLength=1200;details.placeholder="Beskriv formål og rammer for aftalen.";
+    const start=el("input","schedule-start");start.type="datetime-local";
+    const end=el("input","schedule-end");end.type="datetime-local";
+    const recurrence=el("select","schedule-recurrence");
+    [["none","Gentages ikke"],["daily","Dagligt"],["weekly","Ugentligt"],["monthly","Månedligt"]]
+      .forEach(([value,label])=>{const option=el("option","",label);option.value=value;recurrence.append(option);});
+    const until=el("input","schedule-until");until.type="date";
+    const recurrenceFields=el("div","schedule-recurrence-fields");
+    recurrenceFields.append(el("label","small muted","Gentag indtil"),until);
+    recurrence.addEventListener("change",()=>{recurrenceFields.hidden=recurrence.value==="none";});
+    recurrenceFields.hidden=true;
+    const submit=btn("Foreslå aftale","",async()=>{
+      if(!title.value.trim() || !details.value.trim() || !start.value) {
+        say("Udfyld titel, beskrivelse og starttidspunkt.","error");return;
+      }
+      if(recurrence.value!=="none" && !until.value) {
+        say("Vælg en slutdato for den gentagne rutine.","error");return;
+      }
+      if(end.value && new Date(end.value)<=new Date(start.value)) {
+        say("Sluttidspunktet skal ligge efter starttidspunktet.","error");return;
+      }
+      if(busy)return;
+      busy=true;submit.disabled=true;
+      const requestedUserId=user?.id;
+      try {
+        const {data,error}=await client.rpc("propose_relationship_schedule_item",{
+          target_relationship_id:relationship.id,
+          chosen_kind:kind.value,
+          chosen_title:title.value.trim(),
+          chosen_details:details.value.trim(),
+          chosen_start_at:new Date(start.value).toISOString(),
+          chosen_end_at:end.value?new Date(end.value).toISOString():null,
+          chosen_recurrence:recurrence.value,
+          chosen_recurrence_until:until.value?new Date(until.value+"T23:59:59").toISOString():null
+        });
+        if(user?.id!==requestedUserId)return;
+        if(error || !data){say("Aftalen kunne ikke foreslås. Kontrollér oplysningerne, og prøv igen.","error");return;}
+        say("Forslaget er sendt til den anden part til godkendelse.","success");
+        await load();
+      } catch {
+        if(user?.id===requestedUserId)say("Aftalen kunne ikke foreslås på grund af en forbindelsesfejl.","error");
+      } finally {busy=false;submit.disabled=false;}
+    });
+    panel.append(kind,title,details,start,end,recurrence,recurrenceFields,submit);
+    const list=el("div","schedule-items-list");
+    panel.append(el("h4","section","Aftaler og rutiner"),list);
+    target.append(panel);
+    const renderItems=(rows)=>{
+      if(!rows?.length){list.append(el("p","small muted","Der er ingen aftaler eller rutiner endnu."));return;}
+      rows.forEach(item=>{
+        const row=el("div","control-room-row schedule-item-row");
+        const state=({pending:"Afventer godkendelse",accepted:"Aftalt",declined:"Afslået",cancelled:"Annulleret",completed:"Gennemført"})[item.status]||item.status;
+        const repeat=({none:"Én gang",daily:"Dagligt",weekly:"Ugentligt",monthly:"Månedligt"})[item.recurrence]||item.recurrence;
+        row.append(el("strong","",(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title));
+        row.append(el("span","small muted",new Date(item.start_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})+" · "+repeat+" · "+state));
+        row.append(el("p","small muted",item.details));
+        if(item.recurrence_until)row.append(el("span","small muted","Gentager indtil "+new Date(item.recurrence_until).toLocaleDateString("da-DK")));
+        if(item.response_note)row.append(el("p","small muted","Svar: "+item.response_note));
+        const actions=el("div","row schedule-item-actions");
+        if(relationship.status==="active" && item.status==="pending" && item.created_by!==user.id) {
+          actions.append(btn("Godkend","",()=>respondScheduleItem(item.id,"accept")));
+          actions.append(btn("Afslå","secondary",()=>respondScheduleItem(item.id,"decline")));
+        }
+        if(relationship.status==="active" && ["pending","accepted"].includes(item.status)) {
+          actions.append(btn("Annullér","secondary",()=>cancelScheduleItem(item.id)));
+        }
+        if(relationship.status==="active" && item.status==="accepted" && item.recurrence==="none" && new Date(item.start_at)<=new Date()) {
+          actions.append(btn("Markér gennemført","secondary",()=>completeScheduleItem(item.id)));
+        }
+        if(actions.children.length)row.append(actions);
+        list.append(row);
+      });
+    };
+    if(items!==null) {
+      if(loadError)list.append(el("p","small muted","Kalenderen kunne ikke indlæses lige nu."));
+      else renderItems(items);
+    } else {
+      client.from("relationship_schedule_items")
+        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
+        .eq("relationship_id",relationship.id).order("start_at",{ascending:true}).limit(30)
+        .then(({data,error})=>{if(!panel.isConnected)return;if(error)list.append(el("p","small muted","Kalenderen kunne ikke indlæses lige nu."));else renderItems(data||[]);});
+    }
+  }
 
   function renderPermissionRequestForm(relationship,target) {
     const panel=el("div","dynamic-accordion permission-request-panel");
@@ -565,6 +675,9 @@
     body.append(tasks);
     if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
       renderPermissionRequestForm(r,body);
+    }
+    if(r.status==="active" && ownRelationRole!=="dominant") {
+      renderSchedulePanel(r,body);
     }
 
     const rules = el("details","dynamic-accordion ruleset-panel");
@@ -978,6 +1091,46 @@
     say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");await load();
   }
 
+
+
+  async function respondScheduleItem(itemId,decision) {
+    if(!user || busy)return;
+    if(!window.confirm(decision==="accept"?"Godkend aftalen?":"Afslå aftalen?"))return;
+    busy=true;const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("respond_relationship_schedule_item",{
+        target_item_id:itemId,decision,response_note:null
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error || data!==(decision==="accept"?"accepted":"declined")){say("Aftalens status kunne ikke ændres.","error");return;}
+      say(decision==="accept"?"Aftalen er nu godkendt.":"Aftalen er afslået.","success");await load();
+    } catch {if(user?.id===requestedUserId)say("Aftalen kunne ikke behandles på grund af en forbindelsesfejl.","error");}
+    finally {busy=false;}
+  }
+
+  async function cancelScheduleItem(itemId) {
+    if(!user || busy || !window.confirm("Annullér aftalen eller rutinen?"))return;
+    busy=true;const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("cancel_relationship_schedule_item",{target_item_id:itemId});
+      if(user?.id!==requestedUserId)return;
+      if(error || data!=="cancelled"){say("Aftalen kunne ikke annulleres.","error");return;}
+      say("Aftalen er annulleret.","success");await load();
+    } catch {if(user?.id===requestedUserId)say("Aftalen kunne ikke annulleres på grund af en forbindelsesfejl.","error");}
+    finally {busy=false;}
+  }
+
+  async function completeScheduleItem(itemId) {
+    if(!user || busy || !window.confirm("Markér aftalen som gennemført?"))return;
+    busy=true;const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("complete_relationship_schedule_item",{target_item_id:itemId});
+      if(user?.id!==requestedUserId)return;
+      if(error || data!=="completed"){say("Aftalen kunne ikke markeres som gennemført.","error");return;}
+      say("Aftalen er markeret som gennemført.","success");await load();
+    } catch {if(user?.id===requestedUserId)say("Aftalen kunne ikke opdateres på grund af en forbindelsesfejl.","error");}
+    finally {busy=false;}
+  }
 
   async function respondPermissionRequest(requestId,decision) {
     if(!user || busy)return;
