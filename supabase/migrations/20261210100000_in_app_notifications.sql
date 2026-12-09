@@ -99,7 +99,7 @@ as $$
 begin
   if target_recipient_id is null or target_recipient_id=target_actor_id
      or target_event_type not in (
-       'connect_interest','connect_request','connect_counterproposal',
+       'connect_interest','connect_request','connect_counterproposal','connect_response',
        'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
      )
      or target_tab not in ('connect','dynamic')
