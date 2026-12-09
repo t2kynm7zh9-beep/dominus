@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(4);
+select extensions.plan(6);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -27,6 +27,9 @@ values
  ('62000000-0000-4000-8000-000000000001','62000000-0000-4000-8000-000000000002'),
  ('62000000-0000-4000-8000-000000000002','62000000-0000-4000-8000-000000000001');
 
+create temp table undecided_chat_fixture(conversation_id uuid not null);
+grant select,insert on undecided_chat_fixture to authenticated;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','62000000-0000-4000-8000-000000000001',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
@@ -38,6 +41,8 @@ values ('64000000-0000-4000-8000-000000000001',
 select set_config('request.jwt.claim.sub','62000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
 where id='64000000-0000-4000-8000-000000000001';
+insert into undecided_chat_fixture
+select id from public.chat_conversations where relationship_id='64000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','62000000-0000-4000-8000-000000000001',true);
 select extensions.is(
@@ -58,8 +63,30 @@ select extensions.ok(
  public.set_submissive_chat_silence('64000000-0000-4000-8000-000000000001',5) > clock_timestamp(),
  'either undecided participant can set a timed Skammekrog for a future Sub/Slave role'
 );
+insert into public.chat_messages(conversation_id,sender_id,body)
+select conversation_id,'62000000-0000-4000-8000-000000000001','Besked A1 under planlagt skammekrog'
+from undecided_chat_fixture;
+insert into public.chat_messages(conversation_id,sender_id,body)
+select conversation_id,'62000000-0000-4000-8000-000000000001','Besked A2 under planlagt skammekrog'
+from undecided_chat_fixture;
+select extensions.is(
+ (select count(*)::int from public.chat_messages where sender_id='62000000-0000-4000-8000-000000000001'),
+ 2,
+ 'the configured future limit and silence do not restrict the first undecided participant'
+);
 
 select set_config('request.jwt.claim.sub','62000000-0000-4000-8000-000000000002',true);
+insert into public.chat_messages(conversation_id,sender_id,body)
+select conversation_id,'62000000-0000-4000-8000-000000000002','Besked B1 under planlagt skammekrog'
+from undecided_chat_fixture;
+insert into public.chat_messages(conversation_id,sender_id,body)
+select conversation_id,'62000000-0000-4000-8000-000000000002','Besked B2 under planlagt skammekrog'
+from undecided_chat_fixture;
+select extensions.is(
+ (select count(*)::int from public.chat_messages where sender_id='62000000-0000-4000-8000-000000000002'),
+ 2,
+ 'the configured future limit and silence do not restrict the second undecided participant'
+);
 select extensions.is(
  public.set_submissive_chat_silence('64000000-0000-4000-8000-000000000001',0),
  null::timestamptz,
