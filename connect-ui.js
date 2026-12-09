@@ -564,14 +564,22 @@
     return fallback;
   }
 
-  function openRelationshipRoom(r) {
+  async function openRelationshipRoom(r) {
     const currentUserId = user?.id;
     if (!currentUserId || !roomDialog) return;
     const otherId = r.initiator_id === currentUserId ? r.invitee_id : r.initiator_id;
     const person = relationshipPeople.find(p => p.id === otherId);
     const mine = r.initiator_id === currentUserId ? r.initiator_relation_role : r.invitee_relation_role;
     const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
-    const roleLabel = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
+    let ownProfile=null;
+    if(mine==="dominant") {
+      try {
+        const {data}=await client.from("profiles").select("display_name,handle").eq("id",currentUserId).maybeSingle();
+        ownProfile=data;
+      } catch {}
+      if(user?.id!==currentUserId)return;
+    }
+    const roleLabel = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
     openedRoomId = r.id;
     window.dominusActiveRelationshipId = r.id;
     window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
@@ -591,11 +599,11 @@
           : "Ubestemt rolle: I har samme rettigheder, indtil I begge godkender en anden rollefordeling.");
       roomPermissions.append(note);
       if(mine==="dominant") {
-        const dominantLabel=node("label","","Dit navn, som din slave ser");
+        const dominantLabel=node("label","","Dit navn, som din Slave ser");
         const dominantInput=node("input");
-        dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||person?.display_name||"";
+        dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||ownProfile?.display_name||ownProfile?.handle||"Top";
         dominantLabel.append(dominantInput);
-        const slaveLabel=node("label","","Din slaves kaldenavn hos dig");
+        const slaveLabel=node("label","","Din Slaves kaldenavn hos dig");
         const slaveInput=node("input");
         slaveInput.maxLength=32;slaveInput.value=r.submissive_display_name||person?.display_name||"";
         slaveLabel.append(slaveInput);
