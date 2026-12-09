@@ -707,7 +707,14 @@
     const wizardSteps=[...form.querySelectorAll(".ruleset-question")];
     let wizardIndex=0;
     const wizardNav=el("div","ruleset-wizard-nav");
-    const wizardProgress=el("div","small muted");
+    const wizardProgress=el("div","small muted ruleset-wizard-progress-label");
+    const wizardTrack=el("div","ruleset-wizard-track");
+    wizardTrack.setAttribute("role","progressbar");
+    wizardTrack.setAttribute("aria-label","Fremskridt i regelsæt");
+    wizardTrack.setAttribute("aria-valuemin","0");
+    wizardTrack.setAttribute("aria-valuemax",String(wizardSteps.length));
+    const wizardFill=el("span","");
+    wizardTrack.append(wizardFill);
     const previousQuestion=btn("Forrige","secondary",()=>{
       if(wizardIndex>0){wizardIndex--;showWizardStep();}
     });
@@ -725,10 +732,12 @@
         }
       });
       wizardProgress.textContent="Spørgsmål "+(wizardIndex+1)+" af "+wizardSteps.length;
+      wizardTrack.setAttribute("aria-valuenow",String(wizardIndex+1));
+      wizardFill.style.width=((wizardIndex+1)/wizardSteps.length*100)+"%";
       previousQuestion.disabled=wizardIndex===0;
       nextQuestion.textContent=wizardIndex===wizardSteps.length-1?"Gennemgå regelsættet":"Næste";
     }
-    wizardNav.append(previousQuestion,wizardProgress,nextQuestion);
+    wizardNav.append(previousQuestion,el("div","ruleset-wizard-progress",wizardTrack),wizardProgress,nextQuestion);
     if(wizardSteps.length){form.append(wizardNav);showWizardStep();}
 
     const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
