@@ -332,7 +332,7 @@
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
-    const [tasksResult,rulesResult,permissionResult,roleHistoryResult,scheduleResult] = await Promise.all([
+    const [tasksResult,rulesResult,currentRemoteRulesetResult,currentPhysicalRulesetResult,permissionResult,roleHistoryResult,scheduleResult] = await Promise.all([
       client.from("roulette_sessions")
         .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationship.id)
@@ -341,6 +341,14 @@
         .select("id,title,status,version,mode,created_at,assigned_to,created_by")
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(12),
+      client.from("relationship_rulesets")
+        .select("id,title,status,version,mode,created_at")
+        .eq("relationship_id",relationship.id).eq("mode","remote").eq("status","accepted")
+        .order("version",{ascending:false}).limit(1).maybeSingle(),
+      client.from("relationship_rulesets")
+        .select("id,title,status,version,mode,created_at")
+        .eq("relationship_id",relationship.id).eq("mode","in_person").eq("status","accepted")
+        .order("version",{ascending:false}).limit(1).maybeSingle(),
       client.from("relationship_permission_requests")
         .select("id,request_category,title,details,status,requested_for,requester_follow_up,response_note,requested_by,created_at,responded_at")
         .eq("relationship_id",relationship.id)
@@ -393,8 +401,8 @@
       });
       ["remote","in_person"].forEach(mode=>{
         const modeRules=rulesets.filter(rule=>rule.mode===mode);
-        const accepted=modeRules.filter(rule=>rule.status==="accepted")
-          .sort((a,b)=>(b.version-a.version)||new Date(b.created_at)-new Date(a.created_at))[0];
+        const currentResult=mode==="remote"?currentRemoteRulesetResult:currentPhysicalRulesetResult;
+        const accepted=currentResult?.data || null;
         const pending=modeRules.filter(rule=>["draft","proposed","changes_requested"].includes(rule.status))
           .sort((a,b)=>(b.version-a.version)||new Date(b.created_at)-new Date(a.created_at))[0];
         const row=el("div","control-room-row");
