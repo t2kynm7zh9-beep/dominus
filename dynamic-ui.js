@@ -4,7 +4,7 @@
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
   let user = null, relationships = [], visibleProfiles = [], roleChangeRequests = [], roleChangeLoadError = false, selectedRelationshipId = null, busy = false;
-  let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null;
+  let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null, controlRoomSequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -169,6 +169,10 @@
       window.dominusActiveRelationshipId = selectedRelationshipId;
     }
     host.append(roomChooser);
+    if (selectedRelationshipId) {
+      const selectedRoom = active.find(r => r.id === selectedRelationshipId);
+      if (selectedRoom) renderControlRoom(selectedRoom,visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id)));
+    }
     if (roleChangeLoadError) card("Rolleændringer kunne ikke indlæses. Nye rolleforslag er midlertidigt låst.");
 
     host.append(el("h3","section","Invitationer til dig"));
@@ -269,6 +273,77 @@
     }
 
     say("DYNAMIC er klar. Alle relationer og opgaver er frivillige og kan afslås eller stoppes.");
+  }
+
+  async function renderControlRoom(relationship, person) {
+    const roles = relationshipRoles(relationship);
+    if (roles.mine !== "dominant") return;
+    const sequence = ++controlRoomSequence;
+    const root = el("section","card dominus-control-room");
+    root.append(el("span","eyebrow","HERSKERINDENS OVERBLIK"));
+    root.append(el("h3","","Kontrolrum"));
+    root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater forbliver kun synlige her."));
+    const stats = el("div","control-room-stats");
+    const taskHost = el("div","control-room-activity");
+    const rulesHost = el("div","control-room-activity");
+    root.append(stats,el("h4","section","Seneste Roulette-aktivitet"),taskHost,el("h4","section","Regelsæt"),rulesHost);
+    host.insertBefore(root,host.children[1] || null);
+    if (relationship.status !== "active") {
+      root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
+    }
+    const [tasksResult,rulesResult] = await Promise.all([
+      client.from("roulette_sessions")
+        .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
+        .eq("relationship_id",relationship.id)
+        .order("created_at",{ascending:false}).limit(20),
+      client.from("relationship_rulesets")
+        .select("id,title,status,mode,version,created_at,assigned_to,created_by")
+        .eq("relationship_id",relationship.id)
+        .order("created_at",{ascending:false}).limit(12)
+    ]);
+    if (sequence !== controlRoomSequence || selectedRelationshipId !== relationship.id || !root.isConnected) return;
+    if (tasksResult.error) {
+      taskHost.append(el("p","small muted","Roulette-overblikket kunne ikke indlæses lige nu."));
+    } else {
+      const tasks = tasksResult.data || [];
+      const pending = tasks.filter(task=>["revealed","waiting"].includes(task.status));
+      const accepted = tasks.filter(task=>task.status==="accepted");
+      const completed = tasks.filter(task=>["completed","declined","cancelled","stopped"].includes(task.status));
+      [[pending.length,"Afventer svar"],[accepted.length,"Accepteret"],[completed.length,"Afsluttet"]].forEach(([value,label])=>{
+        const item=el("div","control-room-stat");
+        item.append(el("strong","",String(value)),el("span","small muted",label));
+        stats.append(item);
+      });
+      if (!tasks.length) taskHost.append(el("p","small muted","Der er endnu ingen Roulette-aktivitet i denne relation."));
+      else tasks.slice(0,6).forEach(task=>{
+        const row=el("div","control-room-row");
+        const title=task.title || "Roulette-aktivitet";
+        const statusLabel=({waiting:"Afventer klarhed",revealed:"Afventer svar",accepted:"Accepteret",completed:"Gennemført",declined:"Afslået",cancelled:"Annulleret",stopped:"Stoppet"})[task.status]||task.status;
+        const visibility=task.delivery_mode==="local"?"Privat":"chat";
+        row.append(el("strong","",title),el("span","small muted",statusLabel+" · "+(task.interaction_mode==="in_person"?"Fysisk":"Remote")+" · "+visibility));
+        taskHost.append(row);
+      });
+    }
+    if (rulesResult.error) {
+      rulesHost.append(el("p","small muted","Regelsætstatus kunne ikke indlæses lige nu."));
+    } else {
+      const rulesets=rulesResult.data||[];
+      const outstanding=rulesets.filter(rule=>["proposed","changes_requested","draft"].includes(rule.status));
+      if (!rulesets.length) rulesHost.append(el("p","small muted","Der er endnu ikke oprettet et regelsæt."));
+      else rulesets.slice(0,4).forEach(rule=>{
+        const row=el("div","control-room-row");
+        const label=({draft:"Kladde",proposed:"Afventer gennemgang",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[rule.status]||rule.status;
+        row.append(el("strong","",rule.title||("Regelsæt · "+(rule.mode==="in_person"?"Fysisk":"Remote"))),el("span","small muted","Version "+rule.version+" · "+label));
+        rulesHost.append(row);
+      });
+      if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
+    }
+    const actions=el("div","control-room-actions");
+    actions.append(btn("Åbn relationschat","secondary",()=>{
+      window.dominusShowTab?.("connect");
+      window.dispatchEvent(new CustomEvent("dominus:open-relationship",{detail:{relationshipId:relationship.id}}));
+    }));
+    root.append(actions);
   }
 
   function renderRelationship(r,target=host) {
