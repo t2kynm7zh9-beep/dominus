@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(11);
 
 select extensions.ok(
   exists(select 1 from pg_class where oid='public.notifications'::regclass and relrowsecurity),
@@ -48,6 +48,10 @@ select extensions.ok(
 select extensions.ok(
   exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications'),
   'recipient notifications are available through the existing Realtime publication'
+);
+select extensions.ok(
+  exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='notify_roulette_task_response' and not tgisinternal),
+  'the assigned Top is notified when a delivered Roulette task is accepted or declined'
 );
 
 select * from extensions.finish();
