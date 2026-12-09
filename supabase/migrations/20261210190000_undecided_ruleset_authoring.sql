@@ -37,12 +37,25 @@ begin
     end if;
     return new;
   end if;
-  if new.id<>old.id or new.relationship_id<>old.relationship_id or new.version<>old.version
-     or new.created_by<>old.created_by or new.assigned_to<>old.assigned_to or new.created_at<>old.created_at then
+  if new.id is distinct from old.id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.version is distinct from old.version
+     or new.created_by is distinct from old.created_by
+     or new.assigned_to is distinct from old.assigned_to
+     or new.mode is distinct from old.mode
+     or new.created_at is distinct from old.created_at then
     raise exception 'Ruleset identity is immutable';
   end if;
-  if (new.title is distinct from old.title or new.answers is distinct from old.answers or new.document is distinct from old.document)
-     and (auth.uid()<>old.created_by or old.status not in ('draft','changes_requested')) then
+  if (
+       new.title is distinct from old.title
+       or new.answers is distinct from old.answers
+       or new.questionnaire_answers is distinct from old.questionnaire_answers
+       or new.structured_rules is distinct from old.structured_rules
+       or new.concrete_rules is distinct from old.concrete_rules
+       or new.document is distinct from old.document
+       or new.hide_after_acceptance is distinct from old.hide_after_acceptance
+     )
+     and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
     raise exception 'Only the author may edit a draft or requested changes';
   end if;
   if new.status=old.status then
@@ -76,3 +89,74 @@ begin
   new.updated_at:=now(); return new;
 end;
 $$;
+
+
+-- Keep questionnaire-trigger failures consistent with the main ruleset guard.
+create or replace function public.guard_relationship_ruleset_questionnaire()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  item jsonb;
+  answer_value jsonb;
+  item_count integer;
+  unique_item_count integer;
+begin
+  if jsonb_typeof(new.questionnaire_answers) <> 'object'
+     or jsonb_array_length(jsonb_path_query_array(new.questionnaire_answers, '$.*')) > 80
+     or jsonb_typeof(new.structured_rules) <> 'array'
+     or jsonb_array_length(new.structured_rules) > 80 then
+    raise exception 'Invalid structured ruleset questionnaire';
+  end if;
+
+  for answer_value in select value from jsonb_each(new.questionnaire_answers) loop
+    if jsonb_typeof(answer_value) <> 'string'
+       or char_length(btrim(answer_value #>> '{}')) > 1000 then
+      raise exception 'Questionnaire answers must be strings of at most 1000 characters';
+    end if;
+  end loop;
+
+  for item in select value from jsonb_array_elements(new.structured_rules) loop
+    if jsonb_typeof(item) <> 'object'
+       or not (item ?& array['id','category','label','value','scope'])
+       or (item - array['id','category','label','value','scope']::text[]) <> '{}'::jsonb
+       or jsonb_typeof(item->'id') <> 'string'
+       or jsonb_typeof(item->'category') <> 'string'
+       or jsonb_typeof(item->'label') <> 'string'
+       or jsonb_typeof(item->'value') <> 'string'
+       or jsonb_typeof(item->'scope') <> 'string'
+       or char_length(btrim(item->>'id')) not between 1 and 80
+       or char_length(btrim(item->>'category')) not between 1 and 80
+       or char_length(btrim(item->>'label')) not between 1 and 200
+       or char_length(btrim(item->>'value')) not between 1 and 1000
+       or item->>'scope' <> new.mode then
+      raise exception 'Invalid structured rule or mismatched ruleset context';
+    end if;
+  end loop;
+
+  select count(*), count(distinct value->>'id')
+    into item_count, unique_item_count
+  from jsonb_array_elements(new.structured_rules);
+  if item_count <> unique_item_count then
+    raise exception 'Structured rule identifiers must be unique';
+  end if;
+
+  if tg_op = 'UPDATE' and (
+       new.questionnaire_answers is distinct from old.questionnaire_answers
+       or new.structured_rules is distinct from old.structured_rules
+     ) and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
+    raise exception 'Only the author may edit a draft or requested changes';
+  end if;
+
+  if tg_op = 'UPDATE' and new.status = 'proposed'
+     and old.status in ('draft','changes_requested')
+     and jsonb_array_length(new.structured_rules) = 0 then
+    raise exception 'A ruleset proposal must contain at least one concrete selected rule';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_relationship_ruleset_questionnaire() from public, anon, authenticated;
