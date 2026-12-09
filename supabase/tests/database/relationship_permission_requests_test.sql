@@ -80,7 +80,7 @@ select extensions.is(
  'Please clarify the timing.','the clarification note is stored with the request'
 );
 select extensions.throws_ok(
- $select public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I am trying to answer on behalf of the requester.')$,
+ $q$select public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I am trying to answer on behalf of the requester.')$q$,
  'P0001','This request is not awaiting your clarification',
  'the governing participant cannot submit clarification on behalf of the requester'
 );
@@ -127,7 +127,7 @@ select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002'
 select public.respond_relationship_role_change(current_setting('test.permission_role_change')::uuid,'approve');
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'I am not the original requester.')$,
+ $q$select public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'I am not the original requester.')$q$,
  'P0001','This request is not awaiting your clarification',
  'the other undecided participant cannot impersonate the requester when clarifying'
 );
