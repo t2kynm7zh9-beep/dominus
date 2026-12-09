@@ -828,7 +828,7 @@
       ? structuredRules.filter(rule => rule && typeof rule.label === "string" && typeof rule.value === "string" && rule.value.trim())
       : [];
     return "DOMINUS · FORSLAG TIL REGELSÆT\\n"+context+"\\n\\n"+
-      (mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på Dominants enhed.\\n\\n" : "")+
+      (mode==="in_person" && hideAfterAcceptance ? "VISNING: Efter accept vises regelsættet kun på opretterens enhed.\\n\\n" : "")+
       "KONKRETE REGLER\\n"+(concrete.length ? concrete.join("\\n\\n") : "Ingen grundlæggende regelvalg")+
       "\\n\\nREGLER FRA SPØRGESKEMA\\n"+(selected.length ? selected.map(rule=>rule.label+"\\n"+rule.value.trim()).join("\\n\\n") : "Ingen yderligere valg")+
       "\\n\\nAFTALEGRUNDLAG\\n"+notes.join("\\n\\n")+
@@ -845,7 +845,8 @@
   async function renderRulesetMode(relationship,person,otherId,root,mode) {
     const readOnly = relationship.status !== "active";
     const relationRoles=relationshipRoles(relationship);
-    const isDominant=relationRoles.mine==="dominant";
+    const bothUndecided=relationRoles.mine==="undefined" && relationRoles.other==="undefined";
+    const isDominant=relationRoles.mine==="dominant" || bothUndecided;
     const isSubmissive=["sub","slave"].includes(relationRoles.mine);
     const partnerIsDominant=relationRoles.other==="dominant";
     const partnerIsSubmissive=["sub","slave"].includes(relationRoles.other);
@@ -868,7 +869,7 @@
     const latest=latestResult.data?.[0]||null;
     if(!latest){
       if(readOnly){host.append(el("p","small muted","Der findes endnu ikke et regelsæt i denne kategori."));return;}
-      if(isDominant && partnerIsSubmissive){
+      if(isDominant && (partnerIsSubmissive || bothUndecided)){
         host.append(el("p","small muted","Udarbejd et konkret forslag. Det bliver først gældende, når din relation har accepteret det."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
       } else if (isSubmissive && partnerIsDominant) {
@@ -1031,7 +1032,7 @@
     wizardNav.append(previousQuestion,el("div","ruleset-wizard-progress",wizardTrack),wizardProgress,nextQuestion);
     if(wizardSteps.length){form.append(wizardNav);showWizardStep();}
 
-    const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på Dominants enhed");
+    const hideWrap=el("label","auth-age","Efter accept: vis kun dette fysiske regelsæt på din enhed");
     const hide=document.createElement("input");hide.type="checkbox";hide.checked=source?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
     hideWrap.prepend(hide);if(mode==="in_person")form.append(hideWrap);
 
