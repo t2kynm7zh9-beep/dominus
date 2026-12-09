@@ -10279,21 +10279,7 @@ comment on column public.relationships.submissive_silenced_until is
 
 -- ===== supabase/migrations/20261210210000_undecided_display_names.sql =====
 
--- Relationship-specific display names are controlled by the agreed Dominant.
-alter table public.relationships
-  add column if not exists dominant_display_name text,
-  add column if not exists submissive_display_name text;
-
-alter table public.relationships
-  add constraint relationships_display_names_length
-  check (
-    dominant_display_name is null or char_length(btrim(dominant_display_name)) between 1 and 32
-  ) not valid;
-alter table public.relationships
-  add constraint relationships_submissive_display_name_length
-  check (
-    submissive_display_name is null or char_length(btrim(submissive_display_name)) between 1 and 32
-  ) not valid;
+-- Allow either participant to edit prospective role names while both remain Ubestemt.
 
 create or replace function public.update_relationship_display_names(
   target_relationship_id uuid,
