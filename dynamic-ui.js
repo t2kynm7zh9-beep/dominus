@@ -407,7 +407,9 @@
           .sort((a,b)=>(b.version-a.version)||new Date(b.created_at)-new Date(a.created_at))[0];
         const row=el("div","control-room-row");
         const label=mode==="remote"?"Remote · På afstand":"Fysisk · Samme sted";
-        const currentText=accepted?"Gældende version "+accepted.version:"Intet accepteret regelsæt";
+        const currentText=currentResult?.error
+          ?"Gældende version kunne ikke indlæses"
+          :accepted?"Gældende version "+accepted.version:"Intet accepteret regelsæt";
         const pendingText=pending
           ? " · "+({draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes"}[pending.status])+" · version "+pending.version
           : "";
