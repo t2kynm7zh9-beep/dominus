@@ -52,7 +52,11 @@ values
 
 select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
-where id in ('64000000-0000-4000-8000-000000000001','64000000-0000-4000-8000-000000000002');
+where id='64000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000004',true);
+update public.relationships set status='active'
+where id='64000000-0000-4000-8000-000000000002';
 
 select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000001',true);
 select extensions.is(
