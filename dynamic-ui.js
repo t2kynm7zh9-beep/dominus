@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
+  let user = null, relationships = [], visibleProfiles = [], roleChangeRequests = [], roleChangeLoadError = false, selectedRelationshipId = null, busy = false;
   let loadSequence = 0;
 
   const el = (tag, cls, value) => {
@@ -56,6 +56,18 @@
       return;
     }
     relationships = relResult.data || [];
+    if (relationships.length) {
+      const roleChanges = await client.from("relationship_role_change_requests")
+        .select("id,relationship_id,requested_by,requested_initiator_role,requested_invitee_role,status,created_at")
+        .in("relationship_id",relationships.map(r=>r.id))
+        .eq("status","pending");
+      if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
+      roleChangeLoadError = !!roleChanges.error;
+      roleChangeRequests = roleChanges.error ? [] : (roleChanges.data || []);
+    } else {
+      roleChangeRequests = [];
+      roleChangeLoadError = false;
+    }
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
       const peopleResult = await client.from("profiles").select("id,handle,display_name,city").in("id",otherIds);
@@ -138,6 +150,7 @@
       window.dominusActiveRelationshipId = selectedRelationshipId;
     }
     host.append(roomChooser);
+    if (roleChangeLoadError) card("Rolleændringer kunne ikke indlæses. Nye rolleforslag er midlertidigt låst.");
 
     host.append(el("h3","section","Invitationer til dig"));
     if (!invitations.length) card("Du har ingen afventende invitationer.");
@@ -260,6 +273,38 @@
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
     body.append(actions);
+
+    if (r.status === "active") {
+      const pendingRoleChange = roleChangeRequests.find(q=>q.relationship_id===r.id);
+      const rolePanel = el("div","dynamic-accordion role-change-panel");
+      rolePanel.append(el("strong","","Rollefordeling"));
+      if (pendingRoleChange) {
+        const proposed = rolePairLabel(pendingRoleChange.requested_initiator_role,pendingRoleChange.requested_invitee_role);
+        if (pendingRoleChange.requested_by === user.id) {
+          rolePanel.append(el("p","small muted","Dit forslag ("+proposed+") afventer den anden parts godkendelse."));
+          rolePanel.append(btn("Træk rolleforslaget tilbage","secondary",()=>respondRoleChange(pendingRoleChange.id,"cancel")));
+        } else {
+          rolePanel.append(el("p","small muted","Den anden part foreslår en ny rollefordeling: "+proposed+". Den træder først i kraft, hvis du godkender."));
+          const responseActions=el("div","row");
+          responseActions.append(btn("Godkend rolleændring","",()=>respondRoleChange(pendingRoleChange.id,"approve")));
+          responseActions.append(btn("Afslå","secondary",()=>respondRoleChange(pendingRoleChange.id,"decline")));
+          rolePanel.append(responseActions);
+        }
+      } else if (roleChangeLoadError) {
+        rolePanel.append(el("p","small muted","Rolleændringer er låst, indtil status kan kontrolleres."));
+      } else {
+        const roleLabel=el("label","role-choice-label","Foreslå din ønskede rolle");
+        const roleChoice=el("select","role-choice-select");
+        [["undefined","Ubestemt"],["dominant","Top (hersker/herskerinde)"],["sub","Sub"],["slave","Slave"]]
+          .forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
+        roleChoice.value=ownRelationRole==="undefined"?"undefined":ownRelationRole;
+        roleLabel.append(roleChoice);
+        rolePanel.append(roleLabel);
+        rolePanel.append(btn("Foreslå rolleændring","secondary",()=>requestRoleChange(r.id,roleChoice.value)));
+        rolePanel.append(el("p","small muted","Ingen ændring sker, før den anden part har godkendt forslaget. I kan altid afslå."));
+      }
+      body.append(rolePanel);
+    }
 
     const tasks = el("div","dynamic-accordion");
     tasks.append(el("strong","","Opgaver fra Roulette"));
@@ -675,6 +720,49 @@
     busy=false;
     if(error||data!==nextStatus){say("Regelsættets status kunne ikke ændres. Kontrollér, at forslaget stadig afventer dit svar.","error");return;}
     say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");await load();
+  }
+
+  async function requestRoleChange(relationshipId,myRole) {
+    if (!user || busy || roleChangeLoadError) return;
+    busy=true;
+    const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("request_relationship_role_change",{
+        target_relationship_id:relationshipId,chosen_my_role:myRole
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error || !data) {
+        say("Rolleforslaget kunne ikke sendes. Kontrollér relationen, og prøv igen.","error");
+        return;
+      }
+      say("Dit rolleforslag er sendt og afventer den anden parts godkendelse.","success");
+      await load();
+    } catch {
+      if(user?.id===requestedUserId)say("Rolleforslaget kunne ikke sendes på grund af en forbindelsesfejl.","error");
+    } finally { busy=false; }
+  }
+
+  async function respondRoleChange(requestId,response) {
+    if (!user || busy) return;
+    const prompts={approve:"Godkend den nye rollefordeling? Adgangen til funktioner ændres først, når godkendelsen er gennemført.",decline:"Afslå rolleforslaget?",cancel:"Træk dit rolleforslag tilbage?"};
+    if(!window.confirm(prompts[response]))return;
+    busy=true;
+    const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("respond_relationship_role_change",{
+        target_request_id:requestId,response
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error || data!==({approve:"approved",decline:"declined",cancel:"cancelled"}[response])) {
+        say("Rolleforslaget kunne ikke behandles. Det er ikke ændret.","error");
+        return;
+      }
+      say(response==="approve"?"Den nye rollefordeling er nu godkendt.":response==="decline"?"Rolleforslaget er afslået.":"Rolleforslaget er trukket tilbage.","success");
+      await load();
+      window.dispatchEvent(new CustomEvent("dominus:relationship-state-change"));
+    } catch {
+      if(user?.id===requestedUserId)say("Rolleforslaget kunne ikke behandles på grund af en forbindelsesfejl.","error");
+    } finally { busy=false; }
   }
 
   async function updateRelationship(id,state,rolePair=null) {
