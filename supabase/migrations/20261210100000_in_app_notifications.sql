@@ -8,7 +8,7 @@ create table if not exists public.notifications (
   conversation_id uuid references public.chat_conversations(id) on delete cascade,
   event_type text not null check (event_type in (
     'connect_interest','connect_request','connect_counterproposal','connect_response',
-    'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
+    'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response','safety_signal'
   )),
   title text not null check (length(title) between 1 and 100),
   body text not null check (length(body) between 1 and 240),
