@@ -143,10 +143,12 @@ select extensions.is(
  0,
  'the other undecided participant cannot see a local spin before delivery'
 );
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.ok(
  public.approve_roulette_and_send_task(current_setting('test.undecided_a_session')::uuid) is not null,
- 'the other undecided participant can explicitly deliver the first participant task'
+ 'the creator can explicitly deliver their own task'
 );
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.is(
  public.respond_to_dominant_roulette_task(current_setting('test.undecided_a_session')::uuid,'accepted'),
  'accepted',
