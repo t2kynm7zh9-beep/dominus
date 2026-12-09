@@ -4007,3 +4007,361 @@ grant execute on function public.confirm_top_only_roulette_session(uuid,text) to
 comment on table public.roulette_sessions is
   'Spontaneous Roulette rounds within a relationship. DYNAMIC rulesets are optional and do not gate Roulette.';
 
+-- ===== supabase/migrations/202612050024_restrict_ruleset_guard_execution.sql =====
+
+-- The ruleset context guard is invoked only by its table trigger.
+-- It is not an application RPC and must not be callable through PostgREST.
+revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
+
+
+-- ===== supabase/migrations/202612050025_restrict_ruleset_trigger_function_execute.sql =====
+
+-- Trigger functions are invoked by PostgreSQL through their trigger,
+-- not through the public PostgREST RPC surface. Existing trigger execution
+-- is unaffected when direct EXECUTE grants are revoked.
+revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
+
+
+-- ===== supabase/migrations/202612050026_restrict_chat_trigger_function_execute.sql =====
+
+-- Chat trigger functions are internal implementation details. PostgreSQL invokes
+-- them through their triggers; browser roles must not call them through RPC.
+revoke all on function public.guard_chat_conversation_state() from public, anon, authenticated;
+revoke all on function public.guard_chat_message_insert() from public, anon, authenticated;
+
+
+-- ===== supabase/migrations/202612050027_optimize_rls_auth_uid_evaluation.sql =====
+
+-- Avoid per-row evaluation of auth.uid() in RLS policies.
+-- Supabase/Postgres can evaluate the scalar subquery once per statement.
+-- Policy semantics, roles, commands, and predicates are preserved.
+do $$
+declare
+  policy_record record;
+  roles_sql text;
+  using_sql text;
+  check_sql text;
+  create_sql text;
+begin
+  for policy_record in
+    select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+    from pg_policies
+    where schemaname = 'public'
+      and (
+        coalesce(qual, '') ~* 'auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
+        or coalesce(with_check, '') ~* 'auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
+      )
+  loop
+    select string_agg(quote_ident(role_name), ', ' order by role_name)
+      into roles_sql
+    from unnest(policy_record.roles) as role_name;
+
+    using_sql := case
+      when policy_record.qual is null then ''
+      else ' using (' || regexp_replace(
+        policy_record.qual,
+        'auth[.]uid[[:space:]]*[(][[:space:]]*[)]',
+        '(select auth.uid())',
+        'gi'
+      ) || ')'
+    end;
+
+    check_sql := case
+      when policy_record.with_check is null then ''
+      else ' with check (' || regexp_replace(
+        policy_record.with_check,
+        'auth[.]uid[[:space:]]*[(][[:space:]]*[)]',
+        '(select auth.uid())',
+        'gi'
+      ) || ')'
+    end;
+
+    execute format(
+      'drop policy %I on %I.%I',
+      policy_record.policyname,
+      policy_record.schemaname,
+      policy_record.tablename
+    );
+
+    create_sql := format(
+      'create policy %I on %I.%I as %s for %s to %s%s%s',
+      policy_record.policyname,
+      policy_record.schemaname,
+      policy_record.tablename,
+      lower(policy_record.permissive),
+      policy_record.cmd,
+      roles_sql,
+      using_sql,
+      check_sql
+    );
+    execute create_sql;
+  end loop;
+end
+$$;
+
+
+-- ===== supabase/migrations/202612050028_ruleset_response_rpc.sql =====
+
+-- Allow the assigned recipient to accept a top-only physical ruleset.
+-- Once accepted, the SELECT policy intentionally hides the row from that recipient.
+-- A SECURITY DEFINER RPC performs the state transition without exposing the row.
+
+create or replace function public.respond_relationship_ruleset(
+  target_ruleset_id uuid,
+  target_response text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ruleset_row public.relationship_rulesets%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if target_response not in ('accepted','declined','changes_requested') then
+    raise exception 'Invalid ruleset response';
+  end if;
+
+  select * into ruleset_row
+  from public.relationship_rulesets rs
+  where rs.id = target_ruleset_id
+    and rs.assigned_to = auth.uid()
+    and rs.status = 'proposed'
+  for update;
+
+  if not found then
+    raise exception 'Proposed ruleset not found';
+  end if;
+
+  update public.relationship_rulesets
+  set status = target_response
+  where id = target_ruleset_id;
+
+  return target_response;
+end;
+$$;
+
+revoke all on function public.respond_relationship_ruleset(uuid,text) from public, anon;
+grant execute on function public.respond_relationship_ruleset(uuid,text) to authenticated;
+
+comment on function public.respond_relationship_ruleset(uuid,text) is
+  'Lets only the assigned recipient respond to a proposed ruleset. Supports hidden-after-acceptance rulesets without exposing their accepted row.';
+
+
+-- ===== supabase/migrations/202612050029_validate_ruleset_acceptance_context.sql =====
+
+-- Revalidate relationship and age assurance at the moment a ruleset is accepted.
+-- Declining or requesting changes remains possible so a participant can close a
+-- pending proposal even if the relationship is no longer active.
+
+create or replace function public.respond_relationship_ruleset(
+  target_ruleset_id uuid,
+  target_response text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ruleset_row public.relationship_rulesets%rowtype;
+  relationship_row public.relationships%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if target_response is null
+     or target_response not in ('accepted','declined','changes_requested') then
+    raise exception 'Invalid ruleset response';
+  end if;
+
+  select * into ruleset_row
+  from public.relationship_rulesets rs
+  where rs.id = target_ruleset_id
+    and rs.assigned_to = auth.uid()
+    and rs.status = 'proposed'
+  for update;
+
+  if not found then
+    raise exception 'Proposed ruleset not found';
+  end if;
+
+  if target_response = 'accepted' then
+    select * into relationship_row
+    from public.relationships r
+    where r.id = ruleset_row.relationship_id
+    for update;
+
+    if not found
+       or relationship_row.status <> 'active'
+       or auth.uid() not in (relationship_row.initiator_id, relationship_row.invitee_id)
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'An active relationship with current age assurance for both participants is required';
+    end if;
+  end if;
+
+  update public.relationship_rulesets
+  set status = target_response
+  where id = target_ruleset_id;
+
+  return target_response;
+end;
+$$;
+
+revoke all on function public.respond_relationship_ruleset(uuid,text) from public, anon;
+grant execute on function public.respond_relationship_ruleset(uuid,text) to authenticated;
+
+
+-- ===== supabase/migrations/202612050030_require_visible_sender_for_connect_invites.sql =====
+
+-- A direct Connect request is a deliberate contact request, not anonymous outreach.
+-- Both parties must have an independently age-verified, consented, visible profile.
+drop policy if exists "verified adults may send direct invitations" on public.relationships;
+
+create policy "visible verified adults may send direct invitations"
+on public.relationships for insert to authenticated
+with check (
+  initiator_id = (select auth.uid())
+  and status = 'pending'
+  and public.can_create_own_profile()
+  and exists (
+    select 1
+    from public.profiles own_profile
+    where own_profile.id = (select auth.uid())
+      and own_profile.is_visible = true
+  )
+  and public.can_view_profile(invitee_id)
+);
+
+
+-- ===== supabase/migrations/202612050031_guard_direct_ruleset_acceptance.sql =====
+
+-- A direct table UPDATE must not bypass the active-relationship and age checks
+-- enforced by respond_relationship_ruleset(). The trigger is the final authority
+-- regardless of whether the client uses the RPC or PostgREST directly.
+
+create or replace function public.guard_relationship_ruleset()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel_status text;
+  creator_role text;
+  recipient_role text;
+  relationship_row public.relationships%rowtype;
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by <> auth.uid()
+       or new.status <> 'draft'
+       or new.proposed_at is not null
+       or new.accepted_at is not null
+       or new.responded_at is not null then
+      raise exception 'A ruleset draft must be created by its author';
+    end if;
+
+    select r.status into rel_status
+    from public.relationships r
+    where r.id = new.relationship_id
+      and (r.initiator_id = auth.uid() or r.invitee_id = auth.uid())
+      and (r.initiator_id = new.assigned_to or r.invitee_id = new.assigned_to)
+      and new.assigned_to <> auth.uid();
+
+    if rel_status is distinct from 'active' then
+      raise exception 'Rulesets require an active relationship and the other participant';
+    end if;
+
+    select p.role into creator_role from public.profiles p where p.id = new.created_by;
+    select p.role into recipient_role from public.profiles p where p.id = new.assigned_to;
+    if creator_role is distinct from 'dominant'
+       or recipient_role is null
+       or recipient_role not in ('sub','slave') then
+      raise exception 'A ruleset can only be proposed by a Dominant to a Sub or Slave profile';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.relationship_id <> old.relationship_id
+     or new.version <> old.version
+     or new.created_by <> old.created_by
+     or new.assigned_to <> old.assigned_to
+     or new.created_at <> old.created_at then
+    raise exception 'Ruleset identity is immutable';
+  end if;
+
+  if (new.title is distinct from old.title
+      or new.answers is distinct from old.answers
+      or new.document is distinct from old.document)
+     and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
+    raise exception 'Only the author may edit a draft or requested changes';
+  end if;
+
+  if old.status = 'proposed' and new.status = 'accepted' then
+    select * into relationship_row
+    from public.relationships r
+    where r.id = old.relationship_id
+    for update;
+
+    if not found
+       or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Rulesets can only be accepted in an active, age-verified relationship';
+    end if;
+  end if;
+
+  if new.status = old.status then
+    if new.proposed_at is distinct from old.proposed_at
+       or new.accepted_at is distinct from old.accepted_at
+       or new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset timestamps are system-managed';
+    end if;
+    new.updated_at := now();
+    return new;
+  end if;
+
+  if old.status = 'draft' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may submit or withdraw a ruleset';
+    end if;
+    if new.status = 'proposed' then new.proposed_at := now(); end if;
+  elsif old.status = 'proposed' and new.status in ('accepted','declined','changes_requested') then
+    if auth.uid() <> old.assigned_to then
+      raise exception 'Only the recipient may respond to a proposed ruleset';
+    end if;
+    if new.status = 'accepted' then
+      new.accepted_at := now();
+    else
+      new.responded_at := now();
+    end if;
+  elsif old.status = 'proposed' and new.status = 'withdrawn' then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may withdraw a proposed ruleset';
+    end if;
+    new.proposed_at := null;
+  elsif old.status = 'changes_requested' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then
+      raise exception 'Only the author may revise or withdraw a ruleset';
+    end if;
+    if new.status = 'proposed' then
+      new.proposed_at := now();
+      new.responded_at := null;
+    end if;
+  else
+    raise exception 'Invalid ruleset state transition';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke execute on function public.guard_relationship_ruleset() from public, anon, authenticated;
