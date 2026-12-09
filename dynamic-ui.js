@@ -722,19 +722,19 @@
 
   const RULESET_BANKS = {
     in_person: [
-      ["physical_greeting","Hilsen","Hvordan skal Sub/Slave hilse på Dominant?",["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]],
-      ["physical_arrival","Hjemkomst","Hvordan skal Sub/Slave modtage Dominant ved hjemkomst?",["Går i møde","Afventer ved indgangen","Bruger aftalt hilsen","Afventer instruktion","Ingen fast rutine"]],
+      ["physical_greeting","Hilsen","Hvordan skal Sub/Slave hilse på den styrende part?",["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]],
+      ["physical_arrival","Hjemkomst","Hvordan skal Sub/Slave modtage den styrende part ved hjemkomst?",["Går i møde","Afventer ved indgangen","Bruger aftalt hilsen","Afventer instruktion","Ingen fast rutine"]],
       ["physical_farewell","Afsked","Hvordan skal Sub/Slave tage fysisk afsked?",["Bukker eller nejer","Aftalt verbal afsked","Kysser hånd efter udtrykkeligt ja","Almindelig afsked","Ingen fast rutine"]],
       ["physical_public_greeting","Offentligt","Hvordan gælder hilsereglen foran andre?",["Samme hilsen som privat","Diskret hilsen","Kun efter konkret aftale","Almindelig social hilsen"]],
-      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale Dominant?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
-      ["physical_interrupt","Afbrydelser","Må Sub/Slave afbryde Dominant?",["Kun ved akut behov","Beder først om ordet","Ved praktisk behov","Frit","Ingen fast regel"]],
+      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale den styrende part?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["physical_interrupt","Afbrydelser","Må Sub/Slave afbryde den styrende part?",["Kun ved akut behov","Beder først om ordet","Ved praktisk behov","Frit","Ingen fast regel"]],
       ["physical_response","Svarform","Hvordan skal Sub/Slave svare på spørgsmål?",["Kort og præcist","Uddybende","Med aftalt tiltale","Almindeligt og respektfuldt"]],
       ["physical_leave_room","Forlade rummet","Skal Sub/Slave give besked før rummet forlades?",["Altid","Ved bestemte situationer","Kun ved fælles aktiviteter","Nej"]],
-      ["physical_position","Position","Hvordan placerer Sub/Slave sig, når Dominant sidder?",["Sidder ved siden af","Sidder på en aftalt plads","Sidder på gulvet efter aftale","Afventer instruktion","Ingen fast regel"]],
+      ["physical_position","Position","Hvordan placerer Sub/Slave sig, når den styrende part sidder?",["Sidder ved siden af","Sidder på en aftalt plads","Sidder på gulvet efter aftale","Afventer instruktion","Ingen fast regel"]],
       ["physical_standing","Stående","Hvordan står Sub/Slave ved samtale?",["Almindelig afslappet stilling","Hænder samlet foran","Hænder bag ryggen","Aftalt position","Ingen fast regel"]],
       ["physical_eye_contact","Øjenkontakt","Hvilken regel gælder for øjenkontakt?",["Fri øjenkontakt","Øjenkontakt under samtale","Afventer invitation","Ingen fast regel"]],
       ["physical_positions","Positioner","Skal bestemte positioner kunne aftales?",["Ja, navngivne positioner","Kun enkelte positioner","Kun efter konkret anmodning","Nej"]],
-      ["physical_clothing_authority","Påklædning","Hvordan træffes beslutning om påklædning?",["Sub/Slave vælger selv","Fælles beslutning","Dominant foreslår inden for aftalte rammer","Ingen fast regel"]],
+      ["physical_clothing_authority","Påklædning","Hvordan træffes beslutning om påklædning?",["Sub/Slave vælger selv","Fælles beslutning","Den styrende part foreslår inden for aftalte rammer","Ingen fast regel"]],
       ["physical_dresscode","Dresscode","Skal der være en dresscode ved fysisk samvær?",["Bestemt farve","Bestemt stil","Aftalte beklædningsdele","Lejlighedsbestemt dresscode","Ingen dresscode"]],
       ["physical_grooming","Fremtoning","Hvilke aftaler ønskes om personlig fremtoning?",["Hygiejne og pleje","Hår og grooming","Fælles aftalte standarder","Ingen særlige krav"]],
       ["physical_daily_tasks","Daglige opgaver","Hvilke praktiske opgaver kan indgå?",["Oprydning","Rengøring","Madlavning","Servering","Praktiske ærinder","Ingen faste opgaver"]],
@@ -754,8 +754,8 @@
       ["physical_aftercare","Efter omsorg","Hvordan følger I op efter fysisk samvær?",["Fast samtale","Kort trivselstjek","Efter behov","Ingen fast rutine"]]
     ],
     remote: [
-      ["remote_first_message","Første hilsen","Hvordan indleder Sub/Slave dagens første besked?",["Aftalt titel og hilsen","Fast morgenhilsen","Kort status på dagen","Afventer Dominants besked","Ingen fast hilsen"]],
-      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave Dominant digitalt?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["remote_first_message","Første hilsen","Hvordan indleder Sub/Slave dagens første besked?",["Aftalt titel og hilsen","Fast morgenhilsen","Kort status på dagen","Afventer besked fra den styrende part","Ingen fast hilsen"]],
+      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave den styrende part digitalt?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
       ["remote_conversation_end","Afslutning","Hvordan afsluttes en digital samtale?",["Aftalt afslutningshilsen","Tak og aftalt titel","Almindeligt farvel","Ingen fast regel"]],
       ["remote_arrival","Hjemkomst","Skal Sub/Slave give besked, når vedkommende er kommet hjem?",["Altid","På bestemte dage","Kun efter konkret anmodning","Nej"]],
       ["remote_reply_time","Svartid","Hvilken forventning gælder for almindelige beskeder?",["Så snart det er praktisk muligt","Inden for 15 minutter når tilgængelig","Inden for 30 minutter når tilgængelig","Inden for 1 time når tilgængelig","Individuelt aftalt","Ingen fast svartid"]],
