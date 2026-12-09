@@ -103,6 +103,12 @@ select extensions.is(
  null::timestamptz,
  'the Dominant can end Skammekrog early'
 );
+-- Removing Skammekrog does not reset the independent consecutive-message
+-- allowance. The Dominant replies first, then the Sub/Slave may write again.
+select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000001',true);
+insert into public.chat_messages(conversation_id,sender_id,body)
+select conversation_id,'61000000-0000-4000-8000-000000000001','Toppen svarer efter skammekrogen'
+from chat_controls_fixture;
 select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000002',true);
 insert into public.chat_messages(conversation_id,sender_id,body)
 select conversation_id,'61000000-0000-4000-8000-000000000002','Besked efter ophævelse'
