@@ -315,6 +315,36 @@ using (
   )
 );
 
+-- Central role predicate: both participants are full Roulette managers while
+-- the relationship is genuinely undecided; otherwise only the assigned Top.
+create or replace function public.can_manage_roulette_relationship(target_relationship_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.relationships r
+    where r.id=target_relationship_id
+      and r.status='active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and (
+        (coalesce(r.initiator_relation_role,'undefined')='undefined'
+          and coalesce(r.invitee_relation_role,'undefined')='undefined')
+        or (r.initiator_id=auth.uid()
+          and coalesce(r.initiator_relation_role,'undefined')='dominant'
+          and coalesce(r.invitee_relation_role,'undefined') in ('sub','slave'))
+        or (r.invitee_id=auth.uid()
+          and coalesce(r.invitee_relation_role,'undefined')='dominant'
+          and coalesce(r.initiator_relation_role,'undefined') in ('sub','slave'))
+      )
+  );
+$$;
+revoke all on function public.can_manage_roulette_relationship(uuid) from public,anon;
+grant execute on function public.can_manage_roulette_relationship(uuid) to authenticated;
+
+
 -- SECURITY DEFINER RPCs must enforce the same local-only boundary themselves.
 create or replace function public.get_my_roulette_state(target_session_id uuid)
 returns table(is_ready boolean,my_decision text)
@@ -436,35 +466,6 @@ $$;
 revoke all on function public.respond_to_dominant_roulette_task(uuid,text) from public,anon;
 grant execute on function public.respond_to_dominant_roulette_task(uuid,text) to authenticated;
 
-
--- Central role predicate: both participants are full Roulette managers while
--- the relationship is genuinely undecided; otherwise only the assigned Top.
-create or replace function public.can_manage_roulette_relationship(target_relationship_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.relationships r
-    where r.id=target_relationship_id
-      and r.status='active'
-      and auth.uid() in (r.initiator_id,r.invitee_id)
-      and (
-        (coalesce(r.initiator_relation_role,'undefined')='undefined'
-          and coalesce(r.invitee_relation_role,'undefined')='undefined')
-        or (r.initiator_id=auth.uid()
-          and coalesce(r.initiator_relation_role,'undefined')='dominant'
-          and coalesce(r.invitee_relation_role,'undefined') in ('sub','slave'))
-        or (r.invitee_id=auth.uid()
-          and coalesce(r.invitee_relation_role,'undefined')='dominant'
-          and coalesce(r.initiator_relation_role,'undefined') in ('sub','slave'))
-      )
-  );
-$$;
-revoke all on function public.can_manage_roulette_relationship(uuid) from public,anon;
-grant execute on function public.can_manage_roulette_relationship(uuid) to authenticated;
 
 -- The legacy readiness/response APIs are also role-gated. Sub/Slave task
 -- responses in the new flow happen in chat through respond_to_dominant_roulette_task.
