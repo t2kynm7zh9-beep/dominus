@@ -35,7 +35,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
+  const roleName = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
   const cardMessage = (host, message) => host.append(node("div","card muted",message));
 
   async function refresh() {
@@ -560,7 +560,7 @@
   function relationshipPersonLabel(r,mine,person) {
     const fallback=person?.display_name||person?.handle||"DOMINUS-medlem";
     if(mine==="dominant") return "Din slave "+(r.submissive_display_name||fallback);
-    if(["sub","slave"].includes(mine)) return "Din hersker "+(r.dominant_display_name||fallback);
+    if(["sub","slave"].includes(mine)) return "Din Top "+(r.dominant_display_name||fallback);
     return fallback;
   }
 
@@ -752,29 +752,6 @@
     if(mine==="slave" && theirs==="dominant") return "slave";
     if(mine==="dominant" && theirs==="slave") return "dominant";
     return "undefined";
-  }
-
-  async function chooseRelationshipRole(suggestedRole = "undefined") {
-    return new Promise(resolve => {
-      const dialog=node("dialog","role-picker-dialog");
-      const form=node("form","role-picker-form");
-      form.method="dialog";
-      form.append(node("h3","","Hvordan ønsker du relationen?"));
-      form.append(node("p","small muted","Du foreslår din rolle. Den anden person kan acceptere eller vælge en anden rollefordeling."));
-      const label=node("label","","Jeg ønsker at være");
-      const select=node("select","role-picker-select");
-      [["undefined","Ubestemt – lad os aftale det senere"],["dominant","Hersker/herskerinde"],["slave","Slave"]].forEach(([value,text])=>{const option=node("option","",text);option.value=value;select.append(option);});
-      select.value=["slave","dominant","undefined"].includes(suggestedRole)?suggestedRole:"undefined";
-      label.append(select);form.append(label);
-      const actions=node("div","row");
-      const cancel=node("button","secondary","Annullér");cancel.type="button";
-      cancel.addEventListener("click",()=>dialog.close("cancel"));
-      const submit=node("button","","Fortsæt");submit.type="submit";
-      actions.append(cancel,submit);form.append(actions);dialog.append(form);document.body.append(dialog);
-      dialog.addEventListener("close",()=>{const result=dialog.returnValue==="confirm"?select.value:null;dialog.remove();resolve(result);},{once:true});
-      form.addEventListener("submit",event=>{event.preventDefault();dialog.returnValue="confirm";dialog.close("confirm");},{once:true});
-      dialog.showModal();
-    });
   }
 
   async function sendConnectInvitation(id, suggestedRole = "undefined") {
