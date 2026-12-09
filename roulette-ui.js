@@ -286,7 +286,7 @@
     if (!relation) return;
     watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
-      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,dominant_approved_at,task_sent_at,task_options,created_at")
+      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,delivery_mode,local_approved_at,dominant_approved_at,task_sent_at,task_options,created_at")
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
@@ -330,7 +330,7 @@
         privateStop.disabled = false;
       });
       resultHost.append(privateStop);
-      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg Remote eller fysisk. Ved fysisk fremmøde kan du vælge privat visning, hvis slaven er til stede uden telefon.");
+      say("Klar til en ny runde med " + relationLabel(relation) + ". Vælg Remote eller fysisk. Resultatet er privat for den, der spinner, indtil det aktivt sendes til chatten.");
       spinButton.disabled = !canStartNewRound(relation);
       setWheelLabel(displaySelect?.value === "top_only" ? "PRIVAT SPIN" : "SPIN", "Tryk på hjulet for at starte");
       return;
@@ -355,10 +355,14 @@
       resultHost.append(el("div","card", "Kategori: " + categoryLabel(activeSession.category)));
     } else {
       if (activeSession.status === "revealed" && activeSession.display_mode === "shared") {
-        if (myRoleForRelationship(relation) === "dominant" && activeSession.created_by === user?.id) {
+        if (activeSession.created_by === user?.id) {
           renderDominantApproval(activeSession);
-          say(activeSession.task_sent_at ? "Opgaven er sendt til chatten." : "Gennemgå resultatet. Godkend først, når du vil sende opgaven til slaven.");
-          setWheelLabel("OPGAVE", "Godkend eller gennemgå resultatet");
+          say(activeSession.task_sent_at
+            ? "Opgaven er sendt til chatten."
+            : activeSession.local_approved_at
+              ? "Opgaven er godkendt til privat/fysisk brug. Den er stadig kun synlig for dig."
+              : "Resultatet er privat for dig. Vælg selv, om du vil sende det til chatten eller beholde det lokalt.");
+          setWheelLabel("OPGAVE", "Gennemgå og vælg levering");
           spinButton.disabled = true;
           return;
         }
@@ -404,10 +408,18 @@
     if(session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: "+personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ "+session.duration_minutes+" min · "+(session.interaction_mode==="in_person"?"Fysisk":"Remote")));
     if(session.task_sent_at) {
-      card.append(el("div","notice success","Opgaven er allerede sendt til chatten."));
+      card.append(el("div","notice success","Opgaven er sendt til chatten som en besked fra dig."));
     } else {
-      card.append(el("div","notice","Resultatet er kun et forslag. Når du godkender, sendes det til slaven som en besked fra dig. Slaven kan acceptere eller afslå."));
-      card.append(button("Godkend og send til chat","",()=>approveAndSendTask(session)));
+      card.append(el("div","notice","Resultatet er privat for dig, indtil du vælger levering. At spinne er ikke et samtykke til at udføre opgaven."));
+      if(session.local_approved_at) {
+        card.append(el("div","notice success","Godkendt til privat/fysisk brug. Den anden deltager har ikke fået en besked eller notifikation."));
+        card.append(button("Send nu til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
+      } else {
+        card.append(button("Send til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
+        if(session.interaction_mode==="in_person") {
+          card.append(button("Kun til mig · fysisk fremmøde","secondary",()=>approveLocalTask(session)));
+        }
+      }
       card.append(button("Afslå resultat","secondary",()=>declineDominantTask(session)));
     }
     resultHost.append(card);
@@ -449,6 +461,19 @@
       target_session_id:sessionId,target_options:readTaskOptions()
     });
     if(error) throw error;
+  }
+
+  async function approveLocalTask(session) {
+    if(!session || busy || session.interaction_mode!=="in_person") return;
+    if(!window.confirm("Godkend resultatet til privat brug ved fysisk fremmøde? Det bliver kun synligt for dig. Der sendes ingen besked eller notifikation.")) return;
+    await runAction(async requestedUserId=>{
+      await saveTaskOptions(session.id);
+      const {error}=await client.rpc("approve_roulette_local_task",{target_session_id:session.id});
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Den private opgave kunne ikke godkendes. Prøv igen.","error");
+      say("Opgaven er godkendt til privat/fysisk brug. Kun du kan se den.","success");
+      await refresh();
+    },"Den private opgave kunne ikke godkendes på grund af en forbindelsesfejl.");
   }
 
   async function approveAndSendTask(session) {
@@ -556,22 +581,18 @@
       try {
         if (!requestedSessionId) {
           const role=myRoleForRelationship(selectedRelationship);
-          const rpcName=role==="dominant"?"create_dominant_roulette_session":"create_roulette_session";
-          const rpcArgs=role==="dominant"
-            ? {target_relationship_id:relationshipId,target_category:selected,target_mode:context}
-            : {target_relationship_id:relationshipId,target_category:selected,target_mode:context};
-          const {data:sessionId,error}=await client.rpc(rpcName,rpcArgs);
+          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session",{
+            target_relationship_id:relationshipId,target_category:selected,target_mode:context
+          });
           if (user?.id !== requestedUserId) return;
           if(error) {
             say("Runden kunne ikke oprettes. Kun den dominante i en aktiv, aldersbekræftet relation kan spinne, og der skal findes en aktivitet i den valgte kontekst.","error");
             return;
           }
-          if(role==="dominant") {
-            try { await saveTaskOptions(sessionId); }
-            catch { say("Spinnet er gennemført, men tilpasningerne kunne ikke gemmes. Opdatér status og prøv igen.","error"); }
-          }
+          try { await saveTaskOptions(sessionId); }
+          catch { say("Spinnet er gennemført, men tilpasningerne kunne ikke gemmes. Opdatér status og prøv igen.","error"); }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
-          say(role==="dominant" ? "Resultatet er afsløret for jer begge. Du kan gennemgå og godkende opgaven, før den sendes til chatten." : "Runden er oprettet. Begge deltagere skal markere klar, før resultatet afsløres.","success");
+          say("Resultatet er trukket og er kun synligt for dig. Vælg selv, om det skal sendes til chatten eller blive privat.","success");
           await refresh();
           return;
         }
