@@ -164,6 +164,7 @@
     }
     for (const c of visibleConversations) {
       const card = el("article","card chat-conversation");
+      card.dataset.onlineUserId = otherId(c);
       const name = personName(otherId(c));
       const state = c.status === "active" ? (activeRelationshipStatus === "active" ? "Aktiv samtale" : "Samtale – kun historik") :
         c.status === "pending" ? (c.recipient_id === user.id
