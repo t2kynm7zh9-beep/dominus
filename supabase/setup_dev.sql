@@ -6669,6 +6669,8 @@ begin
   select * into rel from public.relationships
   where id=target_relationship_id for update;
   if not found or rel.status not in ('active','paused')
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id)
      or not (
        (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
        or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
@@ -6704,7 +6706,6 @@ $$;
 
 revoke all on function public.update_relationship_display_names(uuid,text,text) from public,anon;
 grant execute on function public.update_relationship_display_names(uuid,text,text) to authenticated;
-
 
 -- ===== supabase/migrations/20261209140000_chat_controls.sql =====
 
@@ -6774,7 +6775,7 @@ declare
   silence_end timestamptz;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_duration_minutes not between 0 and 1440 then
+  if target_duration_minutes is null or target_duration_minutes not between 0 and 1440 then
     raise exception 'Silence duration must be between zero and 1440 minutes';
   end if;
 
@@ -6891,3 +6892,4 @@ comment on column public.relationships.submissive_message_limit is
   'Optional maximum number of consecutive Sub/Slave messages allowed before a Dominant reply; null means unlimited.';
 comment on column public.relationships.submissive_silenced_until is
   'Timestamp until which the Sub/Slave is unable to send chat messages; only the assigned Dominant can change it.';
+
