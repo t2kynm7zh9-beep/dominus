@@ -105,7 +105,7 @@
     const roomChooser = el("div","card relationship-room-chooser");
     roomChooser.append(el("span","eyebrow","DOMINUS · RELATIONSRUM"));
     roomChooser.append(el("h3","","Vælg relation"));
-    roomChooser.append(el("p","small muted","Hver relation har sit eget regelsæt, sine egne opgaver, sin egen Roulette og sin egen historik."));
+    roomChooser.append(el("p","small muted","Hver relation har sit eget regelsæt, sine egne opgaver og sin egen historik. Roulette åbnes fra relationens profil i chatten."));
     const roomSelect = el("select","relationship-room-select");
     roomSelect.setAttribute("aria-label","Vælg aktiv relation");
     active.forEach(r => {
