@@ -443,7 +443,16 @@
     const card = el("section","card chat-thread");
     const threadHeader=el("div","chat-thread-header");
     threadHeader.append(el("h3","", "Chat med " + personName(otherId(c))));
-    threadHeader.append(button("Opdatér","secondary",()=>loadThread(id)));
+    threadHeader.append(
+      button("Relationsprofil","secondary",()=>{
+        if(typeof window.dominusOpenRelationshipRoom!=="function") {
+          say("Relationsprofilen er ikke klar. Opdatér CONNECT og prøv igen.",true);
+          return;
+        }
+        window.dominusOpenRelationshipRoom(activeRelationshipId);
+      }),
+      button("Opdatér","secondary",()=>loadThread(id))
+    );
     card.append(threadHeader);
     const safetyActions = el("div","chat-actions");
     const reportDialog = el("dialog","report-dialog");
