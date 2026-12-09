@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(31);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -82,6 +82,43 @@ select extensions.throws_ok(
  'P0001',
  'Roulette is available to both participants while undecided, or to the assigned Top',
  'an assigned Slave cannot create a Roulette round'
+);
+
+select extensions.throws_ok(
+ $$select public.update_dominant_roulette_options(current_setting('test.fixed_session')::uuid,'{}'::jsonb)$$,
+ 'P0001',
+ 'Only the creator may adjust an unsent Roulette task',
+ 'an assigned Slave cannot change the Top-created task options'
+);
+select extensions.throws_ok(
+ $$select public.approve_roulette_local_task(current_setting('test.fixed_session')::uuid)$$,
+ 'P0001',
+ 'Only the creator can approve an unsent local physical task',
+ 'an assigned Slave cannot approve a creator-private physical task'
+);
+select extensions.throws_ok(
+ $$select public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid)$$,
+ 'P0001',
+ 'Only the creator can explicitly send an unsent revealed task',
+ 'an assigned Slave cannot send the Top-created task to chat'
+);
+select extensions.throws_ok(
+ $$select public.cancel_roulette_session(current_setting('test.fixed_session')::uuid)$$,
+ 'P0001',
+ 'Roulette session not found',
+ 'an assigned Slave cannot cancel the Top private Roulette round'
+);
+select extensions.throws_ok(
+ $$select public.create_top_only_roulette_session('87000000-0000-4000-8000-000000000001','challenge')$$,
+ 'P0001',
+ 'Only the assigned Top or an undecided participant may start private top-only Roulette',
+ 'an assigned Slave cannot invoke the private Roulette creation RPC'
+);
+select extensions.throws_ok(
+ $$select * from public.get_my_roulette_state(current_setting('test.fixed_session')::uuid)$$,
+ 'P0001',
+ 'Roulette session not found',
+ 'an assigned Slave cannot query the private Roulette state RPC'
 );
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
