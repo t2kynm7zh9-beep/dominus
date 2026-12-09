@@ -694,6 +694,7 @@
         const checkbox = node("input","");
         checkbox.type = "checkbox";
         checkbox.checked = false;
+        checkbox.setAttribute("aria-label", "Vis mig som online for denne relation");
         checkbox.dataset.relationshipOnlineToggle = r.id;
         checkbox.addEventListener("change", async () => {
           checkbox.disabled = true;
@@ -703,7 +704,11 @@
           window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
         });
         visibility.append(checkbox, node("span","small","Vis mig som online for denne relation"));
-        card.append(visibility);
+        card.append(
+          visibility,
+          node("p","small muted relationship-online-help",
+            "Når du er online, vises en enkel Online-markering for denne relation. DOMINUS viser ikke, hvornår du sidst var aktiv.")
+        );
       } else if (r.status === "active" && ["sub","slave"].includes(mine)) {
         card.append(node("p","small muted","Online-synlighed for denne relation styres af den styrende part."));
       }
