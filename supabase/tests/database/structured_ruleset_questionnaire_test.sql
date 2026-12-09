@@ -25,7 +25,7 @@ select extensions.ok(
 );
 select extensions.ok(
   exists(select 1 from pg_proc where oid='public.guard_relationship_ruleset_questionnaire()'::regprocedure and not prosecdef and coalesce(proconfig,'{}'::text[]) @> array['search_path=""']),
-  'questionnaire validation runs as invoker with empty search_path'
+  'questionnaire validation runs as invoker with an empty search_path'
 );
 select extensions.ok(
   not has_function_privilege('anon','public.guard_relationship_ruleset_questionnaire()','execute'),
