@@ -49,6 +49,7 @@
         return;
       }
 
+      await loadMyVisibility();
       const { error: heartbeatError } = await client.rpc("set_my_online_presence");
       if (heartbeatError) throw heartbeatError;
       const ids = targets().filter(id => id !== userId);
@@ -67,6 +68,15 @@
     } finally {
       busy = false;
     }
+  }
+
+  async function loadMyVisibility() {
+    const { data, error } = await client.from("relationship_presence_preferences").select("relationship_id,enabled").eq("enabled", true);
+    if (error) throw error;
+    const enabled = new Set((data || []).map(row => row.relationship_id));
+    document.querySelectorAll("[data-relationship-online-toggle]").forEach(input => {
+      input.checked = enabled.has(input.dataset.relationshipOnlineToggle);
+    });
   }
 
   function start() {
