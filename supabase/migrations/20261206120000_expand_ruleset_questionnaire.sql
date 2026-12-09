@@ -29,7 +29,7 @@ declare
   unique_item_count integer;
 begin
   if jsonb_typeof(new.questionnaire_answers) <> 'object'
-     or jsonb_object_length(new.questionnaire_answers) > 80
+     or jsonb_array_length(jsonb_path_query_array(new.questionnaire_answers, '$.*')) > 80
      or jsonb_typeof(new.structured_rules) <> 'array'
      or jsonb_array_length(new.structured_rules) > 80 then
     raise exception 'Invalid structured ruleset questionnaire';
