@@ -255,7 +255,7 @@
             ? (data.dominant_display_name||fallbackName)
             : fallbackName;
         activeMyName=myRole==="dominant"
-          ? (data.dominant_display_name||"Toppen")
+          ? (data.dominant_display_name||"Den styrende part")
           : ["sub","slave"].includes(myRole)
             ? (data.submissive_display_name||"Slave")
             : "Dig";
@@ -689,7 +689,7 @@
       } else if(["sub","slave"].includes(myRole) && relationship?.submissive_message_limit!=null && dominantId) {
         const lastDominantMessage=[...(data||[])].reverse().find(message=>message.sender_id===dominantId);
         const sentSinceReply=(data||[]).filter(message=>message.sender_id===user.id&&(!lastDominantMessage||new Date(message.created_at)>new Date(lastDominantMessage.created_at))).length;
-        if(sentSinceReply>=relationship.submissive_message_limit) messageLockReason="Du har brugt dine "+relationship.submissive_message_limit+" besked(er). Vent på svar fra toppen.";
+        if(sentSinceReply>=relationship.submissive_message_limit) messageLockReason="Du har brugt dine "+relationship.submissive_message_limit+" besked(er). Vent på svar fra den styrende part.";
       }
       if(messageLockReason){
         input.disabled=true;submit.disabled=true;
