@@ -41,6 +41,7 @@ jobs:
           node --check connect-ui.js
           node --check profile-preferences.js
           node --check chat-ui.js
+          node --check online-status.js
           node --check dynamic-ui.js
           node --check roulette-ui.js
           node --check intelligence-ui.js
