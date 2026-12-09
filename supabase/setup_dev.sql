@@ -7576,7 +7576,13 @@ begin
     'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
     coalesce(s.description,'') || E'\n\n' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.',
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
+    case when nullif(s.task_options->>'clothing','') is not null
+      then E'\nPåklædning: ' || (s.task_options->>'clothing') else '' end ||
+    case when nullif(s.task_options->>'equipment','') is not null
+      then E'\nRemedier: ' || (s.task_options->>'equipment') else '' end ||
+    case when nullif(s.task_options->>'timeframe','') is not null
+      then E'\nTidshorisont: ' || (s.task_options->>'timeframe') else '' end,
     s.id
   ) returning id into message_id;
 
@@ -7605,7 +7611,7 @@ declare
   normalized jsonb;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if jsonb_typeof(target_options) <> 'object'
+  if coalesce(jsonb_typeof(target_options),'') <> 'object'
      or (target_options - array['clothing','equipment','timeframe']) <> '{}'::jsonb
      or coalesce(length(target_options->>'clothing'),0)>200
      or coalesce(length(target_options->>'equipment'),0)>200
