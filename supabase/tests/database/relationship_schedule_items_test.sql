@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(18);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -124,6 +124,36 @@ select extensions.is(
  (select status from public.relationship_schedule_items where id=current_setting('test.schedule_complete_item')::uuid),
  'completed','completion is retained in schedule history'
 );
+
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select set_config('test.schedule_paused_item',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Aftale ved pause',
+  'Denne aftale må ikke ændres, når relationen er sat på pause.',now()-interval '2 days',null,
+  'none',null
+ )::text,true);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid,'accept',null),
+ 'accepted','a second appointment can be accepted before pausing the relationship'
+);
+update public.relationships set status='paused'
+where id='91000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.cancel_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$,
+ 'P0001','An active relationship is required',
+ 'schedule cancellation is blocked while the relationship is paused'
+);
+select extensions.throws_ok(
+ $select public.complete_relationship_schedule_item(current_setting('test.schedule_paused_item')::uuid)$,
+ 'P0001','An active relationship is required',
+ 'schedule completion is blocked while the relationship is paused'
+);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='91000000-0000-4000-8000-000000000001';
+
 
 select extensions.throws_ok(
  $$select public.propose_relationship_schedule_item(
