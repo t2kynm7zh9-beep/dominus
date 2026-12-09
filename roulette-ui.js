@@ -686,17 +686,14 @@
   window.addEventListener("dominus:relationship-state-change",async event=>{
     const id=event.detail?.id;
     if (!relationships.some(r=>r.id===id)) return;
-    await loadRelationships();
+    await loadRelationship(id);
   });
 
   window.addEventListener("dominus:relationship-change",async event=>{
     const id=event.detail?.id;
-    if(!id || !relationships.some(r=>r.id===id))return;
-    if(relationshipSelect.value===id)return;
-    activeSession=null;
-    relationshipSelect.value=id;
-    await updateDisplayAvailability();
-    await refresh();
+    const dialog=document.getElementById("rouletteDialog");
+    if(!id || !dialog?.open || relationships.some(r=>r.id===id))return;
+    await loadRelationship(id);
   });
   renderCategories();
 
