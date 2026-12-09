@@ -8713,36 +8713,34 @@ security definer
 set search_path = ''
 as $$
 declare
+  task_message public.chat_messages%rowtype;
   conversation public.chat_conversations%rowtype;
-  delivered_session public.roulette_sessions%rowtype;
   recipient uuid;
 begin
-  if new.roulette_session_id is null then return new; end if;
+  -- The send RPC inserts the message first, then flips delivery_mode and sets
+  -- task_sent_at. Notify only after that explicit server-approved transition.
+  if old.task_sent_at is not null or new.task_sent_at is null
+     or new.delivery_mode<>'chat' then return new; end if;
+  select * into task_message from public.chat_messages
+    where roulette_session_id=new.id
+    order by created_at desc limit 1;
+  if not found or task_message.sender_id<>new.created_by then return new; end if;
   select * into conversation from public.chat_conversations
-    where id=new.conversation_id;
-  if not found or new.sender_id not in (conversation.requester_id,conversation.recipient_id) then return new; end if;
-  select * into delivered_session from public.roulette_sessions
-    where id=new.roulette_session_id
-      and relationship_id=conversation.relationship_id
-      and created_by=new.sender_id
-      and task_sent_at is not null
-      and delivery_mode='chat';
-  if not found then return new; end if;
-  recipient:=case when new.sender_id=conversation.requester_id
+    where id=task_message.conversation_id
+      and relationship_id=new.relationship_id
+      and status='active';
+  if not found or task_message.sender_id not in (conversation.requester_id,conversation.recipient_id) then return new; end if;
+  recipient:=case when task_message.sender_id=conversation.requester_id
     then conversation.recipient_id else conversation.requester_id end;
   perform public.enqueue_notification(
-    recipient,new.sender_id,conversation.relationship_id,conversation.id,
+    recipient,task_message.sender_id,conversation.relationship_id,conversation.id,
     'roulette_task','Ny Roulette-opgave',
     'Du har modtaget en Roulette-opgave. Gennemgå den i jeres chat; du kan acceptere eller afslå.',
-    'connect','chat_messages',new.id,'roulette-task:'||new.id::text
+    'connect','roulette_sessions',new.id,'roulette-task:'||new.id::text
   );
   return new;
 end;
 $$;
-drop trigger if exists notify_roulette_task_delivery on public.chat_messages;
-create trigger notify_roulette_task_delivery after insert on public.chat_messages
-for each row when (new.roulette_session_id is not null)
-execute function public.notify_roulette_task_delivery();
 revoke all on function public.notify_roulette_task_delivery() from public,anon,authenticated;
 
 -- Realtime is used only for the recipient's own rows; RLS remains authoritative.
