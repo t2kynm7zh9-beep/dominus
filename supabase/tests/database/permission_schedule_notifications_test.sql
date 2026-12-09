@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(9);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -40,12 +40,14 @@ where id='93000000-0000-4000-8000-000000000001';
 
 select set_config('test.permission_request',
  public.request_relationship_permission('93000000-0000-4000-8000-000000000001','activity','Notification test','A permission request for notification testing.')::text,true);
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::integer from public.notifications
   where recipient_id='92000000-0000-4000-8000-000000000001' and event_type='permission_request'),
  1,'a new permission request notifies the assigned Top'
 );
 
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::integer from public.notifications where event_type='permission_request'),
@@ -66,6 +68,7 @@ select extensions.is(
  public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I prefer Saturday afternoon.'),
  'pending','the requester can send clarification and reopen the request'
 );
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::integer from public.notifications
   where recipient_id='92000000-0000-4000-8000-000000000001' and event_type='permission_request'),
@@ -78,6 +81,7 @@ select set_config('test.schedule_item',
   '93000000-0000-4000-8000-000000000001','appointment','Shared calendar event',
   'A schedule proposal for notification testing.',now()+interval '3 days',null,'none',null
  )::text,true);
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::integer from public.notifications
   where recipient_id='92000000-0000-4000-8000-000000000001' and event_type='schedule_proposal'),
