@@ -10,7 +10,6 @@ The Activity tab is a recipient-only inbox for important relationship events.
 - Ruleset requests, responses, proposals, change requests, acceptances and declines.
 - Roulette tasks explicitly delivered to the relationship chat.
 - The recipient's accept/decline response to a delivered Roulette task, sent to the assigned Top.
-- STOP and HELP safety signals, including a STOP alert to the other participant.
 
 ## Privacy and authorization
 
@@ -19,7 +18,6 @@ The Activity tab is a recipient-only inbox for important relationship events.
 - Notification creation is server-side through restricted trigger functions.
 - The notification payload contains generic metadata, not chat message bodies, ruleset contents, or task descriptions.
 - A local/private Roulette result does not create a chat message, so it cannot create a recipient notification.
-- STOP and HELP signals are fixed messages; STOP immediately stops all accepted Roulette activities in the relationship.
 - A delivered Roulette task notification is emitted only after the send RPC sets `delivery_mode='chat'` and `task_sent_at`.
 - Realtime subscriptions are filtered to the authenticated recipient and remain subject to RLS.
 
