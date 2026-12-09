@@ -708,6 +708,9 @@
     let wizardIndex=0;
     const wizardNav=el("div","ruleset-wizard-nav");
     const wizardProgress=el("div","small muted ruleset-wizard-progress-label");
+    wizardProgress.setAttribute("role","status");
+    wizardProgress.setAttribute("aria-live","polite");
+    wizardProgress.setAttribute("aria-atomic","true");
     const wizardTrack=el("div","ruleset-wizard-track");
     wizardTrack.setAttribute("role","progressbar");
     wizardTrack.setAttribute("aria-label","Fremskridt i regelsæt");
