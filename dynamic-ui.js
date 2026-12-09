@@ -682,7 +682,7 @@
     if(latest.status==="proposed" && latest.assigned_to===user.id){
       const actions=el("div","row");
       actions.append(btn("Acceptér","",()=>respondRuleset(latest.id,"accepted")));
-      actions.append(btn("Bed om ændringer","secondary",()=>respondRuleset(latest.id,"changes_requested")));
+
       actions.append(btn("Afslå","secondary",()=>respondRuleset(latest.id,"declined")));
       host.append(actions);
     }else if(latest.status==="proposed" && latest.created_by===user.id){
