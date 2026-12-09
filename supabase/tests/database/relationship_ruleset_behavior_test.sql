@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(23);
+select extensions.plan(24);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -301,6 +301,22 @@ select extensions.is(
  'draft',
  'an undecided participant can create a ruleset for the other participant to review'
 );
+insert into public.relationship_rulesets(
+ relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+) values (
+ '72000000-0000-4000-8000-000000000001',4,
+ '71000000-0000-4000-8000-000000000002',
+ '71000000-0000-4000-8000-000000000001',
+ 'Undecided proposed ruleset',
+ '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
+ 'DOMINUS undecided proposal test document. A proposal created before the participants finalize their roles.',
+ 'draft','remote','{}'::jsonb,false,
+ '{"remote_first_message":"Aftalt hilsen"}'::jsonb,
+ '[{"id":"remote_first_message","category":"Første hilsen","label":"Remote greeting","value":"Aftalt hilsen","scope":"remote"}]'::jsonb
+);
+update public.relationship_rulesets set status='proposed'
+where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided proposed ruleset';
 
 -- A draft created while both participants are undecided must not preserve
 -- Top-level authoring rights if its author later becomes the Sub/Slave.
@@ -308,6 +324,13 @@ select set_config('test.ruleset_role_change_from_undecided',
  public.request_relationship_role_change('72000000-0000-4000-8000-000000000001','sub')::text,true);
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 select public.respond_relationship_role_change(current_setting('test.ruleset_role_change_from_undecided')::uuid,'approve');
+select extensions.throws_ok(
+ $update public.relationship_rulesets set status='accepted'
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided proposed ruleset'$,
+ 'P0001',
+ 'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
+ 'the new Top cannot accept a stale proposal authored by the participant who became Sub/Slave'
+);
 select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
  $update public.relationship_rulesets set title='Uautoriseret redigering'
