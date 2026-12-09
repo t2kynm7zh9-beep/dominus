@@ -71,6 +71,36 @@ as $$
    and r.status='active'
    and auth.uid() in (r.initiator_id,r.invitee_id);
 $$;
+
+-- A role change away from Top/Undefined revokes that participant's previous
+-- online opt-in for this relationship. Returning to Top later requires a fresh choice.
+create or replace function public.clear_online_visibility_when_role_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+ if new.initiator_relation_role is distinct from old.initiator_relation_role
+    and coalesce(new.initiator_relation_role,'undefined') not in ('dominant','undefined') then
+   delete from public.relationship_presence_preferences
+   where relationship_id=new.id and visible_user_id=new.initiator_id;
+ end if;
+ if new.invitee_relation_role is distinct from old.invitee_relation_role
+    and coalesce(new.invitee_relation_role,'undefined') not in ('dominant','undefined') then
+   delete from public.relationship_presence_preferences
+   where relationship_id=new.id and visible_user_id=new.invitee_id;
+ end if;
+ return new;
+end;
+$;
+
+drop trigger if exists clear_online_visibility_when_role_changes on public.relationships;
+create trigger clear_online_visibility_when_role_changes
+after update of initiator_relation_role,invitee_relation_role on public.relationships
+for each row execute function public.clear_online_visibility_when_role_changes();
+revoke all on function public.clear_online_visibility_when_role_changes() from public,anon,authenticated;
+
 revoke all on function public.get_my_online_visibility() from public,anon;
 grant execute on function public.get_my_online_visibility() to authenticated;
 
