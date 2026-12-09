@@ -60,14 +60,15 @@ select extensions.is(
  0,
  'Slave cannot read Roulette session rows and receives approved tasks in chat'
 );
-select extensions.is(
- (select count(*)::int from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
- 0,
- 'Slave cannot see an unapproved Roulette result through a chat-side helper'
+select extensions.throws_ok(
+ $select * from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')$,
+ '42501',
+ 'permission denied for function get_my_pending_roulette_tasks',
+ 'Slave cannot call the legacy pre-approval task disclosure RPC'
 );
 select extensions.ok(
- (select count(*)=0 from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
- 'the chat helper returns no content until explicit task delivery'
+ not has_function_privilege('authenticated','public.get_my_pending_roulette_tasks(uuid)','execute'),
+ 'the legacy pre-approval task disclosure RPC is unavailable to authenticated users'
 );
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000001',true);
