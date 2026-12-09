@@ -502,6 +502,9 @@
         if(user?.id===requestedUserId)say("Aftalen kunne ikke foreslås på grund af en forbindelsesfejl.","error");
       } finally {busy=false;submit.disabled=false;}
     });
+    const canEditSchedule=relationship.status==="active";
+    [kind,title,details,start,end,recurrence,until,submit].forEach(control=>{control.disabled=!canEditSchedule;});
+    if(!canEditSchedule)panel.append(el("p","small muted","Kalenderen er skrivebeskyttet, fordi relationen ikke er aktiv."));
     panel.append(kind,title,details,start,end,recurrence,recurrenceFields,submit);
     const list=el("div","schedule-items-list");
     panel.append(el("h4","section","Aftaler og rutiner"),list);
