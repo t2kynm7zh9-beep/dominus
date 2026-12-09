@@ -548,8 +548,6 @@
   const roomBio = document.getElementById("relationshipRoomBio");
   const roomPermissions = document.getElementById("relationshipRoomPermissions");
   const roomDynamic = document.getElementById("roomOpenDynamic");
-  const roomRoulette = document.getElementById("roomOpenRoulette");
-  const rouletteDialog = document.getElementById("rouletteDialog");
   const roomChat = document.getElementById("roomOpenChat");
   let openedRoomId = null;
 
@@ -582,10 +580,6 @@
     roomTitle.textContent = relationshipPersonLabel(r,mine,person);
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : r.status === "ended" ? " · Afsluttet" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
-    if (roomRoulette) {
-      roomRoulette.hidden=["sub","slave"].includes(mine);
-      roomRoulette.querySelector("strong").textContent = r.status === "ended" ? "SE ROULETTE-HISTORIK" : r.status === "paused" ? "SE ROULETTE-HISTORIK" : "ÅBN ROULETTE";
-    }
     if (roomPermissions) {
       roomPermissions.replaceChildren();
       const note=node("p","small muted",mine==="dominant"
@@ -639,13 +633,6 @@
     window.dominusActiveRelationshipId = openedRoomId;
     roomDialog?.close();
     document.querySelector('#tabs [data-tab="dynamic"]')?.click();
-  });
-  roomRoulette?.addEventListener("click",() => {
-    if (!openedRoomId || !rouletteDialog) return;
-    window.dominusActiveRelationshipId = openedRoomId;
-    roomDialog?.close();
-    if (!rouletteDialog.open) rouletteDialog.showModal();
-    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:openedRoomId}}));
   });
   roomChat?.addEventListener("click",() => {
     if (!openedRoomId) return;
