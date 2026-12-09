@@ -9,7 +9,7 @@ alter table public.relationship_rulesets
 alter table public.relationship_rulesets
   add constraint relationship_rulesets_questionnaire_answers_shape check (
     jsonb_typeof(questionnaire_answers) = 'object'
-    and jsonb_object_length(questionnaire_answers) <= 80
+    and jsonb_array_length(jsonb_path_query_array(questionnaire_answers, '$.*')) <= 80
   ),
   add constraint relationship_rulesets_structured_rules_shape check (
     jsonb_typeof(structured_rules) = 'array'
