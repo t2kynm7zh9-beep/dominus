@@ -290,7 +290,7 @@
     root.append(el("h3","","Kontrolrum"));
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater forbliver kun synlige her."));
     const protocol = el("div","control-room-protocol");
-    protocol.append(el("strong","","Aftalt chatprotokol"));
+    protocol.append(el("strong","","Protokoloversigt"));
     const limitText=relationship.submissive_message_limit
       ? "Beskedgrænse: "+relationship.submissive_message_limit+" beskeder i træk."
       : "Beskedgrænse: ingen fast grænse.";
@@ -298,10 +298,11 @@
     const silenceText=silenceDate && silenceDate.getTime()>Date.now()
       ? "Skammekrog aktiv til "+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+"."
       : "Ingen aktiv chatpause.";
-    protocol.append(el("p","small muted",limitText+" "+silenceText));
+    protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?"På pause":"Afsluttet")+". "+limitText+" "+silenceText));
     root.append(protocol);
     const permissionHost = el("div","control-room-activity");
-    root.append(el("h4","section","Tilladelsescenter"),permissionHost);
+    const historyHost = el("div","control-room-activity");
+    root.append(el("h4","section","Tilladelsescenter"),permissionHost,el("h4","section","Historik"),historyHost);
     const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
     if(pendingRoleChange) {
       const roleNotice=el("div","notice");
@@ -319,7 +320,7 @@
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
-    const [tasksResult,rulesResult,permissionResult] = await Promise.all([
+    const [tasksResult,rulesResult,permissionResult,roleHistoryResult] = await Promise.all([
       client.from("roulette_sessions")
         .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationship.id)
@@ -330,6 +331,10 @@
         .order("created_at",{ascending:false}).limit(12),
       client.from("relationship_permission_requests")
         .select("id,request_category,title,details,status,requested_for,requester_follow_up,response_note,requested_by,created_at,responded_at")
+        .eq("relationship_id",relationship.id)
+        .order("created_at",{ascending:false}).limit(20),
+      client.from("relationship_role_change_requests")
+        .select("id,requested_by,status,requested_initiator_role,requested_invitee_role,created_at,responded_at,applied_at")
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(20)
     ]);
@@ -396,6 +401,30 @@
         permissionHost.append(row);
       });
     }
+    const historyItems=[];
+    if(!tasksResult.error) (tasksResult.data||[]).forEach(item=>{
+      historyItems.push({at:item.created_at,title:"Roulette · "+(item.title||"Aktivitet"),detail:({waiting:"Afventer",revealed:"Sendt til chat",accepted:"Accepteret",declined:"Afslået",cancelled:"Annulleret"})[item.status]||item.status});
+      if(item.resolved_at && ["accepted","declined","cancelled"].includes(item.status)) historyItems.push({at:item.resolved_at,title:"Roulette-afslutning",detail:(item.title||"Aktivitet")+" · "+item.status});
+    });
+    if(!rulesResult.error) (rulesResult.data||[]).forEach(item=>{
+      historyItems.push({at:item.created_at,title:"Regelsæt · "+(item.title||"Fælles regelsæt"),detail:"Version "+item.version+" · "+(({draft:"Kladde",proposed:"Afventer",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[item.status]||item.status)});
+    });
+    if(!permissionResult.error) (permissionResult.data||[]).forEach(item=>{
+      historyItems.push({at:item.created_at,title:"Tilladelsesforespørgsel · "+item.title,detail:({pending:"Afventer",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status});
+      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Beslutning · "+item.title,detail:item.response_note||(({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes"})[item.status]||item.status)});
+    });
+    if(!roleHistoryResult.error) (roleHistoryResult.data||[]).forEach(item=>{
+      historyItems.push({at:item.created_at,title:"Rolleforslag",detail:rolePairLabel(item.requested_initiator_role,item.requested_invitee_role)+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
+      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Rollebeslutning",detail:({approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]||item.status});
+    });
+    historyItems.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
+    if(!historyItems.length) historyHost.append(el("p","small muted","Der er endnu ingen registrerede hændelser."));
+    else historyItems.slice(0,15).forEach(item=>{
+      const row=el("div","control-room-row");
+      row.append(el("strong","",item.title),el("span","small muted",(item.at?new Date(item.at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"}):"")+(item.detail?" · "+item.detail:"")));
+      historyHost.append(row);
+    });
+    historyHost.append(el("p","small muted","Historikken viser registrerede hændelser og beslutninger – ikke chatindhold eller private Roulette-resultater, som du ikke har adgang til."));
     const actions=el("div","control-room-actions");
     actions.append(btn("Åbn relationsprofil","secondary",()=>{
       window.dominusOpenRelationshipRoom?.(relationship.id,"dynamic");
