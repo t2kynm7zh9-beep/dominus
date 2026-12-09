@@ -747,7 +747,7 @@
     } catch {
       if(user?.id===requestedUserId) say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl. Dine valg er ikke bekræftet – prøv igen.","error");
     } finally {
-      if(user?.id===requestedUserId) busy=false;
+      busy=false;
     }
   }
 
