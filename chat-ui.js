@@ -429,7 +429,7 @@
     const requestedUserId = user.id;
     let data, error;
     try {
-      const result = await client.from("chat_messages").select("id,sender_id,body,created_at").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
+      const result = await client.from("chat_messages").select("id,sender_id,body,created_at,roulette_session_id").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
       data = result.data;
       error = result.error;
     } catch {
@@ -489,6 +489,19 @@
       return;
     }
     const canSend = c.status === "active" && activeRelationshipStatus === "active";
+    const rouletteMessageIds=[...new Set((data||[]).map(message=>message.roulette_session_id).filter(Boolean))];
+    let rouletteTaskStates=new Map();
+    if(rouletteMessageIds.length) {
+      const taskResult=await client.from("roulette_sessions")
+        .select("id,status,task_sent_at,relationship_id")
+        .in("id",rouletteMessageIds)
+        .eq("relationship_id",activeRelationshipId);
+      if(taskResult.error) {
+        say("Roulette-opgavens svarstatus kunne ikke hentes. Opdatér chatten.",true);
+      } else {
+        rouletteTaskStates=new Map((taskResult.data||[]).map(task=>[task.id,task]));
+      }
+    }
     const relationship=activeRelationshipData;
     const myRole=relationship
       ? (relationship.initiator_id===user.id?relationship.initiator_relation_role:relationship.invitee_relation_role)
@@ -570,6 +583,36 @@
       const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
       item.append(el("div","",message.body));
       item.append(el("div","small muted",(message.sender_id === user.id ? activeMyName : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
+      const task=message.roulette_session_id?rouletteTaskStates.get(message.roulette_session_id):null;
+      if(task && task.status==="revealed" && task.task_sent_at && message.sender_id!==user.id
+        && ["sub","slave"].includes(myRole) && canSend) {
+        const response=el("div","chat-task-response");
+        response.append(el("p","small muted","Opgaven kræver dit svar. Du kan acceptere eller afslå direkte her i chatten."));
+        const accept=button("Acceptér opgaven","",async()=>{
+          accept.disabled=true;decline.disabled=true;
+          const {error}=await client.rpc("respond_to_dominant_roulette_task",{
+            target_session_id:task.id,target_decision:"accepted"
+          });
+          if(error){accept.disabled=false;decline.disabled=false;say("Dit svar kunne ikke registreres. Opgaven er ikke accepteret endnu.",true);return;}
+          say("Du har accepteret opgaven.","success");
+          await loadThread(id);
+        });
+        const decline=button("Afslå","secondary",async()=>{
+          decline.disabled=true;accept.disabled=true;
+          const {error}=await client.rpc("respond_to_dominant_roulette_task",{
+            target_session_id:task.id,target_decision:"declined"
+          });
+          if(error){accept.disabled=false;decline.disabled=false;say("Dit svar kunne ikke registreres. Prøv igen.",true);return;}
+          say("Du har afslået opgaven. Dit svar er registreret.","success");
+          await loadThread(id);
+        });
+        response.append(accept,decline);
+        item.append(response);
+      } else if(task && task.task_sent_at && task.status==="accepted") {
+        item.append(el("p","small muted","Opgaven er accepteret."));
+      } else if(task && task.task_sent_at && task.status==="declined") {
+        item.append(el("p","small muted","Opgaven er afslået."));
+      }
       list.append(item);
     }
     if (!data?.length) list.append(el("p","muted",canSend ? "Samtalen er åben. Send den første besked." : "Der er endnu ingen beskeder i denne samtale."));
