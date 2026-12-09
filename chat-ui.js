@@ -89,7 +89,7 @@
         invitesHost.replaceChildren();
         conversationsHost.replaceChildren();
         threadHost.replaceChildren();
-        say("Log ind for at bruge chat. Chat kræver en aktiv relation og særskilt accept.");
+        say("Log ind for at bruge chat. Når I begge accepterer en relation, åbnes chatten automatisk.");
         return;
       }
 
@@ -113,7 +113,7 @@
       if (currentRelationshipId !== activeRelationshipId) await setRelationshipContext(currentRelationshipId);
       if (selectedId) await loadThread(selectedId);
       else renderEmptyThread();
-      if (user?.id === requestedUserId) say("Chat er klar. En invitation åbner først samtalen, når modtageren accepterer.");
+      if (user?.id === requestedUserId) say("Chat er klar. I kan skrive sammen, så snart relationen er accepteret.");
     } catch {
       say("Chat kunne ikke opdateres på grund af en forbindelsesfejl. Prøv igen.",true);
     } finally {
@@ -133,17 +133,17 @@
     }
     const card = el("article","card chat-invite-card");
     card.append(el("h3","",activePartnerName));
-    card.append(el("p","small muted","Chatten er knyttet til jeres accepterede DOMINUS-relation – I behøver ikke et gensidigt match."));
+    card.append(el("p","small muted","Chatten hører automatisk til jeres accepterede relation. I kan skrive sammen med det samme – der kræves ingen særskilt chatinvitation."));
     const existing = conversations.find(c =>
       c.relationship_id === activeRelationshipId &&
       pair(c) === [user.id,activePartnerId].sort().join(":") &&
       ["pending","active"].includes(c.status)
     );
     if (!existing) {
-      card.append(button("Invitér til chat","",() => invite(activePartnerId)));
+      card.append(el("p","small muted","Samtalen oprettes automatisk, når relationen er accepteret. Opdatér om et øjeblik, hvis den endnu ikke vises."));
     } else {
-      card.append(el("p","small muted",existing.status === "active" ? "I har allerede en åben samtale." :
-        existing.requester_id === user.id ? "Din invitation afventer svar." : "Du har en invitation, der afventer dit svar."));
+      card.append(el("p","small muted",existing.status === "active" ? "Jeres chat er åben." :
+        existing.requester_id === user.id ? "Ældre chatinvitation afventer svar." : "Du har en ældre chatinvitation, der afventer dit svar."));
     }
     invitesHost.append(card);
   }
@@ -154,7 +154,7 @@
       ? conversations.filter(c => c.relationship_id === activeRelationshipId && (!activePartnerId || otherId(c) === activePartnerId) && (c.status !== "closed" || activeRelationshipStatus === "ended"))
       : [];
     if (!visibleConversations.length) {
-      conversationsHost.append(el("div","card muted",activePartnerId ? "Ingen chatinvitationer eller samtaler med denne relation endnu." : "Vælg en aktiv relation for at se jeres chatsamtaler."));
+      conversationsHost.append(el("div","card muted",activePartnerId ? "Chatten oprettes automatisk ved accepteret relation. Prøv at opdatere om et øjeblik." : "Vælg en relation for at se jeres chatsamtaler."));
       return;
     }
     for (const c of visibleConversations) {
