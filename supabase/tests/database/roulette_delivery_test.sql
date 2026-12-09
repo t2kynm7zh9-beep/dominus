@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(20);
+select extensions.plan(23);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -35,9 +35,11 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
-values
- ('87000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002','pending','dominant','slave'),
- ('87000000-0000-4000-8000-000000000002','86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004','pending','undefined','undefined');
+values ('87000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002','pending','dominant','slave');
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('87000000-0000-4000-8000-000000000002','86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004','pending','undefined','undefined');
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active' where id='87000000-0000-4000-8000-000000000001';
