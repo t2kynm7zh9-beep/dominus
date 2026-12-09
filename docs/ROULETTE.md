@@ -26,7 +26,7 @@ Spinning is not consent to perform the result. A task is a proposal, not an inst
 
 Migration `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` adds `delivery_mode` (`local` or `chat`) and `local_approved_at`.
 
-- New Dominant-led spins are creator-private by default.
+- All new Roulette spins are creator-private by default, whether the relationship is undecided or roles are fixed.
 - RLS permits a creator to read their own local result, and permits eligible Top/undecided participants to read only chat-delivered, non-top-only sessions.
 - Assigned Sub/Slave users cannot read Roulette session rows, including local sessions created before role finalization.
 - The former chat-side pending-result helper returns no task content. A task appears in chat only after the send RPC inserts the message.
