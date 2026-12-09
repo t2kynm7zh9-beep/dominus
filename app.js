@@ -4,7 +4,7 @@
   const toastHost = document.getElementById('toast');
 
   function showTab(id, focus = false, updateHistory = false) {
-    const activeTab = tabs.find(tab => tab.dataset.tab === id);
+    const activeTab = tabs.find(tab => tab.dataset.tab === id && !tab.hidden);
     const activePanel = panels.find(panel => panel.id === id);
     if (!activeTab || !activePanel) return;
 
@@ -37,14 +37,17 @@
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => showTab(tab.dataset.tab, false, true));
     tab.addEventListener('keydown', event => {
-      let next = index;
-      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      const availableTabs = tabs.filter(item => !item.hidden);
+      const currentIndex = availableTabs.indexOf(tab);
+      if (currentIndex < 0) return;
+      let next = currentIndex;
+      if (event.key === 'ArrowRight') next = (currentIndex + 1) % availableTabs.length;
+      else if (event.key === 'ArrowLeft') next = (currentIndex - 1 + availableTabs.length) % availableTabs.length;
       else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = tabs.length - 1;
+      else if (event.key === 'End') next = availableTabs.length - 1;
       else return;
       event.preventDefault();
-      showTab(tabs[next].dataset.tab, true, true);
+      showTab(availableTabs[next].dataset.tab, true, true);
     });
   });
 
