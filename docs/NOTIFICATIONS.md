@@ -10,6 +10,8 @@ The Activity tab is a recipient-only inbox for important relationship events.
 - Ruleset requests, responses, proposals, change requests, acceptances and declines.
 - Roulette tasks explicitly delivered to the relationship chat.
 - The recipient's accept/decline response to a delivered Roulette task, sent to the assigned Top.
+- New permission requests, clarification requests and the requester's follow-up.
+- Shared calendar proposals, decisions and cancellations.
 
 ## Privacy and authorization
 
