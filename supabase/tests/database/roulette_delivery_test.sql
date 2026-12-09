@@ -299,7 +299,7 @@ where relationship_id='87000000-0000-4000-8000-000000000002' and status='active'
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$,
+ $fn$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$fn$,
  'P0001',
  'Open the active relationship chat before using Roulette',
  'the database blocks direct Roulette creation without an active chat'
