@@ -566,7 +566,7 @@
   function renderPermissionRequestForm(relationship,target) {
     const panel=el("div","dynamic-accordion permission-request-panel");
     panel.append(el("strong","","Tilladelsescenter"));
-    panel.append(el("p","small muted","Send en konkret forespørgsel til relationens Top. Den anden part kan godkende, afslå eller bede om uddybning. En forespørgsel er ikke en automatisk tilladelse."));
+    panel.append(el("p","small muted","Send en konkret forespørgsel til relationens styrende part. Den anden part kan godkende, afslå eller bede om uddybning. En forespørgsel er ikke en automatisk tilladelse."));
     const category=el("select","permission-request-category");
     [["activity","Aktivitet"],["schedule","Planlægning"],["purchase","Køb"],["communication","Kommunikation"],["other","Andet"]]
       .forEach(([value,label])=>{const option=el("option","",label);option.value=value;category.append(option);});
@@ -597,7 +597,7 @@
         });
         if(user?.id!==requestedUserId)return;
         if(error || !data) {say("Forespørgslen kunne ikke sendes. Kontrollér indholdet, og prøv igen.","error");return;}
-        say("Forespørgslen er sendt til relationens Top.","success");
+        say("Forespørgslen er sendt til relationens styrende part.","success");
         await load();
       } catch {
         if(user?.id===requestedUserId)say("Forespørgslen kunne ikke sendes på grund af en forbindelsesfejl.","error");
@@ -683,7 +683,7 @@
       } else {
         const roleLabel=el("label","role-choice-label","Foreslå din ønskede rolle");
         const roleChoice=el("select","role-choice-select");
-        [["undefined","Ubestemt"],["dominant","Top (hersker/herskerinde)"],["sub","Sub"],["slave","Slave"]]
+        [["undefined","Ubestemt"],["dominant","Styrende part (Hersker/Herskerinde)"],["sub","Sub"],["slave","Slave"]]
           .forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
         roleChoice.value=ownRelationRole==="undefined"?"undefined":ownRelationRole;
         roleLabel.append(roleChoice);
@@ -701,7 +701,7 @@
     if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
       renderPermissionRequestForm(r,body);
     }
-    // Top and both Ubestemt participants get the shared calendar in the control room.
+    // The governing participant and both Ubestemt participants get the shared calendar in the control room.
     // Only the assigned Sub/Slave needs the relationship-card entry point.
     if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
       renderSchedulePanel(r,body);
@@ -894,7 +894,7 @@
         host.append(el("p","small muted","Udarbejd et konkret forslag. Det bliver først gældende, når din relation har accepteret det."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
       } else if (isSubmissive && partnerIsDominant) {
-        host.append(el("p","small muted","Din Top kan oprette og foreslå et regelsæt. Skriv i chatten, hvis du ønsker at drøfte rammer eller ændringer."));
+        host.append(el("p","small muted","Den styrende part kan oprette og foreslå et regelsæt. Skriv i chatten, hvis du ønsker at drøfte rammer eller ændringer."));
       } else {
         host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
       }
@@ -930,7 +930,7 @@
       if(isDominant && (partnerIsSubmissive || bothUndecided)){
         host.append(btn("Opret nyt forslag","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,acceptedVersion||latest))));
       } else if(latest.created_by===user.id) {
-        host.append(el("p","small muted","Rollefordelingen er ændret. Kun den nuværende Top kan oprette eller indsende et nyt regelsæt."));
+        host.append(el("p","small muted","Rollefordelingen er ændret. Kun den nuværende styrende part kan oprette eller indsende et nyt regelsæt."));
       }
       return;
     }
