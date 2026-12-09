@@ -8,7 +8,7 @@
 <header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect"><span class="tab-icon" aria-hidden="true">⌕</span><span class="tab-label">Connect</span></button><button type="button" role="tab" id="tab-roulette" aria-controls="roulette" aria-selected="false" tabindex="-1" data-tab="roulette" hidden><span class="tab-icon" aria-hidden="true">◉</span><span class="tab-label">Roulette</span></button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence"><span class="tab-icon" aria-hidden="true">✧</span><span class="tab-label">Intelligence</span></button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic"><span class="tab-icon" aria-hidden="true">♛</span><span class="tab-label">Dynamic</span></button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile"><span class="tab-icon" aria-hidden="true">○</span><span class="tab-label">Profil</span></button></nav></header>
 <main>
 <section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
-<div class="intro connect-hero"><span class="eyebrow">DOMINUS · CONNECT</span><h1>Forbind med den, du allerede har valgt.</h1><div class="muted">DOMINUS begynder med jer to. Find hinanden via et privat delt DOMINUS-ID.</div></div>
+<div class="intro connect-hero connect-hero-minimal"><span class="eyebrow">DOMINUS</span><h1>Connect</h1><div class="muted">Find forbindelsen. Se hvem der passer til dig.</div></div>
 <details class="card guide-card">
 <summary><span class="guide-title">Start med tryghed</span><span class="guide-subtitle">Kort guide til gode aftaler og samtykke</span></summary>
 <div class="guide-content">
@@ -37,15 +37,10 @@
 <div class="auth-actions"><button type="button" class="secondary" id="declareAgeBtn">Bekræft 18+ på eksisterende konto</button></div>
 <div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
 </div>
-<div class="card">
-<label>Find en person via DOMINUS-ID<input id="connectSearch" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="36" placeholder="DOM-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"></label>
-<p class="muted small">Et præcist, personligt DOMINUS-ID kan finde profilen, selv når den ikke vises i almindelig opdagelse. Bed personen om at dele ID'et direkte med dig.</p>
-<div id="connectResultsCount" class="muted small" aria-live="polite"></div>
-<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og indtast et DOMINUS-ID, som den anden person har delt med dig.</div>
-</div>
-<div class="section">Connect-resultat</div><div id="profiles"></div>
-<div class="card discovery-entry"><div><strong>Opdag nye forbindelser</strong><p class="small muted">Swipe blandt alle synlige profiler, eller se dem der specifikt har valgt at ville være slave for dig.</p></div><button type="button" id="openDiscovery" class="secondary">Opdag profiler</button></div>
-<div id="discoveryPanel" class="discovery-panel hidden"><div class="section">Opdag profiler</div><div id="discoveryProfiles"></div><button type="button" id="closeDiscovery" class="secondary full">Luk opdagelse</button></div>
+<div class="connect-status-line" id="connectStatus" role="status" aria-live="polite">Log ind for at opdage profiler.</div>
+<details class="card connect-search-details"><summary>Find en bestemt person med DOMINUS-ID</summary><div class="connect-search-content"><label>DOMINUS-ID<input id="connectSearch" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="36" placeholder="DOM-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"></label><p class="muted small">Brug et ID, som personen har delt direkte med dig.</p><div id="connectResultsCount" class="muted small" aria-live="polite"></div><div id="profiles"></div></div></details>
+<div id="discoveryPanel" class="discovery-panel tinder-discovery"><div class="discovery-topline"><span class="eyebrow">OPDAG</span><span class="small muted" id="discoveryCount" aria-live="polite"></span></div><div id="discoveryProfiles"></div></div>
+<details class="card connect-search-details"><summary>Find en bestemt person med DOMINUS-ID</summary><div class="connect-search-content"><div id="connectResultsCount" class="muted small" aria-live="polite"></div><div id="profiles"></div></div></details>
 <div class="section">Dine matches</div><div id="matches"></div>
 <div class="section">Dine relationer</div><div id="connectRelationshipRooms"></div>
 <dialog id="relationshipRoomDialog" class="relationship-room-dialog" aria-labelledby="relationshipRoomTitle">
