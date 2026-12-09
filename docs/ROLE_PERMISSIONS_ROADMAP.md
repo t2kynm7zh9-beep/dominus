@@ -10,7 +10,7 @@ This document separates current role authority from ideas for future development
 | Roulette while both roles are undefined | Both participants have equal Top-level controls | Not applicable until roles are agreed |
 | Rulesets | Propose rulesets and manage the Top-side workflow | Review, accept, decline, or request a ruleset |
 | Delivered Roulette task | Send and follow status | Accept or decline in chat |
-| Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Can always send STOP or HELP, even during silence or a pause |
+| Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol; the app does not add a shortcut that breaks a configured silence |
 | Role changes | Propose; cannot apply alone | Propose; cannot apply alone |
 | Relationship exit and stop | Must respect either participant's stop/exit | Same rights to stop, pause, block, report and exit |
 
@@ -18,10 +18,10 @@ This document separates current role authority from ideas for future development
 
 ### 1. Herskerindens control room
 A private dashboard for the Top with:
-- Tasks awaiting review, accepted tasks, deadlines and completed tasks.
-- Recurring routines and scheduled check-ins.
-- Ruleset status and requested changes.
+- A relationship-specific summary of Roulette tasks awaiting a response, accepted tasks and recent outcomes.
+- Ruleset status, versions and requested changes.
 - A simple overview of agreed limits and current protocol mode.
+- Future additions: recurring routines, scheduled check-ins and a permission-request queue.
 
 The dashboard is an organizer, not a way to silently create obligations. A task should be visible to the recipient only after it is explicitly sent.
 
@@ -47,7 +47,7 @@ A private journal for the Sub/Slave and a separate private journal for the Top. 
 
 - No app feature can override a person's no, stop, pause, withdrawal of consent, or ability to leave a relationship.
 - No remote control of devices, location tracking, financial accounts, medical decisions, employment, contacts, or access to emergency help.
-- Communication limits must be time-bounded, visible, and have an emergency bypass. DOMINUS now provides fixed STOP/HELP signals that bypass message limits; STOP also stops accepted Roulette activities.
+- Communication limits must be time-bounded and visible. DOMINUS does not provide an in-chat STOP/HELP bypass that interrupts an agreed roleplay protocol. Consent can always be withdrawn in real life; no app setting can prevent a person from leaving, ending the relationship, or seeking outside help.
 - Every permission change must be logged and auditable.
 - The Sub/Slave retains control over personal data, account security, blocking, reporting and relationship exit.
 - Role changes and changes to boundaries require explicit agreement; a Top-only action cannot silently expand the agreed scope.
