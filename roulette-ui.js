@@ -112,12 +112,6 @@
         return;
       }
       relationships = (data || []).filter(canAccessRoulette);
-      const rouletteTab = document.querySelector('#tabs [data-tab="roulette"]');
-      if (rouletteTab) rouletteTab.hidden = relationships.length === 0;
-      const roulettePanel = document.getElementById("roulette");
-      if (roulettePanel && !relationships.length && document.querySelector('#tabs [data-tab="roulette"]')?.getAttribute("aria-selected")==="true") {
-        document.querySelector('#tabs [data-tab="connect"]')?.click();
-      }
       const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
       const peopleResult = await (otherIds.length
         ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
@@ -218,7 +212,7 @@
     }
     try {
       const {data,error} = await client.from("roulette_sessions")
-        .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,created_at,resolved_at")
+        .select("id,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,delivery_mode,local_approved_at,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationshipId)
         .order("created_at",{ascending:false}).limit(20);
       if (requestId !== historySequence || user?.id !== requestedUserId || relationshipSelect.value !== relationshipId) return;
@@ -234,7 +228,7 @@
         const card = el("div","card roulette-history-item");
         card.append(el("strong","",s.title || (categoryLabel(s.category) + " · " + statusLabel(s.status))));
         const contextLabel=s.interaction_mode==="in_person"?"Fysisk":"Remote";
-        const visibilityLabel=s.display_mode==="top_only"?" · Kun toppen":" · Fælles visning";
+        const visibilityLabel=s.delivery_mode==="local"?" · Kun til dig":s.task_sent_at?" · Sendt i chat":" · Fælles visning";
         card.append(el("div","small muted",new Date(s.created_at).toLocaleString("da-DK") + " · " + contextLabel + visibilityLabel + " · " + statusLabel(s.status)));
         if (s.title) { card.append(el("p","muted",personalizeActivityText(s.description,s))); if (s.completion_criteria) card.append(el("p","small muted","Afslutningskriterium: " + personalizeActivityText(s.completion_criteria,s))); }
         historyHost.append(card);
@@ -580,13 +574,12 @@
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const role=myRoleForRelationship(selectedRelationship);
           const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session",{
             target_relationship_id:relationshipId,target_category:selected,target_mode:context
           });
           if (user?.id !== requestedUserId) return;
           if(error) {
-            say("Runden kunne ikke oprettes. Kun den dominante i en aktiv, aldersbekræftet relation kan spinne, og der skal findes en aktivitet i den valgte kontekst.","error");
+            say("Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret Top eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
             return;
           }
           try { await saveTaskOptions(sessionId); }
@@ -681,6 +674,9 @@
   timeframeInput?.addEventListener("change",persistVisibleTaskOptions);
 
   refreshButton?.addEventListener("click",refresh);
+  document.getElementById("rouletteClose")?.addEventListener("click",()=>{
+    document.getElementById("rouletteDialog")?.close();
+  });
   relationshipSelect.addEventListener("change",async()=>{
     activeSession=null;
     window.dominusActiveRelationshipId=relationshipSelect.value||null;
