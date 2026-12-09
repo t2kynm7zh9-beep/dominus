@@ -37,6 +37,12 @@
         const row = payload.new || payload.old;
         if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
       })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_permission_requests"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
+      })
       .subscribe();
   }
 
@@ -294,6 +300,8 @@
       : "Ingen aktiv chatpause.";
     protocol.append(el("p","small muted",limitText+" "+silenceText));
     root.append(protocol);
+    const permissionHost = el("div","control-room-activity");
+    root.append(el("h4","section","Tilladelsescenter"),permissionHost);
     const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
     if(pendingRoleChange) {
       const roleNotice=el("div","notice");
@@ -311,7 +319,7 @@
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
-    const [tasksResult,rulesResult] = await Promise.all([
+    const [tasksResult,rulesResult,permissionResult] = await Promise.all([
       client.from("roulette_sessions")
         .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationship.id)
@@ -319,7 +327,11 @@
       client.from("relationship_rulesets")
         .select("id,title,status,version,created_at,assigned_to,created_by")
         .eq("relationship_id",relationship.id)
-        .order("created_at",{ascending:false}).limit(12)
+        .order("created_at",{ascending:false}).limit(12),
+      client.from("relationship_permission_requests")
+        .select("id,request_category,title,details,status,requested_for,requester_follow_up,response_note,requested_by,created_at,responded_at")
+        .eq("relationship_id",relationship.id)
+        .order("created_at",{ascending:false}).limit(20)
     ]);
     if (sequence !== controlRoomSequence || selectedRelationshipId !== relationship.id || !root.isConnected) return;
     if (tasksResult.error) {
@@ -358,11 +370,110 @@
       });
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
+    if(permissionResult.error) {
+      permissionHost.append(el("p","small muted","Tilladelsesforespørgsler kunne ikke indlæses lige nu."));
+    } else {
+      const requests=permissionResult.data||[];
+      const pendingPermissions=requests.filter(item=>item.status==="pending");
+      permissionHost.append(el("p","small muted",pendingPermissions.length+" forespørgsel(ler) afventer din stillingtagen."));
+      if(!requests.length) permissionHost.append(el("p","small muted","Der er endnu ingen tilladelsesforespørgsler i relationen."));
+      requests.forEach(item=>{
+        const row=el("div","control-room-row permission-request-row");
+        const category=({activity:"Aktivitet",schedule:"Planlægning",purchase:"Køb",communication:"Kommunikation",other:"Andet"})[item.request_category]||"Forespørgsel";
+        const state=({pending:"Afventer dig",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
+        row.append(el("strong","",item.title+" · "+category),el("span","small muted",state));
+        row.append(el("p","small muted",item.details));
+        if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
+        if(item.response_note) row.append(el("p","small muted","Dit seneste svar: "+item.response_note));
+        if(item.requested_for) row.append(el("p","small muted","Ønsket tidspunkt: "+new Date(item.requested_for).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
+        if(item.status==="pending" && item.requested_by!==user.id) {
+          const controls=el("div","row permission-request-actions");
+          controls.append(btn("Godkend","",()=>respondPermissionRequest(item.id,"approve")));
+          controls.append(btn("Afslå","secondary",()=>respondPermissionRequest(item.id,"decline")));
+          controls.append(btn("Bed om uddybning","secondary",()=>respondPermissionRequest(item.id,"clarification")));
+          row.append(controls);
+        }
+        permissionHost.append(row);
+      });
+    }
     const actions=el("div","control-room-actions");
     actions.append(btn("Åbn relationsprofil","secondary",()=>{
       window.dominusOpenRelationshipRoom?.(relationship.id,"dynamic");
     }));
     root.append(actions);
+  }
+
+
+  function renderPermissionRequestForm(relationship,target) {
+    const panel=el("div","dynamic-accordion permission-request-panel");
+    panel.append(el("strong","","Tilladelsescenter"));
+    panel.append(el("p","small muted","Send en konkret forespørgsel til relationens Top. Den anden part kan godkende, afslå eller bede om uddybning. En forespørgsel er ikke en automatisk tilladelse."));
+    const category=el("select","permission-request-category");
+    [["activity","Aktivitet"],["schedule","Planlægning"],["purchase","Køb"],["communication","Kommunikation"],["other","Andet"]]
+      .forEach(([value,label])=>{const option=el("option","",label);option.value=value;category.append(option);});
+    category.setAttribute("aria-label","Kategori");
+    const title=el("input","permission-request-title");
+    title.type="text";title.maxLength=100;title.placeholder="Kort overskrift";
+    title.setAttribute("aria-label","Overskrift på forespørgsel");
+    const details=el("textarea","permission-request-details");
+    details.maxLength=1200;details.rows=3;details.placeholder="Beskriv præcist, hvad du spørger om, og eventuelle relevante rammer.";
+    details.setAttribute("aria-label","Beskrivelse af forespørgsel");
+    const requestedFor=el("input","permission-request-date");
+    requestedFor.type="datetime-local";
+    requestedFor.setAttribute("aria-label","Ønsket tidspunkt, valgfrit");
+    const submit=btn("Send forespørgsel","",async()=>{
+      if(!title.value.trim() || !details.value.trim()) {
+        say("Udfyld både overskrift og beskrivelse.","error");return;
+      }
+      if(busy)return;
+      busy=true;submit.disabled=true;
+      const requestedUserId=user?.id;
+      try {
+        const {data,error}=await client.rpc("request_relationship_permission",{
+          target_relationship_id:relationship.id,
+          request_category:category.value,
+          request_title:title.value.trim(),
+          request_details:details.value.trim(),
+          requested_for:requestedFor.value?new Date(requestedFor.value).toISOString():null
+        });
+        if(user?.id!==requestedUserId)return;
+        if(error || !data) {say("Forespørgslen kunne ikke sendes. Kontrollér indholdet, og prøv igen.","error");return;}
+        say("Forespørgslen er sendt til relationens Top.","success");
+        await load();
+      } catch {
+        if(user?.id===requestedUserId)say("Forespørgslen kunne ikke sendes på grund af en forbindelsesfejl.","error");
+      } finally {busy=false;submit.disabled=false;}
+    });
+    panel.append(category,title,details,requestedFor,submit);
+    const history=el("div","permission-request-history");
+    panel.append(el("h4","section","Dine forespørgsler"),history);
+    target.append(panel);
+    client.from("relationship_permission_requests")
+      .select("id,title,request_category,status,requested_for,requester_follow_up,response_note,created_at")
+      .eq("relationship_id",relationship.id).eq("requested_by",user.id)
+      .order("created_at",{ascending:false}).limit(10)
+      .then(({data,error})=>{
+        if(!panel.isConnected)return;
+        if(error){history.append(el("p","small muted","Dine forespørgsler kunne ikke indlæses."));return;}
+        if(!data?.length){history.append(el("p","small muted","Du har endnu ikke sendt en forespørgsel."));return;}
+        data.forEach(item=>{
+          const row=el("div","control-room-row");
+          const state=({pending:"Afventer svar",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
+          row.append(el("strong","",item.title),el("span","small muted",state));
+          if(item.response_note)row.append(el("p","small muted","Svar: "+item.response_note));
+          if(item.requester_follow_up)row.append(el("p","small muted","Din uddybning: "+item.requester_follow_up));
+          if(item.status==="clarification_requested") {
+            const follow=el("textarea","permission-request-details");
+            follow.rows=2;follow.maxLength=1200;follow.placeholder="Skriv den ønskede uddybning";
+            const send=btn("Send uddybning","secondary",()=>revisePermissionRequest(item.id,follow.value));
+            row.append(follow,send);
+          }
+          if(["pending","clarification_requested"].includes(item.status)) {
+            row.append(btn("Træk forespørgslen tilbage","secondary",()=>withdrawPermissionRequest(item.id)));
+          }
+          history.append(row);
+        });
+      });
   }
 
   function renderRelationship(r,target=host) {
@@ -423,6 +534,9 @@
     tasks.append(el("strong","","Opgaver fra Roulette"));
     tasks.append(el("p","small muted","Alle nye opgaver oprettes via Roulette. Den, der spinner, vælger selv, om resultatet skal sendes til relationschatten eller holdes privat. Modtageren kan acceptere eller afslå en sendt opgave. Der oprettes ikke separate opgaver her."));
     body.append(tasks);
+    if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
+      renderPermissionRequestForm(r,body);
+    }
 
     const rules = el("details","dynamic-accordion ruleset-panel");
     const rulesHeading = el("summary","");
@@ -833,6 +947,68 @@
     busy=false;
     if(error||data!==nextStatus){say("Regelsættets status kunne ikke ændres. Kontrollér, at forslaget stadig afventer dit svar.","error");return;}
     say(nextStatus==="accepted"?"Regelsættet er accepteret.":"Dit svar er registreret.","success");await load();
+  }
+
+
+  async function respondPermissionRequest(requestId,decision) {
+    if(!user || busy)return;
+    const labels={approve:"Godkend forespørgslen?",decline:"Afslå forespørgslen?",clarification:"Bed om uddybning?"};
+    if(!window.confirm(labels[decision]||"Behandl forespørgslen?"))return;
+    let note=null;
+    if(decision==="clarification") {
+      note=window.prompt("Hvilken konkret uddybning har du brug for?");
+      if(note===null)return;
+      if(note.trim().length<3){say("Skriv en kort og konkret anmodning om uddybning.","error");return;}
+    }
+    busy=true;
+    const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("respond_relationship_permission",{
+        target_request_id:requestId,decision,response_note:note
+      });
+      if(user?.id!==requestedUserId)return;
+      const expected={approve:"approved",decline:"declined",clarification:"clarification_requested"}[decision];
+      if(error || data!==expected){say("Forespørgslen kunne ikke behandles. Status er ikke ændret.","error");return;}
+      say(decision==="approve"?"Forespørgslen er godkendt.":decision==="decline"?"Forespørgslen er afslået.":"Der er bedt om uddybning.","success");
+      await load();
+    } catch {
+      if(user?.id===requestedUserId)say("Forespørgslen kunne ikke behandles på grund af en forbindelsesfejl.","error");
+    } finally {busy=false;}
+  }
+
+  async function revisePermissionRequest(requestId,followUp) {
+    if(!user || busy)return;
+    if(followUp.trim().length<3){say("Skriv en uddybning på mindst tre tegn.","error");return;}
+    busy=true;
+    const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("revise_relationship_permission_request",{
+        target_request_id:requestId,follow_up:followUp.trim()
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error || data!=="pending"){say("Uddybningen kunne ikke sendes. Prøv igen.","error");return;}
+      say("Din uddybning er sendt. Forespørgslen afventer nu svar igen.","success");
+      await load();
+    } catch {
+      if(user?.id===requestedUserId)say("Uddybningen kunne ikke sendes på grund af en forbindelsesfejl.","error");
+    } finally {busy=false;}
+  }
+
+  async function withdrawPermissionRequest(requestId) {
+    if(!user || busy || !window.confirm("Træk forespørgslen tilbage?"))return;
+    busy=true;
+    const requestedUserId=user.id;
+    try {
+      const {data,error}=await client.rpc("withdraw_relationship_permission_request",{
+        target_request_id:requestId
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error || data!=="withdrawn"){say("Forespørgslen kunne ikke trækkes tilbage.","error");return;}
+      say("Forespørgslen er trukket tilbage.","success");
+      await load();
+    } catch {
+      if(user?.id===requestedUserId)say("Forespørgslen kunne ikke trækkes tilbage på grund af en forbindelsesfejl.","error");
+    } finally {busy=false;}
   }
 
   async function requestRoleChange(relationshipId,myRole) {
