@@ -646,13 +646,18 @@
     const assignedRoles=relationshipRoles(r);
     const ownRelationRole=assignedRoles.mine;
     const partnerRelationRole=assignedRoles.other;
+    const bothUndecided=ownRelationRole==="undefined"&&partnerRelationRole==="undefined";
+    const canManagePause=ownRelationRole==="dominant"||bothUndecided;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
     heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? "SAT PÅ PAUSE" : "AFSLUTTET"));
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
-    if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
-    if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
+    if (r.status === "active" && canManagePause) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
+    if (r.status === "paused" && canManagePause) actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
+    if (r.status === "active" && !canManagePause && ["sub","slave"].includes(ownRelationRole)) {
+      actions.append(el("p","small muted","Pause og genoptagelse styres af Herskerinden. Du kan altid afslutte relationen."));
+    }
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
     body.append(actions);
@@ -1288,6 +1293,14 @@
     const requestedUserId=user.id;
     const current = relationships.find(r=>r.id===id);
     if (!current) return;
+    if (state==="paused" || (state==="active" && current.status==="paused")) {
+      const roles=relationshipRoles(current);
+      const bothUndecided=roles.mine==="undefined"&&roles.other==="undefined";
+      if (roles.mine!=="dominant"&&!bothUndecided) {
+        say("Pause og genoptagelse styres af den tildelte Herskerinde.","error");
+        return;
+      }
+    }
     busy = true;
     try {
       let error = null;
