@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(14);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -97,6 +97,32 @@ select extensions.throws_ok(
  now()+interval '2 days',null,'weekly',null)$$,
  'P0001','A recurring routine needs an end date within one year',
  'recurring routines require a finite end date'
+);
+
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select set_config('test.schedule_complete_item',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Afsluttet aftale',
+  'En enkelt aftale, der allerede er gennemført.',now()-interval '2 days',null,
+  'none',null
+ )::text,true);
+select extensions.is(
+ (select status from public.relationship_schedule_items where id=current_setting('test.schedule_complete_item')::uuid),
+ 'pending','a one-time appointment can be proposed'
+);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_schedule_item(current_setting('test.schedule_complete_item')::uuid,'accept',null),
+ 'accepted','the other participant can accept a one-time appointment'
+);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.complete_relationship_schedule_item(current_setting('test.schedule_complete_item')::uuid),
+ 'completed','an accepted appointment can be marked completed after its start time'
+);
+select extensions.is(
+ (select status from public.relationship_schedule_items where id=current_setting('test.schedule_complete_item')::uuid),
+ 'completed','completion is retained in schedule history'
 );
 
 reset role;
