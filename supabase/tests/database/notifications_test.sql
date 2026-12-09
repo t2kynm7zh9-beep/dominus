@@ -33,11 +33,13 @@ select extensions.ok(
   'Connect interest, invitations and invitation responses generate notifications'
 );
 select extensions.ok(
-  exists(select 1 from pg_trigger where tgrelid='public.relationship_role_change_requests'::regclass and tgname='notify_role_change_request' and not tgisinternal),
-  'role-change requests generate recipient notifications'
+  exists(select 1 from pg_trigger where tgrelid='public.relationship_role_change_requests'::regclass and tgname='notify_role_change_request' and not tgisinternal)
+  and position('role_change_response' in pg_get_functiondef('public.notify_role_change_request()'::regprocedure))>0,
+  'role-change requests and their decisions generate recipient notifications'
 );
 select extensions.ok(
   exists(select 1 from pg_trigger where tgrelid='public.relationship_ruleset_requests'::regclass and tgname='notify_ruleset_request' and not tgisinternal)
+  and position('ruleset_request_response' in pg_get_functiondef('public.notify_ruleset_request()'::regprocedure))>0
   and exists(select 1 from pg_trigger where tgrelid='public.relationship_rulesets'::regclass and tgname='notify_ruleset_proposal_notification' and not tgisinternal)
   and position('changes_requested' in pg_get_functiondef('public.notify_ruleset_proposal()'::regprocedure))>0
   and position('ruleset_response' in pg_get_functiondef('public.notify_ruleset_proposal()'::regprocedure))>0,
