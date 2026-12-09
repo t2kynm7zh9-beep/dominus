@@ -8192,6 +8192,7 @@ revoke all on function public.create_dominant_roulette_session(uuid,text,text) f
 grant execute on function public.create_dominant_roulette_session(uuid,text,text) to authenticated;
 
 -- ===== supabase/migrations/20261210090000_relationship_role_change_approval.sql =====
+
 -- Explicit two-party approval for role changes in an already active relationship.
 create table if not exists public.relationship_role_change_requests (
   id uuid primary key default gen_random_uuid(),
@@ -8225,7 +8226,7 @@ create policy relationship_role_change_participant_read
   using (exists (
     select 1 from public.relationships r
     where r.id=relationship_id
-      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and (select auth.uid()) in (r.initiator_id,r.invitee_id)
   ));
 revoke all on public.relationship_role_change_requests from public, anon, authenticated;
 grant select on public.relationship_role_change_requests to authenticated;
@@ -8641,6 +8642,11 @@ begin
 end;
 $$;
 revoke all on function public.notify_relationship_action() from public,anon,authenticated;
+drop trigger if exists notify_relationship_action on public.relationships;
+create trigger notify_relationship_action
+after insert or update of status on public.relationships
+for each row execute function public.notify_relationship_action();
+
 
 create or replace function public.notify_role_change_request()
 returns trigger
@@ -8796,6 +8802,12 @@ begin
 end;
 $$;
 revoke all on function public.notify_roulette_task_delivery() from public,anon,authenticated;
+drop trigger if exists notify_roulette_task_delivery on public.chat_messages;
+drop trigger if exists notify_roulette_task_delivery on public.roulette_sessions;
+create trigger notify_roulette_task_delivery
+after update of task_sent_at on public.roulette_sessions
+for each row execute function public.notify_roulette_task_delivery();
+
 
 -- Realtime is used only for the recipient's own rows; RLS remains authoritative.
 do $$
