@@ -7970,9 +7970,11 @@ begin
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
   if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id)
-     or not public.can_manage_roulette_relationship(target_relationship_id) then
+     or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then
     raise exception 'An active, eligible relationship is required';
+  end if;
+  if not public.can_manage_roulette_relationship(target_relationship_id) then
+    raise exception 'Only the assigned Top or an undecided participant may start private top-only Roulette';
   end if;
   select * into chosen from public.roulette_activity_pool p
   where p.category=target_category and p.active=true and p.mode in ('in_person','hybrid')
