@@ -283,7 +283,7 @@
     targetFilter.append(targetSelect);
     discoveryHost.append(targetFilter);
     if(!discoveryProfiles.length) {
-      const emptyText=discoveryTargetPreference==="slave_pool"?"Ingen har endnu valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Ingen har endnu valgt at ville være hersker for dig.":"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.";
+      const emptyText=discoveryTargetPreference==="slave_pool"?"Ingen har endnu valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Ingen har endnu valgt at ville være styrende part for dig.":"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.";
       cardMessage(discoveryHost,emptyText);
       return;
     }
@@ -299,7 +299,7 @@
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
-    const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være styrende part for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
+    const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være styrende part for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være styrende part for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
     body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
     actions.append(button("Jeg vil være slave for dig","discover-connect",()=>sendLike(p.id,"slave")));
@@ -510,7 +510,7 @@
       card.append(node("h3","",m.display_name || m.handle));
       card.append(node("div","small muted","@" + m.handle + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
-      const intentLabel = value => ({slave:"Vil være slave",dominant:"Vil være hersker/herskerinde",normal:"Normalt match"}[value] || "Ikke angivet");
+      const intentLabel = value => ({slave:"Vil være slave",dominant:"Vil være styrende part",normal:"Normalt match"}[value] || "Ikke angivet");
       card.append(node("p","small muted","Dit valg: "+intentLabel(m.my_intent)+" · Deres valg: "+intentLabel(m.their_intent)));
       card.append(node("p","notice","I har vist gensidig interesse. Et match er ikke samtykke til chat eller aktiviteter."));
       const existing = relationships.find(r =>
