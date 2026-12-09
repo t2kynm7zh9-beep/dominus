@@ -559,6 +559,7 @@ grant select on table public.matches to authenticated;
 comment on view public.matches is
   'Derived mutual-like list. Requires authenticated SELECT privileges and underlying RLS. A match is not consent to chat or any activity.';
 
+
 -- ===== supabase/migrations/202612040010_dynamic_relationships_tasks.sql =====
 
 -- DOMINUS DYNAMIC foundation: consensual relationships and task workflow.
@@ -888,6 +889,7 @@ comment on table public.relationships is
 comment on table public.relationship_tasks is
   'Task metadata only. Assignee must accept before completion; either participant may cancel an accepted task.';
 
+
 -- ===== supabase/migrations/202612040011_intelligence_consent_and_quota.sql =====
 
 -- DOMINUS INTELLIGENCE: explicit AI-processing consent and per-user daily quota.
@@ -1015,6 +1017,7 @@ comment on table public.ai_processing_consents is
   'Separate, revocable opt-in for sending user-provided scenario inputs to the AI processor. Consent history is immutable.';
 comment on table public.intelligence_usage is
   'Internal per-user UTC daily request counter. No direct client table access.';
+
 
 -- ===== supabase/migrations/202612040012_shared_roulette.sql =====
 
@@ -1335,6 +1338,7 @@ $$;
 
 comment on table public.roulette_sessions is
   'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
+
 
 -- ===== supabase/migrations/202612040013_match_chat.sql =====
 
@@ -1658,10 +1662,6 @@ with check (
   )
 );
 
-create policy "senders may delete their own chat messages"
-on public.chat_messages for delete to authenticated
-using (sender_id = auth.uid());
-
 do $$
 begin
   if not exists (
@@ -1685,12 +1685,13 @@ $$;
 
 revoke all on public.chat_conversations, public.chat_messages from public, anon;
 grant select, insert, update on public.chat_conversations to authenticated;
-grant select, insert, delete on public.chat_messages to authenticated;
+grant select, insert on public.chat_messages to authenticated;
 
 comment on table public.chat_conversations is
   'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
 comment on table public.chat_messages is
   'Text-only private chat messages. Attachments, media, read receipts and moderation retention are not part of this initial implementation.';
+
 
 -- ===== supabase/migrations/202612040014_private_profile_preferences.sql =====
 
@@ -1859,6 +1860,7 @@ comment on table public.profile_preference_consents is
   'Separate, revocable consent history for private profile preference processing.';
 comment on table public.profile_preferences is
   'Private owner-only preference settings. Never expose through public profile, match, chat or AI APIs without a separately reviewed consent flow.';
+
 
 -- ===== supabase/migrations/202612050015_roulette_activity_quality.sql =====
 
@@ -2066,6 +2068,7 @@ comment on column public.roulette_activity_pool.completion_criteria is
   'Concrete, measurable end condition for the submissive participant; must not require action by the Dominant.';
 comment on column public.roulette_sessions.completion_criteria is
   'Snapshot of the activity completion criterion revealed to both participants.';
+
 
 -- ===== supabase/migrations/202612050016_roulette_cancelled_snapshot.sql =====
 
