@@ -126,6 +126,21 @@ Deno.test("rejects task steps that assign performance to the Dominant", () => {
   }, validRequest), null);
 });
 
+Deno.test("rejects passive wording that assigns the task to the Dominant", () => {
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    steps: ["Sub læser aftalen højt.", "Opgaven udføres af Dominant.", "Sub bekræfter afslutningen."],
+  }, validRequest), null);
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    completion_criteria: "Alle trin er gennemført af den styrende part, før forløbet afsluttes.",
+  }, validRequest), null);
+  assertEquals(parseScenarioOutput({
+    ...validOutput,
+    steps: ["Sub læser aftalen højt.", "The task is completed by the governing participant.", "Sub bekræfter afslutningen."],
+  }, validRequest), null);
+});
+
 Deno.test("supports Slave wording while keeping the submissive participant central", () => {
   const request: ScenarioRequest = { ...validRequest, roles: ["Dominant", "Slave"] };
   const output: ScenarioOutput = {
