@@ -408,6 +408,13 @@
         if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
         if(item.response_note) row.append(el("p","small muted","Svar: "+item.response_note));
         if(item.requested_for) row.append(el("p","small muted","Ønsket tidspunkt: "+new Date(item.requested_for).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
+        if(relationship.status==="active" && item.status==="clarification_requested" && item.requested_by===user.id) {
+          const followUp=el("textarea","permission-request-details");
+          followUp.rows=2;followUp.maxLength=1200;
+          followUp.placeholder="Skriv den ønskede uddybning";
+          followUp.setAttribute("aria-label","Uddybning af din tilladelsesforespørgsel");
+          row.append(followUp,btn("Send uddybning","secondary",()=>revisePermissionRequest(item.id,followUp.value)));
+        }
         if(relationship.status==="active" && item.status==="pending" && item.requested_by!==user.id) {
           const controls=el("div","row permission-request-actions");
           controls.append(btn("Godkend","",()=>respondPermissionRequest(item.id,"approve")));
