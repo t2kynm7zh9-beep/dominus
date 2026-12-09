@@ -61,7 +61,7 @@ select extensions.is(
  'Slave cannot read Roulette session rows and receives approved tasks in chat'
 );
 select extensions.throws_ok(
- $select * from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')$,
+ $fn$select * from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')$fn$,
  '42501',
  'permission denied for function get_my_pending_roulette_tasks',
  'Slave cannot call the legacy pre-approval task disclosure RPC'
