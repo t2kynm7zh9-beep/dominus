@@ -476,7 +476,7 @@
         const initial = (p.display_name || p.handle || "D").trim().charAt(0).toLocaleUpperCase("da");
         visual.append(node("div","discover-initials",initial));
       }
-      visual.append(node("span","discover-role",roleName(p.role)));
+      // Relationship roles are agreed per match, never inherited from a public profile.
       card.append(visual);
       const body = node("div","discover-card-body");
       body.append(node("h2","",p.display_name || p.handle));
@@ -510,7 +510,7 @@
         card.append(image);
       }
       card.append(node("h3","",m.display_name || m.handle));
-      card.append(node("div","small muted","@" + m.handle + " · " + roleName(m.role) + (m.city ? " · " + m.city : "")));
+      card.append(node("div","small muted","@" + m.handle + (m.city ? " · " + m.city : "")));
       if (m.bio) card.append(node("p","muted",m.bio));
       const intentLabel = value => ({slave:"Vil være slave",dominant:"Vil være hersker/herskerinde",normal:"Normalt match"}[value] || "Ikke angivet");
       card.append(node("p","small muted","Dit valg: "+intentLabel(m.my_intent)+" · Deres valg: "+intentLabel(m.their_intent)));
@@ -661,12 +661,14 @@
         window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"ended"}}));
         await refresh();
       }));
-      const rouletteLabel = r.status === "ended" ? "Se Roulette-historik" : r.status === "paused" ? "Se Roulette" : ["sub","slave"].includes(mine) ? "Åbn Roulette" : "Start Roulette";
-      actions.append(button(rouletteLabel,"secondary",() => {
-        window.dominusActiveRelationshipId = r.id;
-        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
-        document.querySelector('#tabs [data-tab="roulette"]')?.click();
-      }));
+      if (!["sub","slave"].includes(mine)) {
+        const rouletteLabel = r.status === "ended" ? "Se Roulette-historik" : r.status === "paused" ? "Se Roulette" : "Åbn Roulette";
+        actions.append(button(rouletteLabel,"secondary",() => {
+          window.dominusActiveRelationshipId = r.id;
+          window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
+          document.querySelector('#tabs [data-tab="roulette"]')?.click();
+        }));
+      }
       card.append(actions);
       relationshipRoomsHost.append(card);
     });
