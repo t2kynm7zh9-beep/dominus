@@ -15,6 +15,11 @@ values
  ('86000000-0000-4000-8000-000000000001','role_change_a','Role A','dominant',true),
  ('86000000-0000-4000-8000-000000000002','role_change_b','Role B','slave',true);
 
+insert into public.likes(sender_id,recipient_id)
+values
+ ('86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002'),
+ ('86000000-0000-4000-8000-000000000002','86000000-0000-4000-8000-000000000001');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
