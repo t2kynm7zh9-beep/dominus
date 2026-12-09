@@ -379,6 +379,7 @@
     }
     if (rulesResult.error) {
       rulesHost.append(el("p","small muted","Regelsætstatus kunne ikke indlæses lige nu."));
+      protocolModes.append(el("p","small muted","Protokolstatus kunne ikke indlæses lige nu."));
     } else {
       const rulesets=rulesResult.data||[];
       const outstanding=rulesets.filter(rule=>["proposed","changes_requested","draft"].includes(rule.status));
