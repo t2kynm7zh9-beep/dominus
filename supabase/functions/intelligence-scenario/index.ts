@@ -46,10 +46,11 @@ Return mode, duration and intensity exactly as selected by the user. Do not mix 
 When the selected roles include Sub or Slave, every task action must be centered on that
 submissive participant as the person performing or receiving the activity. Explicitly name
 "Sub" or "Slave" in every task step and in completion_criteria so the actor is unambiguous.
-Never make the Dominant the task performer in any step or completion criterion. The Dominant
-may define an agreed framework, observe, offer feedback or provide a pre-approved reward,
-but the Sub/Slave remains the active subject of every task step. Do not invent a Sub/Slave
-role if none was selected.
+Never make the Dominant the task performer in any step or completion criterion, including
+passive wording such as "the task is performed by the Dominant" or "opgaven udføres af den
+styrende part". The Dominant may define an agreed framework, observe, offer feedback or
+provide a pre-approved reward, but the Sub/Slave remains the active subject of every task
+step. Do not invent a Sub/Slave role if none was selected.
 Every step must be concrete and measurable. State a clear completion_criteria that tells
 the participants exactly when the task is complete. A voluntary stop, decline or pause is
 always valid and never counts as failure or triggers a consequence.
