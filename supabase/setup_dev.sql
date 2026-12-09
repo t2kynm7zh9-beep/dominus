@@ -5914,8 +5914,6 @@ alter table public.profiles
 
 comment on column public.profiles.connect_role_preference is
   'Preferred role when matching on CONNECT. A dominant preference is paired with slave preference and vice versa; undetermined users use unrestricted discovery.';
-
-
 -- ===== supabase/migrations/20261208142000_profile_pair_connect_intents.sql =====
 
 -- Relationship intent belongs to a specific profile pair, never to the user's profile.
@@ -5974,8 +5972,6 @@ grant execute on function public.get_slave_interest_pool() to authenticated;
 
 comment on function public.get_slave_interest_pool() is
   'Returns profiles that have explicitly selected the current user as the person they want to be a slave for, subject to normal profile visibility, age, consent, and block policies.';
-
-
 -- ===== supabase/migrations/20261208153000_match_intent_context.sql =====
 
 -- Expose both sides' per-profile swipe intent on mutual matches.
@@ -6001,8 +5997,6 @@ where outgoing.sender_id = auth.uid()
 
 comment on view public.matches is
   'Mutual likes with each participant’s intent for this specific profile pair.';
-
-
 -- ===== supabase/migrations/20261208170000_relationship_counterproposal_acceptance.sql =====
 
 -- A counterproposal must be accepted by the original proposer before activation.
@@ -6089,8 +6083,6 @@ $$;
 
 revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
 grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
-
-
 -- ===== supabase/migrations/20261208183000_counterproposal_acceptance_constraint.sql =====
 
 -- Counterproposals remain pending until the original proposer accepts them.
@@ -6177,14 +6169,10 @@ $$;
 
 revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
 grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
-
-
 -- ===== supabase/migrations/20261208190000_matches_security_invoker.sql =====
 
 -- Keep match results subject to the querying user's RLS policies.
 alter view public.matches set (security_invoker = true);
-
-
 -- ===== supabase/migrations/20261208191000_guard_counterproposal_transitions.sql =====
 
 -- Permit a relationship counterproposal while preserving explicit two-party acceptance.
