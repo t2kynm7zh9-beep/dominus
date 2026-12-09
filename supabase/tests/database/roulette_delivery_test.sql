@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(24);
+select extensions.plan(25);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -102,6 +102,10 @@ select extensions.is(
  (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
  1,
  'explicit chat approval creates exactly one task message'
+);
+select extensions.ok(
+ (select body like '%Påklædning: Behageligt tøj%' from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
+ 'the approved chat message includes the creator-selected prerequisites'
 );
 select extensions.throws_ok(
  $$select public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid)$$,
