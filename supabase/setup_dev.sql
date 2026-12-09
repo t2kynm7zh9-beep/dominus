@@ -8499,7 +8499,7 @@ begin
     raise exception 'Notifications cannot be deleted by clients';
   end if;
   if tg_op='UPDATE' then
-    if old.recipient_id<>auth.uid()
+    if old.recipient_id is distinct from auth.uid()
        or new.id is distinct from old.id
        or new.recipient_id is distinct from old.recipient_id
        or new.actor_id is distinct from old.actor_id
