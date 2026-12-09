@@ -349,7 +349,7 @@
       client.from("relationship_schedule_items")
         .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
         .eq("relationship_id",relationship.id)
-        .order("start_at",{ascending:true}).limit(30)
+        .order("start_at",{ascending:false}).limit(30)
     ]);
     if (sequence !== controlRoomSequence || selectedRelationshipId !== relationship.id || !root.isConnected) return;
     if (tasksResult.error) {
@@ -474,6 +474,9 @@
       if(!title.value.trim() || !details.value.trim() || !start.value) {
         say("Udfyld titel, beskrivelse og starttidspunkt.","error");return;
       }
+      if(kind.value==="routine" && recurrence.value==="none") {
+        say("En rutine skal have en gentagelsesfrekvens.","error");return;
+      }
       if(recurrence.value!=="none" && !until.value) {
         say("Vælg en slutdato for den gentagne rutine.","error");return;
       }
@@ -511,7 +514,7 @@
     target.append(panel);
     const renderItems=(rows)=>{
       if(!rows?.length){list.append(el("p","small muted","Der er ingen aftaler eller rutiner endnu."));return;}
-      rows.forEach(item=>{
+      rows.slice().sort((a,b)=>new Date(a.start_at)-new Date(b.start_at)).forEach(item=>{
         const row=el("div","control-room-row schedule-item-row");
         const state=({pending:"Afventer godkendelse",accepted:"Aftalt",declined:"Afslået",cancelled:"Annulleret",completed:"Gennemført"})[item.status]||item.status;
         const repeat=({none:"Én gang",daily:"Dagligt",weekly:"Ugentligt",monthly:"Månedligt"})[item.recurrence]||item.recurrence;
@@ -541,7 +544,7 @@
     } else {
       client.from("relationship_schedule_items")
         .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
-        .eq("relationship_id",relationship.id).order("start_at",{ascending:true}).limit(30)
+        .eq("relationship_id",relationship.id).order("start_at",{ascending:false}).limit(30)
         .then(({data,error})=>{if(!panel.isConnected)return;if(error)list.append(el("p","small muted","Kalenderen kunne ikke indlæses lige nu."));else renderItems(data||[]);});
     }
   }
