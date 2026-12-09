@@ -237,9 +237,14 @@ select set_config('test.role_change_private_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')::text,true);
 
 reset role;
+-- Simulate the role-pair update performed by a future mutually accepted
+-- in-relationship role-change flow; the state guard currently permits changes
+-- only during invitation acceptance.
+alter table public.relationships disable trigger relationships_guard_state;
 update public.relationships
 set initiator_relation_role='dominant',invitee_relation_role='slave'
 where id='87000000-0000-4000-8000-000000000002';
+alter table public.relationships enable trigger relationships_guard_state;
 
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.role_change_private_session')::uuid),
