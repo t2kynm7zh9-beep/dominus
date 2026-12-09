@@ -466,8 +466,25 @@
         : el("pre","ruleset-document",acceptedVersion.document||"Ingen dokumenttekst gemt."));
     }
     if(readOnly){
-      const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
-      host.append(hiddenFromRecipient?el("p","small muted","Dette regelsæt er skjult på din enhed efter aftale."):el("pre","ruleset-document",latest.document||"Ingen dokumenttekst gemt."));
+      const currentVersion=latest.status==="accepted"?latest:acceptedVersion;
+      if(!currentVersion){
+        host.append(el("p","small muted","Der findes endnu ikke et accepteret regelsæt i denne kategori."));
+        return;
+      }
+      const hiddenFromRecipient=currentVersion.hide_after_acceptance&&currentVersion.created_by!==user.id;
+      host.append(hiddenFromRecipient
+        ? el("p","small muted","Det gældende regelsæt er skjult på din enhed efter aftale.")
+        : el("pre","ruleset-document",currentVersion.document||"Ingen dokumenttekst gemt."));
+      return;
+    }
+    if(["declined","withdrawn"].includes(latest.status)){
+      if(!acceptedVersion) host.append(el("p","small muted",latest.status==="declined"
+        ? "Det seneste forslag blev afslået. Der er ikke et accepteret regelsæt i denne kategori."
+        : "Det seneste forslag blev trukket tilbage. Der er ikke et nyt forslag til gennemgang."));
+      else host.append(el("p","small muted","Det seneste forslag blev "+(latest.status==="declined"?"afslået":"trukket tilbage")+". Det senest accepterede regelsæt er fortsat gældende."));
+      if(latest.created_by===user.id){
+        host.append(btn("Opret nyt forslag","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,acceptedVersion||latest))));
+      }
       return;
     }
     if(latest.created_by===user.id && ["draft","changes_requested"].includes(latest.status)){
