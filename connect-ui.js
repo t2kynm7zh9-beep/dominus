@@ -35,7 +35,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
+  const roleName = role => ({dominant:"Styrende part (Hersker/Herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Andet");
   const cardMessage = (host, message) => host.append(node("div","card muted",message));
 
   async function refresh() {
@@ -577,7 +577,7 @@
       } catch {}
       if(user?.id!==currentUserId)return;
     }
-    const roleLabel = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
+    const roleLabel = role => ({dominant:"Styrende part (Hersker/Herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
     openedRoomId = r.id;
     window.dominusActiveRelationshipId = r.id;
     window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
@@ -671,7 +671,7 @@
       cardMessage(relationshipRoomsHost,"Dine accepterede relationer vises her. Connect med en profil for at oprette en relation.");
       return;
     }
-    const roleLabel = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
+    const roleLabel = role => ({dominant:"Styrende part (Hersker/Herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
     active.forEach(r => {
       const otherId = r.initiator_id === currentUserId ? r.invitee_id : r.initiator_id;
       const person = relationshipPeople.find(p => p.id === otherId);
