@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(16);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -116,6 +116,15 @@ select set_config('test.permission_role_change',
  public.request_relationship_role_change('89000000-0000-4000-8000-000000000001','undefined')::text,true);
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
 select public.respond_relationship_role_change(current_setting('test.permission_role_change')::uuid,'approve');
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'We would like to revisit the timing together while we are still undecided.'),
+ 'pending','the requester can clarify a prior permission request after both participants become undecided'
+);
+select extensions.is(
+ (select requester_follow_up from public.relationship_permission_requests where id=current_setting('test.permission_undecided_request')::uuid),
+ 'We would like to revisit the timing together while we are still undecided.','the undecided clarification is retained in the request history'
+);
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  public.respond_relationship_permission(current_setting('test.permission_undecided_request')::uuid,'approve','Approved while we are still exploring our roles.'),
