@@ -34,7 +34,7 @@ values ('91000000-0000-4000-8000-000000000001',
  '90000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000002',
  'pending','dominant','slave');
 
-select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='active'
 where id='91000000-0000-4000-8000-000000000001';
 
