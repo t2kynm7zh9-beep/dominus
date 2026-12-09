@@ -194,6 +194,11 @@ begin
 end;
 $$;
 revoke all on function public.notify_relationship_action() from public,anon,authenticated;
+drop trigger if exists notify_relationship_action on public.relationships;
+create trigger notify_relationship_action
+after insert or update of status on public.relationships
+for each row execute function public.notify_relationship_action();
+
 
 create or replace function public.notify_role_change_request()
 returns trigger
@@ -349,6 +354,12 @@ begin
 end;
 $$;
 revoke all on function public.notify_roulette_task_delivery() from public,anon,authenticated;
+drop trigger if exists notify_roulette_task_delivery on public.chat_messages;
+drop trigger if exists notify_roulette_task_delivery on public.roulette_sessions;
+create trigger notify_roulette_task_delivery
+after update of task_sent_at on public.roulette_sessions
+for each row execute function public.notify_roulette_task_delivery();
+
 
 -- Realtime is used only for the recipient's own rows; RLS remains authoritative.
 do $$
