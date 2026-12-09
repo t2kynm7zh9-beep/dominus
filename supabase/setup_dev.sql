@@ -10882,6 +10882,8 @@ $$;
 revoke all on function public.guard_relationship_state() from public,anon,authenticated;
 
 
+-- ===== supabase/migrations/20261210233000_undecided_permission_clarification.sql =====
+
 -- Preserve permission-request clarification when a relationship returns to the undecided phase.
 -- The requester may revise their own pending clarification as a Sub/Slave in an
 -- assigned relationship, or as either participant while both roles are undefined.
