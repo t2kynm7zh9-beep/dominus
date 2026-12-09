@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(5);
+select extensions.plan(7);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -59,6 +59,16 @@ select extensions.is(
  (select count(*)::int from public.roulette_sessions where id=current_setting('test.dominant_session_id')::uuid),
  0,
  'Slave cannot read Roulette session rows and receives approved tasks in chat'
+);
+select extensions.is(
+ (select count(*)::int from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
+ 1,
+ 'Slave can see the Dominant-drawn result through the relationship chat while it awaits approval'
+);
+select extensions.ok(
+ (select title is not null and description is not null
+  from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
+ 'chat-only pending result includes the concrete activity but does not expose Roulette table access'
 );
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000001',true);
