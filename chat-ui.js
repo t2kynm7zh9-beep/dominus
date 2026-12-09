@@ -512,6 +512,8 @@
     const slaveId=relationship
       ? (["sub","slave"].includes(relationship.initiator_relation_role)?relationship.initiator_id:relationship.invitee_id)
       : null;
+    if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
+    silenceCountdownTimer=null;
     if (relationship?.submissive_silenced_until) {
       const countdown=el("div","notice","Skammekrog");
       countdown.setAttribute("role","timer");
@@ -522,6 +524,7 @@
           countdown.textContent="Skammekrogen er afsluttet. Chatten er åben igen.";
           if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
           silenceCountdownTimer=null;
+          if(user?.id===requestedUserId && selectedId===id) window.setTimeout(()=>loadThread(id),0);
           return;
         }
         const total=Math.floor(remaining/1000);
