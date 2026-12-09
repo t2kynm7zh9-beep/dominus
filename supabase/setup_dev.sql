@@ -8030,3 +8030,48 @@ $$;
 
 comment on function public.can_manage_roulette_relationship(uuid) is
   'True only for either participant in a genuinely undecided relationship, or the assigned Dominant in a fixed Top/Sub or Top/Slave relationship.';
+
+
+-- Save the creator's prerequisites atomically with the private spin, before the
+-- generated activity can be displayed. The creator may still edit them later.
+create or replace function public.create_dominant_roulette_session_with_options(
+  target_relationship_id uuid,
+  target_category text,
+  target_mode text,
+  target_options jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  normalized jsonb;
+  new_session_id uuid;
+begin
+  if jsonb_typeof(target_options) <> 'object'
+     or (target_options - array['clothing','equipment','timeframe']) <> '{}'::jsonb
+     or coalesce(length(target_options->>'clothing'),0)>200
+     or coalesce(length(target_options->>'equipment'),0)>200
+     or coalesce(length(target_options->>'timeframe'),0)>40 then
+    raise exception 'Invalid Roulette options';
+  end if;
+
+  normalized := jsonb_strip_nulls(jsonb_build_object(
+    'clothing',nullif(btrim(target_options->>'clothing'),''),
+    'equipment',nullif(btrim(target_options->>'equipment'),''),
+    'timeframe',nullif(btrim(target_options->>'timeframe'),'')
+  ));
+
+  new_session_id := public.create_dominant_roulette_session(
+    target_relationship_id,target_category,target_mode
+  );
+  update public.roulette_sessions
+  set task_options=normalized
+  where id=new_session_id and created_by=auth.uid();
+
+  return new_session_id;
+end;
+$$;
+revoke all on function public.create_dominant_roulette_session_with_options(uuid,text,text,jsonb) from public,anon;
+grant execute on function public.create_dominant_roulette_session_with_options(uuid,text,text,jsonb) to authenticated;
