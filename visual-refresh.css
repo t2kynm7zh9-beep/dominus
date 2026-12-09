@@ -159,3 +159,72 @@ hr{border:0;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Tinder-inspired Connect: one focused profile, clear actions, no dashboard clutter */
+.connect-hero-minimal{padding:10px 0 7px;border:0;margin:0 auto 10px;max-width:560px}
+.connect-hero-minimal .eyebrow{letter-spacing:2px}
+.connect-hero-minimal h1{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:26px;font-weight:750;letter-spacing:-.05em;margin:2px 0 1px}
+.connect-hero-minimal .muted{font-size:12px}
+#connect{max-width:100%}
+#connect> .guide-card{max-width:560px;margin:10px auto}
+#connect .auth-card{max-width:560px;margin:10px auto;padding:14px 16px}
+#connect .auth-card h3{font-size:14px;margin:0}
+#connect .auth-card>p{font-size:11px;margin:3px 0}
+#connect .auth-card.is-signed-in #authForm,
+#connect .auth-card.is-signed-in #resetPasswordBtn,
+#connect .auth-card.is-signed-in #declareAgeBtn{display:none!important}
+#connect .auth-card.is-signed-in{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#connect .auth-card.is-signed-in h3{display:none}
+#connect .auth-card.is-signed-in #authStatus{margin:0;padding:5px 9px;border:0;background:transparent;font-size:11px}
+#connect .auth-card.is-signed-in .auth-actions{margin:0}
+#connect .auth-card.is-signed-in #logoutBtn{font-size:11px;min-height:34px;padding:6px 11px}
+.tinder-discovery{max-width:560px;margin:0 auto;padding:0;background:transparent;border:0;box-shadow:none}
+.discovery-topline{display:flex;justify-content:space-between;align-items:center;padding:0 2px 8px}
+.discovery-topline .eyebrow{font-size:9px}
+.discovery-target-filter{display:flex;align-items:center;gap:10px;margin:0 0 9px;color:var(--muted);font-size:11px}
+.discovery-target-select{width:auto;max-width:100%;margin:0;padding:8px 32px 8px 10px;border-radius:20px;background:#fffefa;font-size:12px}
+.tinder-discovery .discover-card{position:relative;display:flex;flex-direction:column;max-width:100%;margin:0 auto 12px;padding:0;border:1px solid #e8e1d8;border-radius:18px;background:#fffefa;overflow:hidden;box-shadow:0 8px 26px rgba(32,27,22,.10)}
+.tinder-discovery .discover-card-visual{height:clamp(340px,56svh,570px);min-height:340px;max-height:570px;position:relative;background:#e8e1d8;display:block;overflow:hidden}
+.tinder-discovery .discover-card-visual:before,.tinder-discovery .discover-card-visual:after{display:none}
+.tinder-discovery .discover-card-avatar{width:100%;height:100%;min-height:100%;max-height:none;object-fit:cover;border-radius:0;display:block}
+.tinder-discovery .discover-initials{width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(145deg,#e7dfd4,#b9a995);font-size:clamp(110px,28vw,190px);color:#fffefa}
+.tinder-discovery .discover-card-body{padding:15px 16px 14px}
+.tinder-discovery .discover-card-body h2{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:25px;font-weight:750;letter-spacing:-.045em;margin:0}
+.tinder-discovery .discover-card-body>.small{font-size:11px;margin-top:1px}
+.tinder-discovery .discover-bio{font-size:13px;line-height:1.45;margin:7px 0 4px;color:#625c54}
+.tinder-discovery .discover-card-body>p.small{font-size:11px;line-height:1.35;margin:7px 0;color:#7a7269}
+.tinder-discovery .discover-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 0}
+.tinder-discovery .discover-actions button{min-width:0;min-height:46px;padding:8px 5px;border-radius:24px;font-size:11px;font-weight:700;white-space:normal;line-height:1.2}
+.tinder-discovery .discover-actions button:first-child{background:#a77b45;border-color:#a77b45;color:white}
+.tinder-discovery .discover-actions button:nth-child(2){background:#292520;border-color:#292520;color:white}
+.tinder-discovery .discover-actions button:nth-child(3){background:#f1eee8;border:1px solid #e2dbd0;color:#38332d}
+.tinder-discovery .discover-actions button:last-child{grid-column:1/-1;min-height:35px;background:transparent;border:0;color:#8b8379;font-size:11px}
+.tinder-discovery .discover-more{margin-top:5px;font-size:11px}
+.tinder-discovery .discover-more summary{padding:5px 0;color:#8b8379}
+.tinder-discovery .discover-secondary-actions{display:flex;gap:8px}
+.tinder-discovery .discover-secondary-actions button{font-size:11px;min-height:34px}
+.discovery-swipe-card{touch-action:pan-y}
+.discovery-swipe-card.swipe-like{transform:translateX(12px) rotate(1deg)}
+.discovery-swipe-card.swipe-pass{transform:translateX(-12px) rotate(-1deg)}
+#connect .connect-status-line{max-width:560px;margin:6px auto 10px;font-size:10px;color:#888078;min-height:15px}
+#connect .connect-search-details{max-width:560px;margin:14px auto;padding:0;border-radius:12px;box-shadow:none;background:#fffefa}
+#connect .connect-search-details>summary{padding:13px 15px;font-size:12px;font-weight:650;color:#5e574f;cursor:pointer}
+#connect .connect-search-content{padding:0 14px 14px}
+#connect .connect-search-content label{font-size:11px}
+#connect .connect-search-content .card{box-shadow:none}
+#connect .section{max-width:560px;margin:22px auto 9px}
+#connect #matches,#connect #connectRelationshipRooms{max-width:560px;margin:0 auto}
+@media(min-width:761px){
+  #connect{max-width:620px}
+  .tinder-discovery .discover-card-visual{height:500px}
+}
+@media(max-width:600px){
+  .connect-hero-minimal{padding-top:2px}
+  .connect-hero-minimal h1{font-size:23px}
+  .tinder-discovery .discover-card{border-radius:16px}
+  .tinder-discovery .discover-card-visual{height:clamp(320px,48svh,500px);min-height:320px}
+  .tinder-discovery .discover-card-body{padding:13px}
+  .tinder-discovery .discover-actions button{font-size:10px;min-height:43px}
+  #connect .auth-card.is-signed-in{margin:6px auto;padding:7px 10px}
+}
