@@ -501,3 +501,22 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
   .tabs button{font-size:9px}
 }
 @media(hover:none){button:hover:not(:disabled){transform:none;filter:none}}
+
+.notification-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#d9b477;color:#211923;font-size:10px;font-weight:800;line-height:1;margin-left:3px}
+.notification-toolbar{display:flex;align-items:center;gap:10px;margin:12px 0}
+.notification-toolbar #notificationStatus{flex:1}
+.notification-toolbar button{flex:0 0 auto;padding:10px 12px;font-size:12px}
+.notification-filters{display:flex;gap:8px;margin:12px 0}
+.notification-filters button{padding:8px 14px;font-size:12px}
+.notification-filters button.active{border-color:var(--gold);color:var(--gold);background:#493445}
+.notification-item{display:flex;gap:12px;align-items:flex-start}
+.notification-item.unread{border-color:#9c7a4e;background:linear-gradient(120deg,#302631,#211b25)}
+.notification-marker{width:8px;height:8px;border-radius:50%;background:var(--gold);margin-top:7px;flex:0 0 auto}
+.notification-item.read .notification-marker{background:transparent;border:1px solid var(--line)}
+.notification-content{min-width:0;flex:1}
+.notification-content h3{margin:0 0 4px;font-size:15px}
+.notification-content p{margin:0 0 8px}
+.notification-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.notification-actions{display:flex;gap:8px;align-items:center;margin-top:10px}
+.notification-actions button{padding:8px 12px;font-size:12px}
+@media(max-width:520px){.notification-toolbar{align-items:stretch;flex-direction:column}.notification-toolbar button{width:100%}}
