@@ -549,6 +549,7 @@
   const roomPermissions = document.getElementById("relationshipRoomPermissions");
   const roomDynamic = document.getElementById("roomOpenDynamic");
   const roomRoulette = document.getElementById("roomOpenRoulette");
+  const rouletteDialog = document.getElementById("rouletteDialog");
   const roomChat = document.getElementById("roomOpenChat");
   let openedRoomId = null;
 
@@ -632,10 +633,11 @@
     document.querySelector('#tabs [data-tab="dynamic"]')?.click();
   });
   roomRoulette?.addEventListener("click",() => {
-    if (!openedRoomId) return;
+    if (!openedRoomId || !rouletteDialog) return;
     window.dominusActiveRelationshipId = openedRoomId;
     roomDialog?.close();
-    document.querySelector('#tabs [data-tab="roulette"]')?.click();
+    if (!rouletteDialog.open) rouletteDialog.showModal();
+    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:openedRoomId}}));
   });
   roomChat?.addEventListener("click",() => {
     if (!openedRoomId) return;
@@ -719,7 +721,8 @@
         actions.append(button(rouletteLabel,"secondary",() => {
           window.dominusActiveRelationshipId = r.id;
           window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
-          document.querySelector('#tabs [data-tab="roulette"]')?.click();
+          if (rouletteDialog && !rouletteDialog.open) rouletteDialog.showModal();
+          window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
         }));
       }
       card.append(actions);
