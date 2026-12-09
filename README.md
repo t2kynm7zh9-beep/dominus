@@ -25,7 +25,7 @@ The in-app activity center aggregates incoming Connect interest and invitations,
 - `connect-ui.js` — gated profile editor, private DOMINUS-ID lookup, likes, matches, blocking and reporting
 - `profile-preferences.js` — private owner-only preference settings and revocable consent
 - `chat-ui.js` — mutual-match chat invitations, acceptance, private messages and realtime updates
-- `notifications-ui.js` — recipient-only activity center for Connect, role, ruleset and delivered Roulette events
+- `notifications-ui.js` — recipient-only activity center for Connect, role, ruleset, Roulette and safety events
 - `dynamic-ui.js` — relationship invitations, optional questionnaire-based rulesets with recipient acceptance, active/paused relationships and consensual task workflow
 - `roulette-ui.js` — shared Roulette with readiness, separate accept/decline and round history
 - `intelligence-ui.js` — separate AI-processing consent and Scenario Creator
