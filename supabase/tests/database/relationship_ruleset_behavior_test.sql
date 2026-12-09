@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(20);
+select extensions.plan(23);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -302,6 +302,35 @@ select extensions.is(
  'an undecided participant can create a ruleset for the other participant to review'
 );
 
+-- A draft created while both participants are undecided must not preserve
+-- Top-level authoring rights if its author later becomes the Sub/Slave.
+select set_config('test.ruleset_role_change_from_undecided',
+ public.request_relationship_role_change('72000000-0000-4000-8000-000000000001','sub')::text,true);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+select public.respond_relationship_role_change(current_setting('test.ruleset_role_change_from_undecided')::uuid,'approve');
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $update public.relationship_rulesets set title='Uautoriseret redigering'
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$,
+ 'P0001',
+ 'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
+ 'an undecided author who becomes Sub/Slave cannot keep editing the draft'
+);
+select extensions.throws_ok(
+ $update public.relationship_rulesets set status='proposed'
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$,
+ 'P0001',
+ 'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
+ 'an undecided author who becomes Sub/Slave cannot submit the stale draft'
+);
+update public.relationship_rulesets set status='withdrawn'
+where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset';
+select extensions.is(
+ (select status from public.relationship_rulesets
+  where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'),
+ 'withdrawn',
+ 'the former author can still withdraw a stale draft after roles are assigned'
+);
 
 reset role;
 select * from extensions.finish();
