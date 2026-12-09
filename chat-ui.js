@@ -527,8 +527,9 @@
     const otherRole=relationship
       ? (relationship.initiator_id===user.id?relationship.invitee_relation_role:relationship.initiator_relation_role)
       : "undefined";
-    const canRespondToRoulette=["sub","slave"].includes(myRole)
-      || ((myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined");
+    const bothUndecided=(myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined";
+    const canManageChatControls=myRole==="dominant" || bothUndecided;
+    const canRespondToRoulette=["sub","slave"].includes(myRole) || bothUndecided;
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
     const silenceEndAt=relationship?.submissive_silenced_until
@@ -550,7 +551,7 @@
         const hh=String(Math.floor(total/3600)).padStart(2,"0");
         const mm=String(Math.floor((total%3600)/60)).padStart(2,"0");
         const ss=String(total%60).padStart(2,"0");
-        countdown.textContent="Skammekrog · "+hh+":"+mm+":"+ss+" tilbage";
+        countdown.textContent=(bothUndecided?"Planlagt skammekrog · ":"Skammekrog · ")+hh+":"+mm+":"+ss+" tilbage";
       };
       updateCountdown();
       silenceCountdownTimer=window.setInterval(updateCountdown,1000);
@@ -558,11 +559,13 @@
     } else if(silenceEndAt) {
       card.append(el("p","small muted","Skammekrogen er afsluttet. Chatten er åben igen."));
     }
-    if(canSend && myRole==="dominant" && relationship) {
+    if(canSend && canManageChatControls && relationship) {
       const controls=el("details","card chat-dominant-controls");
       controls.open=false;
       controls.append(el("summary","","Chatindstillinger"));
-      controls.append(el("p","small muted","Du bestemmer, hvor mange beskeder din slave kan sende, før du svarer, og om chatten midlertidigt skal sættes på pause."));
+      controls.append(el("p","small muted",bothUndecided
+        ? "I har samme adgang til chatindstillinger. Beskedgrænsen og skammekrogen gemmes til en eventuel Sub/Slave-rolle. Ingen af jer begrænses, mens I begge er Ubestemt."
+        : "Du bestemmer, hvor mange beskeder din Sub/Slave kan sende, før du svarer, og om chatten midlertidigt skal sættes på pause."));
       const limitLabel=el("label","","Beskeder i træk");
       const limitSelect=el("select","");
       for(const [value,label] of [["","Ubegrænset"],["1","1 besked"],["2","2 beskeder"],["3","3 beskeder"]]){
@@ -612,7 +615,7 @@
           if(user?.id!==requestedUserId||activeRelationshipId!==relationshipId||selectedId!==id)return;
           if(error){say("Skammekrogen kunne ikke ændres. Kontrollér relationen og prøv igen.",true);return;}
           relationship.submissive_silenced_until=data;
-          say(data?"Skammekrog er aktiveret. Begge kan følge nedtællingen her.":"Skammekrog er ophævet.","success");
+          say(data?(bothUndecided?"Skammekrog er planlagt til en eventuel Sub/Slave-rolle. Ingen af jer begrænses nu.":"Skammekrog er aktiveret. Begge kan følge nedtællingen her."):"Skammekrog er ophævet.","success");
           await loadThread(id);
         } catch {
           if(user?.id===requestedUserId&&activeRelationshipId===relationshipId&&selectedId===id)
