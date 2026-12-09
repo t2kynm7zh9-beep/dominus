@@ -627,9 +627,9 @@
     }
     const list = el("div","chat-message-list");
     for (const message of data || []) {
-      const signal=message.body==="[SIKKERHEDSSIGNAL: STOP]"?"stop":message.body==="[SIKKERHEDSSIGNAL: HELP]"?"help":null;
-      const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : "") + (signal?" safety-signal":""));
-      item.append(el("strong",signal?"safety-signal-label":"",signal==="stop"?"STOP – stop alle aktiviteter med det samme.":signal==="help"?"HJÆLP – jeg har brug for, at du kontakter mig.":message.body));
+      const legacyBody=message.body==="[SIKKERHEDSSIGNAL: STOP]"?"Tidligere STOP-markering":message.body==="[SIKKERHEDSSIGNAL: HELP]"?"Tidligere HJÆLP-markering":message.body;
+      const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
+      item.append(el("strong","",legacyBody));
       item.append(el("div","small muted",(message.sender_id === user.id ? activeMyName : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
       const task=message.roulette_session_id?rouletteTaskStates.get(message.roulette_session_id):null;
       if(task && task.status==="revealed" && task.task_sent_at && message.sender_id!==user.id
