@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(23);
+select extensions.plan(24);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -49,11 +49,16 @@ update public.relationships set status='active' where id='87000000-0000-4000-800
 -- Fixed roles: a Top spin remains private until the sender explicitly chooses chat.
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 select set_config('test.fixed_session',
- public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','in_person')::text,true);
+ public.create_dominant_roulette_session_with_options('87000000-0000-4000-8000-000000000001','challenge','in_person','{"clothing":"Behageligt tøj","equipment":"Ingen","timeframe":"15 minutter"}'::jsonb)::text,true);
 select extensions.is(
  (select delivery_mode from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
  'local',
  'new Dominant-led physical spins default to creator-private delivery'
+);
+select extensions.is(
+ (select task_options->>'clothing' from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 'Behageligt tøj',
+ 'prerequisites are stored atomically before the private spin is revealed'
 );
 select extensions.is(
  (select count(*)::int from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
