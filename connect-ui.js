@@ -9,10 +9,6 @@
   const closeDiscoveryButton = document.getElementById("closeDiscovery");
   const relationshipRoomsHost = document.getElementById("connectRelationshipRooms");
   const search = document.getElementById("connectSearch");
-  const roleFilter = document.getElementById("connectRoleFilter");
-  const cityFilter = document.getElementById("connectCityFilter");
-  const sortFilter = document.getElementById("connectSort");
-  const hideLikedFilter = document.getElementById("connectHideLiked");
   const resultsCount = document.getElementById("connectResultsCount");
   const reportDialog = document.getElementById("reportDialog");
   const reportForm = document.getElementById("reportForm");
@@ -222,25 +218,37 @@
     discoveryProfiles=[];
     discoveryHost.replaceChildren(node("p","small muted","Henter synlige profiler…"));
     try {
-      if(discoveryTargetPreference==="slave_pool") {
-        const {data,error}=await client.rpc("get_slave_interest_pool");
-        if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
-        if(error) throw error;
-        discoveryProfiles=data||[];
-      } else {
-        const [profileResult,likeResult,passResult]=await Promise.all([
+      const targetIntent=discoveryTargetPreference==="all"?null:discoveryTargetPreference==="slave_pool"?"slave":"dominant";
+      const interestPromise=client.rpc("get_connect_interest_pool",{target_intent:targetIntent});
+      if(discoveryTargetPreference==="all") {
+        const [profileResult,likeResult,passResult,interestResult]=await Promise.all([
           client.from("profiles").select("id,handle,display_name,city,bio,avatar_path,created_at").eq("is_visible",true).neq("id",requestedUserId).order("created_at",{ascending:false}).limit(100),
+          client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
+          client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000),
+          interestPromise
+        ]);
+        if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
+        if(profileResult.error || likeResult.error || passResult.error || interestResult.error) throw (profileResult.error||likeResult.error||passResult.error||interestResult.error);
+        const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
+        const incomingIntents=new Map((interestResult.data||[]).map(x=>[x.id,x.relation_intent]));
+        passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
+        const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
+        discoveryProfiles=(profileResult.data||[])
+          .filter(p=>!likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id))
+          .map(p=>({...p,incoming_intent:incomingIntents.get(p.id)||null}));
+      } else {
+        const [interestResult,likeResult,passResult]=await Promise.all([
+          interestPromise,
           client.from("likes").select("recipient_id").eq("sender_id",requestedUserId).limit(500),
           client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUserId).limit(1000)
         ]);
         if(sequence!==discoverySequence || user?.id!==requestedUserId)return;
-        if(profileResult.error || likeResult.error || passResult.error) throw (profileResult.error||likeResult.error||passResult.error);
+        if(interestResult.error || likeResult.error || passResult.error) throw (interestResult.error||likeResult.error||passResult.error);
         const likedIds=new Set((likeResult.data||[]).map(x=>x.recipient_id));
         passed=new Set((passResult.data||[]).map(x=>x.passed_user_id));
         const relatedIds=new Set(relationships.flatMap(r=>[r.initiator_id,r.invitee_id]));
-        discoveryProfiles=(profileResult.data||[]).filter(p=>
-          !likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id)
-        );
+        discoveryProfiles=(interestResult.data||[])
+          .filter(p=>!likedIds.has(p.id)&&!passed.has(p.id)&&!relatedIds.has(p.id));
       }
       await Promise.all(discoveryProfiles.map(async p=>{
         if(!p.avatar_path)return;
@@ -262,7 +270,7 @@
     discoveryHost.replaceChildren();
     const targetFilter=node("label","discovery-target-filter","Visning");
     const targetSelect=node("select","discovery-target-select");
-    [["all","Alle profiler · almindeligt swipe"],["slave_pool","Min slave-pulje · personer der har valgt mig"]].forEach(([value,label])=>{
+    [["all","Alle profiler · almindeligt swipe"],["slave_pool","Min slave-pulje · vil være min slave"],["dominant_pool","Min hersker-pulje · vil være min hersker"]].forEach(([value,label])=>{
       const option=node("option","",label);option.value=value;targetSelect.append(option);
     });
     targetSelect.value=discoveryTargetPreference;
@@ -273,7 +281,8 @@
     targetFilter.append(targetSelect);
     discoveryHost.append(targetFilter);
     if(!discoveryProfiles.length) {
-      cardMessage(discoveryHost,discoveryTargetPreference==="slave_pool"?"Ingen har endnu valgt at ville være slave for dig.":"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.");
+      const emptyText=discoveryTargetPreference==="slave_pool"?"Ingen har endnu valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Ingen har endnu valgt at ville være hersker for dig.":"Du har set alle profiler, der aktuelt er synlige for dig. Kom tilbage senere.";
+      cardMessage(discoveryHost,emptyText);
       return;
     }
     const p=discoveryProfiles[0];
@@ -288,7 +297,8 @@
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
-    body.append(node("p","small muted",discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt, at vedkommende ønsker at være slave for dig.":"Vælg hvilken dynamik du ønsker med netop denne person. Et match kræver gensidig interesse."));
+    const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være hersker for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
+    body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
     actions.append(button("Jeg vil være slave for hende","discover-connect",()=>sendLike(p.id,"slave")));
     actions.append(button("Jeg vil være hersker for hende","secondary",()=>sendLike(p.id,"dominant")));
@@ -804,10 +814,6 @@
   });
 
   search?.addEventListener("input",scheduleProfileSearch);
-  roleFilter?.addEventListener("change",renderProfiles);
-  cityFilter?.addEventListener("input",renderProfiles);
-  sortFilter?.addEventListener("change",renderProfiles);
-  hideLikedFilter?.addEventListener("change",renderProfiles);
   client?.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
     if (user?.id !== nextUser?.id) {
