@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(12);
+select extensions.plan(13);
 
 select extensions.ok(
   not exists (
@@ -91,6 +91,18 @@ select extensions.ok(
     and pg_get_functiondef('public.set_my_online_presence()'::regprocedure)
     ilike '%invitee_relation_role in (''dominant'',''undefined'')%'),
   'only Dominant and Undefined participants can publish an online heartbeat'
+);
+
+select extensions.ok(
+  exists(select 1 from pg_trigger where tgrelid='public.relationships'::regclass
+    and tgname='clear_online_visibility_when_role_changes' and not tgisinternal)
+  and (select pg_get_functiondef('public.clear_online_visibility_when_role_changes()'::regprocedure)
+    ilike '%delete from public.relationship_presence_preferences%'
+    and pg_get_functiondef('public.clear_online_visibility_when_role_changes()'::regprocedure)
+    ilike '%initiator_relation_role%'
+    and pg_get_functiondef('public.clear_online_visibility_when_role_changes()'::regprocedure)
+    ilike '%invitee_relation_role%'),
+  'changing to a submissive role clears the previous online opt-in for that relationship'
 );
 
 select * from extensions.finish();
