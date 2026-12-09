@@ -62,8 +62,8 @@ select extensions.is(
 );
 select extensions.is(
  (select count(*)::int from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
- 1,
- 'Slave can see the Dominant-drawn result through the relationship chat while it awaits approval'
+ 0,
+ 'Slave cannot see an unapproved Roulette result through a chat-side helper'
 );
 select extensions.ok(
  (select title is not null and description is not null
