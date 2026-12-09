@@ -8,6 +8,9 @@
 
   let user = null;
   let activePartnerName = "Din relation";
+  let activeMyName = "Dig";
+  let activeRelationshipData = null;
+  let silenceCountdownTimer = null;
   let conversations = [];
   let selectedId = null;
   let activePartnerId = null;
@@ -47,6 +50,8 @@
   function stopRealtime() {
     if (channel) client.removeChannel(channel);
     channel = null;
+    if (silenceCountdownTimer) window.clearInterval(silenceCountdownTimer);
+    silenceCountdownTimer = null;
   }
 
   function startRealtime() {
@@ -200,6 +205,8 @@
     const requestedUserId = user?.id || null;
     activePartnerId = null;
     activePartnerName = "Din relation";
+    activeMyName = "Dig";
+    activeRelationshipData = null;
     activeRelationshipStatus = null;
     activeRelationshipId = null;
     selectedId = null;
@@ -208,7 +215,7 @@
     try {
       if (relationshipId) {
         const {data,error} = await client.from("relationships")
-          .select("initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role,dominant_display_name,submissive_display_name").eq("id",relationshipId).maybeSingle();
+          .select("initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role,dominant_display_name,submissive_display_name,submissive_message_limit,submissive_silenced_until").eq("id",relationshipId).maybeSingle();
         if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
         if (error || !data || !requestedUserId || ![data.initiator_id,data.invitee_id].includes(requestedUserId)) {
           say("Den valgte relation kunne ikke bekræftes. Chatten er låst, indtil relationen kan kontrolleres.",true);
@@ -246,6 +253,12 @@
           : ["sub","slave"].includes(myRole)
             ? (data.dominant_display_name||fallbackName)
             : fallbackName;
+        activeMyName=myRole==="dominant"
+          ? (data.dominant_display_name||"Hersker")
+          : ["sub","slave"].includes(myRole)
+            ? (data.submissive_display_name||"Slave")
+            : "Dig";
+        activeRelationshipData=data;
         activeRelationshipId = relationshipId;
       }
       if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
@@ -268,6 +281,8 @@
       if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
       activePartnerId = null;
       activePartnerName = "Din relation";
+      activeMyName = "Dig";
+      activeRelationshipData = null;
       activeRelationshipStatus = null;
       activeRelationshipId = null;
       selectedId = null;
@@ -474,11 +489,87 @@
       return;
     }
     const canSend = c.status === "active" && activeRelationshipStatus === "active";
+    const relationship=activeRelationshipData;
+    const myRole=relationship
+      ? (relationship.initiator_id===user.id?relationship.initiator_relation_role:relationship.invitee_relation_role)
+      : "undefined";
+    const dominantId=relationship
+      ? (relationship.initiator_relation_role==="dominant"?relationship.initiator_id:relationship.invitee_id)
+      : null;
+    const slaveId=relationship
+      ? (["sub","slave"].includes(relationship.initiator_relation_role)?relationship.initiator_id:relationship.invitee_id)
+      : null;
+    if (relationship?.submissive_silenced_until) {
+      const countdown=el("div","notice","Skammekrog");
+      countdown.setAttribute("role","timer");
+      const endAt=new Date(relationship.submissive_silenced_until).getTime();
+      const updateCountdown=()=>{
+        const remaining=endAt-Date.now();
+        if(remaining<=0){
+          countdown.textContent="Skammekrogen er afsluttet. Chatten er åben igen.";
+          if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
+          silenceCountdownTimer=null;
+          return;
+        }
+        const total=Math.floor(remaining/1000);
+        const hh=String(Math.floor(total/3600)).padStart(2,"0");
+        const mm=String(Math.floor((total%3600)/60)).padStart(2,"0");
+        const ss=String(total%60).padStart(2,"0");
+        countdown.textContent="Skammekrog · "+hh+":"+mm+":"+ss+" tilbage";
+      };
+      updateCountdown();
+      if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
+      if(endAt>Date.now())silenceCountdownTimer=window.setInterval(updateCountdown,1000);
+      card.append(countdown);
+    }
+    if(canSend && myRole==="dominant" && relationship) {
+      const controls=el("section","card chat-dominant-controls");
+      controls.append(el("h4","","Chatindstillinger"));
+      controls.append(el("p","small muted","Du bestemmer, hvor mange beskeder din slave kan sende, før du svarer, og om chatten midlertidigt skal sættes på pause."));
+      const limitLabel=el("label","","Beskeder i træk");
+      const limitSelect=el("select","");
+      for(const [value,label] of [["","Ubegrænset"],["1","1 besked"],["2","2 beskeder"],["3","3 beskeder"]]){
+        const option=el("option","",label);option.value=value;limitSelect.append(option);
+      }
+      limitSelect.value=relationship.submissive_message_limit==null?"":String(relationship.submissive_message_limit);
+      limitLabel.append(limitSelect);
+      const saveLimit=button("Gem beskedgrænse","secondary",async()=>{
+        saveLimit.disabled=true;
+        const {error}=await client.rpc("update_submissive_chat_controls",{
+          target_relationship_id:activeRelationshipId,
+          target_message_limit:limitSelect.value===""?null:Number(limitSelect.value)
+        });
+        saveLimit.disabled=false;
+        if(error){say("Beskedgrænsen kunne ikke gemmes. Kontrollér relationen og prøv igen.",true);return;}
+        say("Chatgrænsen er opdateret.","success");
+        await setRelationshipContext(activeRelationshipId,activePartnerId);
+      });
+      const silenceLabel=el("label","","Skammekrog");
+      const silenceSelect=el("select","");
+      for(const [value,label] of [["0","Fjern skammekrog"],["5","5 minutter"],["15","15 minutter"],["30","30 minutter"],["60","1 time"],["180","3 timer"],["720","12 timer"],["1440","24 timer"]]){
+        const option=el("option","",label);option.value=value;silenceSelect.append(option);
+      }
+      silenceLabel.append(silenceSelect);
+      const applySilence=button("Anvend skammekrog","secondary",async()=>{
+        applySilence.disabled=true;
+        const {data,error}=await client.rpc("set_submissive_chat_silence",{
+          target_relationship_id:activeRelationshipId,
+          target_duration_minutes:Number(silenceSelect.value)
+        });
+        applySilence.disabled=false;
+        if(error){say("Skammekrogen kunne ikke ændres. Kontrollér relationen og prøv igen.",true);return;}
+        relationship.submissive_silenced_until=data;
+        say(data?"Skammekrog er aktiveret. Begge kan følge nedtællingen her.":"Skammekrog er ophævet.","success");
+        await loadThread(id);
+      });
+      controls.append(limitLabel,saveLimit,silenceLabel,applySilence);
+      card.append(controls);
+    }
     const list = el("div","chat-message-list");
     for (const message of data || []) {
       const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
       item.append(el("div","",message.body));
-      item.append(el("div","small muted",(message.sender_id === user.id ? "Dig" : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
+      item.append(el("div","small muted",(message.sender_id === user.id ? activeMyName : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
       list.append(item);
     }
     if (!data?.length) list.append(el("p","muted",canSend ? "Samtalen er åben. Send den første besked." : "Der er endnu ingen beskeder i denne samtale."));
@@ -497,6 +588,18 @@
       input.setAttribute("aria-label","Skriv en besked");
       const submit = el("button","","Send besked");
       submit.type = "submit";
+      let messageLockReason="";
+      if(["sub","slave"].includes(myRole) && relationship?.submissive_silenced_until && new Date(relationship.submissive_silenced_until).getTime()>Date.now()) {
+        messageLockReason="Du er i skammekrogen og kan ikke skrive endnu.";
+      } else if(["sub","slave"].includes(myRole) && relationship?.submissive_message_limit!=null && dominantId) {
+        const lastDominantMessage=[...(data||[])].reverse().find(message=>message.sender_id===dominantId);
+        const sentSinceReply=(data||[]).filter(message=>message.sender_id===user.id&&(!lastDominantMessage||new Date(message.created_at)>new Date(lastDominantMessage.created_at))).length;
+        if(sentSinceReply>=relationship.submissive_message_limit) messageLockReason="Du har brugt dine "+relationship.submissive_message_limit+" besked(er). Vent på svar fra toppen.";
+      }
+      if(messageLockReason){
+        input.disabled=true;submit.disabled=true;
+        card.append(el("p","notice",messageLockReason));
+      }
       form.append(input,submit);
       form.addEventListener("submit",async event => {
       event.preventDefault();
