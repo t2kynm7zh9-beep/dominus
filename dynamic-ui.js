@@ -339,9 +339,8 @@
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
     const actions=el("div","control-room-actions");
-    actions.append(btn("Åbn relationschat","secondary",()=>{
-      window.dominusShowTab?.("connect");
-      window.dispatchEvent(new CustomEvent("dominus:open-relationship",{detail:{relationshipId:relationship.id}}));
+    actions.append(btn("Åbn relationsprofil","secondary",()=>{
+      window.dominusOpenRelationshipRoom?.(relationship.id,"dynamic");
     }));
     root.append(actions);
   }
