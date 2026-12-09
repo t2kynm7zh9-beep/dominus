@@ -65,7 +65,7 @@
     }
 
     const relResult = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role")
+      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,submissive_message_limit,submissive_silenced_until")
       .order("created_at",{ascending:false}).limit(100);
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (relResult.error) {
@@ -283,6 +283,17 @@
     root.append(el("span","eyebrow","HERSKERINDENS OVERBLIK"));
     root.append(el("h3","","Kontrolrum"));
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater forbliver kun synlige her."));
+    const protocol = el("div","control-room-protocol");
+    protocol.append(el("strong","","Aftalt chatprotokol"));
+    const limitText=relationship.submissive_message_limit
+      ? "Beskedgrænse: "+relationship.submissive_message_limit+" beskeder i træk."
+      : "Beskedgrænse: ingen fast grænse.";
+    const silenceDate=relationship.submissive_silenced_until ? new Date(relationship.submissive_silenced_until) : null;
+    const silenceText=silenceDate && silenceDate.getTime()>Date.now()
+      ? "Skammekrog aktiv til "+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+"."
+      : "Ingen aktiv chatpause.";
+    protocol.append(el("p","small muted",limitText+" "+silenceText));
+    root.append(protocol);
     const stats = el("div","control-room-stats");
     const taskHost = el("div","control-room-activity");
     const rulesHost = el("div","control-room-activity");
