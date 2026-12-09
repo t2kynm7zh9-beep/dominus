@@ -66,9 +66,11 @@ select extensions.ok(
       and pg_get_functiondef(oid) ilike '%interval ''90 seconds''%'
       and pg_get_functiondef(oid) ilike '%public.blocks%'
       and pg_get_functiondef(oid) ilike '%public.relationships%'
-      and pg_get_functiondef(oid) ilike '%public.likes%'
+      and pg_get_functiondef(oid) ilike '%relationship_presence_preferences%'
+      and pg_get_functiondef(oid) ilike '%initiator_relation_role%'
+      and pg_get_functiondef(oid) ilike '%90 seconds%'
   ),
-  'online lookup expires stale heartbeats and scopes visibility to matches or active relationships without blocks'
+  'online lookup expires stale heartbeats and scopes visibility to role-authorized active relationships without blocks'
 );
 
 
