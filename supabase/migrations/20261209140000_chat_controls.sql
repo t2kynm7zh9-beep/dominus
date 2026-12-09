@@ -64,7 +64,7 @@ declare
   silence_end timestamptz;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_duration_minutes not between 0 and 1440 then
+  if target_duration_minutes is null or target_duration_minutes not between 0 and 1440 then
     raise exception 'Silence duration must be between zero and 1440 minutes';
   end if;
 
