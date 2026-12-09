@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -104,6 +104,24 @@ select extensions.throws_ok(
  'P0001','Only your open permission request can be withdrawn',
  'a completed request cannot be withdrawn'
 );
+
+-- A request created while roles are assigned remains decidable by either
+-- participant after both mutually move to the undecided role pairing.
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select set_config('test.permission_undecided_request',
+ public.request_relationship_permission('89000000-0000-4000-8000-000000000001',
+ 'activity','Uafklaret fase','En forespørgsel oprettet før rolleafklaringen.')::text,true);
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+select set_config('test.permission_role_change',
+ public.request_relationship_role_change('89000000-0000-4000-8000-000000000001','undefined')::text,true);
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select public.respond_relationship_role_change(current_setting('test.permission_role_change')::uuid,'approve');
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_relationship_permission(current_setting('test.permission_undecided_request')::uuid,'approve','Approved while we are still exploring our roles.'),
+ 'approved','an undecided participant retains Top-level permission decision rights'
+);
+
 
 reset role;
 select * from extensions.finish();
