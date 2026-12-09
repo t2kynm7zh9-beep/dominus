@@ -167,7 +167,13 @@
   }
 
   function canAccessRoulette(relationship) {
-    return ["dominant","undefined"].includes(myRoleForRelationship(relationship));
+    if (!relationship || !user) return false;
+    const myRole = myRoleForRelationship(relationship);
+    const otherRole = relationship.initiator_id === user.id
+      ? (relationship.invitee_relation_role || "undefined")
+      : (relationship.initiator_relation_role || "undefined");
+    const bothUndecided = myRole === "undefined" && otherRole === "undefined";
+    return bothUndecided || (myRole === "dominant" && ["sub","slave"].includes(otherRole));
   }
 
   function canStartNewRound(relationship) {
