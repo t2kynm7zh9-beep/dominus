@@ -767,6 +767,9 @@
         ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
         :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.","success");
       await loadThread(conversationId);
+    } catch {
+      if(user?.id===requestedUserId)
+        say("Sikkerhedssignalet kunne ikke sendes på grund af en forbindelsesfejl. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
     } finally {
       safetySignalBusy=false;
     }
