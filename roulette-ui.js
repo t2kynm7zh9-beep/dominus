@@ -108,7 +108,13 @@
         say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
         return;
       }
-      relationships = data || [];
+      relationships = (data || []).filter(canAccessRoulette);
+      const rouletteTab = document.querySelector('#tabs [data-tab="roulette"]');
+      if (rouletteTab) rouletteTab.hidden = relationships.length === 0;
+      const roulettePanel = document.getElementById("roulette");
+      if (roulettePanel && !relationships.length && document.querySelector('#tabs [data-tab="roulette"]')?.getAttribute("aria-selected")==="true") {
+        document.querySelector('#tabs [data-tab="connect"]')?.click();
+      }
       const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
       const peopleResult = await (otherIds.length
         ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
@@ -163,8 +169,12 @@
     return value.replace(/\bSub\b/g, "Slaven");
   }
 
+  function canAccessRoulette(relationship) {
+    return ["dominant","undefined"].includes(myRoleForRelationship(relationship));
+  }
+
   function canStartNewRound(relationship) {
-    return relationship?.status === "active" && myRoleForRelationship(relationship) === "dominant";
+    return relationship?.status === "active" && canAccessRoulette(relationship);
   }
 
   async function updateDisplayAvailability() {
@@ -176,7 +186,7 @@
     const myRelationshipRole = selectedRelationship ? myRoleForRelationship(selectedRelationship) : null;
     const canControlRoulette = selectedRelationship ? canStartNewRound(selectedRelationship) : false;
     if (myRelationshipRole === "dominant" && relationshipId && user) {
-      topOnlyAllowed = true;
+      topOnlyAllowed = false;
     }
     if (spinButton) {
       spinButton.disabled = !canControlRoulette;
@@ -184,8 +194,8 @@
     }
     if (!canControlRoulette && !activeSession) {
       say(selectedRelationship?.status === "paused"
-        ? "Relationen er på pause. Du kan se tidligere runder, men nye Roulette-aktiviteter er låst, indtil relationen genoptages."
-        : "Roulette kan kun startes af toppen eller en deltager med ubestemt rolle. Du kan stadig acceptere, afslå og stoppe aktiviteter i din relation.");
+        ? "Relationen er på pause. Roulette er låst, indtil relationen genoptages."
+        : "Roulette er kun tilgængelig for toppen eller i en ubestemt relation.");
     }
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
@@ -514,17 +524,17 @@
     const selectedRelationship = relationships.find(r => r.id === relationshipId);
     if (!requestedSessionId && !canStartNewRound(selectedRelationship)) {
       spinButton.disabled = true;
-      return say("Kun toppen eller en deltager med ubestemt rolle kan starte en ny Roulette-runde.");
+      return say("Roulette er kun tilgængelig for toppen eller i en ubestemt relation.");
     }
     const context=contextSelect?.value||"remote";
     await runAction(async requestedUserId => {
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const privateInPerson = context === "in_person" && displaySelect?.value === "top_only";
-          const rpcName = privateInPerson ? "create_top_only_roulette_session" : "create_dominant_roulette_session";
-          const rpcArgs = privateInPerson
-            ? {target_relationship_id:relationshipId,target_category:selected}
+          const role=myRoleForRelationship(selectedRelationship);
+          const rpcName=role==="dominant"?"create_dominant_roulette_session":"create_roulette_session";
+          const rpcArgs=role==="dominant"
+            ? {target_relationship_id:relationshipId,target_category:selected,target_mode:context}
             : {target_relationship_id:relationshipId,target_category:selected,target_mode:context};
           const {data:sessionId,error}=await client.rpc(rpcName,rpcArgs);
           if (user?.id !== requestedUserId) return;
@@ -533,7 +543,7 @@
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
-          say(privateInPerson ? "Privat fysisk Roulette er startet. Resultatet vises kun her på din enhed – intet sendes til chatten." : "Resultatet er afsløret for jer begge. Den dominante skal gennemgå og godkende opgaven, før den sendes videre.","success");
+          say(role==="dominant" ? "Resultatet er afsløret for jer begge. Du kan gennemgå og godkende opgaven, før den sendes til chatten." : "Runden er oprettet. Begge deltagere skal markere klar, før resultatet afsløres.","success");
           await refresh();
           return;
         }
