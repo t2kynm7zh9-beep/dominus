@@ -135,11 +135,13 @@
       const person = visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(current);
       const roomActions = el("div","row");
-      roomActions.append(btn(current.status==="ended"?"Se Roulette-historik":"Åbn Roulette","",() => {
-        window.dominusActiveRelationshipId = current.id;
-        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:current.id}}));
-        document.querySelector('#tabs [data-tab="roulette"]')?.click();
-      }));
+      if(!["sub","slave"].includes(roles.mine)) {
+        roomActions.append(btn(current.status==="ended"?"Se Roulette-historik":"Åbn Roulette","",() => {
+          window.dominusActiveRelationshipId = current.id;
+          window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:current.id}}));
+          document.querySelector('#tabs [data-tab="roulette"]')?.click();
+        }));
+      }
       roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)+" · "+(current.status==="active"?"Aktiv":current.status==="paused"?"På pause":"Afsluttet")));
       roomChooser.append(el("strong","","Relationsrum · "+(person?.display_name || person?.handle || "Relation")));
       roomChooser.append(roomActions);
@@ -263,12 +265,14 @@
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
-    actions.append(btn(r.status==="ended"?"Se Roulette-historik":"Åbn Roulette","secondary",() => {
-      selectedRelationshipId = r.id;
-      window.dominusActiveRelationshipId = r.id;
-      window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
-      document.querySelector('#tabs [data-tab="roulette"]')?.click();
-    }));
+    if(!["sub","slave"].includes(ownRelationRole)) {
+      actions.append(btn(r.status==="ended"?"Se Roulette-historik":"Åbn Roulette","secondary",() => {
+        selectedRelationshipId = r.id;
+        window.dominusActiveRelationshipId = r.id;
+        window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
+        document.querySelector('#tabs [data-tab="roulette"]')?.click();
+      }));
+    }
     if (r.status === "active") actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused") actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
