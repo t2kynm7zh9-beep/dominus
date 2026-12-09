@@ -121,18 +121,7 @@ select extensions.throws_ok(
  'Roulette session not found',
  'an assigned Slave cannot query the private Roulette state RPC'
 );
-select extensions.throws_ok(
- $select * from public.mark_roulette_ready(current_setting('test.fixed_session')::uuid)$,
- 'P0001',
- 'Shared Roulette session not found',
- 'an assigned Slave cannot call the legacy shared-round readiness RPC'
-);
-select extensions.throws_ok(
- $select public.respond_roulette(current_setting('test.fixed_session')::uuid,'accepted')$,
- 'P0001',
- 'Shared Roulette session not found',
- 'an assigned Slave cannot call the legacy shared-round response RPC'
-);
+
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
@@ -170,6 +159,18 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $select * from public.mark_roulette_ready(current_setting('test.fixed_session')::uuid)$,
+ 'P0001',
+ 'Shared Roulette session not found',
+ 'an assigned Slave cannot call the legacy shared-round readiness RPC'
+);
+select extensions.throws_ok(
+ $select public.respond_roulette(current_setting('test.fixed_session')::uuid,'accepted')$,
+ 'P0001',
+ 'Shared Roulette session not found',
+ 'an assigned Slave cannot call the legacy shared-round response RPC'
+);
 select extensions.is(
  (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
  1,
