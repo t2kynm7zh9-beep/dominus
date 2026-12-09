@@ -724,15 +724,6 @@
         window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"ended"}}));
         await refresh();
       }));
-      if (!["sub","slave"].includes(mine)) {
-        const rouletteLabel = r.status === "ended" ? "Se Roulette-historik" : r.status === "paused" ? "Se Roulette" : "Åbn Roulette";
-        actions.append(button(rouletteLabel,"secondary",() => {
-          window.dominusActiveRelationshipId = r.id;
-          window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
-          if (rouletteDialog && !rouletteDialog.open) rouletteDialog.showModal();
-          window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id}}));
-        }));
-      }
       card.append(actions);
       relationshipRoomsHost.append(card);
     });
