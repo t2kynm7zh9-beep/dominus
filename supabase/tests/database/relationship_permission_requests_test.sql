@@ -66,7 +66,7 @@ select extensions.is(
 );
 select extensions.throws_ok(
  $$select public.respond_relationship_permission(current_setting('test.permission_request')::uuid,'approve',null)$$,
- 'P0001','Only the assigned Top can decide this request',
+ 'P0001','Only the assigned Top or an undecided participant can decide this request',
  'the requester cannot approve their own request'
 );
 
