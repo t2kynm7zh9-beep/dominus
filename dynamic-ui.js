@@ -909,13 +909,20 @@
         ? "Det seneste forslag blev afslået. Der er ikke et accepteret regelsæt i denne kategori."
         : "Det seneste forslag blev trukket tilbage. Der er ikke et nyt forslag til gennemgang."));
       else host.append(el("p","small muted","Det seneste forslag blev "+(latest.status==="declined"?"afslået":"trukket tilbage")+". Det senest accepterede regelsæt er fortsat gældende."));
-      if(latest.created_by===user.id){
+      if(isDominant && (partnerIsSubmissive || bothUndecided)){
         host.append(btn("Opret nyt forslag","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,acceptedVersion||latest))));
+      } else if(latest.created_by===user.id) {
+        host.append(el("p","small muted","Rollefordelingen er ændret. Kun den nuværende Top kan oprette eller indsende et nyt regelsæt."));
       }
       return;
     }
     if(latest.created_by===user.id && ["draft","changes_requested"].includes(latest.status)){
-      host.append(createRulesetForm(relationship,otherId,latest,mode));
+      if(isDominant && (partnerIsSubmissive || bothUndecided)) {
+        host.append(createRulesetForm(relationship,otherId,latest,mode));
+      } else {
+        host.append(el("p","small muted","Rollefordelingen er ændret. Denne kladde kan ikke længere redigeres eller indsendes af dig."));
+        host.append(btn("Træk kladden tilbage","secondary",()=>respondRuleset(latest.id,"withdrawn")));
+      }
       return;
     }
     const hiddenFromRecipient=latest.status==="accepted"&&latest.hide_after_acceptance&&latest.created_by!==user.id;
@@ -938,7 +945,7 @@
         host.append(el("p","small muted","Modtageren kan ikke længere se dette regelsæt i sin app. Det er kun synligt på din enhed."));
       }
       host.append(el("p","small muted","Begge kan altid stoppe eller bede om en ny aftale. En ny version kræver ny accept."));
-      if(latest.created_by===user.id)host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
+      if(isDominant && (partnerIsSubmissive || bothUndecided))host.append(btn("Foreslå ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }else if(["declined","withdrawn"].includes(latest.status) && latest.created_by===user.id){
       host.append(btn("Opret ny version","secondary",()=>host.append(createRulesetForm(relationship,otherId,null,mode,latest))));
     }
