@@ -46,9 +46,15 @@ where (a.id,b.id) in (
 set local role authenticated;
 select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000001',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
-values
- ('64000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000002','pending','undefined','undefined'),
- ('64000000-0000-4000-8000-000000000002','63000000-0000-4000-8000-000000000003','63000000-0000-4000-8000-000000000004','pending','dominant','slave');
+values ('64000000-0000-4000-8000-000000000001',
+ '63000000-0000-4000-8000-000000000001','63000000-0000-4000-8000-000000000002',
+ 'pending','undefined','undefined');
+
+select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000003',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('64000000-0000-4000-8000-000000000002',
+ '63000000-0000-4000-8000-000000000003','63000000-0000-4000-8000-000000000004',
+ 'pending','dominant','slave');
 
 select set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
