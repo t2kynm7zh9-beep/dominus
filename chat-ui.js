@@ -556,8 +556,9 @@
       card.append(el("p","small muted","Skammekrogen er afsluttet. Chatten er åben igen."));
     }
     if(canSend && myRole==="dominant" && relationship) {
-      const controls=el("section","card chat-dominant-controls");
-      controls.append(el("h4","","Chatindstillinger"));
+      const controls=el("details","card chat-dominant-controls");
+      controls.open=false;
+      controls.append(el("summary","","Chatindstillinger"));
       controls.append(el("p","small muted","Du bestemmer, hvor mange beskeder din slave kan sende, før du svarer, og om chatten midlertidigt skal sættes på pause."));
       const limitLabel=el("label","","Beskeder i træk");
       const limitSelect=el("select","");
