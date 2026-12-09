@@ -2105,8 +2105,6 @@ grant execute on function public.stop_roulette_session(uuid) to authenticated;
 
 comment on function public.stop_roulette_session(uuid) is
   'Either participant may stop an accepted Roulette activity at any time. Stopping is final and never triggers a penalty.';
-
-
 -- ===== supabase/migrations/202612050018_roulette_stopped_snapshot.sql =====
 
 -- Allow the terminal 'stopped' state to retain the revealed activity snapshot.
@@ -2121,8 +2119,6 @@ alter table public.roulette_sessions
     (status in ('revealed','accepted','declined','stopped') and completion_criteria is not null)
     or status = 'cancelled'
   );
-
-
 -- ===== supabase/migrations/202612050019_roulette_active_round_guard.sql =====
 
 -- Keep an accepted activity as the one active Roulette round for its relationship.
@@ -2136,8 +2132,6 @@ create unique index roulette_one_open_session_per_relationship
 
 comment on index public.roulette_one_open_session_per_relationship is
   'At most one waiting, revealed or mutually accepted Roulette activity may exist per relationship.';
-
-
 -- ===== supabase/migrations/202612050020_report_moderation.sql =====
 
 -- DOMINUS report moderation: trusted moderator claims, audited decisions, no client-side role assignment.
@@ -2255,8 +2249,6 @@ comment on function public.is_dom_moderator() is
   'Moderator authorization from trusted auth.users.app_metadata role claim; never client-editable user_metadata.';
 comment on function public.moderate_report(uuid,text,text) is
   'Audited moderator-only report transition. Terminal states cannot be reopened.';
-
-
 -- ===== supabase/migrations/202612050021_direct_connect_invitations.sql =====
 
 -- Allow deliberate one-to-one Connect requests without requiring mutual likes.
@@ -2272,8 +2264,6 @@ with check (
   and status = 'pending'
   and public.can_view_profile(invitee_id)
 );
-
-
 -- ===== supabase/migrations/202612050022_relationship_rulesets.sql =====
 
 -- Optional, consent-led rulesets for an active Dominant/submissive relationship.
@@ -2471,8 +2461,6 @@ revoke execute on function public.guard_relationship_ruleset() from public, anon
 
 comment on table public.relationship_rulesets is
   'Optional, versioned ruleset proposal for an active Dominant/submissive relationship. The recipient must explicitly accept; it never overrides boundaries or stop rights.';
-
-
 -- ===== supabase/migrations/202612050023_context_aware_rulesets_roulette.sql =====
 
 -- Context-aware rulesets and Roulette: Remote vs in-person.
@@ -3002,15 +2990,11 @@ $$;
 
 revoke all on function public.stop_active_top_only_roulette_session(uuid) from public,anon;
 grant execute on function public.stop_active_top_only_roulette_session(uuid) to authenticated;
-
-
 -- ===== supabase/migrations/202612050024_restrict_ruleset_guard_execution.sql =====
 
 -- The ruleset context guard is invoked only by its table trigger.
 -- It is not an application RPC and must not be callable through PostgREST.
 revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
-
-
 -- ===== supabase/migrations/202612050025_restrict_ruleset_trigger_function_execute.sql =====
 
 -- Trigger functions are invoked by PostgreSQL through their trigger,
