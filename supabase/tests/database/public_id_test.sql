@@ -144,6 +144,11 @@ select extensions.ok(
   'users cannot choose or change their public ID through profile writes'
 );
 
+-- Both sender and recipient have disabled public discovery, but have
+-- independently shared their exact IDs and retain active consent.
+update public.profiles set is_visible=false
+where id='91000000-0000-4000-8000-000000000001';
+
 insert into private_id_invite_result
 select public.create_connect_invitation_by_public_id(
   (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003'),
@@ -152,7 +157,7 @@ select public.create_connect_invitation_by_public_id(
 select extensions.is(
   (select status from public.relationships where id=(select relationship_id from private_id_invite_result)),
   'pending',
-  'an exact privately shared ID can create a Connect request to a hidden profile'
+  'an exact privately shared ID can create Connect when both profiles are hidden'
 );
 select extensions.is(
   (select initiator_relation_role||'/'||invitee_relation_role
