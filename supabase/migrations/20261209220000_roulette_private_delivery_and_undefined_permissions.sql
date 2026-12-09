@@ -661,6 +661,42 @@ $$;
 comment on function public.can_manage_roulette_relationship(uuid) is
   'True only for either participant in a genuinely undecided relationship, or the assigned Dominant in a fixed Top/Sub or Top/Slave relationship.';
 
+-- If an undecided participant created a private round and later accepts the
+-- Sub/Slave role, that round must not become an invisible, permanently open
+-- session. Cancel only their still-undelivered rounds when role permissions
+-- become fixed; already-sent chat tasks remain in the conversation.
+create or replace function public.cancel_private_roulette_when_creator_loses_access()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.initiator_relation_role is distinct from old.initiator_relation_role
+     or new.invitee_relation_role is distinct from old.invitee_relation_role then
+    update public.roulette_sessions s
+    set status='cancelled',resolved_at=coalesce(s.resolved_at,now())
+    where s.relationship_id=new.id
+      and s.status in ('waiting','revealed')
+      and s.delivery_mode='local'
+      and s.task_sent_at is null
+      and (
+        (s.created_by=new.initiator_id and coalesce(new.initiator_relation_role,'undefined') in ('sub','slave'))
+        or
+        (s.created_by=new.invitee_id and coalesce(new.invitee_relation_role,'undefined') in ('sub','slave'))
+      );
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists cancel_private_roulette_when_creator_loses_access on public.relationships;
+create trigger cancel_private_roulette_when_creator_loses_access
+after update of initiator_relation_role,invitee_relation_role on public.relationships
+for each row execute function public.cancel_private_roulette_when_creator_loses_access();
+
+revoke all on function public.cancel_private_roulette_when_creator_loses_access() from public,anon;
+
 
 -- Save the creator's prerequisites atomically with the private spin, before the
 -- generated activity can be displayed. The creator may still edit them later.
