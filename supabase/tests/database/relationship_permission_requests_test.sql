@@ -1,0 +1,110 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(12);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('88000000-0000-4000-8000-000000000001','authenticated','authenticated','permission-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('88000000-0000-4000-8000-000000000002','authenticated','authenticated','permission-slave@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('88000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('88000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('88000000-0000-4000-8000-000000000001','sensitive_profile','permission-test-v1'),
+ ('88000000-0000-4000-8000-000000000002','sensitive_profile','permission-test-v1');
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('88000000-0000-4000-8000-000000000001','permission_top','Permission Top','dominant',true),
+ ('88000000-0000-4000-8000-000000000002','permission_slave','Permission Slave','slave',true);
+insert into public.likes(sender_id,recipient_id)
+values
+ ('88000000-0000-4000-8000-000000000001','88000000-0000-4000-8000-000000000002'),
+ ('88000000-0000-4000-8000-000000000002','88000000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('89000000-0000-4000-8000-000000000001',
+ '88000000-0000-4000-8000-000000000001','88000000-0000-4000-8000-000000000002',
+ 'pending','dominant','slave');
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='89000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $$select public.request_relationship_permission('89000000-0000-4000-8000-000000000001','activity','Test','Details')$$,
+ 'P0001','Only the Sub/Slave can submit a permission request',
+ 'the assigned Top cannot submit a Sub/Slave permission request'
+);
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select set_config('test.permission_request',
+ public.request_relationship_permission('89000000-0000-4000-8000-000000000001','activity','Planlagt aktivitet','Jeg vil gerne forespørge om en aftalt aktivitet.')::text,true);
+select extensions.is(
+ (select status from public.relationship_permission_requests where id=current_setting('test.permission_request')::uuid),
+ 'pending','the Sub/Slave can submit a pending permission request'
+);
+select extensions.ok(
+ has_table_privilege('authenticated','public.relationship_permission_requests','SELECT')
+ and not has_table_privilege('authenticated','public.relationship_permission_requests','INSERT')
+ and not has_table_privilege('authenticated','public.relationship_permission_requests','UPDATE')
+ and not has_table_privilege('authenticated','public.relationship_permission_requests','DELETE'),
+ 'clients can read participant requests but cannot write them directly'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_permission_requests
+  where id=current_setting('test.permission_request')::uuid),
+ 1,'the request is visible to its participants'
+);
+select extensions.throws_ok(
+ $$select public.respond_relationship_permission(current_setting('test.permission_request')::uuid,'approve',null)$$,
+ 'P0001','Only the assigned Top can decide this request',
+ 'the requester cannot approve their own request'
+);
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_relationship_permission(current_setting('test.permission_request')::uuid,'clarification','Please clarify the timing.'),
+ 'clarification_requested','the Top can request clarification'
+);
+select extensions.is(
+ (select response_note from public.relationship_permission_requests where id=current_setting('test.permission_request')::uuid),
+ 'Please clarify the timing.','the clarification note is stored with the request'
+);
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I would like to plan this for Saturday afternoon.'),
+ 'pending','the requester can provide clarification and resubmit'
+);
+select extensions.is(
+ (select requester_follow_up from public.relationship_permission_requests where id=current_setting('test.permission_request')::uuid),
+ 'I would like to plan this for Saturday afternoon.','the follow-up is retained in the request history'
+);
+
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_relationship_permission(current_setting('test.permission_request')::uuid,'approve','Approved within our agreed boundaries.'),
+ 'approved','the assigned Top can approve the clarified request'
+);
+select extensions.is(
+ (select responded_by from public.relationship_permission_requests where id=current_setting('test.permission_request')::uuid),
+ '88000000-0000-4000-8000-000000000001'::uuid,'the final decision records the Top who responded'
+);
+select extensions.throws_ok(
+ $$select public.withdraw_relationship_permission_request(current_setting('test.permission_request')::uuid)$$,
+ 'P0001','Only your open permission request can be withdrawn',
+ 'a completed request cannot be withdrawn'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
