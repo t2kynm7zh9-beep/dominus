@@ -74,6 +74,7 @@
 
   const showSession = session => {
     const signedIn = Boolean(session?.user);
+    document.getElementById("accountAccessCard")?.classList.toggle("is-signed-in",signedIn);
     if (sessionBadge) sessionBadge.textContent = signedIn ? "Logget ind" : "Ikke logget ind";
     logoutBtn.classList.toggle("hidden", !signedIn);
     loginBtn.disabled = signedIn || busy;
