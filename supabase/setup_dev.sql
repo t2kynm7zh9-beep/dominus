@@ -8455,7 +8455,7 @@ create table if not exists public.notifications (
   conversation_id uuid references public.chat_conversations(id) on delete cascade,
   event_type text not null check (event_type in (
     'connect_interest','connect_request','connect_counterproposal','connect_response',
-    'role_change','ruleset_request','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
+    'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
   )),
   title text not null check (length(title) between 1 and 100),
   body text not null check (length(body) between 1 and 240),
@@ -8547,7 +8547,7 @@ begin
   if target_recipient_id is null or target_recipient_id=target_actor_id
      or target_event_type not in (
        'connect_interest','connect_request','connect_counterproposal','connect_response',
-       'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
+       'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
      )
      or target_tab not in ('connect','dynamic')
      or target_event_key is null then
@@ -8651,7 +8651,7 @@ as $$
 declare
   recipient uuid;
 begin
-  if new.status='pending' then
+  if tg_op='INSERT' and new.status='pending' then
     select case when new.requested_by=r.initiator_id then r.invitee_id else r.initiator_id end
       into recipient
     from public.relationships r where r.id=new.relationship_id;
@@ -8661,12 +8661,23 @@ begin
       'Den anden part foreslår en ny rollefordeling. Intet ændres, før du godkender.',
       'dynamic','relationship_role_change_requests',new.id,'role-change:'||new.id::text
     );
+  elsif tg_op='UPDATE' and old.status='pending' and new.status in ('approved','declined') then
+    perform public.enqueue_notification(
+      new.requested_by,new.responded_by,new.relationship_id,null,'role_change_response',
+      case when new.status='approved' then 'Rolleforslaget er godkendt' else 'Rolleforslaget er afslået' end,
+      case when new.status='approved'
+        then 'Den anden part har godkendt den nye rollefordeling.'
+        else 'Den anden part har afslået rolleforslaget. Den nuværende rollefordeling er uændret.' end,
+      'dynamic','relationship_role_change_requests',new.id,
+      'role-change-response:'||new.id::text||':'||new.status
+    );
   end if;
   return new;
 end;
 $$;
 drop trigger if exists notify_role_change_request on public.relationship_role_change_requests;
-create trigger notify_role_change_request after insert on public.relationship_role_change_requests
+create trigger notify_role_change_request
+after insert or update of status on public.relationship_role_change_requests
 for each row execute function public.notify_role_change_request();
 revoke all on function public.notify_role_change_request() from public,anon,authenticated;
 
@@ -8677,19 +8688,30 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.status='pending' then
+  if tg_op='INSERT' and new.status='pending' then
     perform public.enqueue_notification(
       new.requested_from,new.requested_by,new.relationship_id,null,'ruleset_request',
       'Regelsætanmodning',
       'Den anden part ønsker et regelsæt. Gennemgå anmodningen under Dynamic.',
       'dynamic','relationship_ruleset_requests',new.id,'ruleset-request:'||new.id::text
     );
+  elsif tg_op='UPDATE' and old.status='pending' and new.status in ('accepted','declined') then
+    perform public.enqueue_notification(
+      new.requested_by,new.requested_from,new.relationship_id,null,'ruleset_request_response',
+      case when new.status='accepted' then 'Regelsætanmodning accepteret' else 'Regelsætanmodning afslået' end,
+      case when new.status='accepted'
+        then 'Din anmodning er accepteret. I kan nu gennemgå et regelsæt under Dynamic.'
+        else 'Din anmodning er afslået. Den nuværende aftale er uændret.' end,
+      'dynamic','relationship_ruleset_requests',new.id,
+      'ruleset-request-response:'||new.id::text||':'||new.status
+    );
   end if;
   return new;
 end;
 $$;
 drop trigger if exists notify_ruleset_request on public.relationship_ruleset_requests;
-create trigger notify_ruleset_request after insert on public.relationship_ruleset_requests
+create trigger notify_ruleset_request
+after insert or update of status on public.relationship_ruleset_requests
 for each row execute function public.notify_ruleset_request();
 revoke all on function public.notify_ruleset_request() from public,anon,authenticated;
 
