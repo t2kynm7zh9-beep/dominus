@@ -705,7 +705,7 @@
         visibility.append(checkbox, node("span","small","Vis mig som online for denne relation"));
         card.append(visibility);
       } else if (r.status === "active" && ["sub","slave"].includes(mine)) {
-        card.append(node("p","small muted","Online-synlighed for denne relation styres af herskerinden."));
+        card.append(node("p","small muted","Online-synlighed for denne relation styres af den styrende part."));
       }
       if (person?.bio) card.append(node("p","muted",person.bio));
       if (person?.avatar_url) {
@@ -718,17 +718,17 @@
       actions.append(button("Åbn relationsrum","",() => openRelationshipRoom(r)));
       if (r.status === "active" && canManagePause) {
         actions.append(button("Sæt på pause","secondary",async () => {
-          if (!window.confirm("Sæt relationen på pause? Herskerinden kan genoptage den senere.")) return;
+          if (!window.confirm("Sæt relationen på pause? Den styrende part kan genoptage den senere.")) return;
           const requestedUserId = user?.id;
           const {error} = await client.from("relationships").update({status:"paused"}).eq("id",r.id);
           if (user?.id !== requestedUserId) return;
           if (error) return say("Relationen kunne ikke sættes på pause. Prøv igen.","error");
-          say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil Herskerinden genoptager den.","success");
+          say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil den styrende part genoptager den.","success");
           window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"paused"}}));
           await refresh();
         }));
       } else if (r.status === "active" && !canManagePause && ["sub","slave"].includes(mine)) {
-        actions.append(node("p","small muted","Pause og genoptagelse styres af Herskerinden. Du kan altid afslutte relationen."));
+        actions.append(node("p","small muted","Pause og genoptagelse styres af den styrende part. Du kan altid afslutte relationen."));
       } else if (r.status === "paused" && canManagePause) {
         actions.append(button("Genoptag","secondary",async () => {
           const requestedUserId = user?.id;
