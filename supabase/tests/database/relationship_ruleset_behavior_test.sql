@@ -284,7 +284,7 @@ insert into public.relationship_rulesets(
  relationship_id,version,created_by,assigned_to,title,answers,document,status,
  mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
 ) values (
- '72000000-0000-4000-8000-000000000001',1,
+ '72000000-0000-4000-8000-000000000001',3,
  '71000000-0000-4000-8000-000000000002',
  '71000000-0000-4000-8000-000000000001',
  'Undecided ruleset',
