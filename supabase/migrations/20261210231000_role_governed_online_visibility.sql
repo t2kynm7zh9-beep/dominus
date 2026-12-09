@@ -38,7 +38,9 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if not public.is_age_verified(auth.uid()) or not public.has_active_profile_consent(auth.uid())
  or not exists(select 1 from public.relationship_presence_preferences pref join public.relationships r on r.id=pref.relationship_id
- where pref.visible_user_id=auth.uid() and pref.enabled=true and r.status='active') then
+ where pref.visible_user_id=auth.uid() and pref.enabled=true and r.status='active'
+ and ((r.initiator_id=auth.uid() and r.initiator_relation_role in ('dominant','undefined'))
+   or (r.invitee_id=auth.uid() and r.invitee_relation_role in ('dominant','undefined')))) then
  delete from public.user_presence where user_id=auth.uid(); return false;
  end if;
  insert into public.user_presence(user_id,last_heartbeat_at) values(auth.uid(),clock_timestamp())
@@ -61,14 +63,14 @@ $$;
 create or replace function public.get_my_online_visibility()
 returns table(relationship_id uuid, enabled boolean)
 language sql stable security definer set search_path = ''
-as $
+as $$
  select pref.relationship_id,pref.enabled
  from public.relationship_presence_preferences pref
  join public.relationships r on r.id=pref.relationship_id
  where pref.visible_user_id=auth.uid()
    and r.status='active'
    and auth.uid() in (r.initiator_id,r.invitee_id);
-$;
+$$;
 revoke all on function public.get_my_online_visibility() from public,anon;
 grant execute on function public.get_my_online_visibility() to authenticated;
 
