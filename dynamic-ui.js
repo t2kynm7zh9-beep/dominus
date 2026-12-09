@@ -852,6 +852,21 @@
     selectedRelationshipId=id;
     render();
   });
+  window.addEventListener("dominus:open-relationship",event=>{
+    const id=event.detail?.relationshipId;
+    if(!id)return;
+    if(relationships.some(r=>r.id===id)){
+      selectedRelationshipId=id;
+      render();
+    }else{
+      load().then(()=>{
+        if(relationships.some(r=>r.id===id)){
+          selectedRelationshipId=id;
+          render();
+        }
+      });
+    }
+  });
   client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
   load();
 })();
