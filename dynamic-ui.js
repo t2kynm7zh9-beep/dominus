@@ -431,7 +431,7 @@
         const category=({activity:"Aktivitet",schedule:"Planlægning",purchase:"Køb",communication:"Kommunikation",other:"Andet"})[item.request_category]||"Forespørgsel";
         const state=item.status==="pending"
           ? (item.requested_by===user.id?"Afventer modparten":"Afventer dig")
-          : ({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
+          : ({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage",superseded:"Forældet efter rolleafklaring"})[item.status]||item.status;
         row.append(el("strong","",item.title+" · "+category),el("span","small muted",state));
         row.append(el("p","small muted",item.details));
         if(item.requester_follow_up) row.append(el("p","small muted","Uddybning: "+item.requester_follow_up));
@@ -463,8 +463,8 @@
       historyItems.push({at:item.created_at,title:"Regelsæt · "+(item.title||"Fælles regelsæt"),detail:"Version "+item.version+" · "+(({draft:"Kladde",proposed:"Afventer",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[item.status]||item.status)});
     });
     if(!permissionResult.error) (permissionResult.data||[]).forEach(item=>{
-      historyItems.push({at:item.created_at,title:"Tilladelsesforespørgsel · "+item.title,detail:({pending:"Afventer",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status});
-      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Beslutning · "+item.title,detail:item.response_note||(({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes"})[item.status]||item.status)});
+      historyItems.push({at:item.created_at,title:"Tilladelsesforespørgsel · "+item.title,detail:({pending:"Afventer",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage",superseded:"Forældet efter rolleafklaring"})[item.status]||item.status});
+      if(item.responded_at) historyItems.push({at:item.responded_at,title:item.status==="superseded"?"Lukket ved rolleafklaring · "+item.title:"Beslutning · "+item.title,detail:item.response_note||(({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",superseded:"Forældet efter rolleafklaring"})[item.status]||item.status)});
     });
     if(!roleHistoryResult.error) (roleHistoryResult.data||[]).forEach(item=>{
       historyItems.push({at:item.created_at,title:"Rolleforslag",detail:rolePairLabel(item.requested_initiator_role,item.requested_invitee_role)+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
@@ -655,7 +655,7 @@
         if(!data?.length){history.append(el("p","small muted","Du har endnu ikke sendt en forespørgsel."));return;}
         data.forEach(item=>{
           const row=el("div","control-room-row");
-          const state=({pending:"Afventer svar",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage"})[item.status]||item.status;
+          const state=({pending:"Afventer svar",approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",withdrawn:"Trukket tilbage",superseded:"Forældet efter rolleafklaring"})[item.status]||item.status;
           row.append(el("strong","",item.title),el("span","small muted",state));
           if(item.response_note)row.append(el("p","small muted","Svar: "+item.response_note));
           if(item.requester_follow_up)row.append(el("p","small muted","Din uddybning: "+item.requester_follow_up));

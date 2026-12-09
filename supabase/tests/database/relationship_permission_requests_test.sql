@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(19);
+select extensions.plan(20);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -110,8 +110,9 @@ select extensions.throws_ok(
  'a completed request cannot be withdrawn'
 );
 
--- A request created while roles are assigned remains decidable by either
--- participant after both mutually move to the undecided role pairing.
+-- A permission request awaiting clarification is closed when the participants
+-- explicitly change their role pairing. It remains in history, but cannot be
+-- revised or decided under the new authority model.
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
 select set_config('test.permission_undecided_request',
  public.request_relationship_permission('89000000-0000-4000-8000-000000000001',
@@ -121,29 +122,33 @@ select extensions.is(
  public.respond_relationship_permission(current_setting('test.permission_undecided_request')::uuid,'clarification','Please clarify the request before we revisit our roles.'),
  'clarification_requested','the assigned Top can request clarification before roles change'
 );
+select extensions.throws_ok(
+ $q$select public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'I am not the original requester.')$q$,
+ 'P0001','This request is not awaiting your clarification',
+ 'the other participant cannot impersonate the requester while clarification is pending'
+);
 select set_config('test.permission_role_change',
  public.request_relationship_role_change('89000000-0000-4000-8000-000000000001','undefined')::text,true);
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
 select public.respond_relationship_role_change(current_setting('test.permission_role_change')::uuid,'approve');
+select extensions.is(
+ (select status from public.relationship_permission_requests where id=current_setting('test.permission_undecided_request')::uuid),
+ 'superseded','an open permission request is marked superseded after a role change'
+);
+select extensions.is(
+ (select status from public.relationship_permission_requests where id=current_setting('test.permission_request')::uuid),
+ 'approved','previously completed permission requests remain unchanged'
+);
+select extensions.throws_ok(
+ $q$select public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'Please reconsider this under the new roles.')$q$,
+ 'P0001','This request is not awaiting your clarification',
+ 'the original requester cannot revise a superseded request'
+);
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $q$select public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'I am not the original requester.')$q$,
- 'P0001','This request is not awaiting your clarification',
- 'the other undecided participant cannot impersonate the requester when clarifying'
-);
-select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
-select extensions.is(
- public.revise_relationship_permission_request(current_setting('test.permission_undecided_request')::uuid,'We would like to revisit the timing together while we are still undecided.'),
- 'pending','the requester can clarify a prior permission request after both participants become undecided'
-);
-select extensions.is(
- (select requester_follow_up from public.relationship_permission_requests where id=current_setting('test.permission_undecided_request')::uuid),
- 'We would like to revisit the timing together while we are still undecided.','the undecided clarification is retained in the request history'
-);
-select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
-select extensions.is(
- public.respond_relationship_permission(current_setting('test.permission_undecided_request')::uuid,'approve','Approved while we are still exploring our roles.'),
- 'approved','an undecided participant retains Top-level permission decision rights'
+ $q$select public.respond_relationship_permission(current_setting('test.permission_undecided_request')::uuid,'approve',null)$q$,
+ 'P0001','Permission request is no longer pending',
+ 'neither participant can decide a superseded request'
 );
 
 -- The other undecided participant has the same decision authority as well.

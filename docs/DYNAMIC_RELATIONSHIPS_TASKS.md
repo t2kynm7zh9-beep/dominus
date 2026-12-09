@@ -25,3 +25,8 @@ For physical rulesets, the proposal can include an optional top-only visibility 
 ## Remaining work
 
 Review the task action library and wording with users, then test the complete lifecycle with two accounts on mobile. Add server-side validation for due-time bounds if due dates become a critical scheduling control. Legal/product review and accessibility review are still required.
+
+
+### Permission requests and role changes
+
+Open permission requests are closed as superseded when a mutually approved role change is applied. Their history is retained, but they cannot be acted on under the new role pairing. A new request can be created if the matter remains relevant. Previously completed requests are not altered.

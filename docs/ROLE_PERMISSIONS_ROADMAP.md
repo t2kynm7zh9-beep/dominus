@@ -54,3 +54,10 @@ A private journal for the Sub/Slave and a separate private journal for the gover
 - Every permission change must be logged and auditable.
 - The Sub/Slave retains control over personal data, account security, blocking, reporting and relationship exit.
 - Role changes and changes to boundaries require explicit agreement; a governing-party-only action cannot silently expand the agreed scope.
+
+
+## Permission requests across role changes
+
+- An open permission request is tied to the role pairing under which it was created. When both participants approve a new role pairing, any still-open request (pending or awaiting clarification) is marked `superseded` in the same transaction.
+- Superseded requests remain visible in relationship history as **Forældet efter rolleafklaring**. They cannot be clarified, approved, declined, or withdrawn; participants create a new request under the current role pairing if the matter is still relevant.
+- Completed, declined, or withdrawn requests are retained unchanged. Automatic superseding does not generate a misleading permission-decision notification.
