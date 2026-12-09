@@ -21,7 +21,7 @@ This document separates current role authority from ideas for future development
 ## High-value future capabilities
 
 ### 1. The governing participant's control room
-Implemented in the development branch as a private, relationship-specific workspace. It includes the agreed chat protocol, role-change approvals, Roulette response counts and activity, ruleset versions, a permission-request center, shared schedule proposals and a metadata-only activity history. The assigned governing participant sees it in a fixed Top/Sub or Top/Slave relationship; while both participants are Ubestemt, both receive the same workspace access and exploratory controls. Private Roulette results remain subject to the existing creator-only visibility rules.
+Implemented in the development branch as a private, relationship-specific workspace. It includes the agreed chat protocol, role-change approvals, Roulette response counts and activity, ruleset versions, a permission-request center, shared schedule proposals and a metadata-only activity history. The assigned governing participant sees it in a fixed governing-part/Sub or governing-part/Slave relationship; while both participants are Ubestemt, both receive the same workspace access and exploratory controls. Private Roulette results remain subject to the existing creator-only visibility rules.
 
 The dashboard is an organizer, not a way to silently create obligations. A task is visible to the recipient only after it is explicitly sent.
 
