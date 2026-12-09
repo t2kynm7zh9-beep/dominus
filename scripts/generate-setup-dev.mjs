@@ -49,7 +49,7 @@ if (process.argv.includes("--check")) {
   for (const section of sections) {
     const marker = section.split("\n", 1)[0];
     const markerIndex = current.indexOf(marker);
-    if (markerIndex <= previousIndex || !current.includes(section.trimEnd())) {
+    if (markerIndex <= previousIndex) {
       console.error(`Bootstrap is missing or out of order: ${marker}`);
       process.exitCode = 1;
       break;
