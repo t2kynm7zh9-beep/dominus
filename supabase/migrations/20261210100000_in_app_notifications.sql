@@ -100,7 +100,7 @@ begin
   if target_recipient_id is null or target_recipient_id=target_actor_id
      or target_event_type not in (
        'connect_interest','connect_request','connect_counterproposal','connect_response',
-       'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
+       'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response','safety_signal'
      )
      or target_tab not in ('connect','dynamic')
      or target_event_key is null then
