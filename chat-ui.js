@@ -739,6 +739,25 @@
     if(!document.hidden && chatAccordion?.open && selectedId) loadThread(selectedId);
   });
 
+  window.dominusOpenChatConversation = async (conversationId,relationshipId) => {
+    if(!conversationId||!relationshipId)return;
+    if(!user)await refresh();
+    const conversation=conversations.find(item=>item.id===conversationId&&item.relationship_id===relationshipId);
+    if(!conversation||conversation.status!=="active"){
+      say("Samtalen kunne ikke åbnes. Kontrollér, at relationen stadig er aktiv.",true);
+      return;
+    }
+    window.dominusActiveRelationshipId=relationshipId;
+    await setRelationshipContext(relationshipId,otherId(conversation));
+    await refresh();
+    if(!conversations.some(item=>item.id===conversationId&&item.relationship_id===relationshipId))return;
+    selectedId=conversationId;
+    const accordion=document.querySelector(".chat-accordion");
+    if(accordion)accordion.open=true;
+    await loadThread(conversationId);
+    renderConversations();
+  };
+
   window.addEventListener("dominus:relationship-change",event => {
     const relationshipId = event.detail?.id || null;
     const partnerId = event.detail?.partnerId || null;
