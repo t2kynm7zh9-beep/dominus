@@ -21,8 +21,8 @@ begin
   if decision is null or decision not in ('approve','decline','clarification') then
     raise exception 'Unsupported permission decision';
   end if;
-  if length(coalesce(response_note,''))>500
-     or (decision='clarification' and length(btrim(coalesce(response_note,'')))<3) then
+  if length(coalesce($3,''))>500
+     or (decision='clarification' and length(btrim(coalesce($3,'')))<3) then
     raise exception 'A short clarification note is required';
   end if;
   select * into req from public.relationship_permission_requests
@@ -54,7 +54,7 @@ begin
     when 'decline' then 'declined'
     else 'clarification_requested' end;
   update public.relationship_permission_requests
-    set status=next_status,response_note=nullif(btrim(coalesce(response_note,'')),''),
+    set status=next_status,response_note=nullif(btrim(coalesce($3,'')),''),
         responded_by=auth.uid(),responded_at=now()
     where id=req.id;
   return next_status;
