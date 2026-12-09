@@ -79,7 +79,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
  if new.initiator_relation_role is distinct from old.initiator_relation_role
     and coalesce(new.initiator_relation_role,'undefined') not in ('dominant','undefined') then
@@ -93,7 +93,7 @@ begin
  end if;
  return new;
 end;
-$;
+$$;
 
 drop trigger if exists clear_online_visibility_when_role_changes on public.relationships;
 create trigger clear_online_visibility_when_role_changes
