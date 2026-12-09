@@ -93,12 +93,14 @@ select extensions.is(
  1,
  'the Connect invitation creates one notification for its recipient'
 );
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::int from public.notifications
   where relationship_id='89000000-0000-4000-8000-000000000001'),
- 1,
+ 0,
  'the invitation sender cannot read the recipient-only notification'
 );
+select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
 where id='89000000-0000-4000-8000-000000000001';
 
