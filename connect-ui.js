@@ -137,7 +137,7 @@
       relationships = relData || [];
       const relationIds = [...new Set(relationships.flatMap(r => [r.initiator_id,r.invitee_id]).filter(id => id !== requestedUser.id))];
       if (relationIds.length) {
-        const people = await client.from("profiles").select("id,handle,display_name,role,city,bio,avatar_path").in("id",relationIds);
+        const people = await client.from("profiles").select("id,handle,display_name,city,bio,avatar_path").in("id",relationIds);
         if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
         relationshipPeople = people.error ? [] : (people.data || []);
       } else {
@@ -153,7 +153,7 @@
       const [likeResult,passResult,matchResult] = await Promise.all([
         client.from("likes").select("recipient_id").eq("sender_id",requestedUser.id).limit(500),
         client.from("profile_passes").select("passed_user_id").eq("user_id",requestedUser.id).limit(1000),
-        client.from("matches").select("match_user_id,handle,display_name,role,city,bio,avatar_path,matched_at,my_intent,their_intent").order("matched_at",{ascending:false}).limit(100),
+        client.from("matches").select("match_user_id,handle,display_name,city,bio,avatar_path,matched_at,my_intent,their_intent").order("matched_at",{ascending:false}).limit(100),
       ]);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if(likeResult.error || passResult.error) {
@@ -451,21 +451,9 @@
 
   function renderProfiles() {
     profilesHost.replaceChildren();
-    const role = roleFilter?.value || "";
-    const city = (cityFilter?.value || "").trim().toLocaleLowerCase("da");
-    // An exact, privately shared ID is an explicit lookup, not a discovery
-    // result. Never hide that one result behind discovery filters or swipe state.
-    let rows = exactIdSearch ? profiles.slice() : profiles.filter(p => {
-      return (!role || p.role === role)
-        && (!city || (p.city || "").toLocaleLowerCase("da").includes(city))
-        && (!hideLikedFilter?.checked || !liked.has(p.id))
-        && !passed.has(p.id);
-    });
-    if (sortFilter?.value === "name") {
-      rows.sort((a,b) => (a.display_name || a.handle || "").localeCompare(b.display_name || b.handle || "", "da"));
-    } else {
-      rows.sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-    }
+    // The private-ID panel is an exact lookup, not a filtered discovery list.
+    // Keep it independent of removed legacy profile-role and search-filter controls.
+    const rows = exactIdSearch ? profiles.slice() : profiles.filter(p => !passed.has(p.id));
     if (resultsCount) resultsCount.textContent = rows.length === 1 ? "1 profil fundet via DOMINUS-ID." : rows.length + " profiler";
     if (!rows.length) {
       cardMessage(profilesHost, profiles.length ? "Ingen profiler matcher dine filtre." : "Der er endnu ingen profiler, som er synlige for dig.");
@@ -490,8 +478,8 @@
       body.append(node("div","small muted","@" + p.handle + (p.city ? " · " + p.city : "")));
       if (p.bio) body.append(node("p","discover-bio",p.bio));
       const actions = node("div","discover-actions");
-      actions.append(button("Jeg vil være slave for personen","discover-connect",() => sendConnectInvitation(p.id,"slave")));
-      actions.append(button("Jeg vil være hersker for personen","secondary",() => sendConnectInvitation(p.id,"dominant")));
+      actions.append(button("Jeg vil være slave for dig","discover-connect",() => sendConnectInvitation(p.id,"slave")));
+      actions.append(button("Jeg vil være Top for dig","secondary",() => sendConnectInvitation(p.id,"dominant")));
       actions.append(button("Match normalt","secondary",() => sendConnectInvitation(p.id,"undefined")));
       const more = node("details","discover-more");
       more.append(node("summary","","Flere muligheder"));
