@@ -13,7 +13,7 @@ select extensions.ok(exists(select 1 from pg_policies where schemaname='public' 
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='interaction_mode'),'roulette sessions store their context');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='display_mode'),'roulette sessions store their display privacy');
 select extensions.ok(exists(select 1 from pg_policies where schemaname='public' and tablename='roulette_sessions' and cmd='SELECT' and qual like '%display_mode%'),'top-only Roulette sessions are private at row level');
-select extensions.ok(has_function_privilege('authenticated','public.create_roulette_session(uuid,text,text)','execute'),'authenticated users can create shared context-specific rounds');
+select extensions.ok(not has_function_privilege('authenticated','public.create_roulette_session(uuid,text,text)','execute'),'the legacy shared-round creator is disabled in favor of private-by-default delivery');
 select extensions.ok(not has_function_privilege('anon','public.create_roulette_session(uuid,text,text)','execute'),'anonymous users cannot create shared Roulette rounds');
 select extensions.ok(to_regprocedure('public.create_roulette_session(uuid,text)') is null,'the old context-free Roulette RPC is removed');
 select extensions.ok(has_function_privilege('authenticated','public.create_top_only_roulette_session(uuid,text)','execute'),'authenticated users can call the guarded top-only RPC');
@@ -30,8 +30,8 @@ select extensions.ok(
   'the former DYNAMIC ruleset guard is removed from Roulette'
 );
 select extensions.ok(
-  position('caller_relation_role not in (''dominant'',''undefined'')' in pg_get_functiondef('public.create_roulette_session(uuid,text,text)'::regprocedure)) > 0,
-  'shared Roulette creation is limited to Dominant or undefined relationship roles'
+  position('Open the active relationship chat before using Roulette' in pg_get_functiondef('public.create_dominant_roulette_session(uuid,text,text)'::regprocedure)) > 0,
+  'Roulette creation is restricted to the active chat relationship context'
 );
 select extensions.ok(
   position('p.mode in (session_row.interaction_mode,''hybrid'')' in pg_get_functiondef('public.mark_roulette_ready(uuid)'::regprocedure)) > 0,
