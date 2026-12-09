@@ -10650,6 +10650,9 @@ comment on column public.profiles.show_online_status is
 
 
 -- ===== supabase/migrations/20261210231000_role_governed_online_visibility.sql =====
+-- The old profile-wide switch is intentionally removed: visibility is relationship- and role-specific.
+alter table public.profiles drop column if exists show_online_status;
+
 
 create table if not exists public.relationship_presence_preferences (
   relationship_id uuid not null references public.relationships(id) on delete cascade,
