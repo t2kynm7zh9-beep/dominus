@@ -85,7 +85,7 @@ select extensions.is(
 );
 select extensions.throws_ok(
   $fn$update public.relationships set initiator_relation_role='slave' where id='30000000-0000-4000-8000-000000000001'$fn$,
-  'P0001','Only the invitee may set the final role pairing while accepting',
+  'P0001','A role change requires explicit approval by the other participant',
   'invitee cannot change the initiator role'
 );
 
