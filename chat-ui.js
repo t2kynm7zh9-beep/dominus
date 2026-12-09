@@ -254,7 +254,7 @@
             ? (data.dominant_display_name||fallbackName)
             : fallbackName;
         activeMyName=myRole==="dominant"
-          ? (data.dominant_display_name||"Hersker")
+          ? (data.dominant_display_name||"Toppen")
           : ["sub","slave"].includes(myRole)
             ? (data.submissive_display_name||"Slave")
             : "Dig";
