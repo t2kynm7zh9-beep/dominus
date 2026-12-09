@@ -16,22 +16,27 @@ insert into auth.users (
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
  ('81000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
- ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+ ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('81000000-0000-4000-8000-000000000003','test-fixture','verified',now());
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
  ('81000000-0000-4000-8000-000000000001','sensitive_profile','roulette-lifecycle-v1'),
- ('81000000-0000-4000-8000-000000000002','sensitive_profile','roulette-lifecycle-v1');
+ ('81000000-0000-4000-8000-000000000002','sensitive_profile','roulette-lifecycle-v1'),
+ ('81000000-0000-4000-8000-000000000003','sensitive_profile','roulette-lifecycle-v1');
 
 insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
  ('81000000-0000-4000-8000-000000000001','roulette_dom_test','Roulette Dominant','dominant','Aalborg',true),
- ('81000000-0000-4000-8000-000000000002','roulette_sub_test','Roulette Sub','sub','Aarhus',true);
+ ('81000000-0000-4000-8000-000000000002','roulette_sub_test','Roulette Sub','sub','Aarhus',true),
+ ('81000000-0000-4000-8000-000000000003','roulette_neutral_test','Roulette Neutral','other','Odense',true);
 
 insert into public.likes(sender_id,recipient_id)
 values
  ('81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002'),
- ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001');
+ ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001'),
+ ('81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000003'),
+ ('81000000-0000-4000-8000-000000000003','81000000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
@@ -44,6 +49,10 @@ values ('82000000-0000-4000-8000-000000000001',
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
 where id='82000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('82000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000003','active','undefined','undefined');
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
@@ -60,58 +69,58 @@ select extensions.throws_ok(
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
+ public.create_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote') is not null,
  'either verified participant can create a shared remote round'
 );
 select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),
  'waiting',
  'shared round starts in waiting state'
 );
 select extensions.is(
- (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'))),
+ (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'))),
  'waiting',
  'first participant readiness does not reveal the activity'
 );
 
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
- (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'))),
+ (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'))),
  'revealed',
  'second participant readiness reveals the shared activity'
 );
 select extensions.ok(
- (select completion_criteria is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
+ (select completion_criteria is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),
  'revealed shared activity has a concrete completion criterion'
 );
 select extensions.is(
- public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),'accepted'),
+ public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),'accepted'),
  'awaiting_other',
  'first acceptance does not start the activity alone'
 );
 select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),
  'revealed',
  'activity remains pending until both participants accept'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
- public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),'accepted'),
+ public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),'accepted'),
  'accepted',
  'second acceptance activates the shared activity'
 );
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.ok(
- public.stop_roulette_session((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared')),
+ public.stop_roulette_session((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared')),
  'either participant can stop an accepted shared activity'
 );
 select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
+ (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),
  'stopped',
  'stopped shared activity receives a terminal status'
 );
 select extensions.ok(
- (select completion_criteria is not null and title is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
+ (select completion_criteria is not null and title is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000002' and display_mode='shared'),
  'stopped shared activity retains its result snapshot'
 );
 
@@ -219,7 +228,7 @@ select extensions.ok(
 -- Relationship pause/end must close every in-flight Roulette round.
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='paused'
-where id='82000000-0000-4000-8000-000000000001';
+where id='82000000-0000-4000-8000-000000000002';
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.in_person_session_id')::uuid),
  'cancelled',
@@ -231,15 +240,15 @@ select extensions.ok(
 );
 
 update public.relationships set status='active'
-where id='82000000-0000-4000-8000-000000000001';
+where id='82000000-0000-4000-8000-000000000002';
 select set_config('test.waiting_session_id',
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')::text, true);
+ public.create_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text, true);
 select public.mark_roulette_ready(current_setting('test.waiting_session_id')::uuid);
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select public.mark_roulette_ready(current_setting('test.waiting_session_id')::uuid);
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='paused'
-where id='82000000-0000-4000-8000-000000000001';
+where id='82000000-0000-4000-8000-000000000002';
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.waiting_session_id')::uuid),
  'cancelled',
@@ -251,11 +260,11 @@ select extensions.ok(
 );
 
 update public.relationships set status='active'
-where id='82000000-0000-4000-8000-000000000001';
+where id='82000000-0000-4000-8000-000000000002';
 select set_config('test.accepted_session_id',
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')::text, true);
+ public.create_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text, true);
 select public.mark_roulette_ready(current_setting('test.accepted_session_id')::uuid);
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select public.mark_roulette_ready(current_setting('test.accepted_session_id')::uuid);
 select extensions.is(
  public.respond_roulette(current_setting('test.accepted_session_id')::uuid,'accepted'),
@@ -269,7 +278,7 @@ select extensions.is(
  'both participants can accept a fresh round after resume'
 );
 update public.relationships set status='ended'
-where id='82000000-0000-4000-8000-000000000001';
+where id='82000000-0000-4000-8000-000000000002';
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.accepted_session_id')::uuid),
  'stopped',
