@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(22);
+select extensions.plan(23);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -94,6 +94,8 @@ select extensions.is(
   and source_id=current_setting('test.top_local_session')::uuid),
  0,'a local Roulette result creates no task notification'
 );
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.cancel_roulette_session(current_setting('test.top_local_session')::uuid);
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select set_config('test.top_only_session',
@@ -123,37 +125,44 @@ select set_config('test.undecided_a_session',
  public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 select extensions.ok(current_setting('test.undecided_a_session')<>'','first undecided participant can spin Roulette');
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
+ 0,'second undecided participant cannot read the first participant local result'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.cancel_roulette_session(current_setting('test.undecided_a_session')::uuid);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select set_config('test.undecided_c_session',
  public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 select extensions.ok(current_setting('test.undecided_c_session')<>'','second undecided participant has the same Roulette rights');
 select extensions.is(
- (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
- 0,'second undecided participant cannot read the first participant local result');
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_c_session')::uuid),
+ 1,'creator can read their own private result'
+);
 select extensions.ok(
- public.approve_roulette_and_send_task(current_setting('test.undecided_a_session')::uuid) is not null,
+ public.approve_roulette_and_send_task(current_setting('test.undecided_c_session')::uuid) is not null,
  'creator can explicitly deliver their local result to the active chat'
 );
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
- (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_c_session')::uuid),
  1,'other undecided participant can read the result only after explicit chat delivery'
 );
 select extensions.is(
  (select count(*)::int from public.notifications where recipient_id=auth.uid()
-  and event_type='roulette_task' and source_id=current_setting('test.undecided_a_session')::uuid),
+  and event_type='roulette_task' and source_id=current_setting('test.undecided_c_session')::uuid),
  1,'explicit Roulette delivery creates one recipient notification'
 );
 select extensions.is(
- public.respond_to_dominant_roulette_task(current_setting('test.undecided_a_session')::uuid,'accepted'),
+ public.respond_to_dominant_roulette_task(current_setting('test.undecided_c_session')::uuid,'accepted'),
  'accepted','recipient can accept a delivered Roulette task in chat'
 );
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
  (select count(*)::int from public.notifications where recipient_id=auth.uid()
-  and event_type='roulette_task_response' and source_id=current_setting('test.undecided_a_session')::uuid),
- 1,'assigned Top receives the recipient response notification'
+  and event_type='roulette_task_response' and source_id=current_setting('test.undecided_c_session')::uuid),
+ 1,'task creator receives the recipient response notification'
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
