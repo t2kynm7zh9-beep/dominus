@@ -272,7 +272,7 @@
     discoveryHost.replaceChildren();
     const targetFilter=node("label","discovery-target-filter","Vis profiler");
     const targetSelect=node("select","discovery-target-select");
-    [["all","Alle"],["slave_pool","Vil være min slave"],["dominant_pool","Vil være min Top"]].forEach(([value,label])=>{
+    [["all","Alle"],["slave_pool","Vil være min slave"],["dominant_pool","Vil være min styrende part"]].forEach(([value,label])=>{
       const option=node("option","",label);option.value=value;targetSelect.append(option);
     });
     targetSelect.value=discoveryTargetPreference;
@@ -299,7 +299,7 @@
     body.append(node("h2","",p.display_name||p.handle));
     body.append(node("div","small muted","@"+p.handle+(p.city?" · "+p.city:"")));
     if(p.bio)body.append(node("p","discover-bio",p.bio));
-    const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være hersker for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
+    const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være styrende part for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
     body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
     actions.append(button("Jeg vil være slave for dig","discover-connect",()=>sendLike(p.id,"slave")));
@@ -525,7 +525,7 @@
             ? "I har et match med et fælles rolleønske. Bekræft relationen nedenfor."
             : "Vælg, hvilken relation du ønsker med denne person. Den anden skal godkende forslaget."));
         card.append(button("Jeg vil være slave","",()=>sendConnectInvitation(m.match_user_id,"slave")));
-        card.append(button("Jeg vil være hersker","secondary",()=>sendConnectInvitation(m.match_user_id,"dominant")));
+        card.append(button("Jeg vil være styrende part","secondary",()=>sendConnectInvitation(m.match_user_id,"dominant")));
         card.append(button("Forbliv ubestemt","secondary",()=>sendConnectInvitation(m.match_user_id,"undefined")));
       } else if (existing.status === "pending") {
         card.append(node("p","small muted",existing.invitee_id===user.id
@@ -771,7 +771,7 @@
       liked.add(id);
       discoveryProfiles=discoveryProfiles.filter(p=>p.id!==id);
       renderDiscovery();
-      say(relationIntent==="slave"?"Dit ønske om at være slave for profilen er sendt.":relationIntent==="dominant"?"Dit ønske om at være hersker for profilen er sendt.":"Din normale matchinteresse er sendt.","success");
+      say(relationIntent==="slave"?"Dit ønske om at være slave for profilen er sendt.":relationIntent==="dominant"?"Dit ønske om at være styrende part for profilen er sendt.":"Din normale matchinteresse er sendt.","success");
       await refresh();
     } catch {
       if (user?.id === requestedUserId) say("Interessen kunne ikke sendes på grund af en forbindelsesfejl.","error");
@@ -815,7 +815,7 @@
         say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : error.message?.includes("not available") ? "Denne profil er ikke tilgængelig for Connect." : "Connect-anmodningen kunne ikke sendes. Kontrollér 18+-bekræftelse, aktivt samtykke og at din egen profil er synlig.", "error");
         return;
       }
-      say(initiatorRole==="slave"?"Du har foreslået at være slave for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":initiatorRole==="dominant"?"Du har foreslået at være hersker for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":"Du har sendt en almindelig Connect-anmodning. I kan aftale roller senere.", "success");
+      say(initiatorRole==="slave"?"Du har foreslået at være slave for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":initiatorRole==="dominant"?"Du har foreslået at være styrende part for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":"Du har sendt en almindelig Connect-anmodning. I kan aftale roller senere.", "success");
       await refresh();
     } catch {
       if (user?.id === requestedUserId) say("Connect-anmodningen kunne ikke sendes på grund af en forbindelsesfejl.","error");
