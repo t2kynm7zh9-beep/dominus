@@ -43,8 +43,19 @@ const isTextArray = (value: unknown, minItems: number, maxItems: number, maxLeng
 const hasSubmissiveSubject = (text: string): boolean =>
   /\b(?:sub|slave|submissive|slaven|underkastede)\b/i.test(text);
 
-const assignsTaskToDominant = (text: string): boolean =>
-  /\b(?:dominant(?:en)?|dom|hersker(?:en|inden)?|toppen|the dominant)\b.{0,60}\b(?:(?:skal|vil|kan|bør|must|will|should)\s+)?(?:perform(?:s|ed)?|do(?:es)?|carry out|complete(?:s|d)?|execute(?:s|d)?|write(?:s)?|send(?:s)?|prepare(?:s)?|clean(?:s)?|serve(?:s)?|gennemfør(?:er|e)|udfør(?:er|e)|skriv(?:er|e)|send(?:er|e)|forbered(?:er|e)|rengør(?:er)?|server(?:er)?)\b/i.test(text);
+const dominantActor = String.raw`(?:dominant(?:en)?|dom|hersker(?:en|inden)?|toppen|den styrende part|the dominant|the governing participant)`;
+const taskAction = String.raw`(?:perform(?:s|ed)?|do(?:es)?|carry out|complete(?:s|d)?|completed|execute(?:s|d)?|executed|write(?:s|n)?|written|send(?:s|t)?|sent|prepare(?:s|d)?|prepared|clean(?:s|ed)?|cleaned|serve(?:s|d)?|served|gennemfør(?:er|e|es|t)|udfør(?:er|e|es|t)|skriv(?:er|e|es|et)|send(?:er|e|es|t)|forbered(?:er|e|es|t)|rengør(?:er|e|es|t)|server(?:er|e|es|t))`;
+const assignsTaskToDominant = (text: string): boolean => {
+  const activeAssignment = new RegExp(
+    String.raw`\\b${dominantActor}\\b.{0,60}\\b(?:(?:skal|vil|kan|bør|must|will|should)\\s+)?${taskAction}\\b`,
+    "i",
+  );
+  const passiveAssignment = new RegExp(
+    String.raw`\\b${taskAction}\\b.{0,60}\\b(?:af|by)\\s+${dominantActor}\\b`,
+    "i",
+  );
+  return activeAssignment.test(text) || passiveAssignment.test(text);
+};
 
 /** Strictly validates untrusted JSON without silently dropping or rewriting user fields. */
 export function parseScenarioRequest(value: unknown): ScenarioRequest | null {
