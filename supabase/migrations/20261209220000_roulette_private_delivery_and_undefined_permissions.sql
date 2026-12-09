@@ -9,14 +9,10 @@ alter table public.roulette_sessions
   add constraint roulette_sessions_delivery_mode_check
   check (delivery_mode in ('local','chat'));
 
--- Preserve already delivered and completed historical rounds. Unsent in-flight
--- results become creator-private so an unapproved task is no longer disclosed.
+-- Preserve only rounds that were actually delivered to chat. Every
+-- undelivered result remains creator-private, regardless of its legacy status.
 update public.roulette_sessions
-set delivery_mode = case
-  when task_sent_at is not null or status in ('accepted','declined','cancelled','stopped')
-    then 'chat'
-  else 'local'
-end;
+set delivery_mode = case when task_sent_at is not null then 'chat' else 'local' end;
 
 -- Legacy shared rounds that were still waiting for both participants have no
 -- generated result to approve. Cancel them instead of leaving an unfinishable
