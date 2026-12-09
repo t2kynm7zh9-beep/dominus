@@ -7189,6 +7189,8 @@ comment on function public.create_connect_invitation_by_public_id(text,text) is
 -- both participants can read and use their shared Roulette rounds.
 drop policy if exists "participants read shared or own private roulette sessions"
   on public.roulette_sessions;
+drop policy if exists "top and undefined participants read roulette sessions"
+  on public.roulette_sessions;
 
 create policy "top and undefined participants read roulette sessions"
 on public.roulette_sessions
