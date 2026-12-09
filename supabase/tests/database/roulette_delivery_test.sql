@@ -1,0 +1,184 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(20);
+
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values
+ ('86000000-0000-4000-8000-000000000001','authenticated','authenticated','roulette-delivery-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86000000-0000-4000-8000-000000000002','authenticated','authenticated','roulette-delivery-slave@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86000000-0000-4000-8000-000000000003','authenticated','authenticated','roulette-delivery-undecided-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86000000-0000-4000-8000-000000000004','authenticated','authenticated','roulette-delivery-undecided-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+select id,'test-fixture','verified',now() from auth.users
+where id::text like '86000000-0000-4000-8000-00000000000_';
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+select id,'sensitive_profile','roulette-delivery-v1' from auth.users
+where id::text like '86000000-0000-4000-8000-00000000000_';
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('86000000-0000-4000-8000-000000000001','delivery_top','Delivery Top','dominant',true),
+ ('86000000-0000-4000-8000-000000000002','delivery_slave','Delivery Slave','slave',true),
+ ('86000000-0000-4000-8000-000000000003','delivery_undecided_a','Undecided A','other',true),
+ ('86000000-0000-4000-8000-000000000004','delivery_undecided_b','Undecided B','other',true);
+
+insert into public.likes(sender_id,recipient_id)
+values
+ ('86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002'),
+ ('86000000-0000-4000-8000-000000000002','86000000-0000-4000-8000-000000000001'),
+ ('86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004'),
+ ('86000000-0000-4000-8000-000000000004','86000000-0000-4000-8000-000000000003');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values
+ ('87000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002','pending','dominant','slave'),
+ ('87000000-0000-4000-8000-000000000002','86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004','pending','undefined','undefined');
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active' where id='87000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+update public.relationships set status='active' where id='87000000-0000-4000-8000-000000000002';
+
+-- Fixed roles: a Top spin remains private until the sender explicitly chooses chat.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select set_config('test.fixed_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','in_person')::text,true);
+select extensions.is(
+ (select delivery_mode from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 'local',
+ 'new Dominant-led physical spins default to creator-private delivery'
+);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 1,
+ 'the creator can read their own private result'
+);
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 0,
+ 'the assigned Slave cannot read a local result row'
+);
+select extensions.is(
+ (select count(*)::int from public.get_my_pending_roulette_tasks('87000000-0000-4000-8000-000000000001')),
+ 0,
+ 'the chat helper reveals no unapproved local result'
+);
+select extensions.throws_ok(
+ $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')$$,
+ 'P0001',
+ 'Roulette is available to both participants while undecided, or to the assigned Top',
+ 'an assigned Slave cannot create a Roulette round'
+);
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.approve_roulette_local_task(current_setting('test.fixed_session')::uuid) is not null,
+ 'Top can explicitly approve a private physical task'
+);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
+ 0,
+ 'private approval creates no chat message or notification'
+);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid) is not null,
+ 'Top can later explicitly send the private task to chat'
+);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
+ 1,
+ 'explicit chat approval creates exactly one task message'
+);
+select extensions.throws_ok(
+ $$select public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid)$$,
+ 'P0001',
+ 'Only the creator can explicitly send an unsent revealed task',
+ 'a second send attempt is rejected'
+);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
+ 1,
+ 'the task message cannot be duplicated'
+);
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.fixed_session')::uuid),
+ 1,
+ 'the Slave sees the task only after it becomes a chat message'
+);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 0,
+ 'the Slave still cannot read Roulette session rows after delivery'
+);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(current_setting('test.fixed_session')::uuid,'accepted'),
+ 'accepted',
+ 'the assigned Slave can accept the delivered task in chat'
+);
+
+-- Undefined roles are symmetric: both parties can create, edit, locally approve,
+-- and explicitly deliver their own Roulette tasks.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select set_config('test.undecided_a_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')::text,true);
+select extensions.is(
+ (select delivery_mode from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
+ 'local',
+ 'an undecided participant can create a private spin'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
+ 0,
+ 'the other undecided participant cannot see a local spin before delivery'
+);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.undecided_a_session')::uuid) is not null,
+ 'the other undecided participant can explicitly deliver the first participant task'
+);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(current_setting('test.undecided_a_session')::uuid,'accepted'),
+ 'accepted',
+ 'either undecided participant can accept a task delivered by the other'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.ok(
+ public.stop_roulette_session(current_setting('test.undecided_a_session')::uuid),
+ 'either undecided participant can stop an accepted task'
+);
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select set_config('test.undecided_b_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','in_person')::text,true);
+select extensions.ok(
+ public.update_dominant_roulette_options(current_setting('test.undecided_b_session')::uuid,'{"clothing":"Valgfrit","equipment":"Ingen","timeframe":"10 minutter"}'::jsonb) is not null,
+ 'the other undecided participant can manage their own task options'
+);
+select extensions.ok(
+ public.approve_roulette_local_task(current_setting('test.undecided_b_session')::uuid) is not null,
+ 'the other undecided participant can approve a private physical task'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_b_session')::uuid),
+ 0,
+ 'the first undecided participant cannot read the other local task'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.undecided_b_session')::uuid) is not null,
+ 'the other undecided participant can later send their own locally approved task'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
