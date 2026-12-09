@@ -304,7 +304,7 @@
     actions.append(button("Jeg vil være hersker for personen","secondary",()=>sendLike(p.id,"dominant")));
     actions.append(button("Match normalt","secondary",()=>sendLike(p.id,"normal")));
     actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
-    actions.append(button("Send Connect-anmodning","secondary",()=>sendConnectInvitation(p.id)));
+
     const more=node("details","discover-more");more.append(node("summary","","Flere muligheder"));
     const secondary=node("div","discover-secondary-actions");
     secondary.append(button("Bloker","secondary",()=>blockUser(p.id)),button("Rapportér","secondary",()=>reportUser(p.id)));
