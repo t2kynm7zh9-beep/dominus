@@ -18,7 +18,6 @@
   let activeRelationshipStatus = null;
   let relationshipContextSequence = 0;
   let busy = false;
-  let safetySignalBusy = false;
   let channel = null;
   let loading = false;
   let refreshQueued = false;
@@ -516,15 +515,6 @@
       }
     }
     const relationship=activeRelationshipData;
-    if(c.status==="active"&&["active","paused"].includes(activeRelationshipStatus)&&relationship) {
-      const safetyPanel=el("div","chat-safety-actions");
-      safetyPanel.append(
-        el("p","small muted","Sikkerhedssignaler kan altid sendes – også ved beskedbegrænsning eller midlertidig chatpause."),
-        button("STOP – stop aktiviteter","secondary",()=>sendSafetySignal(id,"stop")),
-        button("Bed om hjælp","secondary",()=>sendSafetySignal(id,"help"))
-      );
-      card.append(safetyPanel);
-    }
     const myRole=relationship
       ? (relationship.initiator_id===user.id?relationship.initiator_relation_role:relationship.invitee_relation_role)
       : "undefined";
@@ -749,31 +739,6 @@
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden && chatAccordion?.open && selectedId) loadThread(selectedId);
   });
-
-  async function sendSafetySignal(conversationId,signal) {
-    if(!user||safetySignalBusy||!["stop","help"].includes(signal))return;
-    safetySignalBusy=true;
-    const requestedUserId=user.id;
-    try {
-      const {error}=await client.rpc("send_chat_safety_signal",{
-        target_conversation_id:conversationId,target_signal:signal
-      });
-      if(user?.id!==requestedUserId)return;
-      if(error){
-        say("Sikkerhedssignalet kunne ikke sendes. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
-        return;
-      }
-      say(signal==="stop"
-        ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
-        :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.",false);
-      await loadThread(conversationId);
-    } catch {
-      if(user?.id===requestedUserId)
-        say("Sikkerhedssignalet kunne ikke sendes på grund af en forbindelsesfejl. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
-    } finally {
-      safetySignalBusy=false;
-    }
-  }
 
   window.dominusOpenChatConversation = async (conversationId,relationshipId) => {
     if(!conversationId||!relationshipId)return;
