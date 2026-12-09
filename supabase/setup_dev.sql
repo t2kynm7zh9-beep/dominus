@@ -5474,8 +5474,6 @@ begin
   return new;
 end;
 $$;
-
-
 -- ===== supabase/migrations/20261207180000_private_public_id_lookup.sql =====
 
 -- Keep public IDs unenumerable through the general profiles REST endpoint.
@@ -5538,8 +5536,6 @@ comment on function public.get_my_public_id() is
   'Returns only the authenticated user own permanent DOMINUS public ID.';
 comment on function public.lookup_profile_by_public_id(text) is
   'Resolves one exact shared DOMINUS ID, subject to existing profile visibility, adult eligibility, consent and block checks.';
-
-
 -- ===== supabase/migrations/20261207190000_lock_public_profile_id_writes.sql =====
 
 -- Restrict profile writes to editable columns; public_id and account timestamps
@@ -5554,8 +5550,6 @@ grant insert (
 grant update (
   handle, display_name, role, city, bio, is_visible, show_online_status, avatar_path
 ) on table public.profiles to authenticated;
-
-
 -- ===== supabase/migrations/20261207200000_persistent_discovery_passes.sql =====
 
 -- Persist discovery passes so swipe-left decisions remain respected
@@ -5597,8 +5591,6 @@ with check (
 
 comment on table public.profile_passes is
   'Private discovery pass decisions. A pass is visible only to the member who made it.';
-
-
 -- ===== supabase/migrations/20261207210000_remove_untrusted_signup_age_metadata.sql =====
 
 -- Age assurance must be recorded only through the authenticated,
@@ -5655,8 +5647,6 @@ drop function if exists public.handle_new_user_age_declaration();
 
 comment on function public.declare_adult() is
   'Records the signed-in user''s explicit 18+ self-declaration. Signup metadata is never trusted.';
-
-
 -- ===== supabase/migrations/20261207230000_exact_private_id_lookup.sql =====
 
 -- Exact, privately shared DOMINUS IDs resolve profiles even when the owner
@@ -5701,8 +5691,6 @@ grant execute on function public.lookup_profile_by_public_id(text) to authentica
 
 comment on function public.lookup_profile_by_public_id(text) is
   'Resolves one exact privately shared DOMINUS ID regardless of discovery visibility, while preserving age assurance, active profile consent and mutual block protections.';
-
-
 -- ===== supabase/migrations/20261207240000_dominant_led_roulette.sql =====
 
 -- Dominant-led Roulette: the Dominant can spin without the submissive
@@ -5786,7 +5774,6 @@ grant execute on function public.create_dominant_roulette_session(uuid,text,text
 
 comment on function public.create_dominant_roulette_session(uuid,text,text) is
   'Lets the Dominant spin without the other participant being online. Reveals the result to both participants; the Dominant must explicitly approve it and the assignee may independently accept or decline.';
-
 -- ===== supabase/migrations/20261207250000_roulette_task_chat_approval.sql =====
 
 -- Dominant approval sends the task into the existing relationship chat.
@@ -5918,8 +5905,6 @@ revoke all on function public.approve_roulette_and_send_task(uuid) from public,a
 revoke all on function public.respond_to_dominant_roulette_task(uuid,text) from public,anon;
 grant execute on function public.approve_roulette_and_send_task(uuid) to authenticated;
 grant execute on function public.respond_to_dominant_roulette_task(uuid,text) to authenticated;
-
-
 -- ===== supabase/migrations/20261208080000_connect_role_preferences.sql =====
 
 -- CONNECT role intent is separate from the user's general profile role.
