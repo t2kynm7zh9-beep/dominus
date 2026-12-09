@@ -670,7 +670,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 begin
   if new.initiator_relation_role is distinct from old.initiator_relation_role
      or new.invitee_relation_role is distinct from old.invitee_relation_role then
@@ -688,7 +688,7 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists cancel_private_roulette_when_creator_loses_access on public.relationships;
 create trigger cancel_private_roulette_when_creator_loses_access
