@@ -427,8 +427,8 @@
       if (sequence !== searchSequence) return;
       renderProfiles();
       say(profiles.length
-        ? "ID'et matcher en profil. Du kan nu sende en Connect-anmodning."
-        : "Vi fandt ingen synlig profil med det ID. Kontrollér ID'et med personen.");
+        ? "ID'et matcher en profil. Vælg, hvilken relation du ønsker at foreslå."
+        : "Vi fandt ingen profil med det ID. Kontrollér ID'et med personen.");
     } catch {
       if (sequence === searchSequence) say("ID'et kunne ikke kontrolleres på grund af en forbindelsesfejl.", "error");
     }
@@ -522,7 +522,15 @@
         [r.initiator_id,r.invitee_id].includes(m.match_user_id)
       );
       if (!existing) {
-        card.append(button("Aftal relation","",() => sendConnectInvitation(m.match_user_id, suggestedRoleFromIntents(m.my_intent,m.their_intent))));
+        const suggested=suggestedRoleFromIntents(m.my_intent,m.their_intent);
+        card.append(node("p","small muted",suggested==="slave"
+          ? "I har et match med et fælles rolleønske. Bekræft relationen nedenfor."
+          : suggested==="dominant"
+            ? "I har et match med et fælles rolleønske. Bekræft relationen nedenfor."
+            : "Vælg, hvilken relation du ønsker med denne person. Den anden skal godkende forslaget."));
+        card.append(button("Jeg vil være slave","",()=>sendConnectInvitation(m.match_user_id,"slave")));
+        card.append(button("Jeg vil være hersker","secondary",()=>sendConnectInvitation(m.match_user_id,"dominant")));
+        card.append(button("Forbliv ubestemt","secondary",()=>sendConnectInvitation(m.match_user_id,"undefined")));
       } else if (existing.status === "pending") {
         card.append(node("p","small muted",existing.invitee_id===user.id
           ? "Denne person har sendt dig en relationsinvitation. Du kan besvare den under DYNAMIC."
@@ -570,7 +578,10 @@
     roomTitle.textContent = relationshipPersonLabel(r,mine,person);
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : r.status === "ended" ? " · Afsluttet" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
-    if (roomRoulette) roomRoulette.querySelector("strong").textContent = r.status === "ended" ? "SE ROULETTE-HISTORIK" : r.status === "paused" ? "SE ROULETTE-HISTORIK" : ["sub","slave"].includes(mine) ? "ÅBN ROULETTE" : "START ROULETTE";
+    if (roomRoulette) {
+      roomRoulette.hidden=["sub","slave"].includes(mine);
+      roomRoulette.querySelector("strong").textContent = r.status === "ended" ? "SE ROULETTE-HISTORIK" : r.status === "paused" ? "SE ROULETTE-HISTORIK" : "ÅBN ROULETTE";
+    }
     if (roomPermissions) {
       roomPermissions.replaceChildren();
       const note=node("p","small muted",mine==="dominant"
