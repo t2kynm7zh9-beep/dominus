@@ -292,7 +292,7 @@
     if (!["dominant","undefined"].includes(roles.mine)) return;
     const sequence = ++controlRoomSequence;
     const root = el("section","card dominus-control-room");
-    root.append(el("span","eyebrow",roles.mine==="undefined"?"FÆLLES RELATIONSOVERBLIK":"HERSKERINDENS OVERBLIK"));
+    root.append(el("span","eyebrow",roles.mine==="undefined"?"FÆLLES RELATIONSOVERBLIK":"DEN STYRENDE PARTS OVERBLIK"));
     root.append(el("h3","","Kontrolrum"));
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater vises ikke her, medmindre du selv har adgang til dem."));
     const protocol = el("div","control-room-protocol");
@@ -656,7 +656,7 @@
     if (r.status === "active" && canManagePause) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused" && canManagePause) actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     if (r.status === "active" && !canManagePause && ["sub","slave"].includes(ownRelationRole)) {
-      actions.append(el("p","small muted","Pause og genoptagelse styres af Herskerinden. Du kan altid afslutte relationen."));
+      actions.append(el("p","small muted","Pause og genoptagelse styres af den styrende part. Du kan altid afslutte relationen."));
     }
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
@@ -726,7 +726,7 @@
       ["physical_arrival","Hjemkomst","Hvordan skal Sub/Slave modtage Dominant ved hjemkomst?",["Går i møde","Afventer ved indgangen","Bruger aftalt hilsen","Afventer instruktion","Ingen fast rutine"]],
       ["physical_farewell","Afsked","Hvordan skal Sub/Slave tage fysisk afsked?",["Bukker eller nejer","Aftalt verbal afsked","Kysser hånd efter udtrykkeligt ja","Almindelig afsked","Ingen fast rutine"]],
       ["physical_public_greeting","Offentligt","Hvordan gælder hilsereglen foran andre?",["Samme hilsen som privat","Diskret hilsen","Kun efter konkret aftale","Almindelig social hilsen"]],
-      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale Dominant?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["physical_title","Tiltale","Hvordan skal Sub/Slave tiltale Dominant?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
       ["physical_interrupt","Afbrydelser","Må Sub/Slave afbryde Dominant?",["Kun ved akut behov","Beder først om ordet","Ved praktisk behov","Frit","Ingen fast regel"]],
       ["physical_response","Svarform","Hvordan skal Sub/Slave svare på spørgsmål?",["Kort og præcist","Uddybende","Med aftalt tiltale","Almindeligt og respektfuldt"]],
       ["physical_leave_room","Forlade rummet","Skal Sub/Slave give besked før rummet forlades?",["Altid","Ved bestemte situationer","Kun ved fælles aktiviteter","Nej"]],
@@ -755,7 +755,7 @@
     ],
     remote: [
       ["remote_first_message","Første hilsen","Hvordan indleder Sub/Slave dagens første besked?",["Aftalt titel og hilsen","Fast morgenhilsen","Kort status på dagen","Afventer Dominants besked","Ingen fast hilsen"]],
-      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave Dominant digitalt?",["Herre","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
+      ["remote_title","Tiltale","Hvordan tiltaler Sub/Slave Dominant digitalt?",["Herre","Hersker","Herskerinde","Master","Mistress","Sir","Ma'am","Fornavn","Anden aftalt titel"]],
       ["remote_conversation_end","Afslutning","Hvordan afsluttes en digital samtale?",["Aftalt afslutningshilsen","Tak og aftalt titel","Almindeligt farvel","Ingen fast regel"]],
       ["remote_arrival","Hjemkomst","Skal Sub/Slave give besked, når vedkommende er kommet hjem?",["Altid","På bestemte dage","Kun efter konkret anmodning","Nej"]],
       ["remote_reply_time","Svartid","Hvilken forventning gælder for almindelige beskeder?",["Så snart det er praktisk muligt","Inden for 15 minutter når tilgængelig","Inden for 30 minutter når tilgængelig","Inden for 1 time når tilgængelig","Individuelt aftalt","Ingen fast svartid"]],
@@ -808,7 +808,7 @@
       remote:["Skriftlig hilsen med aftalt tiltale","Hilsen ved videoopkald","Kort verbal hilsen","Ingen fast hilsen"],
       in_person:["Kysser fødder efter udtrykkeligt ja","Bukker","Nejer","Knæler kort ved hilsen","Giver hånd","Aftalt verbal hilsen","Ingen fast hilsen"]
     },
-    form_of_address:["Herskerinden/Herskeren","Fornavn","Aftalt titel"],
+    form_of_address:["Hersker/Herskerinde","Fornavn","Aftalt titel"],
     posture:{
       remote:["Bruger aftalt tiltale i skriftlig eller mundtlig kontakt","Er tilgængelig ved aftalt videoopkald","Ingen fast regel"],
       in_person:["Står oprejst ved hilsen","Bukker eller nejer ved hilsen","Afventer aftalt signal om position","Ingen fast regel"]
