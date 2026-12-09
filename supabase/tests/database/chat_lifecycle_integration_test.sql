@@ -5,6 +5,8 @@ create extension if not exists pgtap with schema extensions;
 
 select extensions.plan(25);
 
+create temp table chat_fixture_ids (relationship_key text primary key, conversation_id uuid not null);
+
 -- Synthetic accounts and verified profiles; all fixture data is rolled back.
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -66,51 +68,46 @@ select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002
 update public.relationships set status='active'
 where id='63000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
-insert into public.chat_conversations (id, requester_id, recipient_id, relationship_id)
-values (
-  '70000000-0000-4000-8000-000000000001',
-  '60000000-0000-4000-8000-000000000001',
-  '60000000-0000-4000-8000-000000000002',
-  '63000000-0000-4000-8000-000000000001'
-);
+insert into chat_fixture_ids
+select 'ab',id from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000001';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
-  'pending',
-  'chat invitation starts pending'
+  (select status from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000001'),
+  'active',
+  'chat opens automatically when both members accept Connect'
 );
 
 -- A third account cannot inspect the invitation.
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
 select extensions.is(
-  (select count(*)::int from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  (select count(*)::int from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   0,
   'non-participant cannot read a chat invitation'
 );
 
--- Only recipient B accepts; after acceptance B can send and A can read.
+-- The chat is already active; either participant can write immediately.
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000002', true);
 update public.chat_conversations set status='active'
-where id='70000000-0000-4000-8000-000000000001';
+where id=(select conversation_id from chat_fixture_ids where relationship_key='ab');
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   'active',
-  'recipient can accept a pending chat invitation'
+  'the automatic chat is already active without a second acceptance step'
 );
 select extensions.ok(
-  (select responded_at is not null from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
-  'acceptance timestamp is managed by the database'
+  (select responded_at is not null from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
+  'the automatically opened chat records its creation response timestamp'
 );
 insert into public.chat_messages (conversation_id, sender_id, body)
-values ('70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002','Testbesked fra B');
+values ((select conversation_id from chat_fixture_ids where relationship_key='ab'),'60000000-0000-4000-8000-000000000002','Testbesked fra B');
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   1,
   'recipient can send a message after acceptance'
 );
 
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001', true);
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   1,
   'the other participant can read messages in an active chat'
 );
@@ -133,25 +130,16 @@ select extensions.ok(
   public.can_chat_with('60000000-0000-4000-8000-000000000004'),
   'an accepted relationship permits chat without a mutual match'
 );
-insert into public.chat_conversations (id, requester_id, recipient_id, relationship_id)
-values (
-  '70000000-0000-4000-8000-000000000004',
-  '60000000-0000-4000-8000-000000000001',
-  '60000000-0000-4000-8000-000000000004',
-  '63000000-0000-4000-8000-000000000004'
-);
+insert into chat_fixture_ids
+select 'ad',id from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000004';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
-  'pending',
-  'a participant can invite their accepted relationship partner to chat without a mutual match'
-);
-select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000004', true);
-update public.chat_conversations set status='active'
-where id='70000000-0000-4000-8000-000000000004';
-select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  (select status from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000004'),
   'active',
-  'the relationship partner can accept chat without a mutual match'
+  'an accepted relationship automatically opens chat without a mutual match'
+);
+select extensions.ok(
+  (select responded_at is not null from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000004'),
+  'automatic chat creation records its accepted state'
 );
 
 -- A pending chat invitation remains dismissible after its relationship is paused.
@@ -173,32 +161,23 @@ select extensions.ok(
   public.can_chat_with('60000000-0000-4000-8000-000000000003'),
   'an accepted relationship permits chat without a mutual match'
 );
-insert into public.chat_conversations (id,requester_id,recipient_id,relationship_id)
-values (
-  '70000000-0000-4000-8000-000000000003',
-  '60000000-0000-4000-8000-000000000002',
-  '60000000-0000-4000-8000-000000000003',
-  '63000000-0000-4000-8000-000000000003'
-);
+insert into chat_fixture_ids
+select 'bc',id from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000003';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
-  'pending',
-  'a chat invitation can be created in an active relationship'
+  (select status from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000003'),
+  'active',
+  'the B/C chat is also opened automatically after Connect'
 );
 update public.relationships set status='paused'
 where id='63000000-0000-4000-8000-000000000003';
-select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
-update public.chat_conversations set status='declined'
-where id='70000000-0000-4000-8000-000000000003';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
-  'declined',
-  'the recipient can decline a pending invitation while the relationship is paused'
+  (select status from public.chat_conversations where relationship_id='63000000-0000-4000-8000-000000000003'),
+  'active',
+  'pausing a relationship preserves its chat history'
 );
 select extensions.ok(
-  (select responded_at is not null and closed_at is not null
-   from public.chat_conversations where id='70000000-0000-4000-8000-000000000003'),
-  'declining while paused records response and closure timestamps'
+  public.can_chat_with('60000000-0000-4000-8000-000000000003'),
+  'the paused relationship remains eligible for read-only chat history'
 );
 
 -- Likes are unrelated to the already accepted relationship's chat permission.
@@ -207,7 +186,7 @@ delete from public.likes
 where sender_id='60000000-0000-4000-8000-000000000001'
   and recipient_id='60000000-0000-4000-8000-000000000004';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ad')),
   'active',
   'removing a like does not close chat within an accepted relationship'
 );
@@ -222,7 +201,7 @@ select extensions.ok(
 
 -- Pause makes the relationship chat read-only, not inaccessible.
 insert into public.chat_messages (conversation_id,sender_id,body)
-values ('70000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000001','Historik før pause');
+values ((select conversation_id from chat_fixture_ids where relationship_key='ad'),'60000000-0000-4000-8000-000000000001','Historik før pause');
 update public.relationships set status='paused'
 where id='63000000-0000-4000-8000-000000000004';
 select extensions.ok(
@@ -230,26 +209,26 @@ select extensions.ok(
   'paused relationship retains permission to read chat history'
 );
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000004'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ad')),
   1,
   'participants can read history while relationship is paused'
 );
 update public.relationships set status='ended'
 where id='63000000-0000-4000-8000-000000000004';
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000004'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ad')),
   'closed',
   'ending the relationship closes its live chat'
 );
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000004'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ad')),
   1,
   'participants retain read-only chat history after relationship ends'
 );
 
 select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000003', true);
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   0,
   'non-participant cannot read chat messages'
 );
@@ -259,12 +238,12 @@ select set_config('request.jwt.claim.sub', '60000000-0000-4000-8000-000000000001
 insert into public.blocks (blocker_id, blocked_id)
 values ('60000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000002');
 select extensions.is(
-  (select status from public.chat_conversations where id='70000000-0000-4000-8000-000000000001'),
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   'closed',
   'blocking a participant automatically closes the active chat'
 );
 select extensions.is(
-  (select count(*)::int from public.chat_messages where conversation_id='70000000-0000-4000-8000-000000000001'),
+  (select count(*)::int from public.chat_messages where conversation_id=(select conversation_id from chat_fixture_ids where relationship_key='ab')),
   0,
   'closed chat messages are no longer visible to participants'
 );
