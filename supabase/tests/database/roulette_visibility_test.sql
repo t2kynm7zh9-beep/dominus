@@ -66,9 +66,8 @@ select extensions.is(
  'Slave cannot see an unapproved Roulette result through a chat-side helper'
 );
 select extensions.ok(
- (select title is not null and description is not null
-  from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
- 'chat-only pending result includes the concrete activity but does not expose Roulette table access'
+ (select count(*)=0 from public.get_my_pending_roulette_tasks('85000000-0000-4000-8000-000000000001')),
+ 'the chat helper returns no content until explicit task delivery'
 );
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000001',true);
