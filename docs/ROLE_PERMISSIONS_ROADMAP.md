@@ -18,12 +18,15 @@ This document separates current role authority from ideas for future development
 ## High-value future capabilities
 
 ### 1. Herskerindens control room
-Implemented first version: a private, relationship-specific overview of Roulette tasks awaiting a response, accepted tasks and recent outcomes, plus ruleset versions and pending changes. Future additions: agreed limits and protocol mode, recurring routines, scheduled check-ins and a permission-request queue.
+Implemented in the development branch as a private, relationship-specific workspace. It includes the agreed chat protocol, role-change approvals, Roulette response counts and activity, ruleset versions, a permission-request center, shared schedule proposals and a metadata-only activity history. Private Roulette results remain subject to the existing creator-only visibility rules.
 
-The dashboard is an organizer, not a way to silently create obligations. A task should be visible to the recipient only after it is explicitly sent.
+The dashboard is an organizer, not a way to silently create obligations. A task is visible to the recipient only after it is explicitly sent.
 
 ### 2. Permission requests
-The Sub/Slave can ask for permission in agreed categories (for example, a planned activity, a purchase within a mutually set limit, or a schedule change). The Top can approve, decline, or ask for clarification. Each category is configured jointly; emergency action and personal autonomy are never gated by the app.
+Implemented with relationship-scoped database records and RPC-only writes. The assigned Sub/Slave can submit a concrete request; the assigned Top can approve, decline or ask for clarification. The requester can provide a follow-up or withdraw an open request. Decisions are recorded and both participants can read the request history. The feature does not gate emergency action or personal autonomy.
+
+### 3. Shared calendar and routines
+Implemented with one-time appointment and recurring routine proposals. Either participant can propose an item, the other participant must explicitly accept or decline it, and either participant can cancel an accepted item. Recurring routines require a finite end date, limited to one year. Only accepted proposals become shared agreements.
 
 ### 3. Protocol modes
 Participants can jointly define named modes such as everyday, remote, private meeting, or public setting. Each mode contains its own pre-approved rules. Switching modes must be visible, reversible, and within the boundaries already accepted by both.
