@@ -208,7 +208,7 @@
     try {
       if (relationshipId) {
         const {data,error} = await client.from("relationships")
-          .select("initiator_id,invitee_id,status").eq("id",relationshipId).maybeSingle();
+          .select("initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role,dominant_display_name,submissive_display_name").eq("id",relationshipId).maybeSingle();
         if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
         if (error || !data || !requestedUserId || ![data.initiator_id,data.invitee_id].includes(requestedUserId)) {
           say("Den valgte relation kunne ikke bekræftes. Chatten er låst, indtil relationen kan kontrolleres.",true);
@@ -239,7 +239,13 @@
           renderEmptyThread();
           return;
         }
-        activePartnerName = partnerProfile?.display_name || partnerProfile?.handle || "Din relation";
+        const myRole=data.initiator_id===requestedUserId?data.initiator_relation_role:data.invitee_relation_role;
+        const fallbackName=partnerProfile?.display_name||partnerProfile?.handle||"Din relation";
+        activePartnerName=myRole==="dominant"
+          ? (data.submissive_display_name||fallbackName)
+          : ["sub","slave"].includes(myRole)
+            ? (data.dominant_display_name||fallbackName)
+            : fallbackName;
         activeRelationshipId = relationshipId;
       }
       if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
