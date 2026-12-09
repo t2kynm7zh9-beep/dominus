@@ -558,3 +558,21 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .permission-request-row p{margin:0;overflow-wrap:anywhere}
 .permission-request-history .control-room-row button{width:100%;margin-top:7px}
 @media(max-width:420px){.permission-request-actions{flex-direction:column}.permission-request-actions button{width:100%}}
+
+/* Relationship calendar and recurring routines */
+.relationship-schedule-panel{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.relationship-schedule-panel>strong{display:block;color:var(--gold);margin-bottom:5px}
+.relationship-schedule-panel input,
+.relationship-schedule-panel select,
+.relationship-schedule-panel textarea{width:100%;min-width:0;margin:6px 0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
+.relationship-schedule-panel textarea{resize:vertical;min-height:76px}
+.relationship-schedule-panel button{width:100%;margin-top:8px}
+.relationship-schedule-panel input:disabled,
+.relationship-schedule-panel select:disabled,
+.relationship-schedule-panel textarea:disabled{opacity:.55}
+.schedule-items-list{margin-top:10px}
+.schedule-item-row{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.schedule-item-row p{margin:0;overflow-wrap:anywhere}
+.schedule-item-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.schedule-item-actions button{flex:1;min-width:105px}
+@media(max-width:420px){.schedule-item-actions{flex-direction:column}.schedule-item-actions button{width:100%}}
