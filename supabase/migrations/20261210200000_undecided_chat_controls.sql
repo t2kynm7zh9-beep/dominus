@@ -173,6 +173,6 @@ revoke all on function public.set_submissive_chat_silence(uuid,integer) from pub
 grant execute on function public.set_submissive_chat_silence(uuid,integer) to authenticated;
 
 comment on column public.relationships.submissive_message_limit is
-  'Optional maximum number of consecutive Sub/Slave messages allowed before a Dominant reply; null means unlimited.';
+  'Optional maximum number of consecutive messages for the Sub/Slave role before a Top reply; null means unlimited. While both participants are undecided this is stored as a future setting and does not limit either participant.';
 comment on column public.relationships.submissive_silenced_until is
-  'Timestamp until which the Sub/Slave is unable to send chat messages; only the assigned Dominant can change it.';
+  'Timestamp for a Sub/Slave chat pause. While both participants are undecided this is a planned setting and does not restrict either participant; either participant may configure it.';
