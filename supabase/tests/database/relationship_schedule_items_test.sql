@@ -138,7 +138,8 @@ select extensions.is(
  'accepted','a second appointment can be accepted before pausing the relationship'
 );
 
-select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);update public.relationships set status='paused'
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
 where id='91000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
