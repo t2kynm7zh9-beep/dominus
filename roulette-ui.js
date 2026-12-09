@@ -404,8 +404,9 @@
       card.append(el("div","notice success","Opgaven er sendt til chatten som en besked fra dig."));
     } else {
       card.append(el("div","notice","Resultatet er privat for dig, indtil du vælger levering. At spinne er ikke et samtykke til at udføre opgaven."));
+      if(session.interaction_mode==="in_person") card.append(el("p","small muted","Ved privat fysisk brug skal den anden deltager have forklaret opgaven og give et tydeligt mundtligt ja, før I begynder."));
       if(session.local_approved_at) {
-        card.append(el("div","notice success","Godkendt til privat/fysisk brug. Den anden deltager har ikke fået en besked eller notifikation."));
+        card.append(el("div","notice success","Godkendt til privat/fysisk brug. Den anden deltager har ikke fået en besked eller notifikation. Forklar opgaven og få et tydeligt mundtligt ja før start."));
         card.append(button("Send nu til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
       } else {
         card.append(button("Send til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
@@ -423,7 +424,7 @@
     const card=el("div","card result scenario-result");
     card.append(el("span","pill","AFVENTER GODKENDELSE"));
     card.append(el("h2","",session.title||"Roulette-opgave"));
-    card.append(el("p","muted","Den dominante gennemgår resultatet. Du får en besked i chatten, hvis opgaven bliver godkendt og sendt."));
+    card.append(el("p","muted","Afsenderen gennemgår resultatet. Du får en besked i chatten, hvis opgaven bliver godkendt og sendt."));
     card.append(el("div","notice","Du har ikke accepteret noget ved at modtage eller se resultatet. Du kan altid afslå en opgave."));
     resultHost.append(card);
   }
@@ -458,7 +459,7 @@
 
   async function approveLocalTask(session) {
     if(!session || busy || session.interaction_mode!=="in_person") return;
-    if(!window.confirm("Godkend resultatet til privat brug ved fysisk fremmøde? Det bliver kun synligt for dig. Der sendes ingen besked eller notifikation.")) return;
+    if(!window.confirm("Godkend resultatet til privat brug ved fysisk fremmøde? Det bliver kun synligt for dig, og der sendes ingen besked eller notifikation. Du skal forklare opgaven og få et tydeligt mundtligt ja før start.")) return;
     await runAction(async requestedUserId=>{
       await saveTaskOptions(session.id);
       const {error}=await client.rpc("approve_roulette_local_task",{target_session_id:session.id});
@@ -482,7 +483,7 @@
   }
 
   async function declineDominantTask(session) {
-    if(!session || busy || !window.confirm("Afslå dette Roulette-resultat? Det sendes ikke til slaven.")) return;
+    if(!session || busy || !window.confirm("Afslå dette Roulette-resultat? Det bliver ikke sendt til chatten.")) return;
     await runAction(async requestedUserId=>{
       const {error}=await client.rpc("cancel_roulette_session",{target_session_id:session.id});
       if(user?.id!==requestedUserId) return;
