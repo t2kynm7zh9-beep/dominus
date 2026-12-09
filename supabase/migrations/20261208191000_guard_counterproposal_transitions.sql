@@ -30,7 +30,7 @@ begin
     if old.status <> 'pending'
        or new.status not in ('active','counter_proposed')
        or auth.uid() <> old.invitee_id then
-      raise exception 'Only the invitee may set or counter the role pairing before acceptance';
+      raise exception 'Only the invitee may set the final role pairing while accepting';
     end if;
   end if;
 
@@ -64,9 +64,15 @@ begin
     end if;
     new.accepted_at := now();
     new.ended_at := null;
-  elsif old.status in ('pending','counter_proposed') and new.status = 'declined' then
+  elsif old.status = 'pending' and new.status = 'declined' then
+    if auth.uid() <> old.invitee_id then
+      raise exception 'Only the invitee can decline a relationship invitation';
+    end if;
+    new.accepted_at := null;
+    new.ended_at := now();
+  elsif old.status = 'counter_proposed' and new.status = 'declined' then
     if auth.uid() not in (old.initiator_id, old.invitee_id) then
-      raise exception 'Only a relationship participant can decline an invitation';
+      raise exception 'Only a relationship participant can decline a counterproposal';
     end if;
     new.accepted_at := null;
     new.ended_at := now();
