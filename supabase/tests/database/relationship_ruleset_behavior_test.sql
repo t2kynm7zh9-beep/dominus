@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(24);
+select extensions.plan(27);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -353,6 +353,55 @@ select extensions.is(
   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'),
  'withdrawn',
  'the former author can still withdraw a stale draft after roles are assigned'
+);
+
+-- Return to the undecided phase and verify the other participant can also
+-- author, submit, and receive acceptance of a ruleset.
+select set_config('test.ruleset_role_change_back',
+ public.request_relationship_role_change('72000000-0000-4000-8000-000000000001','undefined')::text,true);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+select public.respond_relationship_role_change(current_setting('test.ruleset_role_change_back')::uuid,'approve');
+
+insert into public.relationship_rulesets(
+ relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules
+) values (
+ '72000000-0000-4000-8000-000000000001',5,
+ '71000000-0000-4000-8000-000000000001',
+ '71000000-0000-4000-8000-000000000002',
+ 'Second participant undecided ruleset',
+ '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
+ 'DOMINUS second undecided ruleset test document. A mutual draft which is only active after the other participant accepts.',
+ 'draft','remote','{}'::jsonb,false,
+ '{"remote_first_message":"Aftalt hilsen"}'::jsonb,
+ '[{"id":"remote_first_message","category":"Første hilsen","label":"Remote greeting","value":"Aftalt hilsen","scope":"remote"}]'::jsonb
+);
+select extensions.is(
+ (select status from public.relationship_rulesets
+  where relationship_id='72000000-0000-4000-8000-000000000001'
+    and title='Second participant undecided ruleset'),
+ 'draft',
+ 'the other undecided participant can also author a ruleset'
+);
+update public.relationship_rulesets set status='proposed'
+where relationship_id='72000000-0000-4000-8000-000000000001'
+  and title='Second participant undecided ruleset';
+select extensions.is(
+ (select status from public.relationship_rulesets
+  where relationship_id='72000000-0000-4000-8000-000000000001'
+    and title='Second participant undecided ruleset'),
+ 'proposed',
+ 'the other undecided participant can submit their ruleset proposal'
+);
+select set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_ruleset((
+   select id from public.relationship_rulesets
+   where relationship_id='72000000-0000-4000-8000-000000000001'
+     and title='Second participant undecided ruleset'
+ ),'accepted'),
+ 'accepted',
+ 'the other undecided participant can accept the proposal as its recipient'
 );
 
 reset role;
