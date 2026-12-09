@@ -66,6 +66,9 @@
 #chatThread .chat-thread-form textarea{width:100%;min-height:84px;resize:vertical}
 #chatThread .chat-thread-form button{width:100%;margin-top:8px}
 .chat-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chat-thread-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chat-thread-header h3{margin:0;min-width:0}
+.chat-thread-header button{flex:0 0 auto;min-height:40px}
 .chat-actions button{flex:1;min-width:120px}
 .chat-invite-card h3{margin-bottom:4px}
 
