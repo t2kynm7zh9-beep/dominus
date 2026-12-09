@@ -539,3 +539,22 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .control-room-protocol{margin:12px 0;padding:13px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
 .control-room-protocol strong{display:block;font-size:12px;margin-bottom:4px}
 .control-room-protocol p{margin:0;line-height:1.55}
+
+/* Relationship permission center */
+.permission-request-panel{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.permission-request-panel>strong{display:block;color:var(--gold);margin-bottom:5px}
+.permission-request-panel input,
+.permission-request-panel select,
+.permission-request-panel textarea,
+.permission-request-history textarea{width:100%;min-width:0;margin:6px 0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
+.permission-request-panel textarea,
+.permission-request-history textarea{resize:vertical;min-height:76px}
+.permission-request-panel button{width:100%;margin-top:8px}
+.permission-request-history{margin-top:10px}
+.permission-request-history .control-room-row,
+.permission-request-row{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.permission-request-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.permission-request-actions button{flex:1;min-width:105px}
+.permission-request-row p{margin:0;overflow-wrap:anywhere}
+.permission-request-history .control-room-row button{width:100%;margin-top:7px}
+@media(max-width:420px){.permission-request-actions{flex-direction:column}.permission-request-actions button{width:100%}}
