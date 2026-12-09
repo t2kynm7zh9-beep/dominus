@@ -114,7 +114,7 @@
 
       say("Henter dine relationer…");
       const {data: relData,error: relError} = await client.from("relationships")
-        .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role")
+        .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,dominant_display_name,submissive_display_name")
         .order("created_at",{ascending:false}).limit(100);
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if (relError) {
@@ -547,6 +547,13 @@
   const roomChat = document.getElementById("roomOpenChat");
   let openedRoomId = null;
 
+  function relationshipPersonLabel(r,mine,person) {
+    const fallback=person?.display_name||person?.handle||"DOMINUS-medlem";
+    if(mine==="dominant") return "Din slave "+(r.submissive_display_name||fallback);
+    if(["sub","slave"].includes(mine)) return "Din hersker "+(r.dominant_display_name||fallback);
+    return fallback;
+  }
+
   function openRelationshipRoom(r) {
     const currentUserId = user?.id;
     if (!currentUserId || !roomDialog) return;
@@ -558,16 +565,46 @@
     openedRoomId = r.id;
     window.dominusActiveRelationshipId = r.id;
     window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:r.id,partnerId:otherId}}));
-    roomTitle.textContent = person?.display_name || person?.handle || "Relationsrum";
+    roomTitle.textContent = relationshipPersonLabel(r,mine,person);
     roomRoles.textContent = roleLabel(mine)+" · "+roleLabel(theirs)+(r.status === "paused" ? " · På pause" : r.status === "ended" ? " · Afsluttet" : "");
     roomBio.textContent = person?.bio || "Jeres private rum til denne relation.";
     if (roomRoulette) roomRoulette.querySelector("strong").textContent = r.status === "ended" ? "SE ROULETTE-HISTORIK" : r.status === "paused" ? "SE ROULETTE-HISTORIK" : ["sub","slave"].includes(mine) ? "ÅBN ROULETTE" : "START ROULETTE";
     if (roomPermissions) {
-      roomPermissions.textContent = mine === "dominant"
-        ? "Dine top-rettigheder: Du kan starte Roulette og foreslå aktiviteter. Modparten skal fortsat kunne acceptere, afslå eller stoppe aktiviteter."
+      roomPermissions.replaceChildren();
+      const note=node("p","small muted",mine==="dominant"
+        ? "Du styrer relationens visningsnavne. Ændringer vises for begge og registreres i chatten."
         : ["sub","slave"].includes(mine)
-          ? "Dine rettigheder: Du kan se og besvare aktiviteter, acceptere eller afslå forslag og altid stoppe en aktivitet. Kun toppen kan starte Roulette."
-          : "Ubestemt rolle: Du kan starte Roulette. Alle aktiviteter kræver fortsat samtykke og kan stoppes.";
+          ? "Visningsnavne i relationen administreres af toppen. Du kan altid skrive om ønsker i chatten."
+          : "Ubestemt rolle: I har samme rettigheder, indtil I begge godkender en anden rollefordeling.");
+      roomPermissions.append(note);
+      if(mine==="dominant") {
+        const dominantLabel=node("label","","Dit navn, som din slave ser");
+        const dominantInput=node("input");
+        dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||person?.display_name||"";
+        dominantLabel.append(dominantInput);
+        const slaveLabel=node("label","","Din slaves kaldenavn hos dig");
+        const slaveInput=node("input");
+        slaveInput.maxLength=32;slaveInput.value=r.submissive_display_name||person?.display_name||"";
+        slaveLabel.append(slaveInput);
+        const saveNames=button("Gem visningsnavne","",async()=>{
+          if(busy)return;
+          if(!dominantInput.value.trim()||!slaveInput.value.trim())return say("Begge navne skal udfyldes.","error");
+          busy=true;saveNames.disabled=true;
+          const {data,error}=await client.rpc("update_relationship_display_names",{
+            target_relationship_id:r.id,
+            target_dominant_name:dominantInput.value.trim(),
+            target_submissive_name:slaveInput.value.trim()
+          });
+          busy=false;saveNames.disabled=false;
+          if(error)return say("Visningsnavnene kunne ikke gemmes. Kontrollér relationen, og prøv igen.","error");
+          r.dominant_display_name=data.dominant_display_name;
+          r.submissive_display_name=data.submissive_display_name;
+          say("Visningsnavnene er ændret og meddelt i chatten.","success");
+          roomTitle.textContent=relationshipPersonLabel(r,mine,person);
+          await refresh();
+        });
+        roomPermissions.append(dominantLabel,slaveLabel,saveNames);
+      }
     }
     roomDialog.showModal();
   }
@@ -614,7 +651,7 @@
       const card = node("article","card relationship-room-card");
       const header = node("div","relationship-room-heading");
       const identity = node("div","");
-      identity.append(node("h3","",person?.display_name || person?.handle || "DOMINUS-medlem"));
+      identity.append(node("h3","",relationshipPersonLabel(r,mine,person)));
       identity.append(node("div","small muted","@" + (person?.handle || "medlem") + (person?.city ? " · " + person.city : "")));
       header.append(identity,node("span","pill",r.status === "active" ? "AKTIV" : r.status === "paused" ? "PAUSE" : "AFSLUTTET"));
       card.append(header);
