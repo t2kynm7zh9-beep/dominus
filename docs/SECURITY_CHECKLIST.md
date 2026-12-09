@@ -20,6 +20,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Verify RLS is enabled on every sensitive table and no anonymous role can read user data.
 - [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
 - [ ] Test withdrawn consent, expired age assurance, both directions of blocking, paused/ended relationships and stale sessions.
+- [ ] Test relationship-scoped online presence in two browsers: only an opted-in Top or Ubestemt participant appears online; a Sub/Slave cannot publish; role changes revoke old opt-ins; blocking and clearing the heartbeat hide the indicator. Automated pgTAP coverage checks the database rules, but browser-level verification remains required.
 - [ ] Test chat invitations, closure, message access and abuse controls.
 - [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
@@ -40,6 +41,7 @@ Use independent accounts A and B plus an unauthenticated browser:
 - A match does not grant chat access until a chat invitation is accepted.
 - Either participant can close chat, pause/end a relationship or stop an accepted Roulette activity.
 - A task or ruleset proposal is not active until the assigned recipient explicitly accepts it.
+- Online presence is relationship-scoped and opt-in; a block in either direction or a cleared/expired heartbeat hides the indicator, and no last-active history is exposed.
 - Decline, withdrawal or stop does not trigger a penalty or consequence.
 - Withdrawn AI consent blocks further generation immediately.
 
