@@ -512,6 +512,17 @@
     const slaveId=relationship
       ? (["sub","slave"].includes(relationship.initiator_relation_role)?relationship.initiator_id:relationship.invitee_id)
       : null;
+    let pendingRouletteTask=null;
+    if(canSend && ["sub","slave"].includes(myRole) && relationship) {
+      const pendingResult=await client.rpc("get_my_pending_roulette_tasks",{
+        target_relationship_id:activeRelationshipId
+      });
+      if(pendingResult.error) {
+        say("Et afventende Roulette-resultat kunne ikke hentes. Opdatér chatten.",true);
+      } else {
+        pendingRouletteTask=(pendingResult.data||[])[0]||null;
+      }
+    }
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
     const silenceEndAt=relationship?.submissive_silenced_until
@@ -585,6 +596,20 @@
       card.append(controls);
     }
     const list = el("div","chat-message-list");
+    if(pendingRouletteTask) {
+      const pending=el("article","chat-message");
+      pending.append(el("div","pill","ROULETTE · AFVENTER TOPPENS GODKENDELSE"));
+      pending.append(el("h4","",pendingRouletteTask.title||"Roulette-resultat"));
+      pending.append(el("p","",pendingRouletteTask.description||""));
+      if(pendingRouletteTask.completion_criteria)pending.append(el("p","small muted","Afslutningskriterium: "+pendingRouletteTask.completion_criteria));
+      pending.append(el("p","small muted","Varighed: "+pendingRouletteTask.duration_minutes+" min · "+(pendingRouletteTask.interaction_mode==="in_person"?"Fysisk":"Remote")));
+      const options=pendingRouletteTask.task_options||{};
+      if(options.clothing)pending.append(el("p","small muted","Påklædning: "+options.clothing));
+      if(options.equipment)pending.append(el("p","small muted","Remedier: "+options.equipment));
+      if(options.timeframe)pending.append(el("p","small muted","Tidshorisont: "+options.timeframe));
+      pending.append(el("p","small muted","Din Top har trukket dette resultat og skal godkende det, før det bliver sendt som en opgave. Du skal ikke gøre noget endnu."));
+      list.append(pending);
+    }
     for (const message of data || []) {
       const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
       item.append(el("div","",message.body));
