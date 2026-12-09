@@ -5732,3 +5732,619 @@ revoke all on function public.record_self_declared_age(uuid, date) from public, 
 
 comment on function public.declare_adult(date) is
   'Legacy date-of-birth RPC retained for compatibility but unavailable to browser roles; use declare_adult() for the 18+ self-declaration.';
+
+-- ===== supabase/migrations/20261207072000_stop_roulette_when_relationship_inactive.sql =====
+
+-- Close active Roulette sessions when a relationship is paused or ended.
+-- Waiting/revealed rounds are cancelled; mutually accepted activities are stopped.
+create or replace function public.stop_roulette_when_relationship_inactive()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.status in ('paused', 'ended') and old.status is distinct from new.status then
+    update public.roulette_sessions
+       set status = case when status = 'accepted' then 'stopped' else 'cancelled' end,
+           resolved_at = coalesce(resolved_at, now())
+     where relationship_id = new.id
+       and status in ('waiting', 'revealed', 'accepted');
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.stop_roulette_when_relationship_inactive() from public, anon, authenticated;
+
+drop trigger if exists relationships_stop_roulette_on_inactive on public.relationships;
+create trigger relationships_stop_roulette_on_inactive
+after update of status on public.relationships
+for each row execute function public.stop_roulette_when_relationship_inactive();
+
+
+-- ===== supabase/migrations/20261207090000_harden_ruleset_content_immutability.sql =====
+
+-- Protect every structured ruleset field, not only the legacy text columns.
+-- Once a proposal is accepted, its exact content and context become immutable history.
+create or replace function public.guard_relationship_ruleset()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  rel public.relationships%rowtype;
+  creator_role text;
+  recipient_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by <> auth.uid() or new.status <> 'draft'
+       or new.proposed_at is not null or new.accepted_at is not null or new.responded_at is not null then
+      raise exception 'A ruleset draft must be created by its author';
+    end if;
+    select * into rel from public.relationships r
+    where r.id=new.relationship_id and r.status='active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.assigned_to in (r.initiator_id,r.invitee_id)
+      and new.assigned_to<>auth.uid();
+    if not found then raise exception 'Rulesets require an active relationship and the other participant'; end if;
+    if rel.initiator_id=new.created_by then
+      creator_role:=rel.initiator_relation_role; recipient_role:=rel.invitee_relation_role;
+    else
+      creator_role:=rel.invitee_relation_role; recipient_role:=rel.initiator_relation_role;
+    end if;
+    if creator_role is distinct from 'dominant' or recipient_role is null or recipient_role not in ('sub','slave') then
+      raise exception 'A ruleset can only be proposed by the relationship Dominant to its Sub or Slave';
+    end if;
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.version is distinct from old.version
+     or new.created_by is distinct from old.created_by
+     or new.assigned_to is distinct from old.assigned_to
+     or new.mode is distinct from old.mode
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Ruleset identity is immutable';
+  end if;
+
+  if (
+       new.title is distinct from old.title
+       or new.answers is distinct from old.answers
+       or new.questionnaire_answers is distinct from old.questionnaire_answers
+       or new.structured_rules is distinct from old.structured_rules
+       or new.concrete_rules is distinct from old.concrete_rules
+       or new.document is distinct from old.document
+       or new.hide_after_acceptance is distinct from old.hide_after_acceptance
+     )
+     and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
+    raise exception 'Only the author may edit a draft or requested changes';
+  end if;
+
+  if new.status = old.status then
+    if new.proposed_at is distinct from old.proposed_at
+       or new.accepted_at is distinct from old.accepted_at
+       or new.responded_at is distinct from old.responded_at then
+      raise exception 'Ruleset timestamps are system-managed';
+    end if;
+    new.updated_at := now();
+    return new;
+  end if;
+
+  if old.status = 'draft' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then raise exception 'Only the author may submit or withdraw a ruleset'; end if;
+    if new.status = 'proposed' then new.proposed_at := now(); end if;
+  elsif old.status = 'proposed' and new.status in ('accepted','declined','changes_requested') then
+    if auth.uid() <> old.assigned_to then raise exception 'Only the recipient may respond to a proposed ruleset'; end if;
+    if new.status = 'accepted' then
+      select * into rel from public.relationships r where r.id=old.relationship_id for update;
+      if not found or rel.status <> 'active'
+         or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then
+        raise exception 'Rulesets can only be accepted in an active, age-verified relationship';
+      end if;
+      new.accepted_at := now();
+    else
+      new.responded_at := now();
+    end if;
+  elsif old.status = 'proposed' and new.status = 'withdrawn' then
+    if auth.uid() <> old.created_by then raise exception 'Only the author may withdraw a proposed ruleset'; end if;
+    new.proposed_at := null;
+  elsif old.status = 'changes_requested' and new.status in ('proposed','withdrawn') then
+    if auth.uid() <> old.created_by then raise exception 'Only the author may revise or withdraw a ruleset'; end if;
+    if new.status = 'proposed' then new.proposed_at := now(); new.responded_at := null; end if;
+  else
+    raise exception 'Invalid ruleset state transition';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$function$;
+
+revoke all on function public.guard_relationship_ruleset() from public, anon, authenticated;
+
+
+-- ===== supabase/migrations/20261207120000_close_chat_on_relationship_end.sql =====
+
+-- Close an open pair chat when its DOMINUS relationship is permanently ended.
+-- A later relationship between the same two members can then start a fresh chat.
+
+create or replace function public.close_chat_when_relationship_ended()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status is distinct from 'ended' and new.status = 'ended' then
+    update public.chat_conversations c
+       set status = 'closed',
+           closed_at = now()
+     where c.status in ('pending','active')
+       and (
+         (c.requester_id = new.initiator_id and c.recipient_id = new.invitee_id)
+         or
+         (c.requester_id = new.invitee_id and c.recipient_id = new.initiator_id)
+       );
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.close_chat_when_relationship_ended() from public, anon, authenticated;
+
+drop trigger if exists close_chat_after_relationship_ended on public.relationships;
+create trigger close_chat_after_relationship_ended
+after update of status on public.relationships
+for each row
+when (old.status is distinct from new.status and new.status = 'ended')
+execute function public.close_chat_when_relationship_ended();
+
+comment on function public.close_chat_when_relationship_ended() is
+  'Closes pending or active pair chat when their DOMINUS relationship is permanently ended, allowing a later relationship to begin a fresh chat.';
+
+
+-- ===== supabase/migrations/20261207130000_scope_chat_to_relationship.sql =====
+
+-- Scope new CONNECT conversations to one accepted DOMINUS relationship.
+-- Existing pair chats remain readable as legacy records; all new invitations
+-- must reference an active relationship between the two matched adults.
+
+alter table public.chat_conversations
+  add column if not exists relationship_id uuid
+  references public.relationships(id) on delete set null;
+
+drop index if exists public.chat_one_open_conversation_per_pair;
+
+create unique index if not exists chat_one_open_conversation_per_relationship
+  on public.chat_conversations (relationship_id)
+  where relationship_id is not null and status in ('pending','active');
+
+create unique index if not exists chat_one_open_legacy_conversation_per_pair
+  on public.chat_conversations (
+    least(requester_id, recipient_id),
+    greatest(requester_id, recipient_id)
+  )
+  where relationship_id is null and status in ('pending','active');
+
+create index if not exists chat_conversations_relationship_idx
+  on public.chat_conversations (relationship_id, created_at desc);
+
+create or replace function public.guard_chat_conversation_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare rel public.relationships%rowtype;
+begin
+  if tg_op = 'UPDATE' and new.status = 'closed' and current_user = 'postgres' then
+    new.closed_at := coalesce(new.closed_at, now());
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.requester_id <> auth.uid() or new.status <> 'pending'
+       or new.responded_at is not null or new.closed_at is not null
+       or new.relationship_id is null or not public.can_chat_with(new.recipient_id) then
+      raise exception 'A chat invitation requires an active relationship and mutual match';
+    end if;
+    select * into rel from public.relationships r
+     where r.id = new.relationship_id and r.status = 'active'
+       and auth.uid() in (r.initiator_id,r.invitee_id)
+       and new.recipient_id in (r.initiator_id,r.invitee_id)
+       and auth.uid() <> new.recipient_id;
+    if not found then raise exception 'The selected active relationship does not belong to both chat participants'; end if;
+    return new;
+  end if;
+
+  if new.id <> old.id or new.requester_id <> old.requester_id
+     or new.recipient_id <> old.recipient_id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.created_at <> old.created_at then
+    raise exception 'Conversation identity and relationship are immutable';
+  end if;
+  if new.status = old.status then
+    if new.responded_at is distinct from old.responded_at or new.closed_at is distinct from old.closed_at then
+      raise exception 'Conversation timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+  if old.status = 'pending' and new.status in ('active','declined') then
+    if auth.uid() <> old.recipient_id or not public.can_chat_with(old.requester_id) then
+      raise exception 'Only an eligible recipient can accept or decline a chat invitation';
+    end if;
+    select * into rel from public.relationships r
+     where r.id = old.relationship_id and r.status = 'active'
+       and auth.uid() in (r.initiator_id,r.invitee_id)
+       and old.requester_id in (r.initiator_id,r.invitee_id);
+    if not found then raise exception 'The relationship is no longer active'; end if;
+    new.responded_at := now();
+    if new.status = 'declined' then new.closed_at := now(); end if;
+  elsif old.status = 'pending' and new.status = 'closed' then
+    if auth.uid() <> old.requester_id then raise exception 'Only the requester can withdraw a pending invitation'; end if;
+    new.closed_at := now();
+  elsif old.status = 'active' and new.status = 'closed' then
+    if auth.uid() not in (old.requester_id,old.recipient_id) then raise exception 'Only a participant can close the chat'; end if;
+    new.closed_at := now();
+  else
+    raise exception 'Invalid chat conversation state transition';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.close_chat_when_relationship_ended()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status is distinct from 'ended' and new.status = 'ended' then
+    update public.chat_conversations c set status = 'closed', closed_at = now()
+     where c.relationship_id = new.id and c.status in ('pending','active');
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.guard_chat_message_insert()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  conversation_row public.chat_conversations%rowtype;
+  other_user_id uuid;
+  relationship_status text;
+begin
+  if new.sender_id <> auth.uid() then raise exception 'Messages must be sent by the authenticated participant'; end if;
+  select * into conversation_row from public.chat_conversations c
+   where c.id = new.conversation_id for update;
+  if not found or conversation_row.status <> 'active'
+     or auth.uid() not in (conversation_row.requester_id,conversation_row.recipient_id) then
+    raise exception 'An active chat conversation is required';
+  end if;
+  select r.status into relationship_status from public.relationships r
+   where r.id = conversation_row.relationship_id
+     and auth.uid() in (r.initiator_id,r.invitee_id)
+     and conversation_row.requester_id in (r.initiator_id,r.invitee_id)
+     and conversation_row.recipient_id in (r.initiator_id,r.invitee_id);
+  if relationship_status is distinct from 'active' then
+    raise exception 'The relationship must be active to send messages';
+  end if;
+  other_user_id := case when auth.uid() = conversation_row.requester_id then conversation_row.recipient_id else conversation_row.requester_id end;
+  if not public.can_chat_with(other_user_id) then raise exception 'Chat eligibility or consent changed'; end if;
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+drop policy if exists "participants read active chat messages" on public.chat_messages;
+create policy "participants read active chat messages"
+on public.chat_messages for select to authenticated
+using (
+  exists (
+    select 1 from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
+    where c.id = conversation_id and c.status in ('active','closed')
+      and r.status in ('active','paused','ended')
+      and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
+      and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
+  )
+);
+
+drop policy if exists "participants send messages in active chats" on public.chat_messages;
+create policy "participants send messages in active chats"
+on public.chat_messages for insert to authenticated
+with check (
+  sender_id = auth.uid() and exists (
+    select 1 from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
+    where c.id = conversation_id and c.status = 'active' and r.status = 'active'
+      and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
+      and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
+  )
+);
+
+comment on column public.chat_conversations.relationship_id is
+  'DOMINUS relationship that owns this conversation. Null only for legacy pair chats created before relationship-scoped chat.';
+
+
+-- ===== supabase/migrations/20261207133000_chat_per_relationship.sql =====
+
+-- Bind every new chat to exactly one accepted DOMINUS relationship.
+-- Legacy conversations are associated with the most recent matching relationship
+-- where possible; conversations without a relationship remain legacy records.
+
+alter table public.chat_conversations
+  add column if not exists relationship_id uuid references public.relationships(id) on delete set null;
+
+update public.chat_conversations c
+set relationship_id = (
+  select r.id
+  from public.relationships r
+  where (r.initiator_id = c.requester_id and r.invitee_id = c.recipient_id)
+     or (r.initiator_id = c.recipient_id and r.invitee_id = c.requester_id)
+  order by r.created_at desc
+  limit 1
+)
+where c.relationship_id is null
+  and exists (
+    select 1
+    from public.relationships r
+    where (r.initiator_id = c.requester_id and r.invitee_id = c.recipient_id)
+       or (r.initiator_id = c.recipient_id and r.invitee_id = c.requester_id)
+  );
+
+drop index if exists public.chat_one_open_conversation_per_pair;
+create unique index if not exists chat_one_open_conversation_per_relationship
+  on public.chat_conversations (relationship_id)
+  where relationship_id is not null and status in ('pending','active');
+
+create index if not exists chat_conversations_relationship_idx
+  on public.chat_conversations (relationship_id, created_at desc);
+
+create or replace function public.guard_chat_conversation_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  relationship_row public.relationships%rowtype;
+begin
+  if tg_op = 'UPDATE' and new.status = 'closed' and current_user = 'postgres' then
+    new.closed_at := coalesce(new.closed_at, now());
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.requester_id <> auth.uid()
+       or new.status <> 'pending'
+       or new.responded_at is not null
+       or new.closed_at is not null
+       or new.relationship_id is null
+       or not public.can_chat_with(new.recipient_id) then
+      raise exception 'A chat invitation requires an eligible mutual match and an accepted relationship';
+    end if;
+
+    select * into relationship_row
+    from public.relationships r
+    where r.id = new.relationship_id
+      and r.status = 'active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.recipient_id in (r.initiator_id,r.invitee_id)
+      and new.recipient_id <> auth.uid();
+
+    if not found then
+      raise exception 'A chat invitation must belong to the selected active relationship';
+    end if;
+    return new;
+  end if;
+
+  if new.id <> old.id
+     or new.requester_id <> old.requester_id
+     or new.recipient_id <> old.recipient_id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.created_at <> old.created_at then
+    raise exception 'Conversation identity is immutable';
+  end if;
+
+  if new.status = old.status then
+    if new.responded_at is distinct from old.responded_at
+       or new.closed_at is distinct from old.closed_at then
+      raise exception 'Conversation timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'pending' and new.status in ('active','declined') then
+    if auth.uid() <> old.recipient_id then
+      raise exception 'Only the recipient can accept or decline a chat invitation';
+    end if;
+    select * into relationship_row
+    from public.relationships r
+    where r.id = old.relationship_id and r.status = 'active'
+      and auth.uid() in (r.initiator_id,r.invitee_id);
+    if not found or not public.can_chat_with(old.requester_id) then
+      raise exception 'Chat eligibility or relationship state has changed';
+    end if;
+    new.responded_at := now();
+    if new.status = 'declined' then new.closed_at := now(); end if;
+  elsif old.status = 'pending' and new.status = 'closed' then
+    if auth.uid() <> old.requester_id then
+      raise exception 'Only the requester can withdraw a pending invitation';
+    end if;
+    new.closed_at := now();
+  elsif old.status = 'active' and new.status = 'closed' then
+    if auth.uid() not in (old.requester_id, old.recipient_id) then
+      raise exception 'Only a conversation participant can close the chat';
+    end if;
+    new.closed_at := now();
+  else
+    raise exception 'Invalid chat conversation state transition';
+  end if;
+  return new;
+end;
+$$;
+
+drop policy if exists "participants read active chat messages" on public.chat_messages;
+drop policy if exists "participants read active or closed chat messages" on public.chat_messages;
+create policy "participants read active chat messages"
+on public.chat_messages for select to authenticated
+using (
+  exists (
+    select 1
+    from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
+    where c.id = conversation_id
+      and c.status in ('active','closed')
+      and r.status in ('active','paused','ended')
+      and (c.requester_id = auth.uid() or c.recipient_id = auth.uid())
+      and public.can_chat_with(case when c.requester_id = auth.uid() then c.recipient_id else c.requester_id end)
+  )
+);
+
+create or replace function public.close_chat_when_relationship_ended()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.status is distinct from 'ended' and new.status = 'ended' then
+    update public.chat_conversations c
+       set status = 'closed',
+           closed_at = now()
+     where c.relationship_id = new.id
+       and c.status in ('pending','active');
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.close_chat_when_relationship_ended() from public, anon, authenticated;
+
+comment on column public.chat_conversations.relationship_id is
+  'The accepted DOMINUS relationship that owns this conversation. New conversations must reference an active relationship; legacy rows may be null.';
+
+
+-- ===== supabase/migrations/20261207140000_refine_chat_history_rls.sql =====
+
+-- Preserve message history only for relationships paused or permanently ended.
+-- A manually closed chat or a chat closed for a safety/eligibility event is not
+-- made readable again just because its parent relationship still exists.
+
+drop policy if exists "participants read active chat messages" on public.chat_messages;
+create policy "participants read active chat messages"
+on public.chat_messages for select to authenticated
+using (
+  exists (
+    select 1
+    from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
+    where c.id = conversation_id
+      and (
+        (c.status = 'active' and r.status in ('active','paused'))
+        or (c.status = 'closed' and r.status = 'ended')
+      )
+      and ((c.requester_id = (select auth.uid())) or (c.recipient_id = (select auth.uid())))
+      and public.can_chat_with(
+        case when c.requester_id = (select auth.uid()) then c.recipient_id else c.requester_id end
+      )
+  )
+);
+
+drop policy if exists "participants send messages in active chats" on public.chat_messages;
+create policy "participants send messages in active chats"
+on public.chat_messages for insert to authenticated
+with check (
+  sender_id = (select auth.uid())
+  and exists (
+    select 1
+    from public.chat_conversations c
+    join public.relationships r on r.id = c.relationship_id
+    where c.id = conversation_id
+      and c.status = 'active'
+      and r.status = 'active'
+      and ((c.requester_id = (select auth.uid())) or (c.recipient_id = (select auth.uid())))
+      and public.can_chat_with(
+        case when c.requester_id = (select auth.uid()) then c.recipient_id else c.requester_id end
+      )
+  )
+);
+
+
+-- ===== supabase/migrations/20261207150000_roulette_completion_subject.sql =====
+
+-- Make the submissive participant explicit in every curated Roulette
+-- completion criterion without changing the existing measurable requirement.
+update public.roulette_activity_pool
+set completion_criteria =
+  'Sub har afsluttet sin del af aktiviteten, når ' ||
+  lower(left(trim(completion_criteria), 1)) ||
+  substr(trim(completion_criteria), 2)
+where active = true
+  and position('Sub' in coalesce(completion_criteria, '')) = 0
+  and nullif(trim(completion_criteria), '') is not null;
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.roulette_activity_pool
+    where active = true
+      and position('Sub' in coalesce(completion_criteria, '')) = 0
+  ) then
+    raise exception 'Every active Roulette completion criterion must explicitly name Sub';
+  end if;
+end
+$$;
+
+
+-- ===== supabase/migrations/20261207170000_unique_dominus_public_ids.sql =====
+
+-- Give every profile a permanent, independently random public identifier.
+-- Do not derive it from auth.users.id: the public ID must never reveal the
+-- account UUID. A random UUID supplies 122 bits of unguessable entropy.
+alter table public.profiles
+  add column if not exists public_id text
+  default ('DOM-' || upper(replace(gen_random_uuid()::text, '-', '')));
+
+update public.profiles
+set public_id = 'DOM-' || upper(replace(gen_random_uuid()::text, '-', ''))
+where public_id is null;
+
+alter table public.profiles
+  alter column public_id set not null,
+  alter column public_id set default ('DOM-' || upper(replace(gen_random_uuid()::text, '-', '')));
+
+create unique index if not exists profiles_public_id_unique
+  on public.profiles (public_id);
+
+create or replace function public.guard_profile_public_id()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.public_id := 'DOM-' || upper(replace(gen_random_uuid()::text, '-', ''));
+  elsif new.public_id is distinct from old.public_id then
+    raise exception 'DOMINUS public ID is immutable';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_guard_public_id on public.profiles;
+create trigger profiles_guard_public_id
+before insert or update of public_id on public.profiles
+for each row execute function public.guard_profile_public_id();
+
+revoke all on function public.guard_profile_public_id() from public, anon, authenticated;
+
+comment on column public.profiles.public_id is
+  'Permanent random DOMINUS identifier, independent of the auth UUID. Share only with people the user wants to be discoverable by.';
