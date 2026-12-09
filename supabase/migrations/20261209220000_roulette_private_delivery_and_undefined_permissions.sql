@@ -18,6 +18,13 @@ set delivery_mode = case
   else 'local'
 end;
 
+-- Legacy shared rounds that were still waiting for both participants have no
+-- generated result to approve. Cancel them instead of leaving an unfinishable
+-- local round behind after the new private-delivery rules take effect.
+update public.roulette_sessions
+set status='cancelled',resolved_at=coalesce(resolved_at,now())
+where status='waiting' and delivery_mode='local' and task_sent_at is null;
+
 create or replace function public.create_dominant_roulette_session(
   target_relationship_id uuid,
   target_category text,
