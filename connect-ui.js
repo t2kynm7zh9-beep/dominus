@@ -189,8 +189,10 @@
       renderProfiles();
       renderMatches(matches);
       renderRelationshipRooms(requestedUser.id);
-      if(discoveryOpen) await loadDiscoveryProfiles();
-      say("CONNECT er klar. Søg efter den person, der har delt sit DOMINUS-ID med dig.");
+      discoveryOpen=true;
+      discoveryPanel?.classList.remove("hidden");
+      await loadDiscoveryProfiles();
+      say("Swipe profiler, eller vælg præcist hvilket match du ønsker.");
     } catch {
       if (sequence !== refreshSequence) return;
       profiles = [];
@@ -268,9 +270,9 @@
   function renderDiscovery() {
     if(!discoveryHost)return;
     discoveryHost.replaceChildren();
-    const targetFilter=node("label","discovery-target-filter","Visning");
+    const targetFilter=node("label","discovery-target-filter","Vis profiler");
     const targetSelect=node("select","discovery-target-select");
-    [["all","Alle profiler · almindeligt swipe"],["slave_pool","Min slave-pulje · vil være min slave"],["dominant_pool","Min hersker-pulje · vil være min hersker"]].forEach(([value,label])=>{
+    [["all","Alle"],["slave_pool","Vil være min slave"],["dominant_pool","Vil være min Top"]].forEach(([value,label])=>{
       const option=node("option","",label);option.value=value;targetSelect.append(option);
     });
     targetSelect.value=discoveryTargetPreference;
@@ -300,9 +302,9 @@
     const incomingLabel=p.incoming_intent==="slave"?"Har valgt at ville være slave for dig.":p.incoming_intent==="dominant"?"Har valgt at være hersker for dig.":discoveryTargetPreference==="slave_pool"?"Denne person har aktivt valgt at ville være slave for dig.":discoveryTargetPreference==="dominant_pool"?"Denne person har aktivt valgt at være hersker for dig.":"Har endnu ikke angivet et rolleønske til dig. Vælg, hvad du ønsker med netop denne person.";
     body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
-    actions.append(button("Jeg vil være slave for personen","discover-connect",()=>sendLike(p.id,"slave")));
-    actions.append(button("Jeg vil være hersker for personen","secondary",()=>sendLike(p.id,"dominant")));
-    actions.append(button("Match normalt","secondary",()=>sendLike(p.id,"normal")));
+    actions.append(button("Slave for hende","discover-connect",()=>sendLike(p.id,"slave")));
+    actions.append(button("Top for hende","secondary",()=>sendLike(p.id,"dominant")));
+    actions.append(button("Match" ,"secondary",()=>sendLike(p.id,"normal")));
     actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
 
     const more=node("details","discover-more");more.append(node("summary","","Flere muligheder"));
@@ -311,7 +313,7 @@
     more.append(secondary);
     body.append(actions,more);card.append(body);discoveryHost.append(card);
     enableCardSwipe(card,visual,p.id);
-    discoveryHost.append(node("div","small muted","Profil "+(passed.size+liked.size+1)+" · "+discoveryProfiles.length+" tilbage"));
+    const counter=document.getElementById("discoveryCount");if(counter)counter.textContent=(passed.size+liked.size+1)+" · "+discoveryProfiles.length+" tilbage";
   }
 
   openDiscoveryButton?.addEventListener("click",async()=>{
@@ -875,8 +877,8 @@
       profiles = [];
       discoveryProfiles = [];
       matches = [];
-      discoveryOpen = false;
-      discoveryPanel?.classList.add("hidden");
+      discoveryOpen = true;
+      discoveryPanel?.classList.remove("hidden");
       searchSequence++;
       if (searchTimer) window.clearTimeout(searchTimer);
       liked = new Set();
