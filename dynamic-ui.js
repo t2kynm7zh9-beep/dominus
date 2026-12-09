@@ -317,7 +317,7 @@
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(20),
       client.from("relationship_rulesets")
-        .select("id,title,status,mode,version,created_at,assigned_to,created_by")
+        .select("id,title,status,version,created_at,assigned_to,created_by")
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(12)
     ]);
@@ -328,7 +328,7 @@
       const tasks = tasksResult.data || [];
       const pending = tasks.filter(task=>["revealed","waiting"].includes(task.status));
       const accepted = tasks.filter(task=>task.status==="accepted");
-      const completed = tasks.filter(task=>["completed","declined","cancelled","stopped"].includes(task.status));
+      const completed = tasks.filter(task=>["declined","cancelled"].includes(task.status));
       [[pending.length,"Afventer svar"],[accepted.length,"Accepteret"],[completed.length,"Afsluttet"]].forEach(([value,label])=>{
         const item=el("div","control-room-stat");
         item.append(el("strong","",String(value)),el("span","small muted",label));
@@ -338,7 +338,7 @@
       else tasks.slice(0,6).forEach(task=>{
         const row=el("div","control-room-row");
         const title=task.title || "Roulette-aktivitet";
-        const statusLabel=({waiting:"Afventer klarhed",revealed:"Afventer svar",accepted:"Accepteret",completed:"Gennemført",declined:"Afslået",cancelled:"Annulleret",stopped:"Stoppet"})[task.status]||task.status;
+        const statusLabel=({waiting:"Afventer klarhed",revealed:"Afventer svar",accepted:"Accepteret",declined:"Afslået",cancelled:"Annulleret"})[task.status]||task.status;
         const visibility=task.delivery_mode==="local"?"Privat":"chat";
         row.append(el("strong","",title),el("span","small muted",statusLabel+" · "+(task.interaction_mode==="in_person"?"Fysisk":"Remote")+" · "+visibility));
         taskHost.append(row);
@@ -353,7 +353,7 @@
       else rulesets.slice(0,4).forEach(rule=>{
         const row=el("div","control-room-row");
         const label=({draft:"Kladde",proposed:"Afventer gennemgang",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"})[rule.status]||rule.status;
-        row.append(el("strong","",rule.title||("Regelsæt · "+(rule.mode==="in_person"?"Fysisk":"Remote"))),el("span","small muted","Version "+rule.version+" · "+label));
+        row.append(el("strong","",rule.title||"Fælles regelsæt"),el("span","small muted","Version "+rule.version+" · "+label));
         rulesHost.append(row);
       });
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
