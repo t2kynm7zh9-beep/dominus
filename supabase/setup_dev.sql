@@ -3001,16 +3001,12 @@ revoke all on function public.guard_relationship_ruleset_context() from public, 
 -- not through the public PostgREST RPC surface. Existing trigger execution
 -- is unaffected when direct EXECUTE grants are revoked.
 revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
-
-
 -- ===== supabase/migrations/202612050026_restrict_chat_trigger_function_execute.sql =====
 
 -- Chat trigger functions are internal implementation details. PostgreSQL invokes
 -- them through their triggers; browser roles must not call them through RPC.
 revoke all on function public.guard_chat_conversation_state() from public, anon, authenticated;
 revoke all on function public.guard_chat_message_insert() from public, anon, authenticated;
-
-
 -- ===== supabase/migrations/202612050027_optimize_rls_auth_uid_evaluation.sql =====
 
 -- Avoid per-row evaluation of auth.uid() in RLS policies.
@@ -3079,8 +3075,6 @@ begin
   end loop;
 end
 $$;
-
-
 -- ===== supabase/migrations/202612050028_ruleset_response_rpc.sql =====
 
 -- Allow the assigned recipient to accept a top-only physical ruleset.
@@ -3131,8 +3125,6 @@ grant execute on function public.respond_relationship_ruleset(uuid,text) to auth
 
 comment on function public.respond_relationship_ruleset(uuid,text) is
   'Lets only the assigned recipient respond to a proposed ruleset. Supports hidden-after-acceptance rulesets without exposing their accepted row.';
-
-
 -- ===== supabase/migrations/202612050029_validate_ruleset_acceptance_context.sql =====
 
 -- Revalidate relationship and age assurance at the moment a ruleset is accepted.
@@ -3197,8 +3189,6 @@ $$;
 
 revoke all on function public.respond_relationship_ruleset(uuid,text) from public, anon;
 grant execute on function public.respond_relationship_ruleset(uuid,text) to authenticated;
-
-
 -- ===== supabase/migrations/202612050030_require_visible_sender_for_connect_invites.sql =====
 
 -- A direct Connect request is a deliberate contact request, not anonymous outreach.
@@ -3219,8 +3209,6 @@ with check (
   )
   and public.can_view_profile(invitee_id)
 );
-
-
 -- ===== supabase/migrations/202612050031_guard_direct_ruleset_acceptance.sql =====
 
 -- A direct table UPDATE must not bypass the active-relationship and age checks
@@ -3346,7 +3334,6 @@ end;
 $$;
 
 revoke execute on function public.guard_relationship_ruleset() from public, anon, authenticated;
-
 -- ===== supabase/migrations/20261206082313_relationship_ruleset_requests.sql =====
 
 create table if not exists public.relationship_ruleset_requests (
@@ -3443,8 +3430,6 @@ revoke all on public.relationship_ruleset_requests from public, anon, authentica
 grant select, insert on public.relationship_ruleset_requests to authenticated;
 grant update (status) on public.relationship_ruleset_requests to authenticated;
 revoke execute on function public.guard_relationship_ruleset_request() from public, anon, authenticated;
-
-
 -- ===== supabase/migrations/20261206083230_allow_repeat_ruleset_requests_after_response.sql =====
 
 drop index if exists public.relationship_ruleset_requests_one_open_per_mode;
