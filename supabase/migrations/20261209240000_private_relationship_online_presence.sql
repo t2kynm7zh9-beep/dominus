@@ -76,7 +76,7 @@ as $$
   join public.profiles p on p.id = target.id
   join public.user_presence presence
     on presence.user_id = target.id
-   and presence.last_heartbeat_at > clock_timestamp() - interval '90 seconds'
+   and presence.last_heartbeat_at > now() - interval '90 seconds'
   where auth.uid() is not null
     and public.is_age_verified(auth.uid())
     and target.id <> auth.uid()
