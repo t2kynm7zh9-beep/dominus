@@ -3,7 +3,7 @@
   const host = document.getElementById("dynamicContent");
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
-  let user = null, ownRole = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
+  let user = null, relationships = [], visibleProfiles = [], selectedRelationshipId = null, busy = false;
   let loadSequence = 0;
   const taskLoadSequences = new WeakMap();
 
@@ -47,10 +47,9 @@
       return;
     }
 
-    const [relResult,ownProfileResult] = await Promise.all([
-      client.from("relationships").select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role").order("created_at",{ascending:false}).limit(100),
-      client.from("profiles").select("role").eq("id",user.id).maybeSingle()
-    ]);
+    const relResult = await client.from("relationships")
+      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role")
+      .order("created_at",{ascending:false}).limit(100);
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (relResult.error) {
       say("Relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
@@ -58,10 +57,9 @@
       return;
     }
     relationships = relResult.data || [];
-    ownRole = ownProfileResult.data?.role || null;
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
-      const peopleResult = await client.from("profiles").select("id,handle,display_name,role,city").in("id",otherIds);
+      const peopleResult = await client.from("profiles").select("id,handle,display_name,city").in("id",otherIds);
       if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
       visibleProfiles = peopleResult.error ? [] : (peopleResult.data || []);
     } else {
