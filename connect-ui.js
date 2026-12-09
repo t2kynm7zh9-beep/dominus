@@ -625,6 +625,14 @@
     }
     roomDialog.showModal();
   }
+  window.dominusOpenRelationshipRoom = async relationshipId => {
+    const relation=relationships.find(item=>item.id===relationshipId);
+    if(!relation) {
+      say("Relationsprofilen kunne ikke findes. Opdatér CONNECT og prøv igen.","error");
+      return;
+    }
+    await openRelationshipRoom(relation);
+  };
   closeRoomDialog?.addEventListener("click",() => roomDialog?.close());
   roomDynamic?.addEventListener("click",() => {
     if (!openedRoomId) return;
