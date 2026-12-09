@@ -9,6 +9,9 @@
   const statusHost = document.getElementById("rouletteStatus");
   const resultHost = document.getElementById("resultArea");
   const historyHost = document.getElementById("rouletteHistory");
+  const clothingInput = document.getElementById("rouletteClothing");
+  const equipmentInput = document.getElementById("rouletteEquipment");
+  const timeframeInput = document.getElementById("rouletteTimeframe");
   const wheel = document.getElementById("wheel");
   if (!categoryHost || !relationshipSelect || !spinButton || !statusHost) return;
 
@@ -283,7 +286,7 @@
     if (!relation) return;
     watchRelationship(relationshipId);
     const {data: sessions,error} = await client.from("roulette_sessions")
-      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,dominant_approved_at,task_sent_at,created_at")
+      .select("id,relationship_id,created_by,category,status,title,description,completion_criteria,duration_minutes,intensity,mode,interaction_mode,display_mode,dominant_approved_at,task_sent_at,task_options,created_at")
       .eq("relationship_id",relationshipId)
       .in("status",["waiting","revealed","accepted"])
       .order("created_at",{ascending:false}).limit(1);
@@ -297,6 +300,11 @@
       return;
     }
     activeSession = sessions?.[0] || null;
+    if (activeSession?.task_options) {
+      if (clothingInput) clothingInput.value = activeSession.task_options.clothing || "";
+      if (equipmentInput) equipmentInput.value = activeSession.task_options.equipment || "";
+      if (timeframeInput) timeframeInput.value = activeSession.task_options.timeframe || "";
+    }
     await loadHistory(relationshipId);
     if (requestId !== refreshSequence || relationshipSelect.value !== relationshipId) return;
     if (relation.status !== "active") {
@@ -428,9 +436,25 @@
     resultHost.append(card);
   }
 
+  function readTaskOptions() {
+    return {
+      clothing: (clothingInput?.value || "").trim(),
+      equipment: (equipmentInput?.value || "").trim(),
+      timeframe: timeframeInput?.value || ""
+    };
+  }
+
+  async function saveTaskOptions(sessionId) {
+    const {error}=await client.rpc("update_dominant_roulette_options",{
+      target_session_id:sessionId,target_options:readTaskOptions()
+    });
+    if(error) throw error;
+  }
+
   async function approveAndSendTask(session) {
     if(!session || busy) return;
     await runAction(async requestedUserId=>{
+      await saveTaskOptions(session.id);
       const {error}=await client.rpc("approve_roulette_and_send_task",{target_session_id:session.id});
       if(user?.id!==requestedUserId) return;
       if(error) return say("Opgaven kunne ikke sendes. Kontrollér, at chatten er aktiv, og prøv igen.","error");
@@ -542,6 +566,10 @@
             say("Runden kunne ikke oprettes. Kun den dominante i en aktiv, aldersbekræftet relation kan spinne, og der skal findes en aktivitet i den valgte kontekst.","error");
             return;
           }
+          if(role==="dominant") {
+            try { await saveTaskOptions(sessionId); }
+            catch { say("Spinnet er gennemført, men tilpasningerne kunne ikke gemmes. Opdatér status og prøv igen.","error"); }
+          }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
           say(role==="dominant" ? "Resultatet er afsløret for jer begge. Du kan gennemgå og godkende opgaven, før den sendes til chatten." : "Runden er oprettet. Begge deltagere skal markere klar, før resultatet afsløres.","success");
           await refresh();
@@ -617,6 +645,20 @@
   contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
+  async function persistVisibleTaskOptions() {
+    if (!activeSession || activeSession.status!=="revealed" || activeSession.task_sent_at || activeSession.created_by!==user?.id) return;
+    try {
+      await saveTaskOptions(activeSession.id);
+      activeSession.task_options=readTaskOptions();
+      say("Tilpasningerne er gemt. Du kan fortsætte med at gennemgå opgaven.");
+    } catch {
+      say("Tilpasningerne kunne ikke gemmes. Prøv igen, før du sender opgaven.","error");
+    }
+  }
+  clothingInput?.addEventListener("change",persistVisibleTaskOptions);
+  equipmentInput?.addEventListener("change",persistVisibleTaskOptions);
+  timeframeInput?.addEventListener("change",persistVisibleTaskOptions);
+
   refreshButton?.addEventListener("click",refresh);
   relationshipSelect.addEventListener("change",async()=>{
     activeSession=null;
