@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(37);
+select extensions.plan(38);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -133,6 +133,18 @@ select extensions.is(
  0,
  'private approval creates no chat message or notification'
 );
+select extensions.is(
+ (select delivery_mode from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 'local',
+ 'local approval keeps the round private until an explicit send'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.fixed_session')::uuid),
+ 0,
+ 'the assigned Slave still cannot read the round after local approval'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid) is not null,
  'Top can later explicitly send the private task to chat'
