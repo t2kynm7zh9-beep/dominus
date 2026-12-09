@@ -48,7 +48,7 @@ select extensions.is(
  'consecutive-message limit is unrestricted until the Dominant chooses one'
 );
 select extensions.is(
- public.update_submissive_chat_controls('63000000-0000-4000-8000-000000000010',1)->>'submissive_message_limit',
+ public.update_submissive_chat_controls('63000000-0000-4000-8000-000000000010',1::smallint)->>'submissive_message_limit',
  '1',
  'the Dominant can set a one-message limit'
 );
@@ -79,7 +79,7 @@ select extensions.is(
  'a Dominant reply resets the consecutive-message allowance'
 );
 select extensions.throws_ok(
- $fn$select public.update_submissive_chat_controls('63000000-0000-4000-8000-000000000010',3)$fn$,
+ $fn$select public.update_submissive_chat_controls('63000000-0000-4000-8000-000000000010',3::smallint)$fn$,
  'P0001',null,
  'the Sub/Slave cannot change their own chat controls'
 );
