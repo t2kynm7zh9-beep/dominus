@@ -10451,6 +10451,9 @@ begin
     if not found or rel.status<>'active'
        or not public.is_age_verified(rel.initiator_id)
        or not public.is_age_verified(rel.invitee_id) then
+      if old.status='proposed' and new.status='accepted' then
+        raise exception 'Rulesets can only be accepted in an active, age-verified relationship';
+      end if;
       raise exception 'Rulesets require an active, age-verified relationship';
     end if;
 
