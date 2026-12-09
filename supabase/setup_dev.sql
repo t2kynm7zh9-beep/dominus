@@ -5188,3 +5188,547 @@ values
 
 comment on table public.roulette_activity_pool is
   'Curated low-intensity Roulette activities. Additions require a migration, a concrete completion criterion, and Sub as the central actor or recipient.';
+
+-- ===== supabase/migrations/20261206140000_bind_roulette_to_ruleset.sql =====
+
+-- Bind every Roulette round to the latest mutually accepted ruleset.
+-- A Roulette spin is unavailable until both participants have accepted a concrete
+-- ruleset for the same interaction context. Revalidate it at reveal time.
+
+alter table public.roulette_sessions
+  add column if not exists ruleset_id uuid
+  references public.relationship_rulesets(id) on delete restrict;
+
+create index if not exists roulette_sessions_ruleset_idx
+  on public.roulette_sessions(ruleset_id)
+  where ruleset_id is not null;
+
+create or replace function public.bind_roulette_ruleset()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  selected_ruleset public.relationship_rulesets%rowtype;
+begin
+  if tg_op = 'INSERT' then
+    if new.ruleset_id is null then
+      select rs.* into selected_ruleset
+      from public.relationship_rulesets rs
+      where rs.relationship_id = new.relationship_id
+        and rs.mode = new.interaction_mode
+        and rs.status = 'accepted'
+        and jsonb_typeof(rs.structured_rules) = 'array'
+        and jsonb_array_length(rs.structured_rules) > 0
+        and rs.version = (
+          select max(latest.version)
+          from public.relationship_rulesets latest
+          where latest.relationship_id = rs.relationship_id
+            and latest.mode = rs.mode
+            and latest.status = 'accepted'
+        )
+      order by rs.version desc
+      limit 1;
+      if not found then
+        raise exception 'An accepted concrete ruleset for this Roulette context is required';
+      end if;
+      new.ruleset_id := selected_ruleset.id;
+    else
+      select rs.* into selected_ruleset
+      from public.relationship_rulesets rs
+      where rs.id = new.ruleset_id
+        and rs.relationship_id = new.relationship_id
+        and rs.mode = new.interaction_mode
+        and rs.status = 'accepted'
+        and jsonb_typeof(rs.structured_rules) = 'array'
+        and jsonb_array_length(rs.structured_rules) > 0
+        and rs.version = (
+          select max(latest.version)
+          from public.relationship_rulesets latest
+          where latest.relationship_id = rs.relationship_id
+            and latest.mode = rs.mode
+            and latest.status = 'accepted'
+        );
+      if not found then
+        raise exception 'The selected ruleset must be the latest accepted concrete ruleset for this context';
+      end if;
+    end if;
+    return new;
+  end if;
+
+  if new.ruleset_id is distinct from old.ruleset_id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.interaction_mode is distinct from old.interaction_mode then
+    raise exception 'A Roulette round cannot change its relationship, context or ruleset';
+  end if;
+
+  if new.status = 'revealed' and old.status = 'waiting' then
+    perform 1
+    from public.relationship_rulesets rs
+    where rs.id = new.ruleset_id
+      and rs.relationship_id = new.relationship_id
+      and rs.mode = new.interaction_mode
+      and rs.status = 'accepted'
+      and jsonb_typeof(rs.structured_rules) = 'array'
+      and jsonb_array_length(rs.structured_rules) > 0
+      and rs.version = (
+        select max(latest.version)
+        from public.relationship_rulesets latest
+        where latest.relationship_id = rs.relationship_id
+          and latest.mode = rs.mode
+            and latest.status = 'accepted'
+      );
+    if not found then
+      raise exception 'The accepted ruleset changed; create a new Roulette round after both participants accept the current version';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger roulette_sessions_ruleset_guard
+before insert or update on public.roulette_sessions
+for each row execute function public.bind_roulette_ruleset();
+
+revoke execute on function public.bind_roulette_ruleset() from public, anon, authenticated;
+
+comment on column public.roulette_sessions.ruleset_id is
+  'The latest mutually accepted, context-matching DYNAMIC ruleset that governed this Roulette round. Immutable after creation.';
+
+
+-- ===== supabase/migrations/20261206160000_roulette_optional_rulesets_and_role_permissions.sql =====
+
+-- Roulette is an independent spontaneous activity feature; DYNAMIC rulesets are optional.
+-- Only the Dominant/top or undefined relation role may create Roulette rounds.
+-- Submissive participants can still mark ready, accept/decline and stop activities.
+
+drop trigger if exists roulette_sessions_ruleset_guard on public.roulette_sessions;
+drop function if exists public.bind_roulette_ruleset();
+alter table public.roulette_sessions drop column if exists ruleset_id;
+
+create or replace function public.create_roulette_session(
+  target_relationship_id uuid,
+  target_category text,
+  target_mode text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_session_id uuid;
+  rel public.relationships%rowtype;
+  caller_relation_role text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise')
+     or target_mode not in ('remote','in_person') then
+    raise exception 'Invalid Roulette category or context';
+  end if;
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  caller_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.initiator_relation_role,'undefined')
+    else coalesce(rel.invitee_relation_role,'undefined') end;
+  if caller_relation_role not in ('dominant','undefined') then
+    raise exception 'Only the Dominant or an undefined role may start Roulette';
+  end if;
+  insert into public.roulette_sessions(relationship_id,created_by,category,interaction_mode,display_mode)
+  values(target_relationship_id,auth.uid(),target_category,target_mode,'shared')
+  returning id into new_session_id;
+  return new_session_id;
+end;
+$$;
+revoke all on function public.create_roulette_session(uuid,text,text) from public,anon;
+grant execute on function public.create_roulette_session(uuid,text,text) to authenticated;
+
+create or replace function public.create_top_only_roulette_session(
+  target_relationship_id uuid,
+  target_category text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  new_session_id uuid;
+  chosen public.roulette_activity_pool%rowtype;
+  caller_relation_role text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise') then
+    raise exception 'Invalid Roulette category';
+  end if;
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  caller_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.initiator_relation_role,'undefined')
+    else coalesce(rel.invitee_relation_role,'undefined') end;
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may start private top-only Roulette';
+  end if;
+
+  select * into chosen from public.roulette_activity_pool p
+  where p.category = target_category and p.active = true
+    and p.mode in ('in_person','hybrid')
+  order by random() limit 1;
+  if not found then raise exception 'No physical Roulette activities in this category'; end if;
+  insert into public.roulette_sessions(
+    relationship_id,created_by,category,status,activity_id,title,description,
+    duration_minutes,intensity,mode,completion_criteria,revealed_at,resolved_at,
+    interaction_mode,display_mode
+  ) values (
+    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,chosen.title,
+    chosen.description,chosen.duration_minutes,chosen.intensity,chosen.mode,
+    chosen.completion_criteria,now(),null,'in_person','top_only'
+  ) returning id into new_session_id;
+  return new_session_id;
+end;
+$$;
+revoke all on function public.create_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.create_top_only_roulette_session(uuid,text) to authenticated;
+
+create or replace function public.confirm_top_only_roulette_session(
+  target_session_id uuid,
+  target_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  rel public.relationships%rowtype;
+  caller_relation_role text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then
+    raise exception 'Invalid decision';
+  end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or session_row.created_by <> auth.uid()
+     or session_row.display_mode <> 'top_only'
+     or session_row.interaction_mode <> 'in_person'
+     or session_row.status <> 'revealed'
+     then
+    raise exception 'Private physical Roulette result not found';
+  end if;
+  select * into rel from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+  caller_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.initiator_relation_role,'undefined')
+    else coalesce(rel.invitee_relation_role,'undefined') end;
+  if caller_relation_role <> 'dominant' then
+    raise exception 'Only the Dominant may confirm private top-only Roulette';
+  end if;
+
+  update public.roulette_sessions
+  set status=target_decision,
+      resolved_at=case when target_decision='declined' then now() else null end,
+      top_only_confirmed_by=case when target_decision='accepted' then auth.uid() else null end,
+      top_only_confirmed_at=case when target_decision='accepted' then now() else null end
+  where id=target_session_id;
+  return target_decision;
+end;
+$$;
+revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
+
+comment on table public.roulette_sessions is
+  'Spontaneous Roulette rounds within a relationship. DYNAMIC rulesets are optional and do not gate Roulette.';
+
+
+-- ===== supabase/migrations/20261206180000_18_plus_self_declaration.sql =====
+
+-- DOMINUS: replace third-party age verification gate with an 18+ self-declaration.
+-- The user supplies date of birth and explicitly confirms adulthood. This is
+-- self-declaration, not identity verification; date of birth remains private.
+
+alter table public.age_assurance
+  add column if not exists date_of_birth date;
+
+create or replace function public.record_self_declared_age(
+  target_user_id uuid,
+  birth_date date
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  existing_provider text;
+  existing_birth_date date;
+begin
+  if target_user_id is null or birth_date is null then
+    raise exception 'Date of birth is required';
+  end if;
+  if birth_date > current_date - interval '18 years' then
+    raise exception 'You must be at least 18 years old';
+  end if;
+  if birth_date > current_date then
+    raise exception 'Date of birth cannot be in the future';
+  end if;
+
+  select aa.provider, aa.date_of_birth
+    into existing_provider, existing_birth_date
+  from public.age_assurance aa
+  where aa.user_id = target_user_id
+  for update;
+
+  if found then
+    if existing_provider <> 'self_declaration' then
+      return public.is_age_verified(target_user_id);
+    end if;
+    if existing_birth_date is not null and existing_birth_date <> birth_date then
+      raise exception 'Date of birth is already recorded; contact support to correct it';
+    end if;
+
+    update public.age_assurance
+       set date_of_birth = birth_date,
+           status = 'verified',
+           verified_at = coalesce(verified_at, now()),
+           expires_at = null
+     where user_id = target_user_id;
+  else
+    insert into public.age_assurance(user_id, provider, status, verified_at, expires_at, date_of_birth)
+    values (target_user_id, 'self_declaration', 'verified', now(), null, birth_date);
+  end if;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.record_self_declared_age(uuid,date) from public, anon, authenticated;
+
+create or replace function public.declare_adult(p_date_of_birth date)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  return public.record_self_declared_age(auth.uid(), p_date_of_birth);
+end;
+$$;
+
+revoke all on function public.declare_adult(date) from public, anon;
+grant execute on function public.declare_adult(date) to authenticated;
+
+create or replace function public.handle_new_user_age_declaration()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  birth_date date;
+begin
+  if coalesce(new.raw_user_meta_data ->> 'age_declaration', 'false') <> 'true' then
+    return new;
+  end if;
+
+  begin
+    birth_date := (new.raw_user_meta_data ->> 'date_of_birth')::date;
+    perform public.record_self_declared_age(new.id, birth_date);
+  exception when others then
+    -- Do not abort account creation because of invalid or absent age metadata.
+    -- The user can complete the declaration after signing in.
+    null;
+  end;
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user_age_declaration() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_created_age_declaration on auth.users;
+create trigger on_auth_user_created_age_declaration
+  after insert on auth.users
+  for each row execute function public.handle_new_user_age_declaration();
+
+comment on column public.age_assurance.date_of_birth is
+  'Private date of birth used only to evaluate the user''s 18+ self-declaration; never expose through profile or discovery APIs.';
+
+
+-- ===== supabase/migrations/20261206190000_private_profile_photos.sql =====
+
+-- Private profile-photo storage. Only the owner and age-verified users viewing
+-- an actively consented, publicly visible profile may read an image.
+alter table public.profiles
+  add column if not exists avatar_path text;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('profile-photos','profile-photos',false,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update
+set public=false,file_size_limit=5242880,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+
+drop policy if exists "DOMINUS profile photos read" on storage.objects;
+create policy "DOMINUS profile photos read"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'profile-photos'
+  and (
+    split_part(name,'/',1) = auth.uid()::text
+    or (
+      public.is_age_verified(auth.uid())
+      and exists (
+        select 1
+        from public.profiles p
+        where p.id::text = split_part(storage.objects.name,'/',1)
+          and p.is_visible = true
+          and public.is_age_verified(p.id)
+          and public.has_active_profile_consent(p.id)
+      )
+    )
+  )
+);
+
+drop policy if exists "DOMINUS profile photos upload" on storage.objects;
+create policy "DOMINUS profile photos upload"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'profile-photos'
+  and split_part(name,'/',1) = auth.uid()::text
+  and public.is_age_verified(auth.uid())
+  and public.has_active_profile_consent(auth.uid())
+);
+
+drop policy if exists "DOMINUS profile photos delete" on storage.objects;
+create policy "DOMINUS profile photos delete"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'profile-photos'
+  and split_part(name,'/',1) = auth.uid()::text
+);
+
+comment on column public.profiles.avatar_path is
+  'Private Storage object path for the profile photo; never store public URLs.';
+
+
+-- ===== supabase/migrations/20261206200000_match_view_avatar_path.sql =====
+
+-- Expose only the private storage path (never a public URL) through the
+-- existing mutual-match view. Signed URLs are generated client-side after RLS.
+create or replace view public.matches
+with (security_invoker = true)
+as
+select
+  outgoing.recipient_id as match_user_id,
+  greatest(outgoing.created_at, incoming.created_at) as matched_at,
+  profile.handle,
+  profile.display_name,
+  profile.role,
+  profile.city,
+  profile.bio,
+  profile.avatar_path
+from public.likes outgoing
+join public.likes incoming
+  on incoming.sender_id = outgoing.recipient_id
+ and incoming.recipient_id = outgoing.sender_id
+join public.profiles profile
+  on profile.id = outgoing.recipient_id
+where outgoing.sender_id = auth.uid()
+  and public.can_view_profile(outgoing.recipient_id);
+
+
+-- ===== supabase/migrations/20261206210000_index_relationship_foreign_keys.sql =====
+
+-- Cover the FK access patterns used by moderation, chat, rules and roulette.
+create index if not exists blocks_blocked_id_idx on public.blocks(blocked_id);
+create index if not exists chat_messages_sender_id_idx on public.chat_messages(sender_id);
+create index if not exists relationship_ruleset_requests_requested_by_idx on public.relationship_ruleset_requests(requested_by);
+create index if not exists relationship_ruleset_requests_requested_from_idx on public.relationship_ruleset_requests(requested_from);
+create index if not exists relationship_rulesets_assigned_to_idx on public.relationship_rulesets(assigned_to);
+create index if not exists relationship_rulesets_created_by_idx on public.relationship_rulesets(created_by);
+create index if not exists relationship_tasks_created_by_idx on public.relationship_tasks(created_by);
+create index if not exists report_moderation_events_moderator_id_idx on public.report_moderation_events(moderator_id);
+create index if not exists reports_reported_user_id_idx on public.reports(reported_user_id);
+create index if not exists reports_reporter_id_idx on public.reports(reporter_id);
+create index if not exists reports_reviewed_by_idx on public.reports(reviewed_by);
+create index if not exists roulette_ready_user_id_idx on public.roulette_ready(user_id);
+create index if not exists roulette_responses_user_id_idx on public.roulette_responses(user_id);
+create index if not exists roulette_sessions_activity_id_idx on public.roulette_sessions(activity_id);
+create index if not exists roulette_sessions_created_by_idx on public.roulette_sessions(created_by);
+create index if not exists roulette_sessions_top_only_confirmed_by_idx on public.roulette_sessions(top_only_confirmed_by);
+
+
+-- ===== supabase/migrations/20261206220000_stop_roulette_when_relationship_paused_or_ended.sql =====
+
+-- A paused or ended relationship must not leave a Roulette round running.
+-- Pending rounds are cancelled; already accepted activities are stopped.
+create or replace function public.stop_roulette_when_relationship_inactive()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status in ('paused','ended') and old.status is distinct from new.status then
+    update public.roulette_sessions
+       set status = case
+             when status = 'accepted' then 'stopped'
+             else 'cancelled'
+           end,
+           resolved_at = now()
+     where relationship_id = new.id
+       and status in ('waiting','revealed','accepted');
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.stop_roulette_when_relationship_inactive() from public, anon, authenticated;
+
+drop trigger if exists relationships_stop_roulette_on_inactive on public.relationships;
+create trigger relationships_stop_roulette_on_inactive
+after update of status on public.relationships
+for each row
+when (new.status in ('paused','ended') and old.status is distinct from new.status)
+execute function public.stop_roulette_when_relationship_inactive();
+
+comment on function public.stop_roulette_when_relationship_inactive() is
+  'Automatically cancels pending Roulette rounds and stops accepted activities when a relationship is paused or ended.';
+
+
+-- ===== supabase/migrations/20261206223831_revoke_birthdate_age_rpc.sql =====
+
+-- DOMINUS only uses an explicit 18+ self-declaration in this release.
+-- Prevent legacy browser RPCs from collecting or recording a date of birth.
+revoke all on function public.declare_adult(date) from public, anon, authenticated;
+revoke all on function public.record_self_declared_age(uuid, date) from public, anon, authenticated;
+
+comment on function public.declare_adult(date) is
+  'Legacy date-of-birth RPC retained for compatibility but unavailable to browser roles; use declare_adult() for the 18+ self-declaration.';
