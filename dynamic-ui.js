@@ -394,8 +394,8 @@
       permissionHost.append(el("p","small muted","Tilladelsesforespørgsler kunne ikke indlæses lige nu."));
     } else {
       const requests=permissionResult.data||[];
-      const pendingPermissions=requests.filter(item=>item.status==="pending");
-      permissionHost.append(el("p","small muted",pendingPermissions.length+" forespørgsel(ler) afventer din stillingtagen."));
+      const pendingPermissions=requests.filter(item=>item.status==="pending" && item.requested_by!==user.id);
+      permissionHost.append(el("p","small muted",pendingPermissions.length+" indgående forespørgsel(ler) afventer din stillingtagen."));
       if(!requests.length) permissionHost.append(el("p","small muted","Der er endnu ingen tilladelsesforespørgsler i relationen."));
       requests.forEach(item=>{
         const row=el("div","control-room-row permission-request-row");
