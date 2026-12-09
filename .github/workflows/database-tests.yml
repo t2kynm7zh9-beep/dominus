@@ -21,10 +21,11 @@ on:
 permissions:
   contents: read
 
-# Push and pull_request events can otherwise start two local Supabase stacks
-# for the same branch at once, colliding on the default Postgres port 54322.
+# Keep push and pull_request runs in separate groups. GitHub permits only one
+# pending run per group, so sharing a group can cause the two events to cancel
+# each other's queued validation. GitHub-hosted runners have isolated Supabase stacks.
 concurrency:
-  group: dominus-database-${{ github.head_ref || github.ref_name }}
+  group: dominus-database-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
