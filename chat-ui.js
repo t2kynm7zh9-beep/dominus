@@ -515,6 +515,15 @@
       }
     }
     const relationship=activeRelationshipData;
+    if(c.status==="active"&&["active","paused"].includes(activeRelationshipStatus)&&relationship) {
+      const safetyPanel=el("div","chat-safety-actions");
+      safetyPanel.append(
+        el("p","small muted","Sikkerhedssignaler kan altid sendes – også ved beskedbegrænsning eller midlertidig chatpause."),
+        button("STOP – stop aktiviteter","secondary",()=>sendSafetySignal(id,"stop")),
+        button("Bed om hjælp","secondary",()=>sendSafetySignal(id,"help"))
+      );
+      card.append(safetyPanel);
+    }
     const myRole=relationship
       ? (relationship.initiator_id===user.id?relationship.initiator_relation_role:relationship.invitee_relation_role)
       : "undefined";
@@ -627,8 +636,9 @@
     }
     const list = el("div","chat-message-list");
     for (const message of data || []) {
-      const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : ""));
-      item.append(el("div","",message.body));
+      const signal=message.body==="[SIKKERHEDSSIGNAL: STOP]"?"stop":message.body==="[SIKKERHEDSSIGNAL: HELP]"?"help":null;
+      const item = el("article","chat-message" + (message.sender_id === user.id ? " own" : "") + (signal?" safety-signal":""));
+      item.append(el("strong",signal?"safety-signal-label":"",signal==="stop"?"STOP – stop alle aktiviteter med det samme.":signal==="help"?"HJÆLP – jeg har brug for, at du kontakter mig.":message.body));
       item.append(el("div","small muted",(message.sender_id === user.id ? activeMyName : personName(message.sender_id)) + " · " + dateLabel(message.created_at)));
       const task=message.roulette_session_id?rouletteTaskStates.get(message.roulette_session_id):null;
       if(task && task.status==="revealed" && task.task_sent_at && message.sender_id!==user.id
@@ -738,6 +748,23 @@
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden && chatAccordion?.open && selectedId) loadThread(selectedId);
   });
+
+  async function sendSafetySignal(conversationId,signal) {
+    if(!user||!["stop","help"].includes(signal))return;
+    const requestedUserId=user.id;
+    const {error}=await client.rpc("send_chat_safety_signal",{
+      target_conversation_id:conversationId,target_signal:signal
+    });
+    if(user?.id!==requestedUserId)return;
+    if(error){
+      say("Sikkerhedssignalet kunne ikke sendes. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
+      return;
+    }
+    say(signal==="stop"
+      ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
+      :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.","success");
+    await loadThread(conversationId);
+  }
 
   window.dominusOpenChatConversation = async (conversationId,relationshipId) => {
     if(!conversationId||!relationshipId)return;
