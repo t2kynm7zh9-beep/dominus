@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(27);
+select extensions.plan(32);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -260,6 +260,46 @@ select extensions.throws_ok(
  $fn$update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$fn$,
  'P0001','Invalid relationship state transition',
  'ended relationship cannot be reactivated'
+);
+
+
+-- A counterproposal remains inactive until the original proposer accepts it.
+reset role;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+insert into public.relationships (id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role)
+values ('30000000-0000-4000-8000-000000000004',
+        '20000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002',
+        'dominant','slave');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select public.respond_to_relationship_invitation(
+  '30000000-0000-4000-8000-000000000004','counter','slave','dominant'
+);
+select extensions.is(
+  (select status from public.relationships where id='30000000-0000-4000-8000-000000000004'),
+  'counter_proposed','invitee counterproposal remains pending'
+);
+select extensions.is(
+  (select accepted_at from public.relationships where id='30000000-0000-4000-8000-000000000004'),
+  null::timestamptz,'counterproposal does not set acceptance timestamp'
+);
+select extensions.throws_ok(
+  $fn$select public.respond_to_relationship_invitation('30000000-0000-4000-8000-000000000004','accept_counter')$fn$,
+  'P0001','Only the original proposer can accept a counterproposal',
+  'invitee cannot accept their own counterproposal'
+);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select public.respond_to_relationship_invitation(
+  '30000000-0000-4000-8000-000000000004','accept_counter'
+);
+select extensions.is(
+  (select status from public.relationships where id='30000000-0000-4000-8000-000000000004'),
+  'active','original proposer can accept counterproposal'
+);
+select extensions.ok(
+  (select accepted_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000004'),
+  'accepted counterproposal records acceptance timestamp'
 );
 
 reset role;
