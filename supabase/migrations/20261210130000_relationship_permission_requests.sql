@@ -70,7 +70,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role not in ('sub','slave') or other_role<>'dominant' then
+  if coalesce(my_role,'undefined') not in ('sub','slave') or coalesce(other_role,'undefined')<>'dominant' then
     raise exception 'Only the Sub/Slave can submit a permission request';
   end if;
   if request_category not in ('activity','schedule','purchase','communication','other') then
@@ -107,7 +107,7 @@ declare
   next_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if decision not in ('approve','decline','clarification') then
+  if decision is null or decision not in ('approve','decline','clarification') then
     raise exception 'Unsupported permission decision';
   end if;
   if length(coalesce(response_note,''))>500
@@ -130,7 +130,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role<>'dominant' or other_role not in ('sub','slave')
+  if coalesce(my_role,'undefined')<>'dominant' or coalesce(other_role,'undefined') not in ('sub','slave')
      or auth.uid()=req.requested_by then
     raise exception 'Only the assigned Top can decide this request';
   end if;
@@ -180,7 +180,7 @@ begin
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   other_role:=case when auth.uid()=rel.initiator_id
     then rel.invitee_relation_role else rel.initiator_relation_role end;
-  if my_role not in ('sub','slave') or other_role<>'dominant' then
+  if coalesce(my_role,'undefined') not in ('sub','slave') or coalesce(other_role,'undefined')<>'dominant' then
     raise exception 'Only the assigned Sub/Slave can clarify this request';
   end if;
   update public.relationship_permission_requests
