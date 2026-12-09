@@ -126,9 +126,9 @@ select extensions.is(
 );
 
 select extensions.throws_ok(
- $select public.propose_relationship_schedule_item(
+ $$select public.propose_relationship_schedule_item(
  '91000000-0000-4000-8000-000000000001','routine','Rutine uden gentagelse','En rutine skal gentages.',
- now()+interval '2 days',null,'none',null)$,
+ now()+interval '2 days',null,'none',null)$$,
  'P0001','A routine must have a repeat frequency',
  'a routine must have a repeat frequency'
 );
