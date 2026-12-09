@@ -303,7 +303,7 @@
     body.append(node("p","small muted",incomingLabel));
     const actions=node("div","discover-actions");
     actions.append(button("Jeg vil være slave for dig","discover-connect",()=>sendLike(p.id,"slave")));
-    actions.append(button("Jeg vil være Top for dig","secondary",()=>sendLike(p.id,"dominant")));
+    actions.append(button("Jeg vil være styrende part for dig","secondary",()=>sendLike(p.id,"dominant")));
     actions.append(button("Match" ,"secondary",()=>sendLike(p.id,"normal")));
     actions.append(button("Spring over","secondary",()=>skipProfile(p.id)));
 
@@ -479,7 +479,7 @@
       if (p.bio) body.append(node("p","discover-bio",p.bio));
       const actions = node("div","discover-actions");
       actions.append(button("Jeg vil være slave for dig","discover-connect",() => sendConnectInvitation(p.id,"slave")));
-      actions.append(button("Jeg vil være Top for dig","secondary",() => sendConnectInvitation(p.id,"dominant")));
+      actions.append(button("Jeg vil være styrende part for dig","secondary",() => sendConnectInvitation(p.id,"dominant")));
       actions.append(button("Match normalt","secondary",() => sendConnectInvitation(p.id,"undefined")));
       const more = node("details","discover-more");
       more.append(node("summary","","Flere muligheder"));
@@ -556,7 +556,7 @@
   function relationshipPersonLabel(r,mine,person) {
     const fallback=person?.display_name||person?.handle||"DOMINUS-medlem";
     if(mine==="dominant") return "Din slave "+(r.submissive_display_name||fallback);
-    if(["sub","slave"].includes(mine)) return "Din Top "+(r.dominant_display_name||fallback);
+    if(["sub","slave"].includes(mine)) return "Din styrende part "+(r.dominant_display_name||fallback);
     return fallback;
   }
 
@@ -590,17 +590,17 @@
     if (roomPermissions) {
       roomPermissions.replaceChildren();
       const note=node("p","small muted",bothUndecided
-        ? "I kan begge ændre de fælles visningsnavne, mens I er Ubestemte. Navnene beskriver en eventuel senere Top- og Sub/Slave-rolle."
+        ? "I kan begge ændre de fælles visningsnavne, mens I er Ubestemte. Navnene beskriver en eventuel senere styrende part- og Sub/Slave-rolle."
         : mine==="dominant"
           ? "Du styrer relationens visningsnavne. Ændringer vises for begge og registreres i chatten."
           : ["sub","slave"].includes(mine)
-            ? "Visningsnavne i relationen administreres af toppen. Du kan altid skrive om ønsker i chatten."
+            ? "Visningsnavne i relationen administreres af den styrende part. Du kan altid skrive om ønsker i chatten."
             : "Rollerne er endnu ikke afklaret.");
       roomPermissions.append(note);
       if(canManageDisplayNames) {
-        const dominantLabel=node("label","",bothUndecided?"Fælles Top-visningsnavn":"Dit navn, som din Sub/Slave ser");
+        const dominantLabel=node("label","",bothUndecided?"Fælles visningsnavn for den styrende part":"Dit navn, som din Sub/Slave ser");
         const dominantInput=node("input");
-        dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||ownProfile?.display_name||ownProfile?.handle||"Top";
+        dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||ownProfile?.display_name||ownProfile?.handle||"Styrende part";
         dominantLabel.append(dominantInput);
         const slaveLabel=node("label","",bothUndecided?"Fælles Sub/Slave-visningsnavn":"Din Sub/Slaves kaldenavn hos dig");
         const slaveInput=node("input");
