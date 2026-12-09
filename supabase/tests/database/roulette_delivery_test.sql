@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(31);
+select extensions.plan(35);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -227,6 +227,38 @@ select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004'
 select extensions.ok(
  public.approve_roulette_and_send_task(current_setting('test.undecided_b_session')::uuid) is not null,
  'the other undecided participant can later send their own locally approved task'
+);
+select extensions.ok(
+ public.cancel_roulette_session(current_setting('test.undecided_b_session')::uuid),
+ 'the creator can close their delivered round before a role change'
+);
+
+select set_config('test.role_change_private_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')::text,true);
+
+reset role;
+update public.relationships
+set initiator_relation_role='dominant',invitee_relation_role='slave'
+where id='87000000-0000-4000-8000-000000000002';
+
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.role_change_private_session')::uuid),
+ 'cancelled',
+ 'a private local round is cancelled when its creator becomes the assigned Slave'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.role_change_private_session')::uuid),
+ 0,
+ 'the newly assigned Slave cannot read their old private Roulette round'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.role_change_private_session')::uuid),
+ 0,
+ 'the new Top does not inherit the other participant private result'
 );
 
 reset role;
