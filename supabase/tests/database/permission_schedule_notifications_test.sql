@@ -62,7 +62,15 @@ select extensions.is(
   where recipient_id='92000000-0000-4000-8000-000000000002' and event_type='permission_response'),
  1,'the requester receives the clarification response'
 );
-select public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I prefer Saturday afternoon.');
+select extensions.is(
+ public.revise_relationship_permission_request(current_setting('test.permission_request')::uuid,'I prefer Saturday afternoon.'),
+ 'pending','the requester can send clarification and reopen the request'
+);
+select extensions.is(
+ (select count(*)::integer from public.notifications
+  where recipient_id='92000000-0000-4000-8000-000000000001' and event_type='permission_request'),
+ 2,'the Top is notified when the requester provides clarification'
+);
 
 select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000002',true);
 select set_config('test.schedule_item',
