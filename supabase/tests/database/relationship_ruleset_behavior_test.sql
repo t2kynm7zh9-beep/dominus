@@ -341,7 +341,7 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $fn$update public.relationship_rulesets set status='proposed'
-   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$,
+   where relationship_id='72000000-0000-4000-8000-000000000001' and title='Undecided ruleset'$fn$,
  'P0001',
  'Ruleset authority changed: only the assigned Top or a participant in an undecided relationship may author or approve it',
  'an undecided author who becomes Sub/Slave cannot submit the stale draft'
