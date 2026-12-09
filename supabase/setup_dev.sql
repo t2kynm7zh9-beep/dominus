@@ -4416,8 +4416,6 @@ grant execute on function public.confirm_top_only_roulette_session(uuid,text) to
 
 comment on table public.roulette_sessions is
   'Spontaneous Roulette rounds within a relationship. DYNAMIC rulesets are optional and do not gate Roulette.';
-
-
 -- ===== supabase/migrations/20261206180000_18_plus_self_declaration.sql =====
 
 -- DOMINUS: replace third-party age verification gate with an 18+ self-declaration.
@@ -4532,8 +4530,6 @@ create trigger on_auth_user_created_age_declaration
 
 comment on column public.age_assurance.date_of_birth is
   'Private date of birth used only to evaluate the user''s 18+ self-declaration; never expose through profile or discovery APIs.';
-
-
 -- ===== supabase/migrations/20261206190000_private_profile_photos.sql =====
 
 -- Private profile-photo storage. Only the owner and age-verified users viewing
@@ -4587,8 +4583,6 @@ using (
 
 comment on column public.profiles.avatar_path is
   'Private Storage object path for the profile photo; never store public URLs.';
-
-
 -- ===== supabase/migrations/20261206200000_match_view_avatar_path.sql =====
 
 -- Expose only the private storage path (never a public URL) through the
@@ -4613,8 +4607,6 @@ join public.profiles profile
   on profile.id = outgoing.recipient_id
 where outgoing.sender_id = auth.uid()
   and public.can_view_profile(outgoing.recipient_id);
-
-
 -- ===== supabase/migrations/20261206210000_index_relationship_foreign_keys.sql =====
 
 -- Cover the FK access patterns used by moderation, chat, rules and roulette.
@@ -4634,8 +4626,6 @@ create index if not exists roulette_responses_user_id_idx on public.roulette_res
 create index if not exists roulette_sessions_activity_id_idx on public.roulette_sessions(activity_id);
 create index if not exists roulette_sessions_created_by_idx on public.roulette_sessions(created_by);
 create index if not exists roulette_sessions_top_only_confirmed_by_idx on public.roulette_sessions(top_only_confirmed_by);
-
-
 -- ===== supabase/migrations/20261206220000_stop_roulette_when_relationship_paused_or_ended.sql =====
 
 -- A paused or ended relationship must not leave a Roulette round running.
@@ -4672,8 +4662,6 @@ execute function public.stop_roulette_when_relationship_inactive();
 
 comment on function public.stop_roulette_when_relationship_inactive() is
   'Automatically cancels pending Roulette rounds and stops accepted activities when a relationship is paused or ended.';
-
-
 -- ===== supabase/migrations/20261206223831_revoke_birthdate_age_rpc.sql =====
 
 -- DOMINUS only uses an explicit 18+ self-declaration in this release.
@@ -4683,7 +4671,6 @@ revoke all on function public.record_self_declared_age(uuid, date) from public, 
 
 comment on function public.declare_adult(date) is
   'Legacy date-of-birth RPC retained for compatibility but unavailable to browser roles; use declare_adult() for the 18+ self-declaration.';
-
 -- ===== supabase/migrations/20261207072000_stop_roulette_when_relationship_inactive.sql =====
 
 -- Close active Roulette sessions when a relationship is paused or ended.
@@ -4712,8 +4699,6 @@ drop trigger if exists relationships_stop_roulette_on_inactive on public.relatio
 create trigger relationships_stop_roulette_on_inactive
 after update of status on public.relationships
 for each row execute function public.stop_roulette_when_relationship_inactive();
-
-
 -- ===== supabase/migrations/20261207090000_harden_ruleset_content_immutability.sql =====
 
 -- Protect every structured ruleset field, not only the legacy text columns.
