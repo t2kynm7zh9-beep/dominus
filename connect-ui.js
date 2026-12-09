@@ -677,6 +677,8 @@
       const person = relationshipPeople.find(p => p.id === otherId);
       const mine = r.initiator_id === currentUserId ? r.initiator_relation_role : r.invitee_relation_role;
       const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
+      const bothUndecided=(mine||"undefined")==="undefined"&&(theirs||"undefined")==="undefined";
+      const canManagePause=mine==="dominant"||bothUndecided;
       const card = node("article","card relationship-room-card");
       card.dataset.onlineUserId = otherId;
       card.dataset.onlineRelationshipId = r.id;
@@ -714,18 +716,20 @@
       }
       const actions = node("div","relationship-room-actions");
       actions.append(button("Åbn relationsrum","",() => openRelationshipRoom(r)));
-      if (r.status === "active") {
+      if (r.status === "active" && canManagePause) {
         actions.append(button("Sæt på pause","secondary",async () => {
-          if (!window.confirm("Sæt relationen på pause? I kan genoptage den senere.")) return;
+          if (!window.confirm("Sæt relationen på pause? Herskerinden kan genoptage den senere.")) return;
           const requestedUserId = user?.id;
           const {error} = await client.from("relationships").update({status:"paused"}).eq("id",r.id);
           if (user?.id !== requestedUserId) return;
           if (error) return say("Relationen kunne ikke sættes på pause. Prøv igen.","error");
-          say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil relationen genoptages.","success");
+          say("Relationen er sat på pause. Roulette og nye aktiviteter er låst, indtil Herskerinden genoptager den.","success");
           window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"paused"}}));
           await refresh();
         }));
-      } else if (r.status === "paused") {
+      } else if (r.status === "active" && !canManagePause && ["sub","slave"].includes(mine)) {
+        actions.append(node("p","small muted","Pause og genoptagelse styres af Herskerinden. Du kan altid afslutte relationen."));
+      } else if (r.status === "paused" && canManagePause) {
         actions.append(button("Genoptag","secondary",async () => {
           const requestedUserId = user?.id;
           const {error} = await client.from("relationships").update({status:"active"}).eq("id",r.id);
