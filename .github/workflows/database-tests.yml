@@ -21,6 +21,12 @@ on:
 permissions:
   contents: read
 
+# Push and pull_request events can otherwise start two local Supabase stacks
+# for the same branch at once, colliding on the default Postgres port 54322.
+concurrency:
+  group: dominus-database-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   frontend-syntax:
     runs-on: ubuntu-latest
