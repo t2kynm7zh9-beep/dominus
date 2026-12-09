@@ -8454,8 +8454,8 @@ create table if not exists public.notifications (
   relationship_id uuid references public.relationships(id) on delete cascade,
   conversation_id uuid references public.chat_conversations(id) on delete cascade,
   event_type text not null check (event_type in (
-    'connect_interest','connect_request','connect_counterproposal',
-    'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
+    'connect_interest','connect_request','connect_counterproposal','connect_response',
+    'role_change','ruleset_request','ruleset_proposal','ruleset_change_request','ruleset_response','roulette_task','roulette_task_response'
   )),
   title text not null check (length(title) between 1 and 100),
   body text not null check (length(body) between 1 and 240),
@@ -8546,7 +8546,7 @@ as $$
 begin
   if target_recipient_id is null or target_recipient_id=target_actor_id
      or target_event_type not in (
-       'connect_interest','connect_request','connect_counterproposal',
+       'connect_interest','connect_request','connect_counterproposal','connect_response',
        'role_change','ruleset_request','ruleset_proposal','roulette_task','roulette_task_response'
      )
      or target_tab not in ('connect','dynamic')
@@ -8597,6 +8597,10 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  recipient uuid;
+  actor uuid;
+  event_key_value text;
 begin
   if tg_op='INSERT' and new.status='pending' then
     perform public.enqueue_notification(
@@ -8605,22 +8609,37 @@ begin
       'Du har modtaget en relationsanmodning. Gennemgå den under Dynamic.',
       'dynamic','relationships',new.id,'connect-request:'||new.id::text
     );
-  elsif tg_op='UPDATE' and old.status is distinct from new.status
-      and new.status='counter_proposed' then
-    perform public.enqueue_notification(
-      new.initiator_id,new.invitee_id,new.id,null,'connect_counterproposal',
-      'Nyt rolleforslag',
-      'Den anden part har foreslået en anden rollefordeling. Din godkendelse er nødvendig.',
-      'dynamic','relationships',new.id,'connect-counterproposal:'||new.id::text
-    );
+  elsif tg_op='UPDATE' and old.status is distinct from new.status then
+    if new.status='counter_proposed' then
+      perform public.enqueue_notification(
+        new.initiator_id,new.invitee_id,new.id,null,'connect_counterproposal',
+        'Nyt rolleforslag',
+        'Den anden part har foreslået en anden rollefordeling. Din godkendelse er nødvendig.',
+        'dynamic','relationships',new.id,'connect-counterproposal:'||new.id::text
+      );
+    elsif new.status in ('active','declined')
+       and old.status in ('pending','counter_proposed') then
+      if old.status='pending' then
+        recipient:=new.initiator_id;
+        actor:=new.invitee_id;
+      else
+        recipient:=case when auth.uid()=new.initiator_id then new.invitee_id else new.initiator_id end;
+        actor:=auth.uid();
+      end if;
+      event_key_value:='connect-response:'||new.id::text||':'||new.status;
+      perform public.enqueue_notification(
+        recipient,actor,new.id,null,'connect_response',
+        case when new.status='active' then 'Connect-anmodning accepteret' else 'Connect-anmodning afslået' end,
+        case when new.status='active'
+          then 'Din relationsanmodning er accepteret. Åbn Dynamic for at se relationen.'
+          else 'Din relationsanmodning er afslået. Du behøver ikke foretage dig mere.' end,
+        'dynamic','relationships',new.id,event_key_value
+      );
+    end if;
   end if;
   return new;
 end;
 $$;
-drop trigger if exists notify_relationship_action on public.relationships;
-create trigger notify_relationship_action
-after insert or update of status on public.relationships
-for each row execute function public.notify_relationship_action();
 revoke all on function public.notify_relationship_action() from public,anon,authenticated;
 
 create or replace function public.notify_role_change_request()
@@ -8680,18 +8699,32 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  recipient uuid;
 begin
   if new.status='proposed' and (tg_op='INSERT' or old.status is distinct from 'proposed') then
-    select case when new.created_by=r.initiator_id then r.invitee_id else r.initiator_id end
-      into recipient
-    from public.relationships r where r.id=new.relationship_id;
     perform public.enqueue_notification(
-      recipient,new.created_by,new.relationship_id,null,'ruleset_proposal',
+      new.assigned_to,new.created_by,new.relationship_id,null,'ruleset_proposal',
       'Regelsæt kræver din opmærksomhed',
       'Den anden part har foreslået et regelsæt. Gennemgå det under Dynamic.',
-      'dynamic','relationship_rulesets',new.id,'ruleset-proposal:'||new.id::text
+      'dynamic','relationship_rulesets',new.id,
+      'ruleset-proposal:'||new.id::text||':'||coalesce(new.proposed_at,new.updated_at,new.created_at)::text
+    );
+  elsif tg_op='UPDATE' and old.status='proposed' and new.status='changes_requested' then
+    perform public.enqueue_notification(
+      new.created_by,new.assigned_to,new.relationship_id,null,'ruleset_change_request',
+      'Ændringer ønskes til regelsættet',
+      'Modtageren ønsker ændringer, før regelsættet kan accepteres. Gennemgå det under Dynamic.',
+      'dynamic','relationship_rulesets',new.id,
+      'ruleset-changes:'||new.id::text||':'||coalesce(new.responded_at,new.updated_at)::text
+    );
+  elsif tg_op='UPDATE' and old.status='proposed' and new.status in ('accepted','declined') then
+    perform public.enqueue_notification(
+      new.created_by,new.assigned_to,new.relationship_id,null,'ruleset_response',
+      case when new.status='accepted' then 'Regelsættet er accepteret' else 'Regelsættet er afslået' end,
+      case when new.status='accepted'
+        then 'Modtageren har accepteret regelsættet.'
+        else 'Modtageren har afslået regelsættet. Tal sammen, hvis I ønsker at revidere det.' end,
+      'dynamic','relationship_rulesets',new.id,
+      'ruleset-response:'||new.id::text||':'||new.status
     );
   end if;
   return new;
@@ -8700,8 +8733,7 @@ $$;
 drop trigger if exists notify_ruleset_proposal_notification on public.relationship_rulesets;
 create trigger notify_ruleset_proposal_notification
 after insert or update of status on public.relationship_rulesets
-for each row when (new.status='proposed')
-execute function public.notify_ruleset_proposal();
+for each row execute function public.notify_ruleset_proposal();
 revoke all on function public.notify_ruleset_proposal() from public,anon,authenticated;
 
 -- Only an explicitly delivered Roulette task has a chat message and therefore
