@@ -71,8 +71,8 @@ begin
      or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
     raise exception 'An active relationship is required';
   end if;
-  if chosen_kind not in ('appointment','routine')
-     or chosen_recurrence not in ('none','daily','weekly','monthly') then
+  if chosen_kind is null or chosen_kind not in ('appointment','routine')
+     or chosen_recurrence is null or chosen_recurrence not in ('none','daily','weekly','monthly') then
     raise exception 'Invalid schedule item type';
   end if;
   if length(btrim(coalesce(chosen_title,''))) not between 3 and 100
@@ -119,7 +119,7 @@ declare
   next_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if decision not in ('accept','decline') then raise exception 'Unsupported schedule response'; end if;
+  if decision is null or decision not in ('accept','decline') then raise exception 'Unsupported schedule response'; end if;
   if length(coalesce(response_note,''))>500 then raise exception 'Response note is too long'; end if;
   select * into item from public.relationship_schedule_items
     where id=target_item_id for update;
