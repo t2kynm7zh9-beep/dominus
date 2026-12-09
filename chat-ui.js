@@ -514,12 +514,14 @@
       : null;
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
-    if (relationship?.submissive_silenced_until) {
+    const silenceEndAt=relationship?.submissive_silenced_until
+      ? new Date(relationship.submissive_silenced_until).getTime()
+      : null;
+    if(silenceEndAt && silenceEndAt>Date.now()) {
       const countdown=el("div","notice","Skammekrog");
       countdown.setAttribute("role","timer");
-      const endAt=new Date(relationship.submissive_silenced_until).getTime();
       const updateCountdown=()=>{
-        const remaining=endAt-Date.now();
+        const remaining=silenceEndAt-Date.now();
         if(remaining<=0){
           countdown.textContent="Skammekrogen er afsluttet. Chatten er åben igen.";
           if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
@@ -534,9 +536,10 @@
         countdown.textContent="Skammekrog · "+hh+":"+mm+":"+ss+" tilbage";
       };
       updateCountdown();
-      if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
-      if(endAt>Date.now())silenceCountdownTimer=window.setInterval(updateCountdown,1000);
+      silenceCountdownTimer=window.setInterval(updateCountdown,1000);
       card.append(countdown);
+    } else if(silenceEndAt) {
+      card.append(el("p","small muted","Skammekrogen er afsluttet. Chatten er åben igen."));
     }
     if(canSend && myRole==="dominant" && relationship) {
       const controls=el("section","card chat-dominant-controls");
