@@ -10,6 +10,15 @@ insert into auth.users (
  ('86000000-0000-4000-8000-000000000001','authenticated','authenticated','role-change-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
  ('86000000-0000-4000-8000-000000000002','authenticated','authenticated','role-change-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('86000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('86000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('86000000-0000-4000-8000-000000000001','sensitive_profile','role-change-test-v1'),
+ ('86000000-0000-4000-8000-000000000002','sensitive_profile','role-change-test-v1');
+
 insert into public.profiles(id,handle,display_name,role,is_visible)
 values
  ('86000000-0000-4000-8000-000000000001','role_change_a','Role A','dominant',true),
