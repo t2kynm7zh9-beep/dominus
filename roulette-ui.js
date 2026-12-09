@@ -93,61 +93,53 @@
     if (pill) pill.textContent = categoryLabel(selected).toUpperCase();
   }
 
-  async function loadRelationships() {
+  async function loadRelationship(relationshipId) {
     const requestId = ++relationshipLoadSequence;
     const requestedUserId = user?.id;
     relationshipSelect.replaceChildren();
-    const placeholder = el("option","","Vælg en relation");
+    const placeholder = el("option","","Åbn Roulette fra en aktiv chat");
     placeholder.value = "";
     relationshipSelect.append(placeholder);
-    if (!client || !user) return;
+    relationships = [];
+    activeSession = null;
+    resultHost.replaceChildren();
+    historyHost.replaceChildren();
+    if (!client || !user || !relationshipId) {
+      spinButton.disabled = true;
+      return say("Roulette åbnes fra den anden persons profil i en aktiv chat.");
+    }
     try {
       const {data,error} = await client.from("relationships")
         .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
-        .in("status",["active","paused","ended"])
-        .order("accepted_at",{ascending:false});
+        .eq("id",relationshipId).maybeSingle();
       if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
-      if (error) {
-        say("Aktive relationer kunne ikke hentes lige nu. Prøv igen senere.","error");
-        return;
+      if (error || !data || data.status !== "active" || !canAccessRoulette(data)) {
+        spinButton.disabled = true;
+        setWheelLabel("LÅST","Adgang kan ikke bekræftes");
+        return say("Roulette er kun tilgængelig fra en aktiv chat for Top eller begge ubestemte deltagere.","error");
       }
-      relationships = (data || []).filter(canAccessRoulette);
-      const otherIds = relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id);
-      const peopleResult = await (otherIds.length
-        ? client.from("profiles").select("id,handle,display_name").in("id",otherIds)
-        : Promise.resolve({data:[]}));
+      const otherId = data.initiator_id === user.id ? data.invitee_id : data.initiator_id;
+      const {data:profile,error:profileError} = await client.from("profiles")
+        .select("id,handle,display_name").eq("id",otherId).maybeSingle();
       if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
-      if (peopleResult.error) {
-        say("Relationerne blev hentet, men profilnavne kunne ikke indlæses. Prøv at opdatere.","error");
+      if (profileError) {
+        spinButton.disabled = true;
+        return say("Profilen kunne ikke bekræftes. Roulette er låst, indtil du prøver igen.","error");
       }
-      const profiles = peopleResult.data || [];
-      relationships = relationships.map(r => {
-        const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
-        const profile = profiles.find(p => p.id === otherId);
-        return {...r,otherName:profile?.display_name || profile?.handle || "Aktiv relation"};
-      });
-      relationships.forEach(r => {
-        const option = el("option","",relationLabel(r)+(r.status==="paused"?" · På pause":r.status==="ended"?" · Afsluttet":""));
-        option.value = r.id;
-        relationshipSelect.append(option);
-      });
-      if (relationships.length) {
-        const preferred = window.dominusActiveRelationshipId;
-        relationshipSelect.value = relationships.some(r => r.id === preferred) ? preferred : relationships[0].id;
-        await updateDisplayAvailability();
-        await refresh();
-      } else {
-        say("Du har ingen relationer endnu. Find en profil under CONNECT og opret en relation.");
-        resultHost.replaceChildren();
-        historyHost.replaceChildren(el("p","small muted","Ingen runder endnu."));
-      }
+      relationships = [{...data,otherName:profile?.display_name || profile?.handle || "Din relation"}];
+      const option = el("option","",relationships[0].otherName);
+      option.value = data.id;
+      relationshipSelect.append(option);
+      relationshipSelect.value = data.id;
+      await updateDisplayAvailability();
+      await refresh();
     } catch {
       if (requestId !== relationshipLoadSequence || user?.id !== requestedUserId) return;
       relationships = [];
-      relationshipSelect.replaceChildren(placeholder);
+      spinButton.disabled = true;
       resultHost.replaceChildren();
-      historyHost.replaceChildren(el("p","small muted","Roulette kunne ikke hente relationerne. Prøv igen."));
-      say("Roulette kunne ikke hente relationerne på grund af en forbindelsesfejl.","error");
+      historyHost.replaceChildren();
+      say("Roulette kunne ikke bekræfte relationen på grund af en forbindelsesfejl.","error");
     }
   }
 
@@ -713,13 +705,38 @@
     const {data,error} = await client.auth.getSession();
     if (error) return say("Loginstatus kunne ikke kontrolleres.");
     user = data.session?.user || null;
-    if (!user) {
-      say("Log ind for at bruge rouletten.");
-      relationshipSelect.replaceChildren(el("option","","Log ind for at se relationer"));
-      return;
-    }
-    await loadRelationships();
+    spinButton.disabled = true;
+    setWheelLabel("ROULETTE","Åbn fra en aktiv chat");
+    if (!user) return say("Log ind for at bruge Roulette.");
+    say("Roulette åbnes fra den anden persons profil i en aktiv chat.");
   }
+
+  window.dominusOpenRoulette = async relationshipId => {
+    if (!relationshipId || !user) return say("Log ind og åbn Roulette fra en aktiv chat.");
+    const dialog = document.getElementById("rouletteDialog");
+    if (dialog && !dialog.open) dialog.showModal();
+    await loadRelationship(relationshipId);
+  };
+
+  window.addEventListener("dominus:roulette-open", event => {
+    const relationshipId = event.detail?.id;
+    if (relationshipId) window.dominusOpenRoulette(relationshipId);
+  });
+
+  document.getElementById("rouletteDialog")?.addEventListener("close",() => {
+    relationshipLoadSequence++;
+    refreshSequence++;
+    historySequence++;
+    relationships = [];
+    activeSession = null;
+    relationshipSelect.replaceChildren(el("option","","Åbn Roulette fra en aktiv chat"));
+    resultHost.replaceChildren();
+    historyHost.replaceChildren();
+    spinButton.disabled = true;
+    if (realtimeChannel) client.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+    realtimeRelationshipId = null;
+  });
 
   client?.auth.onAuthStateChange((_event,session) => {
     const nextUserId=session?.user?.id||null;
@@ -730,23 +747,23 @@
     if (nextUserId !== previousUserId) {
       activeSession = null;
       relationships = [];
-      relationshipSelect.replaceChildren(el("option","","Indlæser relationer…"));
+      relationshipSelect.replaceChildren(el("option","","Åbn Roulette fra en aktiv chat"));
       resultHost.replaceChildren();
       historyHost.replaceChildren();
       if (realtimeChannel) client.removeChannel(realtimeChannel);
       realtimeChannel = null;
       realtimeRelationshipId = null;
       spinButton.disabled = true;
-      setWheelLabel("VENTER", "Kontostatus opdateres");
+      setWheelLabel("ROULETTE","Åbn fra en aktiv chat");
     }
     user = session?.user || null;
     if (!user) {
-      relationshipSelect.replaceChildren(el("option","","Log ind for at se relationer"));
       resultHost.replaceChildren();
       historyHost.replaceChildren();
-      say("Log ind for at bruge rouletten.");
+      say("Log ind for at bruge Roulette.");
+    } else {
+      say("Roulette åbnes fra den anden persons profil i en aktiv chat.");
     }
-    window.setTimeout(() => user ? loadRelationships() : init(),0);
   });
-  init();
+
 })();
