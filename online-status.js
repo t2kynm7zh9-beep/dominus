@@ -75,6 +75,20 @@
     timer = window.setInterval(refresh, 30000);
   }
 
+  // CONNECT cards are rendered asynchronously after auth/profile loading.
+  // Refresh only when a new eligible card enters the DOM; presence badges
+  // themselves do not match this observer and cannot create an update loop.
+  const observer = new MutationObserver(records => {
+    const addedEligibleCard = records.some(record =>
+      [...record.addedNodes].some(item =>
+        item.nodeType === 1 &&
+        (item.matches?.("[data-online-user-id]") || item.querySelector?.("[data-online-user-id]"))
+      )
+    );
+    if (addedEligibleCard) refresh();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") goOffline();
     else refresh();
