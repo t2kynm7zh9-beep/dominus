@@ -4,7 +4,7 @@
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
   let user = null, relationships = [], visibleProfiles = [], roleChangeRequests = [], roleChangeLoadError = false, selectedRelationshipId = null, busy = false;
-  let loadSequence = 0;
+  let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -25,6 +25,21 @@
   const roleName = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
   const card = (message) => host.append(el("div","card muted",message));
 
+  function syncRoleChangeRealtime() {
+    if (!client || !user) return;
+    if (roleChangeChannel && roleChangeChannelUserId === user.id) return;
+    if (roleChangeChannel) client.removeChannel(roleChangeChannel);
+    roleChangeChannelUserId = user.id;
+    roleChangeChannel = client.channel("dynamic-role-changes-" + user.id)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_role_change_requests"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
+      })
+      .subscribe();
+  }
+
   async function load() {
     const requestId = ++loadSequence;
     const requestedUserId = user?.id || null;
@@ -35,6 +50,9 @@
     if (requestId !== loadSequence) return;
     user = sessionData.session?.user || null;
     if (!user) {
+      if (roleChangeChannel) client.removeChannel(roleChangeChannel);
+      roleChangeChannel = null;
+      roleChangeChannelUserId = null;
       say("Log ind for at bruge DYNAMIC.");
       card("Relationer og opgaver vises, når du er logget ind.");
       return;
@@ -68,6 +86,7 @@
       roleChangeRequests = [];
       roleChangeLoadError = false;
     }
+    syncRoleChangeRealtime();
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
       const peopleResult = await client.from("profiles").select("id,handle,display_name,city").in("id",otherIds);
