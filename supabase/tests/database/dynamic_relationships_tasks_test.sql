@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(32);
+select extensions.plan(33);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -288,6 +288,11 @@ select extensions.throws_ok(
   $fn$select public.respond_to_relationship_invitation('30000000-0000-4000-8000-000000000004','accept_counter')$fn$,
   'P0001','Only the original proposer can accept a counterproposal',
   'invitee cannot accept their own counterproposal'
+);
+select extensions.throws_ok(
+  $fn$update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000004'$fn$,
+  'P0001','Only the original proposer can accept a counterproposal',
+  'invitee cannot bypass counter acceptance with a direct table update'
 );
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 select public.respond_to_relationship_invitation(
