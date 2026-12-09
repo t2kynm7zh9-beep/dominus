@@ -458,7 +458,7 @@
     const label={draft:"Kladde",proposed:"Afventer accept",changes_requested:"Ændringer ønskes",accepted:"Accepteret",declined:"Afslået",withdrawn:"Trukket tilbage"}[latest.status]||latest.status;
     host.append(el("div","pill","Version "+latest.version+" · "+label));
     const acceptedVersion=(data||[]).find(version=>version.status==="accepted")||null;
-    if(latest.status!=="accepted" && acceptedVersion) {
+    if(!readOnly && latest.status!=="accepted" && acceptedVersion) {
       host.append(el("div","notice success","Gældende regelsæt · version "+acceptedVersion.version));
       const acceptedHidden=acceptedVersion.hide_after_acceptance&&acceptedVersion.created_by!==user.id;
       host.append(acceptedHidden
