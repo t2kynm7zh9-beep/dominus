@@ -11,23 +11,21 @@ for select
 to authenticated
 using (
   is_relationship_participant(relationship_id)
-  and (
-    created_by = (select auth.uid())
-    or (
-      display_mode = 'shared'
-      and exists (
-        select 1
-        from public.relationships r
-        where r.id = roulette_sessions.relationship_id
-          and (
-            (r.initiator_id = (select auth.uid())
-              and coalesce(r.initiator_relation_role,'undefined') not in ('sub','slave'))
-            or
-            (r.invitee_id = (select auth.uid())
-              and coalesce(r.invitee_relation_role,'undefined') not in ('sub','slave'))
-          )
+  and exists (
+    select 1
+    from public.relationships r
+    where r.id = roulette_sessions.relationship_id
+      and (
+        (r.initiator_id = (select auth.uid())
+          and coalesce(r.initiator_relation_role,'undefined') not in ('sub','slave'))
+        or
+        (r.invitee_id = (select auth.uid())
+          and coalesce(r.invitee_relation_role,'undefined') not in ('sub','slave'))
       )
-    )
+      and (
+        roulette_sessions.created_by = (select auth.uid())
+        or roulette_sessions.display_mode = 'shared'
+      )
   )
 );
 
