@@ -3436,8 +3436,6 @@ drop index if exists public.relationship_ruleset_requests_one_open_per_mode;
 create unique index relationship_ruleset_requests_one_pending_per_mode
 on public.relationship_ruleset_requests(relationship_id, requested_by, requested_from, mode)
 where status = 'pending';
-
-
 -- ===== supabase/migrations/20261206083336_harden_ruleset_request_acceptance.sql =====
 
 create or replace function public.guard_relationship_ruleset_request()
@@ -3514,8 +3512,6 @@ begin
   return new;
 end;
 $$;
-
-
 -- ===== supabase/migrations/20261206084028_optimize_ruleset_request_rls.sql =====
 
 -- Keep auth.uid() evaluation statement-scoped for the ruleset request policies.
@@ -3538,8 +3534,6 @@ create policy "participants update their ruleset request state"
 on public.relationship_ruleset_requests for update to authenticated
 using (requested_by = (select auth.uid()) or requested_from = (select auth.uid()))
 with check (requested_by = (select auth.uid()) or requested_from = (select auth.uid()));
-
-
 -- ===== supabase/migrations/20261206100000_relationship_role_assignments.sql =====
 
 -- Store role assignments per relationship, independently of profile discovery preferences.
@@ -3645,8 +3639,6 @@ comment on column public.relationships.initiator_relation_role is
   'Relationship-specific role for the initiator; selected at invitation and may be changed by invitee only when accepting.';
 comment on column public.relationships.invitee_relation_role is
   'Relationship-specific role for the invitee; selected at invitation and may be changed by invitee only when accepting.';
-
-
 -- ===== supabase/migrations/20261206110000_enforce_relationship_specific_roles.sql =====
 
 -- Enforce the roles agreed for this specific relationship.
@@ -3968,8 +3960,6 @@ begin
   return new;
 end;
 $$;
-
-
 -- ===== supabase/migrations/20261206120000_expand_ruleset_questionnaire.sql =====
 
 -- Expand DYNAMIC rulesets with separate structured physical and Remote questionnaires.
@@ -4084,8 +4074,6 @@ comment on column public.relationship_rulesets.questionnaire_answers is
   'Answers from the separate Remote or physical question bank, keyed by stable question id.';
 comment on column public.relationship_rulesets.structured_rules is
   'Machine-readable concrete proposed rules derived from questionnaire answers; all entries are scoped to the ruleset mode.';
-
-
 -- ===== supabase/migrations/20261206130000_roulette_activity_expansion.sql =====
 
 -- Expand the curated Roulette pool from five to seven reviewed activities per category.
@@ -4154,7 +4142,6 @@ values
 
 comment on table public.roulette_activity_pool is
   'Curated low-intensity Roulette activities. Additions require a migration, a concrete completion criterion, and Sub as the central actor or recipient.';
-
 -- ===== supabase/migrations/20261206140000_bind_roulette_to_ruleset.sql =====
 
 -- Bind every Roulette round to the latest mutually accepted ruleset.
@@ -4262,8 +4249,6 @@ revoke execute on function public.bind_roulette_ruleset() from public, anon, aut
 
 comment on column public.roulette_sessions.ruleset_id is
   'The latest mutually accepted, context-matching DYNAMIC ruleset that governed this Roulette round. Immutable after creation.';
-
-
 -- ===== supabase/migrations/20261206160000_roulette_optional_rulesets_and_role_permissions.sql =====
 
 -- Roulette is an independent spontaneous activity feature; DYNAMIC rulesets are optional.
