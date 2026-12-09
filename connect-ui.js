@@ -566,8 +566,10 @@
     const person = relationshipPeople.find(p => p.id === otherId);
     const mine = r.initiator_id === currentUserId ? r.initiator_relation_role : r.invitee_relation_role;
     const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
+    const bothUndecided=(mine||"undefined")==="undefined"&&(theirs||"undefined")==="undefined";
+    const canManageDisplayNames=mine==="dominant"||bothUndecided;
     let ownProfile=null;
-    if(mine==="dominant") {
+    if(canManageDisplayNames) {
       try {
         const {data}=await client.from("profiles").select("display_name,handle").eq("id",currentUserId).maybeSingle();
         ownProfile=data;
@@ -586,18 +588,20 @@
     if(roomRoulette) roomRoulette.hidden=source!=="chat"||r.status!=="active"||!hasRouletteAccess;
     if (roomPermissions) {
       roomPermissions.replaceChildren();
-      const note=node("p","small muted",mine==="dominant"
-        ? "Du styrer relationens visningsnavne. Ændringer vises for begge og registreres i chatten."
-        : ["sub","slave"].includes(mine)
-          ? "Visningsnavne i relationen administreres af toppen. Du kan altid skrive om ønsker i chatten."
-          : "Ubestemt rolle: I har samme rettigheder, indtil I begge godkender en anden rollefordeling.");
+      const note=node("p","small muted",bothUndecided
+        ? "I kan begge ændre de fælles visningsnavne, mens I er Ubestemte. Navnene beskriver en eventuel senere Top- og Sub/Slave-rolle."
+        : mine==="dominant"
+          ? "Du styrer relationens visningsnavne. Ændringer vises for begge og registreres i chatten."
+          : ["sub","slave"].includes(mine)
+            ? "Visningsnavne i relationen administreres af toppen. Du kan altid skrive om ønsker i chatten."
+            : "Rollerne er endnu ikke afklaret.");
       roomPermissions.append(note);
-      if(mine==="dominant") {
-        const dominantLabel=node("label","","Dit navn, som din Slave ser");
+      if(canManageDisplayNames) {
+        const dominantLabel=node("label","",bothUndecided?"Fælles Top-visningsnavn":"Dit navn, som din Sub/Slave ser");
         const dominantInput=node("input");
         dominantInput.maxLength=32;dominantInput.value=r.dominant_display_name||ownProfile?.display_name||ownProfile?.handle||"Top";
         dominantLabel.append(dominantInput);
-        const slaveLabel=node("label","","Din Slaves kaldenavn hos dig");
+        const slaveLabel=node("label","",bothUndecided?"Fælles Sub/Slave-visningsnavn":"Din Sub/Slaves kaldenavn hos dig");
         const slaveInput=node("input");
         slaveInput.maxLength=32;slaveInput.value=r.submissive_display_name||person?.display_name||"";
         slaveLabel.append(slaveInput);
@@ -614,7 +618,7 @@
           if(error)return say("Visningsnavnene kunne ikke gemmes. Kontrollér relationen, og prøv igen.","error");
           r.dominant_display_name=data.dominant_display_name;
           r.submissive_display_name=data.submissive_display_name;
-          say("Visningsnavnene er ændret og meddelt i chatten.","success");
+          say(bothUndecided?"De fælles visningsnavne er gemt og meddelt i chatten.":"Visningsnavnene er ændret og meddelt i chatten.","success");
           roomTitle.textContent=relationshipPersonLabel(r,mine,person);
           await refresh();
         });
