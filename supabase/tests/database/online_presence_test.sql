@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(11);
+select extensions.plan(12);
 
 select extensions.ok(
   not exists (
@@ -83,6 +83,14 @@ select extensions.ok(
   (select pg_get_functiondef('public.set_relationship_online_visibility(uuid,boolean)'::regprocedure)
     ilike '%my_role not in (''dominant'',''undefined'')%'),
   'only Dominant and Undefined roles may change their own visibility'
+);
+
+select extensions.ok(
+  (select pg_get_functiondef('public.set_my_online_presence()'::regprocedure)
+    ilike '%initiator_relation_role in (''dominant'',''undefined'')%'
+    and pg_get_functiondef('public.set_my_online_presence()'::regprocedure)
+    ilike '%invitee_relation_role in (''dominant'',''undefined'')%'),
+  'only Dominant and Undefined participants can publish an online heartbeat'
 );
 
 select * from extensions.finish();
