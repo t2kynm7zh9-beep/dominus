@@ -449,7 +449,7 @@
           say("Relationsprofilen er ikke klar. Opdatér CONNECT og prøv igen.",true);
           return;
         }
-        window.dominusOpenRelationshipRoom(activeRelationshipId);
+        window.dominusOpenRelationshipRoom(activeRelationshipId,"chat");
       }),
       button("Opdatér","secondary",()=>loadThread(id))
     );
@@ -529,19 +529,6 @@
       : "undefined";
     const canRespondToRoulette=["sub","slave"].includes(myRole)
       || ((myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined");
-    const canOpenRoulette = activeRelationshipStatus==="active" && (
-      (myRole==="dominant" && ["sub","slave"].includes(otherRole))
-      || ((myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined")
-    );
-    if (canOpenRoulette) {
-      threadHeader.append(button("ROULETTE","secondary",()=>{
-        if (typeof window.dominusOpenRoulette!=="function") {
-          say("Roulette er ikke klar. Opdatér chatten, og prøv igen.",true);
-          return;
-        }
-        window.dominusOpenRoulette(activeRelationshipId);
-      }));
-    }
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
     const silenceEndAt=relationship?.submissive_silenced_until
