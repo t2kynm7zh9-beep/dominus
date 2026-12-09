@@ -520,3 +520,9 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .notification-actions{display:flex;gap:8px;align-items:center;margin-top:10px}
 .notification-actions button{padding:8px 12px;font-size:12px}
 @media(max-width:520px){.notification-toolbar{align-items:stretch;flex-direction:column}.notification-toolbar button{width:100%}}
+
+.chat-safety-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;margin:12px 0;border:1px solid #a85f5f;border-radius:12px;background:#3a2529}
+.chat-safety-actions p{flex:1 0 100%;margin:0}
+.chat-safety-actions button{flex:1 1 130px;border-color:#a85f5f;color:#ffd9d9}
+.chat-message.safety-signal{border:1px solid #d27b70;background:#3a2529}
+.safety-signal-label{display:block;color:#ffe1dc;font-weight:800;letter-spacing:.2px}
