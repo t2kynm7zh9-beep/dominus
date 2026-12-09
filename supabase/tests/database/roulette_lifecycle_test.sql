@@ -54,6 +54,7 @@ select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003'
 update public.relationships set status='active'
 where id='82000000-0000-4000-8000-000000000002';
 
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select status from public.relationships where id='82000000-0000-4000-8000-000000000001'),
  'active','assigned Top/Sub relationship is active'
