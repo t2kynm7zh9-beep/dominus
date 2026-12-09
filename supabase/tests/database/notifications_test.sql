@@ -41,9 +41,9 @@ select extensions.ok(
   'ruleset requests and proposals generate recipient notifications'
 );
 select extensions.ok(
-  exists(select 1 from pg_trigger where tgrelid='public.chat_messages'::regclass and tgname='notify_roulette_task_delivery' and not tgisinternal)
-  and position('if new.roulette_session_id is null then return new' in lower(pg_get_functiondef('public.notify_roulette_task_delivery()'::regprocedure)))>0,
-  'only Roulette tasks explicitly delivered into chat can create task notifications'
+  exists(select 1 from pg_trigger where tgrelid='public.roulette_sessions'::regclass and tgname='notify_roulette_task_delivery' and not tgisinternal)
+  and position('old.task_sent_at is not null' in lower(pg_get_functiondef('public.notify_roulette_task_delivery()'::regprocedure)))>0,
+  'Roulette task notifications are emitted only after the explicit send RPC marks delivery'
 );
 select extensions.ok(
   exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications'),
