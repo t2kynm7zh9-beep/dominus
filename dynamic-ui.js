@@ -329,7 +329,7 @@
       const pending = tasks.filter(task=>["revealed","waiting"].includes(task.status));
       const accepted = tasks.filter(task=>task.status==="accepted");
       const completed = tasks.filter(task=>["declined","cancelled"].includes(task.status));
-      [[pending.length,"Afventer svar"],[accepted.length,"Accepteret"],[completed.length,"Afsluttet"]].forEach(([value,label])=>{
+      [[pending.length,"Afventer svar"],[accepted.length,"Accepteret"],[completed.length,"Afslået / annulleret"]].forEach(([value,label])=>{
         const item=el("div","control-room-stat");
         item.append(el("strong","",String(value)),el("span","small muted",label));
         stats.append(item);
