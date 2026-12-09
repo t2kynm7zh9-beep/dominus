@@ -116,7 +116,7 @@
       if (error || !data || data.status !== "active" || !canAccessRoulette(data)) {
         spinButton.disabled = true;
         setWheelLabel("LÅST","Adgang kan ikke bekræftes");
-        return say("Roulette er kun tilgængelig fra en aktiv chat for Top eller begge ubestemte deltagere.","error");
+        return say("Roulette er kun tilgængelig fra en aktiv chat for den styrende part eller begge ubestemte deltagere.","error");
       }
       const otherId = data.initiator_id === user.id ? data.invitee_id : data.initiator_id;
       const {data:profile,error:profileError} = await client.from("profiles")
@@ -185,12 +185,12 @@
     }
     if (spinButton) {
       spinButton.disabled = !canControlRoulette;
-      spinButton.title = canControlRoulette ? "" : "Kun toppen eller en ubestemt rolle kan starte Roulette";
+      spinButton.title = canControlRoulette ? "" : "Kun den styrende part eller en ubestemt rolle kan starte Roulette";
     }
     if (!canControlRoulette && !activeSession) {
       say(selectedRelationship?.status === "paused"
         ? "Relationen er på pause. Roulette er låst, indtil relationen genoptages."
-        : "Roulette er kun tilgængelig for toppen eller i en ubestemt relation.");
+        : "Roulette er kun tilgængelig for den styrende part eller i en ubestemt relation.");
     }
     option.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
@@ -538,7 +538,7 @@
     card.append(el("p","",personalizeActivityText(session.description,session)));
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele")));
-    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på toppens enhed. Dette er et spontant forslag, ikke en fast regel. Forklar aktiviteten og få et tydeligt mundtligt ja, før den begynder. Den anden deltager behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
+    card.append(el("div","notice",session.display_mode === "top_only" ? "Privat visning på den styrende parts enhed. Dette er et spontant forslag, ikke en fast regel. Forklar aktiviteten og få et tydeligt mundtligt ja, før den begynder. Den anden deltager behøver ikke telefonen. Et stop udløser aldrig en konsekvens." : "Begge kan stoppe aktiviteten når som helst. Et stop registreres neutralt og udløser aldrig en konsekvens."));
     card.append(button(session.display_mode === "top_only" ? "Registrér stop / mundtligt stop" : "Stop aktiviteten","secondary",stopSession));
     resultHost.append(card);
   }
@@ -565,7 +565,7 @@
     const selectedRelationship = relationships.find(r => r.id === relationshipId);
     if (!requestedSessionId && !canStartNewRound(selectedRelationship)) {
       spinButton.disabled = true;
-      return say("Roulette er kun tilgængelig for toppen eller i en ubestemt relation.");
+      return say("Roulette er kun tilgængelig for den styrende part eller i en ubestemt relation.");
     }
     const context=contextSelect?.value||"remote";
     await runAction(async requestedUserId => {
@@ -580,7 +580,7 @@
           if(error) {
             say(error.code === "23505"
               ? "Der er allerede en åben Roulette-runde i relationen. Opdatér status, eller vent på, at den anden deltager afslutter eller sender sin private runde."
-              : "Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret Top eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
+              : "Runden kunne ikke oprettes. Roulette kræver en aktiv, aldersbekræftet relation med en afklaret styrende part eller to ubestemte roller samt en aktivitet i den valgte kontekst.","error");
             return;
           }
           if(wheel){wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");}
@@ -655,8 +655,8 @@
     }
     createOrReady();
   });
-  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
-  displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun toppen ser resultatet":"Opret fælles roulette-runde");});
+  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun den styrende part ser resultatet":"Opret fælles roulette-runde");});
+  displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun den styrende part ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   async function persistVisibleTaskOptions() {
     if (!activeSession || activeSession.status!=="revealed" || activeSession.task_sent_at || activeSession.created_by!==user?.id) return;
