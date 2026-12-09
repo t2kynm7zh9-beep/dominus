@@ -47,7 +47,7 @@ if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8");
   let previousIndex = -1;
   for (const section of sections) {
-    const marker = section.split("\\n", 1)[0];
+    const marker = section.split("\n", 1)[0];
     const markerIndex = current.indexOf(marker);
     if (markerIndex <= previousIndex || !current.includes(section.trimEnd())) {
       console.error(`Bootstrap is missing or out of order: ${marker}`);
