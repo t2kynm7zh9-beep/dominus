@@ -4,26 +4,27 @@ This document separates current role authority from ideas for future development
 
 ## Current authority in the development branch
 
-| Capability | Top | Sub / Slave |
-|---|---|---|
-| Roulette after roles are assigned | Create, configure, approve and explicitly deliver tasks | No Roulette controls; receive only tasks sent to chat |
-| Roulette while both roles are undefined | Both participants have equal Top-level controls | Not applicable until roles are agreed |
-| Rulesets | Propose rulesets and manage the Top-side workflow | Review, accept, decline, or request a ruleset |
-| Delivered Roulette task | Send and follow status | Accept or decline in chat |
-| Herskerindens control room | Private relationship-level task and ruleset overview | Not visible; retains the same task and ruleset rights as already agreed |
-| Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol; the app does not add a shortcut that breaks a configured silence |
-| Role changes | Propose; cannot apply alone | Propose; cannot apply alone |
-| Relationship exit and stop | Must respect either participant's stop/exit | Same rights to stop, pause, block, report and exit |
+| Capability | Top | Sub / Slave | Both Ubestemt |
+|---|---|---|---|
+| Roulette after roles are assigned | Create, configure, approve and explicitly deliver tasks | Receive tasks sent to chat; accept or decline | Not applicable once roles are fixed |
+| Roulette while both roles are undefined | Equal exploratory Top-level controls for both | Not applicable until roles are agreed | Both can create and manage exploratory rounds |
+| Rulesets | Author proposals and manage the Top-side workflow | Review, accept, decline, or request changes | Both can author and manage exploratory rulesets |
+| Delivered Roulette task | Send and follow status | Accept or decline in chat | Either participant can respond while both remain Ubestemt |
+| Control room | Full relationship-level workspace | Not visible; retains participant-side rights | Both have the same control-room access and controls |
+| Chat protocol | Set a 1–3 consecutive-message limit or temporary silence up to 24 hours | Uses chat within the agreed protocol | Both can configure future Sub/Slave settings; neither is restricted while both remain Ubestemt |
+| Relationship display names | Manage Top and Sub/Slave names | Uses the agreed names | Either participant can edit the shared prospective role names |
+| Role changes | Propose; cannot apply alone | Propose; cannot apply alone | Either can propose; the other must explicitly approve |
+| Relationship exit and stop | Must respect either participant's stop/exit | Same rights to stop, pause, block, report and exit | Same rights to stop, pause, block, report and exit |
 
 ## High-value future capabilities
 
 ### 1. Herskerindens control room
-Implemented in the development branch as a private, relationship-specific workspace. It includes the agreed chat protocol, role-change approvals, Roulette response counts and activity, ruleset versions, a permission-request center, shared schedule proposals and a metadata-only activity history. Private Roulette results remain subject to the existing creator-only visibility rules.
+Implemented in the development branch as a private, relationship-specific workspace. It includes the agreed chat protocol, role-change approvals, Roulette response counts and activity, ruleset versions, a permission-request center, shared schedule proposals and a metadata-only activity history. The assigned Top sees it in a fixed Top/Sub or Top/Slave relationship; while both participants are Ubestemt, both receive the same workspace access and exploratory controls. Private Roulette results remain subject to the existing creator-only visibility rules.
 
 The dashboard is an organizer, not a way to silently create obligations. A task is visible to the recipient only after it is explicitly sent.
 
 ### 2. Permission requests
-Implemented with relationship-scoped database records and RPC-only writes. The assigned Sub/Slave can submit a concrete request; the assigned Top can approve, decline or ask for clarification. The requester can provide a follow-up or withdraw an open request. Decisions are recorded and both participants can read the request history. The feature does not gate emergency action or personal autonomy.
+Implemented with relationship-scoped database records and RPC-only writes. In a fixed role pairing, the assigned Sub/Slave can submit a concrete request and the assigned Top can approve, decline or ask for clarification. The requester can provide a follow-up or withdraw an open request. Decisions are recorded and both participants can read the request history. While both participants are Ubestemt, either may decide an already-pending request, but the fixed-role request workflow is not used to invent a hierarchy before roles are agreed. The feature does not gate personal autonomy.
 
 ### 3. Shared calendar and routines
 Implemented with one-time appointment and recurring routine proposals. Either participant can propose an item, the other participant must explicitly accept or decline it, and either participant can cancel an accepted item. Recurring routines require a finite end date, limited to one year. Only accepted proposals become shared agreements.
