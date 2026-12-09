@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(17);
+select extensions.plan(23);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -126,6 +126,45 @@ values('84100000-0000-4000-8000-000000000004','84100000-0000-4000-8000-000000000
 select extensions.is(
  (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000003'::uuid])),
  0,'a block in either direction immediately hides online presence'
+);
+
+-- A role change away from Top must revoke the previous relationship opt-in.
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000001',true);
+select set_config('test.presence_role_request',
+ public.request_relationship_role_change('85100000-0000-4000-8000-000000000001','sub')::text,true);
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_role_change(current_setting('test.presence_role_request')::uuid,'approve'),
+ 'approved','the other participant approves the role change away from Top'
+);
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::int from public.get_my_online_visibility()
+  where relationship_id='85100000-0000-4000-8000-000000000001'),
+ 0,'changing from Top to Sub deletes the old online visibility opt-in'
+);
+select extensions.is(
+ public.set_my_online_presence(),false,'the former Top heartbeat is cleared after the role change'
+);
+
+-- Returning to Top does not silently restore the old consent.
+select set_config('test.presence_role_request',
+ public.request_relationship_role_change('85100000-0000-4000-8000-000000000001','dominant')::text,true);
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_role_change(current_setting('test.presence_role_request')::uuid,'approve'),
+ 'approved','the other participant approves the return to Top'
+);
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.set_my_online_presence(),false,'returning to Top requires a fresh visibility choice'
+);
+select extensions.is(
+ public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000001',true),
+ true,'the returned Top can explicitly opt in again'
+);
+select extensions.is(
+ public.set_my_online_presence(),true,'the returned Top can publish only after the new opt-in'
 );
 
 -- Expired heartbeats must disappear even if the participant remains opted in.
