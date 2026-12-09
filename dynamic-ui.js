@@ -22,7 +22,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
+  const roleName = role => ({dominant:"Styrende part (Hersker/Herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
   const card = (message) => host.append(el("div","card muted",message));
 
   function syncRoleChangeRealtime() {
@@ -201,7 +201,7 @@
       const roleChoice=el("select","role-choice-select");
       const compatibleChoices=[
         ["undefined","Jeg vil forblive ubestemt"],
-        ["dominant","Jeg vil være hersker/herskerinde"],
+        ["dominant","Jeg vil være styrende part (Hersker/Herskerinde)"],
         ["slave","Jeg vil være slave"]
       ];
       compatibleChoices.forEach(([value,label])=>{const option=el("option","",label);option.value=value;roleChoice.append(option);});
