@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(7);
+select extensions.plan(8);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -73,18 +73,30 @@ select extensions.ok(
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000001',true);
 select set_config('test.neutral_session_id',
- public.create_roulette_session('85000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
+ public.create_dominant_roulette_session('85000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 select extensions.is(
  (select count(*)::int from public.roulette_sessions where id=current_setting('test.neutral_session_id')::uuid),
  1,
- 'participant can read Roulette in an undefined relationship'
+ 'an undecided participant can read their own private Roulette result'
 );
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000003',true);
 select extensions.is(
  (select count(*)::int from public.roulette_sessions where id=current_setting('test.neutral_session_id')::uuid),
+ 0,
+ 'the other undecided participant cannot read a local result before delivery'
+);
+
+select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.neutral_session_id')::uuid) is not null,
+ 'an undecided creator can explicitly send their result to the active chat'
+);
+select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.neutral_session_id')::uuid),
  1,
- 'both equal participants can read the shared result in an undefined relationship'
+ 'both undecided participants can read the result only after explicit chat delivery'
 );
 
 select set_config('request.jwt.claim.sub','84000000-0000-4000-8000-000000000002',true);
