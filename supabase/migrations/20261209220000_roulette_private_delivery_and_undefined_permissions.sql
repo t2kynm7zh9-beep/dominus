@@ -301,19 +301,17 @@ on public.roulette_sessions
 for select to authenticated
 using (
   public.is_relationship_participant(relationship_id)
+  and exists (
+    select 1 from public.relationships r
+    where r.id=roulette_sessions.relationship_id
+      and (
+        (r.initiator_id=(select auth.uid()) and coalesce(r.initiator_relation_role,'undefined') not in ('sub','slave'))
+        or (r.invitee_id=(select auth.uid()) and coalesce(r.invitee_relation_role,'undefined') not in ('sub','slave'))
+      )
+  )
   and (
     created_by=(select auth.uid())
-    or (
-      delivery_mode='chat'
-      and exists (
-        select 1 from public.relationships r
-        where r.id=roulette_sessions.relationship_id
-          and (
-            (r.initiator_id=(select auth.uid()) and coalesce(r.initiator_relation_role,'undefined') not in ('sub','slave'))
-            or (r.invitee_id=(select auth.uid()) and coalesce(r.invitee_relation_role,'undefined') not in ('sub','slave'))
-          )
-      )
-    )
+    or delivery_mode='chat'
   )
 );
 
@@ -369,3 +367,70 @@ grant execute on function public.get_my_pending_roulette_tasks(uuid) to authenti
 
 comment on column public.roulette_sessions.delivery_mode is
   'local keeps the result creator-private; chat is set only by the explicit send-to-chat approval RPC.';
+
+
+-- In an undecided relationship, the recipient may accept or decline a task
+-- delivered to chat. Once roles are fixed, only the assigned Sub/Slave responds.
+create or replace function public.respond_to_dominant_roulette_task(
+  target_session_id uuid,
+  target_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  recipient_role text;
+  creator_role text;
+  undecided boolean;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid task response'; end if;
+
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or s.status<>'revealed' or s.delivery_mode<>'chat'
+     or s.task_sent_at is null or s.created_by=auth.uid() then
+    raise exception 'No delivered task is awaiting your response';
+  end if;
+
+  select * into r from public.relationships where id=s.relationship_id for update;
+  if not found or r.status<>'active'
+     or auth.uid() not in (r.initiator_id,r.invitee_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'The relationship is no longer active';
+  end if;
+
+  undecided := coalesce(r.initiator_relation_role,'undefined')='undefined'
+    and coalesce(r.invitee_relation_role,'undefined')='undefined';
+  recipient_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+  creator_role := case when s.created_by=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+
+  if not (
+    (undecided)
+    or (creator_role='dominant' and recipient_role in ('sub','slave'))
+  ) then
+    raise exception 'Only the task recipient may respond';
+  end if;
+
+  update public.roulette_sessions set status=target_decision,resolved_at=now()
+  where id=target_session_id;
+
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision)
+  on conflict (session_id,user_id) do update
+    set decision=excluded.decision,responded_at=now();
+
+  return target_decision;
+end;
+$$;
+
+revoke all on function public.respond_to_dominant_roulette_task(uuid,text) from public,anon;
+grant execute on function public.respond_to_dominant_roulette_task(uuid,text) to authenticated;
