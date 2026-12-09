@@ -55,6 +55,20 @@ returns table(user_id uuid) language sql stable security definer set search_path
  where r.status='active' and ((r.initiator_id=auth.uid() and r.invitee_id=target.id) or (r.initiator_id=target.id and r.invitee_id=auth.uid()))
  and ((r.initiator_id=target.id and r.initiator_relation_role in ('dominant','undefined')) or (r.invitee_id=target.id and r.invitee_relation_role in ('dominant','undefined'))));
 $$;
+create or replace function public.get_my_online_visibility()
+returns table(relationship_id uuid, enabled boolean)
+language sql stable security definer set search_path = ''
+as $
+ select pref.relationship_id,pref.enabled
+ from public.relationship_presence_preferences pref
+ join public.relationships r on r.id=pref.relationship_id
+ where pref.visible_user_id=auth.uid()
+   and r.status='active'
+   and auth.uid() in (r.initiator_id,r.invitee_id);
+$;
+revoke all on function public.get_my_online_visibility() from public,anon;
+grant execute on function public.get_my_online_visibility() to authenticated;
+
 revoke all on function public.set_relationship_online_visibility(uuid,boolean) from public,anon;
 grant execute on function public.set_relationship_online_visibility(uuid,boolean) to authenticated;
 revoke all on function public.set_my_online_presence() from public,anon;
