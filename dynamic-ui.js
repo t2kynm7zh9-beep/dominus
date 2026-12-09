@@ -23,7 +23,7 @@
     status.textContent = message;
     status.className = "notice" + (kind ? " " + kind : "");
   };
-  const roleName = role => ({dominant:"Hersker/herskerinde",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
+  const roleName = role => ({dominant:"Top (hersker/herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet"}[role] || "Medlem");
   const card = (message) => host.append(el("div","card muted",message));
 
   async function load() {
@@ -597,7 +597,7 @@
         host.append(el("p","small muted","Udarbejd et konkret forslag. Det bliver først gældende, når din relation har accepteret det."));
         host.append(createRulesetForm(relationship,otherId,null,mode));
       } else if (isSubmissive && partnerIsDominant) {
-        host.append(el("p","small muted","Din herskerinde kan oprette og foreslå et regelsæt. Skriv i chatten, hvis du ønsker at drøfte rammer eller ændringer."));
+        host.append(el("p","small muted","Din Top kan oprette og foreslå et regelsæt. Skriv i chatten, hvis du ønsker at drøfte rammer eller ændringer."));
       } else {
         host.append(el("p","small muted","Der er endnu ikke oprettet et "+(mode==="remote"?"Remote":"fysisk")+" regelsæt."));
       }
