@@ -31,7 +31,7 @@ create policy relationship_role_change_participant_read
   using (exists (
     select 1 from public.relationships r
     where r.id=relationship_id
-      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and (select auth.uid()) in (r.initiator_id,r.invitee_id)
   ));
 revoke all on public.relationship_role_change_requests from public, anon, authenticated;
 grant select on public.relationship_role_change_requests to authenticated;
