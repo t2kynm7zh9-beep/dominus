@@ -18,6 +18,7 @@
   let activeRelationshipStatus = null;
   let relationshipContextSequence = 0;
   let busy = false;
+  let safetySignalBusy = false;
   let channel = null;
   let loading = false;
   let refreshQueued = false;
@@ -750,20 +751,25 @@
   });
 
   async function sendSafetySignal(conversationId,signal) {
-    if(!user||!["stop","help"].includes(signal))return;
+    if(!user||safetySignalBusy||!["stop","help"].includes(signal))return;
+    safetySignalBusy=true;
     const requestedUserId=user.id;
-    const {error}=await client.rpc("send_chat_safety_signal",{
-      target_conversation_id:conversationId,target_signal:signal
-    });
-    if(user?.id!==requestedUserId)return;
-    if(error){
-      say("Sikkerhedssignalet kunne ikke sendes. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
-      return;
+    try {
+      const {error}=await client.rpc("send_chat_safety_signal",{
+        target_conversation_id:conversationId,target_signal:signal
+      });
+      if(user?.id!==requestedUserId)return;
+      if(error){
+        say("Sikkerhedssignalet kunne ikke sendes. Brug jeres aftalte direkte stopord og kontakt hinanden på anden vis.",true);
+        return;
+      }
+      say(signal==="stop"
+        ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
+        :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.","success");
+      await loadThread(conversationId);
+    } finally {
+      safetySignalBusy=false;
     }
-    say(signal==="stop"
-      ?"STOP er sendt. Alle accepterede Roulette-aktiviteter i relationen er stoppet."
-      :"Hjælpesignalet er sendt. Den anden part er blevet underrettet.","success");
-    await loadThread(conversationId);
   }
 
   window.dominusOpenChatConversation = async (conversationId,relationshipId) => {
