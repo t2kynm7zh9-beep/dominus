@@ -679,6 +679,7 @@
       const theirs = r.initiator_id === currentUserId ? r.invitee_relation_role : r.initiator_relation_role;
       const card = node("article","card relationship-room-card");
       card.dataset.onlineUserId = otherId;
+      card.dataset.onlineRelationshipId = r.id;
       const header = node("div","relationship-room-heading");
       const identity = node("div","");
       identity.append(node("h3","",relationshipPersonLabel(r,mine,person)));
@@ -686,6 +687,24 @@
       header.append(identity,node("span","pill",r.status === "active" ? "AKTIV" : r.status === "paused" ? "PAUSE" : "AFSLUTTET"));
       card.append(header);
       card.append(node("p","small muted",roleLabel(mine)+" · "+roleLabel(theirs)));
+      if (r.status === "active" && ["dominant","undefined"].includes(mine || "undefined")) {
+        const visibility = node("label","relationship-online-setting");
+        const checkbox = node("input","");
+        checkbox.type = "checkbox";
+        checkbox.checked = false;
+        checkbox.dataset.relationshipOnlineToggle = r.id;
+        checkbox.addEventListener("change", async () => {
+          checkbox.disabled = true;
+          const { error } = await client.rpc("set_relationship_online_visibility", { p_relationship_id: r.id, p_enabled: checkbox.checked });
+          checkbox.disabled = false;
+          if (error) { checkbox.checked = !checkbox.checked; say("Online-synligheden kunne ikke ændres. Prøv igen.", "error"); return; }
+          window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
+        });
+        visibility.append(checkbox, node("span","small","Vis mig som online for denne relation"));
+        card.append(visibility);
+      } else if (r.status === "active" && ["sub","slave"].includes(mine)) {
+        card.append(node("p","small muted","Online-synlighed for denne relation styres af herskerinden."));
+      }
       if (person?.bio) card.append(node("p","muted",person.bio));
       if (person?.avatar_url) {
         const avatar = node("img","relationship-list-avatar");
@@ -1050,7 +1069,7 @@
 
     editorForm.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
     const { data: ownProfile, error: profileError } = await client.from("profiles")
-      .select("handle,display_name,city,bio,is_visible,show_online_status,avatar_path")
+      .select("handle,display_name,city,bio,is_visible,avatar_path")
       .eq("id", activeUser.id)
       .maybeSingle();
     if (request !== editorSequence || user?.id !== activeUser.id) return;
@@ -1078,7 +1097,6 @@
       document.getElementById("profileCity").value = ownProfile.city || "";
       document.getElementById("profileBio").value = ownProfile.bio || "";
       document.getElementById("profilePublish").checked = !!ownProfile.is_visible;
-      document.getElementById("profileShowOnlineStatus").checked = !!ownProfile.show_online_status;
       profilePhotoInput.dataset.currentPath = ownProfile.avatar_path || "";
       if (removeProfilePhotoBtn) removeProfilePhotoBtn.disabled = !ownProfile.avatar_path;
       if (ownProfile.avatar_path) {
@@ -1111,7 +1129,7 @@
     saveProfileBtn.disabled = true;
     try {
       const { error: hideError } = await client.from("profiles")
-        .update({ is_visible: false, show_online_status: false, avatar_path: null })
+        .update({ is_visible: false, avatar_path: null })
         .eq("id", activeUser.id);
       if (user?.id !== activeUser.id) return;
       if (hideError && hideError.code !== "PGRST116") {
@@ -1208,7 +1226,6 @@
         city: document.getElementById("profileCity").value.trim() || null,
         bio: document.getElementById("profileBio").value.trim() || null,
         is_visible: wantsPublic,
-        show_online_status: document.getElementById("profileShowOnlineStatus").checked,
         avatar_path: profilePhotoInput.dataset.currentPath || null
       };
       let uploadedPhotoPath = null;
