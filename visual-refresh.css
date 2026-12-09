@@ -269,3 +269,24 @@ hr{border:0;border-top:1px solid var(--line)}
   #chatThread .chat-thread-form button{width:100%}
   #chatThread .chat-message{max-width:94%}
 }
+
+
+/* Ruleset questionnaire: focused one-question-at-a-time flow */
+.ruleset-form{display:grid;gap:14px}
+.ruleset-wizard-nav{display:grid;grid-template-columns:auto minmax(50px,1fr) auto;align-items:center;gap:10px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.ruleset-wizard-nav>button{min-height:42px;padding:9px 14px}
+.ruleset-wizard-progress{grid-column:1/-1;grid-row:1;height:5px;border-radius:20px;background:#39343e;overflow:hidden}
+.ruleset-wizard-track{height:5px;width:100%;border-radius:20px;background:#39343e;overflow:hidden}
+.ruleset-wizard-track span{display:block;height:100%;width:0;border-radius:20px;background:var(--gold);transition:width .18s ease}
+.ruleset-wizard-progress-label{grid-column:1/-1;grid-row:2;text-align:center;font-size:12px;letter-spacing:.02em}
+.ruleset-wizard-nav>button:first-child{grid-column:1;grid-row:3}
+.ruleset-wizard-nav>button:last-child{grid-column:3;grid-row:3}
+.ruleset-question{display:grid;gap:9px;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ruleset-question>label{font-size:14px;line-height:1.45;font-weight:650;color:var(--cream)}
+.ruleset-question select,.ruleset-question input{width:100%;min-height:46px;margin:0}
+.ruleset-question-group{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel2)}
+.ruleset-question-group>summary,.ruleset-mode>summary{cursor:pointer;padding:9px 5px;font-weight:650;color:var(--cream)}
+.ruleset-question-list{display:grid;gap:9px;padding:8px 0}
+.ruleset-document{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;padding:16px;border:1px solid var(--line);border-radius:12px;background:#141218;color:var(--cream);font:inherit;font-size:13px}
+.ruleset-preview{border-color:#77664d}
+@media(max-width:480px){.ruleset-wizard-nav{gap:7px;padding:10px}.ruleset-wizard-nav>button{padding:8px 10px;font-size:12px}}
