@@ -76,6 +76,7 @@ begin
 
   select * into rel from public.relationships r where r.id=new.relationship_id;
   if not found or rel.status<>'active'
+     or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id)
      or new.created_by is distinct from auth.uid()
      or not (
        (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant'
@@ -356,7 +357,7 @@ begin
     raise exception 'A non-zero point change and a reason of 3-500 characters are required';
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
-  if not found or rel.status<>'active' then raise exception 'An active relationship is required'; end if;
+  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then raise exception 'An active, age-verified relationship is required'; end if;
   if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
   elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
   else raise exception 'A defined Top/Sub relationship is required'; end if;
@@ -449,7 +450,7 @@ begin
     if target_action_type<>'reward' or config_limit is null or config_limit not between 1 and 3 then raise exception 'Extra messages must be between one and three'; end if;
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
-  if not found or rel.status<>'active' then raise exception 'An active relationship is required'; end if;
+  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then raise exception 'An active, age-verified relationship is required'; end if;
   if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
   elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
   else raise exception 'A defined Top/Sub relationship is required'; end if;
@@ -872,7 +873,7 @@ begin
     raise exception 'An active relationship chat is required';
   end if;
   select * into rel from public.relationships r where r.id=conv.relationship_id for update;
-  if not found or rel.status<>'active' then raise exception 'The relationship must be active'; end if;
+  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then raise exception 'The relationship must be active and age-verified'; end if;
   my_role:=case when auth.uid()=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end;
   if my_role not in ('sub','slave') then raise exception 'Only the Sub/Slave participant can request permission to ask'; end if;
   if rel.submissive_silenced_until is not null and rel.submissive_silenced_until>clock_timestamp() then
