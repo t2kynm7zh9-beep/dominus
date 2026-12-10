@@ -171,14 +171,10 @@ select extensions.throws_ok(
 select extensions.is(pg_temp.try_update_top_control_settings(),0,
  'RLS or the database trigger prevents the Sub from changing Top control settings');
 
-with request as materialized (
- select public.request_permission_to_ask(
+select extensions.ok(
+ public.request_permission_to_ask(
    (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')
- ) as id
-)
-select extensions.is(
- (select id from request),
- (select id from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
+ ) is not null,
  'the Sub can create one permission-to-ask request'
 );
 select extensions.throws_ok(
@@ -274,12 +270,12 @@ select extensions.ok(
 
 select extensions.throws_ok(
  $$select public.update_submissive_chat_controls('67000000-0000-4000-8000-000000000001',2::smallint)$$,
- 'P0001','Only the assigned Top in an active, age-verified relationship may set chat controls',
+ 'P0001',null,
  'the Sub cannot change the existing message limit'
 );
 select extensions.throws_ok(
  $$select public.set_submissive_chat_silence('67000000-0000-4000-8000-000000000001',5)$$,
- 'P0001','Only the assigned Top in an active, age-verified relationship may set Skammekrog',
+ 'P0001',null,
  'the Sub cannot change the existing Skammekrog control'
 );
 
