@@ -55,6 +55,30 @@
         const row = payload.new || payload.old;
         if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
       })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_point_entries"
+      }, payload => {
+        const row=payload.new||payload.old;
+        if(row?.relationship_id&&relationships.some(r=>r.id===row.relationship_id))load();
+      })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_point_actions"
+      }, payload => {
+        const row=payload.new||payload.old;
+        if(row?.relationship_id&&relationships.some(r=>r.id===row.relationship_id))load();
+      })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_point_threshold_events"
+      }, payload => {
+        const row=payload.new||payload.old;
+        if(row?.relationship_id&&relationships.some(r=>r.id===row.relationship_id))load();
+      })
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_ask_requests"
+      }, payload => {
+        const row=payload.new||payload.old;
+        if(row?.relationship_id&&relationships.some(r=>r.id===row.relationship_id))load();
+      })
       .subscribe();
   }
 
