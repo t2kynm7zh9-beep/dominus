@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(47);
+select extensions.plan(51);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
