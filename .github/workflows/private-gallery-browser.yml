@@ -44,6 +44,8 @@ jobs:
       - name: Configure browser app for local Supabase
         run: |
           eval "$(supabase status -o env)"
+          export DOMINUS_LOCAL_URL="$API_URL"
+          export DOMINUS_LOCAL_ANON_KEY="$ANON_KEY"
           echo "DOMINUS_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
           echo "DOMINUS_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
           node --input-type=module <<'NODE'
@@ -51,10 +53,11 @@ jobs:
           const url = process.env.DOMINUS_LOCAL_URL;
           const key = process.env.DOMINUS_LOCAL_ANON_KEY;
           if (!url || !key) throw new Error("Local Supabase URL or anon key is missing");
-          fs.writeFileSync("supabase-config.js",
-            "// Generated only inside the isolated browser-test runner.\\n" +
+          fs.writeFileSync("supabase-config.js", [
+            "// Generated only inside the isolated browser-test runner.",
             "window.DOMINUS_SUPABASE_CONFIG = Object.freeze(" +
-            JSON.stringify({ url, publishableKey: key }) + ");\\n");
+              JSON.stringify({ url, publishableKey: key }) + ");"
+          ].join(String.fromCharCode(10)) + String.fromCharCode(10));
           NODE
 
       - name: Install pinned Playwright runtime
