@@ -56,6 +56,12 @@
         if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
       })
       .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_tasks"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
+      })
+      .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_point_entries"
       }, payload => {
         const row=payload.new||payload.old;
