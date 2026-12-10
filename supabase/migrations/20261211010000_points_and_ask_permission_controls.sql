@@ -1135,7 +1135,16 @@ as $$
       where r.status='active'
         and ((r.initiator_id=auth.uid() and r.invitee_id=target.id) or (r.initiator_id=target.id and r.invitee_id=auth.uid()))
         and ((r.initiator_id=target.id and r.initiator_relation_role in ('dominant','undefined')) or (r.invitee_id=target.id and r.invitee_relation_role in ('dominant','undefined')))
-        and not public.has_active_relationship_point_action(r.id,target.id,'hide_online')
+        and not (
+          public.has_active_relationship_point_action(r.id,auth.uid(),'hide_online')
+          and (
+            (r.initiator_id=auth.uid() and r.initiator_relation_role in ('sub','slave')
+              and r.invitee_id=target.id and r.invitee_relation_role='dominant')
+            or
+            (r.invitee_id=auth.uid() and r.invitee_relation_role in ('sub','slave')
+              and r.initiator_id=target.id and r.initiator_relation_role='dominant')
+          )
+        )
     );
 $$;
 revoke all on function public.get_online_status(uuid[]) from public,anon;
