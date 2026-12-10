@@ -36,13 +36,13 @@ as $$
     else
       exists (
         select 1 from public.age_assurance viewer_age
-        where viewer_age.user_id = (select auth.uid())
+        where viewer_age.user_id::text = (select auth.uid())::text
           and viewer_age.status = 'verified'
           and (viewer_age.expires_at is null or viewer_age.expires_at > now())
       )
       and exists (
         select 1 from public.age_assurance owner_age
-        where owner_age.user_id = p_owner_id
+        where owner_age.user_id::text = p_owner_id
           and owner_age.status = 'verified'
           and (owner_age.expires_at is null or owner_age.expires_at > now())
       )
@@ -58,8 +58,8 @@ as $$
       )
       and not exists (
         select 1 from public.blocks b
-        where (b.blocker_id = (select auth.uid()) and b.blocked_id::text = p_owner_id)
-           or (b.blocker_id::text = p_owner_id and b.blocked_id = (select auth.uid()))
+        where (b.blocker_id::text = (select auth.uid())::text and b.blocked_id::text = p_owner_id)
+           or (b.blocker_id::text = p_owner_id and b.blocked_id::text = (select auth.uid())::text)
       )
   end;
 $$;
