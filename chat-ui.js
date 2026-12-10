@@ -510,6 +510,10 @@
         target_conversation_id:id,
         target_session_ids:rouletteMessageIds
       });
+      // The task-state RPC is asynchronous too: do not let an older thread
+      // overwrite the UI after the user switches account, relationship, or chat.
+      if(requestSequence!==threadLoadSequence || !user || user.id!==requestedUserId ||
+         selectedId!==id || activeRelationshipId!==c.relationship_id) return;
       if(taskResult.error) {
         say("Roulette-opgavens svarstatus kunne ikke hentes. Opdatér chatten.",true);
       } else {
