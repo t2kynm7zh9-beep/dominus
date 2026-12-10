@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(56);
+select extensions.plan(60);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -415,6 +415,49 @@ select extensions.ok(
  (select paused_at is null and expires_at>clock_timestamp()
   from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1),
  'Top resume restores the remaining punishment duration'
+);
+
+
+-- Both participants receive equal ruleset-configuration rights while both are Ubestemt.
+update public.relationships
+set initiator_relation_role='undefined',invitee_relation_role='undefined'
+where id='67000000-0000-4000-8000-000000000001';
+select extensions.lives_ok(
+ $q$
+ insert into public.relationship_rulesets(
+   relationship_id,version,created_by,assigned_to,title,answers,document,status,
+   mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+ )
+ select relationship_id,2,auth.uid(),invitee_id,'Top proposal while undecided',answers,document,'draft',
+   mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+ from public.relationship_rulesets where relationship_id='67000000-0000-4000-8000-000000000001' and version=1
+ $q$,
+ 'the first participant can propose control settings while both roles are Ubestemt'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_rulesets
+  where relationship_id='67000000-0000-4000-8000-000000000001' and version=2 and created_by='66000000-0000-4000-8000-000000000001'),
+ 1,
+ 'the first participant proposal is stored as a separate draft'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.lives_ok(
+ $q$
+ insert into public.relationship_rulesets(
+   relationship_id,version,created_by,assigned_to,title,answers,document,status,
+   mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+ )
+ select relationship_id,3,auth.uid(),initiator_id,'Second proposal while undecided',answers,document,'draft',
+   mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+ from public.relationship_rulesets where relationship_id='67000000-0000-4000-8000-000000000001' and version=1
+ $q$,
+ 'the second participant can also propose control settings while both roles are Ubestemt'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_rulesets
+  where relationship_id='67000000-0000-4000-8000-000000000001' and version=3 and created_by='66000000-0000-4000-8000-000000000002'),
+ 1,
+ 'the second participant proposal is stored as a separate draft'
 );
 
 reset role;
