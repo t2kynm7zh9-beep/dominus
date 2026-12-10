@@ -95,8 +95,9 @@
     if(!confirm("Vil du slette billedet permanent fra dit galleri?"))return;
     button.disabled=true;
     const {error:storageError}=await client.storage.from("private-galleries").remove([item.object_path]);
+    if(storageError) { say("Billedfilen kunne ikke slettes. Metadata er bevaret, så du kan prøve igen.","error"); button.disabled=false; return; }
     const {error:rowError}=await client.from("private_gallery_items").delete().eq("id",item.id).eq("owner_id",user.id);
-    if(storageError||rowError) { say("Billedet kunne ikke slettes fuldt ud. Prøv igen.","error"); button.disabled=false; return; }
+    if(rowError) { say("Billedfilen er slettet, men registreringen kunne ikke fjernes. Genindlæs og prøv igen.","error"); button.disabled=false; return; }
     render();
   }
   async function upload() {
