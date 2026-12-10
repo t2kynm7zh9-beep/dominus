@@ -11352,6 +11352,10 @@ begin
   if viewer is null then return false; end if;
   if viewer=p_owner_id then return true; end if;
   if p_relationship_id is null then return false; end if;
+  if not public.is_age_verified(viewer) or not public.is_age_verified(p_owner_id) then return false; end if;
+  if exists (select 1 from public.blocks b where
+    (b.blocker_id=viewer and b.blocked_id=p_owner_id)
+    or (b.blocker_id=p_owner_id and b.blocked_id=viewer)) then return false; end if;
   select * into rel from public.relationships r
    where r.id=p_relationship_id and r.status='active'
      and viewer in (r.initiator_id,r.invitee_id)
