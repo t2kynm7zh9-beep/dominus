@@ -642,286 +642,91 @@ $$;
 revoke all on function public.guard_relationship_state() from public,anon,authenticated;
 
 -- Tighten the existing chat controls: only the assigned Top can configure them.
-create or replace function public.update_submissive_chat_controls(target_relationship_id uuid,target_message_limit smallint)
+create or replace function public.update_submissive_chat_controls(
+  target_relationship_id uuid,
+  target_message_limit smallint
+)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare rel public.relationships%rowtype;
+declare
+  rel public.relationships%rowtype;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if target_message_limit is not null and target_message_limit not between 1 and 3 then
     raise exception 'Message limit must be unlimited or between one and three';
   end if;
-  select * into rel from public.relationships where id=target_relationship_id for update;
-  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id)
+
+  select * into rel from public.relationships
+  where id=target_relationship_id for update;
+  if not found or rel.status<>'active'
+     or not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id)
-     or not ((rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
-          or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')) then
-    raise exception 'Only the assigned Top in an active, age-verified relationship may set chat controls';
+     or not (
+       (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
+       or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
+       or (rel.initiator_id=auth.uid() and coalesce(rel.initiator_relation_role,'undefined')='undefined' and coalesce(rel.invitee_relation_role,'undefined')='undefined')
+       or (rel.invitee_id=auth.uid() and coalesce(rel.initiator_relation_role,'undefined')='undefined' and coalesce(rel.invitee_relation_role,'undefined')='undefined')
+     ) then
+    raise exception 'Only the assigned Top or a participant in an undecided relationship may set chat controls';
   end if;
-  update public.relationships set submissive_message_limit=target_message_limit where id=target_relationship_id returning * into rel;
-  return jsonb_build_object('submissive_message_limit',rel.submissive_message_limit,'submissive_silenced_until',rel.submissive_silenced_until);
+
+  update public.relationships
+  set submissive_message_limit=target_message_limit
+  where id=target_relationship_id
+  returning * into rel;
+
+  return jsonb_build_object(
+    'submissive_message_limit',rel.submissive_message_limit,
+    'submissive_silenced_until',rel.submissive_silenced_until
+  );
 end;
 $$;
-create or replace function public.set_submissive_chat_silence(target_relationship_id uuid,target_duration_minutes integer)
+
+create or replace function public.set_submissive_chat_silence(
+  target_relationship_id uuid,
+  target_duration_minutes integer
+)
 returns timestamptz
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare rel public.relationships%rowtype; silence_end timestamptz;
+declare
+  rel public.relationships%rowtype;
+  silence_end timestamptz;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if target_duration_minutes is null or target_duration_minutes not between 0 and 1440 then
     raise exception 'Silence duration must be between zero and 1440 minutes';
   end if;
-  select * into rel from public.relationships where id=target_relationship_id for update;
-  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id)
+
+  select * into rel from public.relationships
+  where id=target_relationship_id for update;
+  if not found or rel.status<>'active'
+     or not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id)
-     or not ((rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
-          or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')) then
-    raise exception 'Only the assigned Top in an active, age-verified relationship may set Skammekrog';
+     or not (
+       (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
+       or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
+       or (rel.initiator_id=auth.uid() and coalesce(rel.initiator_relation_role,'undefined')='undefined' and coalesce(rel.invitee_relation_role,'undefined')='undefined')
+       or (rel.invitee_id=auth.uid() and coalesce(rel.initiator_relation_role,'undefined')='undefined' and coalesce(rel.invitee_relation_role,'undefined')='undefined')
+     ) then
+    raise exception 'Only the assigned Top or a participant in an undecided relationship may set chat silence';
   end if;
-  silence_end:=case when target_duration_minutes=0 then null else clock_timestamp()+make_interval(mins=>target_duration_minutes) end;
-  update public.relationships set submissive_silenced_until=silence_end,submissive_silence_remaining_seconds=null where id=target_relationship_id;
+
+  silence_end:=case when target_duration_minutes=0 then null
+    else clock_timestamp()+make_interval(mins=>target_duration_minutes) end;
+  update public.relationships
+  set submissive_silenced_until=silence_end
+  where id=target_relationship_id;
+
   return silence_end;
 end;
 $$;
-revoke all on function public.update_submissive_chat_controls(uuid,smallint) from public,anon;
-grant execute on function public.update_submissive_chat_controls(uuid,smallint) to authenticated;
-revoke all on function public.set_submissive_chat_silence(uuid,integer) from public,anon;
-grant execute on function public.set_submissive_chat_silence(uuid,integer) to authenticated;
 
-create table if not exists public.relationship_ask_requests (
-  id uuid primary key default gen_random_uuid(),
-  relationship_id uuid not null references public.relationships(id) on delete cascade,
-  conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
-  requester_id uuid not null references auth.users(id) on delete cascade,
-  status text not null default 'pending' check (status in ('pending','allowed','declined','expired','consumed','cancelled')),
-  created_at timestamptz not null default clock_timestamp(),
-  expires_at timestamptz not null,
-  responded_by uuid references auth.users(id) on delete set null,
-  responded_at timestamptz,
-  response_note text check (response_note is null or char_length(btrim(response_note))<=240),
-  grant_type text check (grant_type is null or grant_type in ('single_message','time_window')),
-  grant_expires_at timestamptz,
-  messages_remaining smallint,
-  constraint relationship_ask_request_grant_state check (
-    (status='allowed' and grant_type is not null and grant_expires_at is not null)
-    or (status<>'allowed' and grant_type is null and grant_expires_at is null and messages_remaining is null)
-    or (status='consumed' and grant_type='single_message' and grant_expires_at is not null and messages_remaining=0)
-  )
-);
-create unique index if not exists relationship_ask_one_pending
-  on public.relationship_ask_requests(relationship_id) where status='pending';
-create index if not exists relationship_ask_requester_history
-  on public.relationship_ask_requests(relationship_id,requester_id,created_at desc);
-alter table public.relationship_ask_requests enable row level security;
-create policy relationship_ask_requests_read on public.relationship_ask_requests
-  for select to authenticated using (public.is_relationship_participant(relationship_id));
-revoke all on public.relationship_ask_requests from public,anon,authenticated;
-grant select on public.relationship_ask_requests to authenticated;
-
-create or replace function public.guard_relationship_ask_request()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if tg_op='INSERT' then
-    if new.requester_id is distinct from auth.uid() or new.status<>'pending'
-       or new.responded_by is not null or new.responded_at is not null
-       or new.grant_type is not null or new.grant_expires_at is not null then
-      raise exception 'Ask requests must be created by the requesting participant';
-    end if;
-    return new;
-  end if;
-  if new.id is distinct from old.id or new.relationship_id is distinct from old.relationship_id
-     or new.conversation_id is distinct from old.conversation_id
-     or new.requester_id is distinct from old.requester_id
-     or new.created_at is distinct from old.created_at or new.expires_at is distinct from old.expires_at then
-    raise exception 'Ask request identity is immutable';
-  end if;
-  if old.status='pending' and new.status in ('allowed','declined','expired','cancelled') then
-    if new.status='expired' then
-      if old.expires_at>clock_timestamp() then raise exception 'Ask request has not expired'; end if;
-    elsif new.status='cancelled' then
-      if auth.uid()<>old.requester_id then raise exception 'Only the requester may cancel their request'; end if;
-    elsif auth.uid()=old.requester_id then
-      raise exception 'Only Top may respond to an ask request';
-    end if;
-  elsif old.status='allowed' and new.status in ('consumed','expired') then
-    if new.status='consumed' and (auth.uid()<>old.requester_id or old.grant_type<>'single_message') then
-      raise exception 'Only the requester may consume a single-message permission';
-    end if;
-    if new.status='expired' and old.grant_expires_at>clock_timestamp() then
-      raise exception 'Ask permission has not expired';
-    end if;
-  else
-    raise exception 'Invalid ask request state transition';
-  end if;
-  return new;
-end;
-$$;
-drop trigger if exists relationship_ask_request_guard on public.relationship_ask_requests;
-create trigger relationship_ask_request_guard
-before insert or update on public.relationship_ask_requests
-for each row execute function public.guard_relationship_ask_request();
-revoke all on function public.guard_relationship_ask_request() from public,anon,authenticated;
-
-create or replace function public.request_permission_to_ask(target_conversation_id uuid)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  conv public.chat_conversations%rowtype;
-  rel public.relationships%rowtype;
-  settings jsonb;
-  ask_mode jsonb;
-  top_id uuid;
-  my_role text;
-  latest_request timestamptz;
-  recent_count integer;
-  request_id uuid;
-  display_name text;
-  dominant_id uuid;
-  last_dominant_message timestamptz;
-  sent_since_reply integer;
-begin
-  if auth.uid() is null then raise exception 'Authentication required'; end if;
-  select * into conv from public.chat_conversations c where c.id=target_conversation_id for update;
-  if not found or conv.status<>'active' or auth.uid() not in (conv.requester_id,conv.recipient_id) then
-    raise exception 'An active relationship chat is required';
-  end if;
-  select * into rel from public.relationships r where r.id=conv.relationship_id for update;
-  if not found or rel.status<>'active' then raise exception 'The relationship must be active'; end if;
-  my_role:=case when auth.uid()=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end;
-  if my_role not in ('sub','slave') then raise exception 'Only the Sub/Slave participant can request permission to ask'; end if;
-  if rel.submissive_silenced_until is not null and rel.submissive_silenced_until>clock_timestamp() then
-    raise exception 'A chat restriction is active';
-  end if;
-  settings:=public.current_relationship_control_settings(rel.id);
-  ask_mode:=settings->'ask_permission';
-  if coalesce((ask_mode->>'enabled')::boolean,false) is not true then
-    raise exception 'Permission-to-ask mode is not enabled by the accepted ruleset';
-  end if;
-  dominant_id:=case when rel.initiator_relation_role='dominant' then rel.initiator_id else rel.invitee_id end;
-  select max(m.created_at) into last_dominant_message from public.chat_messages m
-    where m.conversation_id=conv.id and m.sender_id=dominant_id;
-  select count(*)::integer into sent_since_reply from public.chat_messages m
-    where m.conversation_id=conv.id and m.sender_id=auth.uid()
-      and (last_dominant_message is null or m.created_at>last_dominant_message);
-  if rel.submissive_message_limit is not null and sent_since_reply>=rel.submissive_message_limit then
-    raise exception 'The consecutive message limit is active';
-  end if;
-  update public.relationship_ask_requests set status='expired'
-    where relationship_id=rel.id and status='pending' and expires_at<=clock_timestamp();
-  update public.relationship_ask_requests
-    set status='expired',grant_type=null,grant_expires_at=null,messages_remaining=null
-    where relationship_id=rel.id and requester_id=auth.uid()
-      and status='allowed' and grant_expires_at<=clock_timestamp();
-  if exists(select 1 from public.relationship_ask_requests q where q.relationship_id=rel.id and q.status='pending') then
-    raise exception 'An ask request is already pending';
-  end if;
-  select max(created_at),count(*) filter(where created_at>clock_timestamp()-interval '24 hours')::integer
-    into latest_request,recent_count
-    from public.relationship_ask_requests
-    where relationship_id=rel.id and requester_id=auth.uid();
-  if recent_count>=3 then raise exception 'The daily ask-request limit has been reached'; end if;
-  if latest_request is not null and latest_request>clock_timestamp()-make_interval(mins=>(ask_mode->>'cooldown_minutes')::integer) then
-    raise exception 'Please wait before sending another ask request';
-  end if;
-  insert into public.relationship_ask_requests(relationship_id,conversation_id,requester_id,expires_at)
-  values(rel.id,conv.id,auth.uid(),clock_timestamp()+make_interval(hours=>(ask_mode->>'request_expiry_hours')::integer))
-  returning id into request_id;
-  select p.display_name into display_name from public.profiles p where p.id=auth.uid();
-  top_id:=dominant_id;
-  perform public.enqueue_notification(top_id,auth.uid(),rel.id,conv.id,'ask_permission_request',
-    'Anmodning om at spørge',
-    coalesce(nullif(display_name,''),'Din relation')||' ønsker tilladelse til at spørge om noget.',
-    'connect','relationship_ask_requests',request_id,'ask-permission-request:'||request_id::text);
-  return request_id;
-end;
-$$;
-revoke all on function public.request_permission_to_ask(uuid) from public,anon;
-grant execute on function public.request_permission_to_ask(uuid) to authenticated;
-
-create or replace function public.respond_permission_to_ask(
-  target_request_id uuid,target_decision text,target_grant_type text default null,
-  target_grant_minutes integer default null,target_response_note text default null
-)
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  q public.relationship_ask_requests%rowtype;
-  rel public.relationships%rowtype;
-  ask_mode jsonb;
-  top_id uuid;
-  bottom_name text;
-  next_status text;
-begin
-  if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_decision is null or target_decision not in ('allow','decline')
-     or (target_response_note is not null and char_length(btrim(target_response_note))>240) then
-    raise exception 'Invalid ask response';
-  end if;
-  select * into q from public.relationship_ask_requests where id=target_request_id for update;
-  if not found or q.status<>'pending' then raise exception 'Pending ask request not found'; end if;
-  select * into rel from public.relationships where id=q.relationship_id for update;
-  if not found or rel.status<>'active' then raise exception 'An active relationship is required'; end if;
-  top_id:=case when rel.initiator_relation_role='dominant' then rel.initiator_id else rel.invitee_id end;
-  if auth.uid()<>top_id then raise exception 'Only Top may respond to an ask request'; end if;
-  if q.expires_at<=clock_timestamp() then
-    update public.relationship_ask_requests set status='expired' where id=q.id;
-    return 'expired';
-  end if;
-  ask_mode:=public.current_relationship_control_settings(rel.id)->'ask_permission';
-  if coalesce((ask_mode->>'enabled')::boolean,false) is not true then
-    raise exception 'Permission-to-ask mode is no longer enabled';
-  end if;
-  if target_decision='allow' then
-    if target_grant_type is null or target_grant_type not in ('single_message','time_window')
-       or target_grant_minutes is null or target_grant_minutes not between 1 and 1440 then
-      raise exception 'Choose one message or a time window of 1-1440 minutes';
-    end if;
-    next_status:='allowed';
-    update public.relationship_ask_requests
-      set status=next_status,responded_by=auth.uid(),responded_at=clock_timestamp(),
-          response_note=nullif(btrim(target_response_note),''),
-          grant_type=target_grant_type,
-          grant_expires_at=clock_timestamp()+make_interval(mins=>case when target_grant_type='single_message' then 1440 else target_grant_minutes end),
-          messages_remaining=case when target_grant_type='single_message' then 1 else null end
-      where id=q.id;
-  else
-    next_status:='declined';
-    update public.relationship_ask_requests
-      set status=next_status,responded_by=auth.uid(),responded_at=clock_timestamp(),
-          response_note=nullif(btrim(target_response_note),'')
-      where id=q.id;
-  end if;
-  select p.display_name into bottom_name from public.profiles p where p.id=q.requester_id;
-  perform public.enqueue_notification(q.requester_id,auth.uid(),rel.id,q.conversation_id,'ask_permission_response',
-    case when next_status='allowed' then 'Tilladelse til at spørge' else 'Anmodning afslået' end,
-    case when next_status='allowed'
-      then case when target_grant_type='single_message' then 'Top har givet tilladelse til én besked.'
-                else 'Top har åbnet et tidsvindue, hvor du kan sende beskeder.' end
-      else coalesce(nullif(btrim(target_response_note),''),'Top har valgt: Ikke nu.') end,
-    'connect','relationship_ask_requests',q.id,'ask-permission-response:'||q.id::text);
-  return next_status;
-end;
-$$;
-revoke all on function public.respond_permission_to_ask(uuid,text,text,integer,text) from public,anon;
-grant execute on function public.respond_permission_to_ask(uuid,text,text,integer,text) to authenticated;
-
--- Preserve STOP and HELP as fixed safety signals, while requiring an accepted
--- one-message or time-window grant for all ordinary Sub/Slave chat text.
 create or replace function public.guard_chat_message_insert()
 returns trigger
 language plpgsql
@@ -940,12 +745,10 @@ declare
   silence_until timestamptz;
   last_dominant_message_at timestamptz;
   submissive_messages_since_reply integer;
-  is_safety_signal boolean;
   settings jsonb;
   ask_grant public.relationship_ask_requests%rowtype;
 begin
   if new.sender_id is distinct from auth.uid() then raise exception 'Messages must be sent by the authenticated participant'; end if;
-  is_safety_signal:=upper(btrim(new.body)) in ('[SIKKERHEDSSIGNAL: STOP]','[SIKKERHEDSSIGNAL: HELP]');
   select * into conversation_row from public.chat_conversations c where c.id=new.conversation_id for update;
   if not found or conversation_row.status<>'active'
      or auth.uid() not in (conversation_row.requester_id,conversation_row.recipient_id) then
@@ -956,14 +759,14 @@ begin
       and conversation_row.requester_id in (r.initiator_id,r.invitee_id)
       and conversation_row.recipient_id in (r.initiator_id,r.invitee_id)
     for update;
-  if not found or (relationship_row.status<>'active' and not (is_safety_signal and relationship_row.status='paused')) then
+  if not found or relationship_row.status<>'active' then
     raise exception 'The relationship must be active to send messages';
   end if;
   other_user_id:=case when auth.uid()=conversation_row.requester_id then conversation_row.recipient_id else conversation_row.requester_id end;
   if not public.can_chat_with(other_user_id) then raise exception 'Chat eligibility or consent changed'; end if;
   my_relationship_role:=case when auth.uid()=relationship_row.initiator_id then relationship_row.initiator_relation_role else relationship_row.invitee_relation_role end;
 
-  if not is_safety_signal and my_relationship_role in ('sub','slave') then
+  if my_relationship_role in ('sub','slave') then
     silence_until:=relationship_row.submissive_silenced_until;
     if silence_until is not null and silence_until>clock_timestamp() then
       raise exception 'Chat is paused until %',silence_until;
