@@ -235,7 +235,7 @@ try {
     .getByRole("button", { name: "Markér som udført" }).click();
   await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
     .getByText(title).waitFor({ timeout: 20000 });
-  await pageA.locator(".task-sent-list").getByText("Færdigmeldt").waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Færdigmeldt", { exact: true }).waitFor({ timeout: 20000 });
 
   const finalRow = await pageA.evaluate(async id => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
