@@ -834,7 +834,7 @@
         client.rpc("get_relationship_control_settings",{target_relationship_id:relationship.id}),
         client.from("relationship_point_entries").select("id,delta,reason,created_at")
           .eq("relationship_id",relationship.id).order("created_at",{ascending:false}).limit(12),
-        client.from("relationship_point_actions").select("id,action_type,action_code,reason,created_at,expires_at,paused_at,revoked_at")
+        client.from("relationship_point_actions").select("id,created_by,action_type,action_code,reason,created_at,expires_at,paused_at,revoked_at")
           .eq("relationship_id",relationship.id).order("created_at",{ascending:false}).limit(12)
       ]);
       if(!panel.isConnected)return;
