@@ -8,7 +8,7 @@
   const itemsHost = document.getElementById("privateGalleryItems");
   const sharingHost = document.getElementById("privateGallerySharing");
   if (!status || !selector || !itemsHost) return;
-  let user = null, relationships = [], sequence = 0, refreshSequence = 0, busy = false, imageUrls = [];
+  let user = null, relationships = [], profiles = new Map(), sequence = 0, refreshSequence = 0, busy = false, imageUrls = [];
   const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
   const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
   const clearItems = () => { imageUrls.forEach(url=>URL.revokeObjectURL(url)); imageUrls=[]; itemsHost.replaceChildren(); };
@@ -28,9 +28,12 @@
       if(expectedRefresh!==refreshSequence||user?.id!==sharingUserId||!sharingHost.isConnected)return;
       if(error){say("Delingsindstillingerne kunne ikke indlæses.","error");continue;}
       const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&["dominant","undefined"].includes(other));
+      const partnerId=rel.initiator_id===sharingUserId?rel.invitee_id:rel.initiator_id;
+      const partner=profiles.get(partnerId);
+      const partnerName=partner?.display_name||partner?.handle||("relation "+(index+1));
       const label=el("label","relationship-online-setting");
       const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;
-      label.append(toggle,el("span","","Del mit galleri i relation "+(index+1)));
+      label.append(toggle,el("span","","Del mit galleri med "+partnerName));
       sharingHost.append(label);
       toggle.addEventListener("change",async()=>{
         const value=toggle.checked,requestedUserId=user?.id;toggle.disabled=true;
@@ -56,10 +59,18 @@
     if(error) throw error;
     if(expectedRefresh!==refreshSequence||user?.id!==requestedUserId)return;
     relationships=data||[];
+    const otherIds=[...new Set(relationships.map(rel=>rel.initiator_id===user.id?rel.invitee_id:rel.initiator_id))];
+    if(otherIds.length){
+      const people=await client.from("profiles").select("id,handle,display_name").in("id",otherIds);
+      if(expectedRefresh!==refreshSequence||user?.id!==requestedUserId)return;
+      profiles=new Map((people.error?[]:(people.data||[])).map(person=>[person.id,person]));
+    }else profiles=new Map();
     selector.replaceChildren(new Option("Mit eget galleri",""));
     relationships.forEach((rel,index)=>{
       const other=rel.initiator_id===user.id?rel.invitee_id:rel.initiator_id;
-      selector.add(new Option("Relation "+(index+1)+" · privat adgang",rel.id));
+      const person=profiles.get(other);
+      const name=person?.display_name||person?.handle||("Relation "+(index+1));
+      selector.add(new Option(name+" · privat galleri",rel.id));
       selector.options[selector.options.length-1].dataset.owner=other;
     });
     await renderSharingControls(expectedRefresh);
@@ -136,11 +147,11 @@
       const sessionUser=await currentUser();
       if(refreshId!==refreshSequence)return;
       user=sessionUser;
-      if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();await render();return;}
+      if(!user){relationships=[];profiles=new Map();selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();await render();return;}
       const requestedUserId=user.id;
       const {data:age,error:ageError}=await client.rpc("can_submit_profile_consent");
       if(refreshId!==refreshSequence||user?.id!==requestedUserId)return;
-      if(ageError||age!==true){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
+      if(ageError||age!==true){relationships=[];profiles=new Map();selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
       await loadRelationships(refreshId);
       if(refreshId!==refreshSequence||user?.id!==requestedUserId)return;
       await render();
