@@ -213,8 +213,21 @@ try {
   await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
     .getByRole("button", { name: "Gem tilbagemelding" }).click();
-  await pageB.locator(".task-inbox-card").filter({ hasText: title })
-    .getByText("Testen er gennemført, og færdigkriteriet er opfyldt.").waitFor({ timeout: 20000 });
+  const savedResponse = "Testen er gennemført, og færdigkriteriet er opfyldt.";
+  const responseEditor = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
+  await responseEditor.waitFor({ state: "visible", timeout: 20000 });
+  await pageB.waitForFunction(({ titleValue, noteValue }) => {
+    const card = [...document.querySelectorAll(".task-inbox-card")]
+      .find(node => node.textContent.includes(titleValue));
+    return card?.querySelector("textarea")?.value === noteValue;
+  }, { titleValue: title, noteValue: savedResponse }, { timeout: 20000 });
+  const persistedResponse = await pageB.evaluate(async ({ id, expected }) => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("response_note").eq("id", id).single();
+    if (error) throw error;
+    return data.response_note === expected;
+  }, { id: taskId, expected: savedResponse });
+  assert.equal(persistedResponse, true, "Response note must persist in the database");
 
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
     .getByRole("button", { name: "Markér som udført" }).click();
