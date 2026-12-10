@@ -358,7 +358,7 @@
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(20),
       client.from("relationship_schedule_items")
-        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
+        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at,cancelled_at")
         .eq("relationship_id",relationship.id)
         .order("start_at",{ascending:false}).limit(30)
     ]);
@@ -471,8 +471,9 @@
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Rollebeslutning",detail:({approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]||item.status});
     });
     if(!scheduleResult.error) (scheduleResult.data||[]).forEach(item=>{
-      historyItems.push({at:item.created_at,title:(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title,detail:({pending:"Afventer godkendelse",accepted:"Aftalt",declined:"Afslået",cancelled:"Annulleret",completed:"Gennemført"})[item.status]||item.status});
-      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Planlægningssvar · "+item.title,detail:item.response_note||item.status});
+      historyItems.push({at:item.created_at,title:(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title,detail:"Foreslået"});
+      if(item.responded_at) historyItems.push({at:item.responded_at,title:"Planlægningssvar · "+item.title,detail:item.response_note||({accepted:"Aftalt",declined:"Afslået"}[item.status]||item.status)});
+      if(item.cancelled_at) historyItems.push({at:item.cancelled_at,title:"Aftale annulleret · "+item.title,detail:"Annulleret"});
     });
     historyItems.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
     if(!historyItems.length) historyHost.append(el("p","small muted","Der er endnu ingen registrerede hændelser."));
@@ -595,7 +596,7 @@
       else renderItems(items);
     } else {
       client.from("relationship_schedule_items")
-        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at")
+        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at,cancelled_at")
         .eq("relationship_id",relationship.id).order("start_at",{ascending:false}).limit(30)
         .then(({data,error})=>{if(!panel.isConnected)return;if(error)list.append(el("p","small muted","Kalenderen kunne ikke indlæses lige nu."));else renderItems(data||[]);});
     }
