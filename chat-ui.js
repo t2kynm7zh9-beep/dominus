@@ -776,9 +776,10 @@
     refresh();
   });
   window.addEventListener("dominus:relationship-context-updated",event => {
-    const relationshipId=event.detail?.id;
-    if(!relationshipId || relationshipId!==activeRelationshipId)return;
-    const partnerId=activePartnerId;
+    const relationshipId=event.detail?.id || null;
+    if (relationshipId && relationshipId !== activeRelationshipId) return;
+    if (!relationshipId && !activeRelationshipId) return;
+    const partnerId=relationshipId ? activePartnerId : null;
     setRelationshipContext(relationshipId,partnerId).then(()=>refresh());
   });
 
