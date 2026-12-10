@@ -2031,6 +2031,10 @@
       window.setTimeout(load,0);
     }
   });
+  window.addEventListener("dominus:age-declaration-updated",()=>{
+    loadSequence++;
+    window.setTimeout(load,0);
+  });
   client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
   load();
 })();
