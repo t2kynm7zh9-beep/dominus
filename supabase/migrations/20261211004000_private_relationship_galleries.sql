@@ -149,3 +149,24 @@ create policy "Private gallery delete own" on storage.objects
 
 create policy "Private gallery permission owner reads" on public.relationship_gallery_permissions
  for select to authenticated using (owner_id=auth.uid());
+
+-- Role changes invalidate previous gallery decisions. New role pairings must
+-- establish their own access state; default Sub/Slave-to-Dominant access is
+-- then recalculated by can_view_private_gallery.
+create or replace function public.reset_relationship_gallery_permissions_on_role_change()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if old.initiator_relation_role is distinct from new.initiator_relation_role
+     or old.invitee_relation_role is distinct from new.invitee_relation_role then
+    delete from public.relationship_gallery_permissions
+      where relationship_id=new.id;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.reset_relationship_gallery_permissions_on_role_change() from public,anon;
+drop trigger if exists reset_relationship_gallery_permissions_on_role_change on public.relationships;
+create trigger reset_relationship_gallery_permissions_on_role_change
+after update of initiator_relation_role,invitee_relation_role on public.relationships
+for each row execute function public.reset_relationship_gallery_permissions_on_role_change();
