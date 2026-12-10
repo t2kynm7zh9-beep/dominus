@@ -17,8 +17,8 @@
     sharingHost.replaceChildren();
     const heading=el("strong","","Deling i dine relationer"); sharingHost.append(heading);
     for(const rel of relationships) {
-      const mine=rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role;
-      const other=rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role;
+      const mine=(rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role)||"undefined";
+      const other=(rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role)||"undefined";
       if(!["sub","slave","undefined"].includes(mine))continue;
       const {data}=await client.from("relationship_gallery_permissions").select("enabled")
         .eq("relationship_id",rel.id).eq("owner_id",user.id).maybeSingle();
@@ -127,7 +127,7 @@
       user=await currentUser();
       if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));await render();return;}
       const {data:age,error:ageError}=await client.rpc("can_submit_profile_consent");
-      if(ageError||age!==true){say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
+      if(ageError||age!==true){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
       await loadRelationships(); await render();
     } catch { say("Galleriet kunne ikke forbindes. Prøv at genindlæse siden.","error"); }
   }
