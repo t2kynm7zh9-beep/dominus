@@ -11409,7 +11409,7 @@ as $$
     select 1 from public.private_gallery_items i
     where i.object_path=p_path
       and (
-        i.owner_id=auth.uid()
+        i.owner_id=(select auth.uid())
         or exists (
           select 1 from public.relationships r
           where r.status='active' and auth.uid() in (r.initiator_id,r.invitee_id)
@@ -11435,7 +11435,7 @@ drop policy if exists "Private gallery items insert own" on public.private_galle
 create policy "Private gallery items insert own" on public.private_gallery_items
  for insert to authenticated with check (
    owner_id=auth.uid() and public.is_age_verified(auth.uid())
-   and split_part(object_path,'/',1)=auth.uid()::text
+   and split_part(object_path,'/',1)=(select auth.uid())::text
  );
 drop policy if exists "Private gallery items update own" on public.private_gallery_items;
 create policy "Private gallery items update own" on public.private_gallery_items
@@ -11452,7 +11452,7 @@ on conflict (id) do update set public=false,file_size_limit=10485760,allowed_mim
 drop policy if exists "Private gallery upload own" on storage.objects;
 create policy "Private gallery upload own" on storage.objects
  for insert to authenticated with check (
-   bucket_id='private-galleries' and split_part(name,'/',1)=auth.uid()::text
+   bucket_id='private-galleries' and split_part(name,'/',1)=(select auth.uid())::text
    and public.is_age_verified(auth.uid())
  );
 drop policy if exists "Private gallery read authorized" on storage.objects;
