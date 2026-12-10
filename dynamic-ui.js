@@ -1184,7 +1184,7 @@
     checkin:"Svar og status",
     task_scope:"Opgaver og rammer"
   };
-  function buildRulesetDocument(answers = {}, rules = {}, mode, hideAfterAcceptance, structuredRules = []) {
+  function buildRulesetDocument(answers = {}, rules = {}, mode, hideAfterAcceptance, structuredRules = [], controlSettings = null) {
     const context = mode === "remote" ? "REMOTE · PÅ AFSTAND" : "FYSISK · SAMME STED";
     const concrete = Object.entries(rules)
       .filter(([,value]) => typeof value === "string" && value.trim() && value !== "Ingen særskilt regel aftalt")
@@ -1201,6 +1201,17 @@
       "KONKRETE REGLER\\n"+(concrete.length ? concrete.join("\\n\\n") : "Ingen grundlæggende regelvalg")+
       "\\n\\nREGLER FRA SPØRGESKEMA\\n"+(selected.length ? selected.map(rule=>rule.label+"\\n"+rule.value.trim()).join("\\n\\n") : "Ingen yderligere valg")+
       "\\n\\nAFTALEGRUNDLAG\\n"+notes.join("\\n\\n")+
+      (mode==="remote"&&controlSettings ? "\\\\n\\\\nKONTROLINDSTILLINGER (AKTIVERES FØRST EFTER ACCEPT)\\\\n"+
+        "Pointssystem: "+(controlSettings.points?.enabled?"Aktiveret":"Deaktiveret")+
+        " · Nulstilling: "+(controlSettings.points?.reset_period||"never")+
+        " · Straffetærskel: "+controlSettings.points?.punishment_threshold+
+        " · Belønningstærskel: "+controlSettings.points?.reward_threshold+
+        " · Tidszone: "+(controlSettings.points?.timezone||"Europe/Copenhagen")+
+        "\\\\nStraffekatalog: "+(controlSettings.points?.punishments||[]).join(", ")+
+        "\\\\nBelønningskatalog: "+(controlSettings.points?.rewards||[]).join(", ")+
+        "\\\\nAnmod om lov til at spørge: "+(controlSettings.ask_permission?.enabled?"Aktiveret":"Deaktiveret")+
+        " · Udløb: "+(controlSettings.ask_permission?.request_expiry_hours||24)+" timer"+
+        " · Ventetid: "+(controlSettings.ask_permission?.cooldown_minutes||60)+" minutter\\\\n\\\\n" : "")+
       "\\n\\nSAMTYKKE OG STOP\\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
   }
   async function renderRuleset(relationship, person, otherId, relationshipCard) {
@@ -1524,13 +1535,14 @@
         questionnaire,
         structured,
         concrete:Object.fromEntries(Object.entries(rules).map(([k,v])=>[k,v.value])),
-        hide:mode==="in_person"&&hide.checked
+        hide:mode==="in_person"&&hide.checked,
+        controlSettings:getControlSettings()
       };
     };
     const preview=btn("Vis regelsættet","secondary",()=>{
       if(!form.reportValidity())return;
       const v=getValues();
-      const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured));
+      const pre=el("pre","ruleset-document ruleset-preview",buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured,v.controlSettings));
       form.querySelector(".ruleset-preview")?.remove();form.append(pre);
     });
     const submit=el("button","",existing?.status==="changes_requested"?"Send revideret regelsæt":"Send til gennemgang");submit.type="submit";
@@ -1545,7 +1557,7 @@
         structured_rules:v.structured,concrete_rules:v.concrete,mode,
         hide_after_acceptance:v.hide,
         control_settings:getControlSettings(),
-        document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured)
+        document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured,v.controlSettings)
       };
       let result;
       if(existing){
