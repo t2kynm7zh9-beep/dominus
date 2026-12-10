@@ -1,0 +1,142 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const baseURL = process.env.DOMINUS_E2E_BASE_URL || "http://127.0.0.1:4173";
+const accountA = {
+  email: process.env.DOMINUS_E2E_USER_A_EMAIL,
+  password: process.env.DOMINUS_E2E_USER_A_PASSWORD
+};
+const accountB = {
+  email: process.env.DOMINUS_E2E_USER_B_EMAIL,
+  password: process.env.DOMINUS_E2E_USER_B_PASSWORD
+};
+for (const [label, account] of [["A", accountA], ["B", accountB]]) {
+  assert.ok(account.email && account.password, `Missing staging E2E credentials for account ${label}`);
+}
+
+const browser = await chromium.launch({ headless: true });
+const contextA = await browser.newContext();
+const contextB = await browser.newContext();
+const pageA = await contextA.newPage();
+const pageB = await contextB.newPage();
+const marker = `e2e-private-gallery-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=",
+  "base64"
+);
+let ownerId;
+let objectPath;
+let uploadedId;
+
+async function login(page, account) {
+  await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
+  await page.locator("#authStatus").waitFor({ state: "visible" });
+  await page.locator("#authEmail").fill(account.email);
+  await page.locator("#authPassword").fill(account.password);
+  await page.locator("#loginBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#appSessionStatus")?.textContent?.trim() === "Logget ind",
+    null,
+    { timeout: 20000 }
+  );
+  const assurance = await page.evaluate(async () => {
+    const client = window.dominusSupabase;
+    if (!client) throw new Error("Supabase browser client was not initialized");
+    const { data, error } = await client.rpc("can_submit_profile_consent");
+    if (error) throw error;
+    return data === true;
+  });
+  assert.equal(assurance, true, "Both E2E accounts must have a current 18+ declaration");
+}
+
+async function galleryTab(page) {
+  await page.locator("#tab-profile").click();
+  await page.locator("#privateGalleryStatus").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const text = document.querySelector("#privateGalleryStatus")?.textContent || "";
+    return text.includes("Dit galleri er privat") || text.includes("Dit galleri er endnu tomt");
+  }, null, { timeout: 15000 });
+}
+
+try {
+  await login(pageA, accountA);
+  await login(pageB, accountB);
+
+  const identity = await pageA.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.auth.getUser();
+    if (error) throw error;
+    return data.user?.id || null;
+  });
+  assert.ok(identity, "Account A must resolve to an authenticated user");
+  ownerId = identity;
+
+  await galleryTab(pageA);
+  await pageA.locator("#privateGalleryFile").setInputFiles({
+    name: "private-gallery-e2e.png",
+    mimeType: "image/png",
+    buffer: png
+  });
+  await pageA.locator("#privateGalleryCaption").fill(marker);
+  await pageA.locator("#privateGalleryUploadBtn").click();
+  await pageA.getByText("Billedet er gemt i dit private galleri.").waitFor({ timeout: 20000 });
+
+  const fixture = await pageA.evaluate(async caption => {
+    const client = window.dominusSupabase;
+    const { data, error } = await client.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption")
+      .eq("caption", caption)
+      .single();
+    if (error) throw error;
+    return data;
+  }, marker);
+  assert.equal(fixture.owner_id, ownerId);
+  uploadedId = fixture.id;
+  objectPath = fixture.object_path;
+
+  await galleryTab(pageB);
+  const outsiderRead = await pageB.evaluate(async ({ ownerId, objectPath, marker }) => {
+    const client = window.dominusSupabase;
+    const metadata = await client.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption")
+      .eq("owner_id", ownerId)
+      .eq("caption", marker);
+    const object = await client.storage.from("private-galleries").download(objectPath);
+    return {
+      metadataError: metadata.error?.message || null,
+      visibleRows: metadata.data?.length ?? null,
+      storageDenied: Boolean(object.error),
+      blobReturned: Boolean(object.data)
+    };
+  }, { ownerId, objectPath, marker });
+
+  assert.equal(outsiderRead.metadataError, null, "RLS should safely return no row, not expose a server error");
+  assert.equal(outsiderRead.visibleRows, 0, "Account B must not read Account A's private gallery metadata");
+  assert.equal(outsiderRead.storageDenied, true, "Account B must be denied the private Storage object");
+  assert.equal(outsiderRead.blobReturned, false, "No private image bytes may be returned to Account B");
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    checks: [
+      "two independent authenticated browser contexts",
+      "both accounts have current 18+ assurance",
+      "account A uploads a private gallery image",
+      "account B cannot read account A gallery metadata",
+      "account B cannot download account A private Storage object"
+    ]
+  }, null, 2));
+} finally {
+  if (ownerId && objectPath && uploadedId) {
+    try {
+      await pageA.evaluate(async ({ objectPath, uploadedId }) => {
+        const client = window.dominusSupabase;
+        await client.storage.from("private-galleries").remove([objectPath]);
+        await client.from("private_gallery_items").delete().eq("id", uploadedId);
+      }, { objectPath, uploadedId });
+    } catch (error) {
+      console.error("E2E cleanup warning:", error?.message || error);
+    }
+  }
+  await contextA.close();
+  await contextB.close();
+  await browser.close();
+}
