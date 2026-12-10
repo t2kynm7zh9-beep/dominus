@@ -52,6 +52,7 @@
       const {data: sessionData,error: sessionError} = await client.auth.getSession();
       if (sequence !== refreshSequence) return;
       if (sessionError) {
+        clearPrivateRelationshipContext();
         user = null;
         profiles = [];
         matches = [];
@@ -75,6 +76,7 @@
       const requestedUser = sessionData.session?.user || null;
       user = requestedUser;
       if (!user) {
+        clearPrivateRelationshipContext();
         profiles = [];
         matches = [];
         discoveryProfiles = [];
@@ -96,6 +98,7 @@
       const {data: eligible,error: eligibilityError} = await client.rpc("can_submit_profile_consent");
       if (sequence !== refreshSequence || user?.id !== requestedUser.id) return;
       if (eligibilityError || eligible !== true) {
+        clearPrivateRelationshipContext();
         profiles = [];
         matches = [];
         discoveryProfiles = [];
@@ -553,6 +556,19 @@
   const roomChat = document.getElementById("roomOpenChat");
   let openedRoomId = null;
   let roomOpenSequence = 0;
+
+  function clearPrivateRelationshipContext() {
+    roomOpenSequence++;
+    openedRoomId = null;
+    window.dominusActiveRelationshipId = null;
+    if (roomDialog?.open) roomDialog.close();
+    if (roomTitle) roomTitle.textContent = "";
+    if (roomRoles) roomRoles.textContent = "";
+    if (roomBio) roomBio.textContent = "";
+    if (roomPermissions) roomPermissions.replaceChildren();
+    window.dispatchEvent(new CustomEvent("dominus:relationship-change",{detail:{id:null,partnerId:null}}));
+    window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{detail:{id:null,status:null}}));
+  }
 
   function relationshipPersonLabel(r,mine,person) {
     const fallback=person?.display_name||person?.handle||"DOMINUS-medlem";
