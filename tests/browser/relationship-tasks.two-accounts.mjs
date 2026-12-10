@@ -253,6 +253,10 @@ try {
   await pageA.locator(".task-plan-title").fill(declinedTitle);
   await pageA.locator(".task-plan-description").fill("Frivillig testopgave. Færdigkriterium: modtageren tager stilling.");
   await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  // Wait for the sender UI to confirm the asynchronous insert before querying
+  // the row; an immediate read can race the task creation request.
+  await pageA.locator(".task-sent-list").getByText(declinedTitle, { exact: true })
+    .waitFor({ state: "visible", timeout: 20000 });
   const declinedFixture = await pageA.evaluate(async titleValue => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
       .select("id,status").eq("title", titleValue).single();
