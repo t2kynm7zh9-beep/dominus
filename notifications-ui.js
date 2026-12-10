@@ -144,12 +144,20 @@
   }
   markAllButton.addEventListener("click",async()=>{
     if(!user||!rows.some(row=>!row.read_at))return;
+    const requestedUserId=user.id;
     markAllButton.disabled=true;
-    const {error}=await client.from("notifications")
-      .update({read_at:new Date().toISOString()})
-      .eq("recipient_id",user.id).is("read_at",null);
-    if(error){say("Notifikationerne kunne ikke markeres som læst.",true);markAllButton.disabled=false;return;}
-    await load();
+    try{
+      const {error}=await client.from("notifications")
+        .update({read_at:new Date().toISOString()})
+        .eq("recipient_id",requestedUserId).is("read_at",null);
+      if(user?.id!==requestedUserId)return;
+      if(error){say("Notifikationerne kunne ikke markeres som læst.",true);return;}
+      await load();
+    }catch{
+      if(user?.id===requestedUserId)say("Notifikationerne kunne ikke markeres som læst på grund af en forbindelsesfejl.",true);
+    }finally{
+      if(user?.id===requestedUserId)markAllButton.disabled=false;
+    }
   });
   document.querySelectorAll("[data-notification-filter]").forEach(control=>{
     control.addEventListener("click",()=>{
