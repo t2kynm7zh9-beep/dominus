@@ -384,7 +384,7 @@ begin
     on conflict(relationship_id,period_key,threshold_kind) do nothing
     returning id into threshold_id;
     if threshold_id is not null then
-      perform public.enqueue_notification(top_id,auth.uid(),target_relationship_id,null,'points_threshold',
+      perform public.enqueue_notification(top_id,bottom_id,target_relationship_id,null,'points_threshold',
         'Pointgrænse nået','Straffetærsklen er nået. Vælg eventuelt en konsekvens fra det accepterede katalog.','dynamic',
         'relationship_point_threshold_events',threshold_id,'points-threshold:'||threshold_id::text||':top');
       perform public.enqueue_notification(bottom_id,auth.uid(),target_relationship_id,null,'points_threshold',
