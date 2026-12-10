@@ -13302,7 +13302,7 @@ $$;
 revoke all on function public.get_online_status(uuid[]) from public,anon;
 grant execute on function public.get_online_status(uuid[]) to authenticated;
 
--- ===== supabase/migrations/20261211050000_undecided_point_action_permissions.sql =====
+-- ===== supabase/migrations/20261211051000_undecided_point_action_permissions.sql =====
 
 -- Reapply undecided exploratory point-action permissions after the enforced-effects migration.
 do $migration$
