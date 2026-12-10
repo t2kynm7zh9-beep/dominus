@@ -379,6 +379,7 @@
       });
     }
     if (relationship.status === "active") {
+      root.append(el("h4","section","Privat galleri"));
       const gallerySetting=el("label","relationship-online-setting");
       const galleryToggle=document.createElement("input");
       galleryToggle.type="checkbox";
