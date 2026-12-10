@@ -10,9 +10,11 @@ An active relationship is not blanket consent to tasks, rulesets or Roulette act
 
 Task states are proposed, accepted, declined, completed and cancelled. A task is created for the other participant and must be explicitly accepted by the assignee before execution. The assignee may complete an accepted task; either participant may cancel an accepted task. Tasks cannot be accepted/completed while the relationship is paused or ended.
 
-The current client provides a structured action library with a custom-action option, a required measurable completion criterion, and optional clothing, equipment, duration, supplemental instructions, Remote/physical/both context, intensity and due time. The due-time picker prevents selecting a past date in the client. Task proposals are assigned to the submissive participant (Sub/Slave); the Dominant can propose the task, and the submissive participant independently accepts or declines. These optional details are included in the task description and do not change the selected core action.
+The relationship control room now includes a direct task composer and a sent-task overview. The composer captures a title, concrete instructions and completion criterion, optional due time, Remote/physical/both context and intensity. The recipient sees the task in the relationship task inbox, grouped into pending, active and history states, and can accept, decline, complete or stop an accepted task. The sender can see status, feedback and completion time, and can withdraw or stop a task.
 
-Task content is immutable after creation. The assignee may add a response note. No proof media or automatic task execution exists.
+In a fixed Dominant–Sub/Slave relationship, only the Dominant can propose a direct task to the Sub/Slave. While both participants are Ubestemt, either may propose a task to the other and both receive the task inbox; this exploratory permission ends when a fixed role pairing is applied. These permissions are enforced by the database trigger and RLS, not only by the UI. Task content is immutable after creation. The assignee may add a response note. No proof media or automatic task execution exists.
+
+The Roulette activity library remains a separate task-generation flow; a Roulette result is not the same as a directly assigned relationship task.
 
 ## Rulesets
 
