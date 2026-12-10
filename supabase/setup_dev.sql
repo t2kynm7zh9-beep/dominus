@@ -11681,7 +11681,7 @@ $$;
 revoke all on function public.can_upload_profile_photo() from public, anon;
 revoke all on function public.can_read_profile_photo(text) from public, anon;
 grant execute on function public.can_upload_profile_photo() to authenticated;
-grant execute on function public.can_read_profile_photo(uuid) to authenticated;
+grant execute on function public.can_read_profile_photo(text) to authenticated;
 
 drop policy if exists "DOMINUS profile photos upload" on storage.objects;
 create policy "DOMINUS profile photos upload" on storage.objects
