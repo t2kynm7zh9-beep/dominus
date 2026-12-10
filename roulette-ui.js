@@ -96,6 +96,13 @@
   async function loadRelationship(relationshipId) {
     const requestId = ++relationshipLoadSequence;
     const requestedUserId = user?.id;
+    // Drop the previous relationship's live channel before changing context.
+    // This also covers a cleared context (logout, ended relation, or navigation).
+    if (realtimeChannel) client.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+    realtimeRelationshipId = null;
+    refreshSequence++;
+    historySequence++;
     relationshipSelect.replaceChildren();
     const placeholder = el("option","","Åbn Roulette fra en aktiv chat");
     placeholder.value = "";
@@ -690,9 +697,14 @@
   });
 
   window.addEventListener("dominus:relationship-change",async event=>{
-    const id=event.detail?.id;
+    const id=event.detail?.id || null;
     const dialog=document.getElementById("rouletteDialog");
-    if(!id || !dialog?.open || relationships.some(r=>r.id===id))return;
+    if(!dialog?.open)return;
+    if(!id){
+      if(relationshipSelect.value || relationships.length) await loadRelationship(null);
+      return;
+    }
+    if(relationships.some(r=>r.id===id))return;
     await loadRelationship(id);
   });
   renderCategories();
