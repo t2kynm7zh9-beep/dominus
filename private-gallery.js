@@ -8,10 +8,10 @@
   const itemsHost = document.getElementById("privateGalleryItems");
   const sharingHost = document.getElementById("privateGallerySharing");
   if (!status || !selector || !itemsHost) return;
-  let user = null, relationships = [], sequence = 0, busy = false;
+  let user = null, relationships = [], sequence = 0, busy = false, imageUrls = [];
   const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
   const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
-  const clearItems = () => { itemsHost.replaceChildren(); sharingHost?.replaceChildren(); };
+  const clearItems = () => { imageUrls.forEach(url=>URL.revokeObjectURL(url)); imageUrls=[]; itemsHost.replaceChildren(); sharingHost?.replaceChildren(); };
   async function renderSharingControls() {
     if(!sharingHost||!user)return;
     sharingHost.replaceChildren();
@@ -80,7 +80,7 @@
       if(seq!==sequence)return;
       if(downloadError||!blob) continue;
       const card=el("article","private-gallery-item");
-      const image=document.createElement("img"); image.alt=item.caption||"Privat galleribillede"; image.loading="lazy"; image.src=URL.createObjectURL(blob);
+      const image=document.createElement("img"); image.alt=item.caption||"Privat galleribillede"; image.loading="lazy"; image.src=URL.createObjectURL(blob); imageUrls.push(image.src);
       card.append(image);
       if(item.caption) card.append(el("p","small",item.caption));
       if(own) {
