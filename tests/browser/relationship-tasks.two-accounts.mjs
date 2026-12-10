@@ -69,7 +69,18 @@ async function openDynamic(page) {
   ).catch(() => null);
   const status = await page.locator("#dynamicStatus").textContent();
   if (!status?.includes("DYNAMIC er klar")) {
-    throw new Error("DYNAMIC did not become ready: " + (status || "no status text"));
+    const diagnostic = await page.evaluate(async () => {
+      const client = window.dominusSupabase;
+      const session = await client?.auth.getSession();
+      const assurance = await client?.rpc("can_submit_profile_consent");
+      return {
+        email: session?.data?.session?.user?.email || null,
+        userId: session?.data?.session?.user?.id || null,
+        assurance: assurance?.data ?? null,
+        assuranceError: assurance?.error?.message || null
+      };
+    });
+    throw new Error("DYNAMIC did not become ready: " + JSON.stringify({ status, diagnostic }));
   }
 }
 
