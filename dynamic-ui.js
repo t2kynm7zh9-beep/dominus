@@ -1000,6 +1000,95 @@
     refresh();
   }
 
+  async function renderAssignedTaskModule(relationship,target) {
+    const panel=el("details","dynamic-accordion slave-task-module");
+    const heading=el("summary","");
+    heading.append(el("strong","","Mine opgaver"));
+    panel.append(heading);
+    panel.append(el("p","small muted","Her finder du opgaver, der er sendt direkte til dig i denne relation. Du bestemmer selv, om du vil acceptere eller afslå. Accepterede opgaver kan altid stoppes."));
+    const list=el("div","task-inbox-list");
+    panel.append(list);
+    target.append(panel);
+    const requestedUserId=user?.id;
+    const {data:tasks,error}=await client.from("relationship_tasks")
+      .select("id,title,description,due_at,mode,intensity,status,response_note,created_by,created_at,accepted_at,completed_at,cancelled_at")
+      .eq("relationship_id",relationship.id)
+      .eq("assigned_to",requestedUserId)
+      .order("created_at",{ascending:false})
+      .limit(50);
+    if(!panel.isConnected || user?.id!==requestedUserId)return;
+    if(error){
+      list.append(el("p","small muted","Dine opgaver kunne ikke indlæses lige nu."));
+      return;
+    }
+    const items=tasks||[];
+    const pending=items.filter(task=>task.status==="proposed");
+    const active=items.filter(task=>task.status==="accepted");
+    const history=items.filter(task=>["completed","declined","cancelled"].includes(task.status));
+    const statusLabels={proposed:"Afventer dit svar",accepted:"Accepteret · i gang",completed:"Afsluttet",declined:"Afslået",cancelled:"Stoppet"};
+    const modeLabels={remote:"Remote",in_person:"Fysisk",hybrid:"Remote eller fysisk"};
+    const intensityLabels={low:"Lav",moderate:"Moderat",high:"Høj"};
+    const dateLabel=value=>value?new Date(value).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"}):"Ikke angivet";
+    async function changeTask(task,patch,successMessage){
+      const controls=panel.querySelectorAll("button,textarea");
+      controls.forEach(control=>control.disabled=true);
+      const {data,error}=await client.from("relationship_tasks")
+        .update(patch).eq("id",task.id).select("id").maybeSingle();
+      if(error||!data){
+        controls.forEach(control=>control.disabled=false);
+        say("Opgaven kunne ikke opdateres. Kontrollér relationens status, og prøv igen.","error");
+        return;
+      }
+      say(successMessage,"success");
+      renderAssignedTaskModule(relationship,target);
+    }
+    function renderGroup(label,group){
+      const section=el("section","task-inbox-group");
+      section.append(el("h4","section",label+" · "+group.length));
+      if(!group.length){
+        section.append(el("p","small muted",label==="Afventer dit svar"?"Der er ingen opgaver, der venter på dig.":label==="I gang"?"Du har ingen aktive opgaver.":"Der er endnu ingen afsluttede opgaver."));
+      }
+      group.forEach(task=>{
+        const card=el("article","task-inbox-card");
+        const meta=el("p","small muted",statusLabels[task.status]+" · "+(modeLabels[task.mode]||task.mode)+" · Intensitet: "+(intensityLabels[task.intensity]||task.intensity));
+        card.append(el("strong","",task.title),meta);
+        if(task.description)card.append(el("p","",task.description));
+        card.append(el("p","small muted","Deadline: "+dateLabel(task.due_at)));
+        if(task.status==="proposed"){
+          const actions=el("div","row");
+          actions.append(btn("Acceptér opgave","",()=>changeTask(task,{status:"accepted"},"Opgaven er accepteret.")));
+          actions.append(btn("Afslå","secondary",()=>changeTask(task,{status:"declined"},"Opgaven er afslået.")));
+          card.append(actions);
+        }else if(task.status==="accepted"){
+          const response=el("textarea","task-response-note");
+          response.maxLength=1000;
+          response.rows=3;
+          response.placeholder="Valgfri tilbagemelding til den styrende part";
+          response.value=task.response_note||"";
+          card.append(el("label","", "Din tilbagemelding"),response);
+          const actions=el("div","row");
+          actions.append(btn("Gem tilbagemelding","secondary",()=>changeTask(task,{response_note:response.value},"Din tilbagemelding er gemt.")));
+          actions.append(btn("Markér som udført","",()=>changeTask(task,{status:"completed"},"Opgaven er markeret som udført.")));
+          actions.append(btn("Stop opgaven","secondary",()=>{
+            if(window.confirm("Vil du stoppe denne opgave? Den bliver registreret som stoppet.")){
+              changeTask(task,{status:"cancelled"},"Opgaven er stoppet.");
+            }
+          }));
+          card.append(actions);
+        }else{
+          if(task.response_note)card.append(el("p","small muted","Din tilbagemelding: "+task.response_note));
+          if(task.completed_at)card.append(el("p","small muted","Afsluttet: "+dateLabel(task.completed_at)));
+          if(task.cancelled_at)card.append(el("p","small muted","Stoppet: "+dateLabel(task.cancelled_at)));
+        }
+        section.append(card);
+      });
+      list.append(section);
+    }
+    renderGroup("Afventer dit svar",pending);
+    renderGroup("I gang",active);
+    renderGroup("Historik",history);
+  }
+
   function renderRelationship(r,target=host) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = visibleProfiles.find(p => p.id === otherId);
@@ -1068,6 +1157,7 @@
     tasks.append(el("p","small muted","Alle nye opgaver oprettes via Roulette. Den, der spinner, vælger selv, om resultatet skal sendes til relationschatten eller holdes privat. Modtageren kan acceptere eller afslå en sendt opgave. Der oprettes ikke separate opgaver her."));
     body.append(tasks);
     if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
+      renderAssignedTaskModule(r,body);
       renderPermissionRequestForm(r,body);
     }
     // The governing participant and both Ubestemt participants get the shared calendar in the control room.
