@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(39);
+select extensions.plan(40);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -381,6 +381,16 @@ where id='40000000-0000-4000-8000-000000000005';
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
   'completed','first Ubestemt assignee can accept and complete the reverse task'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime'
+      and schemaname='public'
+      and tablename='relationship_tasks'
+  ),
+  'relationship task changes are enabled for Realtime delivery'
 );
 
 reset role;
