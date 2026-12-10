@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(12);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -80,6 +80,20 @@ select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001'
 select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
  'an undecided member receives the same default access as a dominant');
+reset role;
+alter table public.relationships disable trigger relationships_guard_state;
+update public.relationships set status='ended'
+ where id='73000000-0000-4000-8000-000000000001';
+alter table public.relationships enable trigger relationships_guard_state;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'ending the relationship revokes the partner gallery access immediately');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'the gallery owner retains access to their own images after relationship end');
 reset role;
 select * from extensions.finish();
 rollback;
