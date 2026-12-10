@@ -58,10 +58,19 @@ async function publishProfile(page, suffix) {
 
 async function openDynamic(page) {
   await page.locator("#tab-dynamic").click();
+  await page.locator("#dynamic").waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction(
-    () => document.querySelector("#dynamicStatus")?.textContent?.includes("DYNAMIC er klar"),
+    () => {
+      const status = document.querySelector("#dynamicStatus")?.textContent || "";
+      return status.includes("DYNAMIC er klar") || status.includes("kunne ikke") ||
+        status.includes("kræver") || status.includes("Log ind") || status.includes("låst");
+    },
     null, { timeout: 20000 }
-  );
+  ).catch(() => null);
+  const status = await page.locator("#dynamicStatus").textContent();
+  if (!status?.includes("DYNAMIC er klar")) {
+    throw new Error("DYNAMIC did not become ready: " + (status || "no status text"));
+  }
 }
 
 try {
