@@ -128,9 +128,13 @@
     }
     window.dominusShowTab?.("connect");
     if(row.conversation_id&&row.relationship_id){
-      window.setTimeout(()=>{
-        window.dominusOpenChatConversation?.(row.conversation_id,row.relationship_id);
-      },120);
+      // chat-ui.js is loaded before notifications-ui.js. Open the conversation
+      // directly; an arbitrary delay can race with tab rendering on slow devices.
+      if(typeof window.dominusOpenChatConversation==="function"){
+        await window.dominusOpenChatConversation(row.conversation_id,row.relationship_id);
+      }else{
+        say("Chatten er endnu ikke klar. Åbn samtalen fra CONNECT.",true);
+      }
     }
   }
   markAllButton.addEventListener("click",async()=>{
