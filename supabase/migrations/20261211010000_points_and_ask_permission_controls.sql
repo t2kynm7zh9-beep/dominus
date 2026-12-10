@@ -901,6 +901,10 @@ begin
   if exists(select 1 from public.relationship_ask_requests q where q.relationship_id=rel.id and q.status='pending') then
     raise exception 'An ask request is already pending';
   end if;
+  if exists(select 1 from public.relationship_ask_requests q where q.relationship_id=rel.id
+      and q.requester_id=auth.uid() and q.status='allowed' and q.grant_expires_at>clock_timestamp()) then
+    raise exception 'An ask permission is already active';
+  end if;
   select max(created_at),count(*) filter(where created_at>clock_timestamp()-interval '24 hours')::integer
     into latest_request,recent_count
     from public.relationship_ask_requests
