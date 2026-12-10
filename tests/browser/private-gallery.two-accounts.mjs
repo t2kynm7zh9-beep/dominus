@@ -91,7 +91,14 @@ try {
   });
   await pageA.locator("#privateGalleryCaption").fill(marker);
   await pageA.locator("#privateGalleryUploadBtn").click();
-  await pageA.locator("#privateGalleryItems").getByText(marker).waitFor({ timeout: 20000 });
+  await pageA.waitForFunction(() => {
+    const text = document.querySelector("#privateGalleryStatus")?.textContent || "";
+    return text.includes("billede(r) i dit private galleri") ||
+      text.includes("kunne ikke") || text.includes("mislykkedes");
+  }, null, { timeout: 20000 });
+  const galleryStatus = await pageA.locator("#privateGalleryStatus").textContent();
+  assert.match(galleryStatus || "", /billede\(r\) i dit private galleri/,
+    `Owner gallery upload did not complete: ${galleryStatus}`);
 
   const fixture = await pageA.evaluate(async caption => {
     const client = window.dominusSupabase;
@@ -103,8 +110,10 @@ try {
     return data;
   }, marker);
   assert.equal(fixture.owner_id, ownerId);
+  assert.equal(fixture.caption, marker, "The uploaded caption must be stored for the owner");
   uploadedId = fixture.id;
   objectPath = fixture.object_path;
+  await pageA.locator("#privateGalleryItems").getByText(marker).waitFor({ timeout: 20000 });
 
   await galleryTab(pageB);
   const outsiderRead = await pageB.evaluate(async ({ ownerId, objectPath, marker }) => {
