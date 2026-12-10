@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(43);
+select extensions.plan(45);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -288,6 +288,16 @@ select extensions.throws_ok(
  $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
  'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
  'Skammekrog cannot exceed 24 hours'
+);
+select extensions.throws_ok(
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','write_list','Aftalt begrundelse',60,'{}'::jsonb)$q$,
+ 'P0001','This point action is not implemented yet',
+ 'the database rejects a catalogue punishment until its delivery flow is implemented'
+);
+select extensions.throws_ok(
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','reward','special_task','Aftalt begrundelse',60,'{}'::jsonb)$q$,
+ 'P0001','This point action is not implemented yet',
+ 'the database rejects a catalogue reward until its delivery flow is implemented'
 );
 select extensions.ok(
  public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','En ekstra aktiv begrundelse',120,'{}'::jsonb) is not null,
