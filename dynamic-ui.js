@@ -96,12 +96,14 @@
       .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_tasks"
       }, payload => {
-        const row = payload.new || payload.old;
-        if (!row?.relationship_id || !user?.id) return;
-        if (
-          relationships.some(r => r.id === row.relationship_id) ||
-          [row.created_by,row.assigned_to].includes(user.id)
-        ) load();
+        // Realtime has already applied the table's participant RLS policy.
+        // Do not make inbox refresh depend on optional row fields in the
+        // broadcast payload: INSERT/UPDATE events can be delivered while the
+        // relationship list is being refreshed or before its local snapshot
+        // contains the relationship. A visible task event is sufficient to
+        // reload the signed-in user's RLS-filtered relationship/task view.
+        if (!user?.id || !payload) return;
+        load();
       })
       .subscribe();
   }
