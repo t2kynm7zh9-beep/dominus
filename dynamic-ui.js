@@ -814,6 +814,9 @@
   }
 
   function renderPointsPanel(relationship,target,ownRole) {
+    const relationRoleState=relationshipRoles(relationship);
+    const canManagePoints=ownRole==="dominant"||
+      (relationRoleState.mine==="undefined"&&relationRoleState.other==="undefined");
     const panel=el("details","dynamic-accordion points-panel");
     const summary=el("summary","","Pointssystem");
     const content=el("div","ruleset-content");
@@ -878,7 +881,7 @@
           row.append(el("strong","",labels[action.action_code]||action.action_code),
             el("span","small muted",stateLabel+(action.expires_at?" · til "+new Date(action.expires_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"}):"")));
           row.append(el("p","small muted",action.reason));
-          if(ownRole==="dominant"&&action.action_type==="punishment"&&!action.revoked_at&&action.expires_at&&new Date(action.expires_at)>new Date()){
+          if(canManagePoints&&action.created_by===user.id&&action.action_type==="punishment"&&!action.revoked_at&&action.expires_at&&new Date(action.expires_at)>new Date()){
             row.append(btn("Træk tilbage","secondary",async()=>{
               const {error}=await client.rpc("revoke_relationship_point_action",{target_action_id:action.id});
               if(error){say("Konsekvensen kunne ikke trækkes tilbage.","error");return;}
@@ -888,7 +891,7 @@
           content.append(row);
         });
       }
-      if(ownRole==="dominant"&&relationship.status==="active"&&state.enabled){
+      if(canManagePoints&&relationship.status==="active"&&state.enabled){
         const pointForm=el("div","control-room-activity");
         pointForm.append(el("strong","","Registrér point"));
         const amount=el("input");amount.type="number";amount.min="1";amount.max="100";amount.step="1";amount.value="1";amount.setAttribute("aria-label","Antal point");
@@ -914,7 +917,9 @@
         catalogue.append(el("strong","","Vælg en konsekvens eller belønning"));
         const select=el("select");
         const addGroup=(kind,items)=>{
-          (items||[]).filter(code=>kind==="punishment"?["skammekrog","lower_message_limit","hide_online","lock_gallery"].includes(code):["extra_messages"].includes(code)).forEach(code=>{
+          (items||[]).filter(code=>kind==="punishment"
+            ?["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"].includes(code)
+            :["extra_messages","gallery_access_offer","special_task"].includes(code)).forEach(code=>{
             const option=el("option","",(kind==="punishment"?"Straf · ":"Belønning · ")+(labels[code]||code));
             option.value=kind+":"+code;select.append(option);
           });
@@ -945,6 +950,9 @@
   }
 
   function renderAskPermissionPanel(relationship,target,ownRole){
+    const relationRoleState=relationshipRoles(relationship);
+    const canRespondToAsk=ownRole==="dominant"||
+      (relationRoleState.mine==="undefined"&&relationRoleState.other==="undefined");
     const panel=el("details","dynamic-accordion ask-permission-panel");
     panel.append(el("summary","","Anmod om lov til at spørge"));
     const content=el("div","ruleset-content");panel.append(content);target.append(panel);
@@ -970,7 +978,7 @@
           el("span","small muted",state+" · "+new Date(item.created_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
         if(item.response_note)row.append(el("p","small muted",item.response_note));
         if(item.grant_expires_at&&item.status==="allowed")row.append(el("p","small muted","Tilladelsen udløber "+new Date(item.grant_expires_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
-        if(ownRole==="dominant"&&relationship.status==="active"&&item.status==="pending"&&!expired&&!mine){
+        if(canRespondToAsk&&relationship.status==="active"&&item.status==="pending"&&!expired&&!mine){
           const minutes=el("input");minutes.type="number";minutes.min="1";minutes.max="1440";minutes.value="15";minutes.setAttribute("aria-label","Tidsvindue i minutter");
           const note=el("input");note.type="text";note.maxLength=240;note.placeholder="Kort besked ved afslag (valgfri)";
           row.append(minutes,note,
