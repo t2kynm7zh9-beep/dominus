@@ -474,8 +474,8 @@ select extensions.is(
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
 select extensions.lives_ok(
  $select public.apply_relationship_point_action(
-   '67000000-0000-4000-8000-000000000001','reward','extra_messages',
-   'Exploring the other side while undecided',60,'{"count":1}'::jsonb
+   '67000000-0000-4000-8000-000000000001','punishment','hide_online',
+   'Exploring the other side while undecided',60,'{}'::jsonb
  )$,
  'either Ubestemt participant can apply an accepted action to the other'
 );
