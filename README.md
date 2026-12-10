@@ -4,7 +4,7 @@ DOMINUS is a privacy-first adult BDSM connection and relationship-tools concept 
 
 ## Repository status
 
-**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. The Intelligence Edge Function is deployed to the staging Supabase project only. The current 18+ control is a self-declaration, not independent identity or age verification, and the two-account private-gallery isolation browser test now passes in CI, but the complete relationship, chat, role-change and abuse-control browser matrix has not yet been completed. Do not use real sensitive user data.
+**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, opt-in CONNECT discovery/matching, relationship-scoped chat, DYNAMIC relationship rooms and rulesets, direct assigned tasks, shared/private Roulette, the Top control room, points and permission-to-ask controls, private galleries, relationship-scoped online presence, moderation UI, and the Intelligence Scenario Creator are implemented in development code. The Intelligence Edge Function is deployed to the staging Supabase project only. The current 18+ control is a self-declaration, not independent identity or age verification. Two-account private-gallery isolation has passed in CI; a new two-account task-lifecycle browser test is being added and is not yet verified. The broader chat, role-change, block/report and abuse-control browser matrix remains outstanding. Do not use real sensitive user data.
 
 ## Product direction
 
@@ -40,13 +40,14 @@ Migrations 010–032 cover DYNAMIC relationships/tasks and optional rulesets, AI
 
 ## Staging validation (10 December 2026)
 
-- Separate Supabase staging project: 20 public tables and 29 applied migrations.
-- Latest GitHub Actions run `48633081171`: all 3 jobs passed (full pgTAP database suite, Intelligence Edge Function type-check, frontend syntax, generated bootstrap verification, and two-account private-gallery browser isolation test).
-- Database suite: 219 pgTAP checks across 17 files, all passing.
-- Migrations 027–029 are applied to staging only. They optimize RLS evaluation and add a restricted response RPC for relationship rulesets, including revalidation of age assurance at acceptance.
-- The Intelligence Edge Function is deployed to staging only; production remains untouched. AI generation availability and provider-secret configuration must be verified separately before public launch.
-- CI success is not a substitute for two-account browser testing, independent security review, age assurance, privacy/legal review, deletion/retention operations, or production readiness.
-
+- Separate Supabase staging project; production remains untouched.
+- Staging currently contains 35 public base tables, 61 public RLS policies and 12 tables in the `supabase_realtime` publication. `relationship_tasks` is included in Realtime and remains protected by participant-scoped SELECT policies.
+- Latest fully completed CI before the new task browser test: run `48641401362`, all jobs passed (frontend syntax, Intelligence Edge Function checks, generated development bootstrap and full database/browser test workflow).
+- Two-account Playwright private-gallery isolation test passes: account A uploads a private image; account B cannot read its metadata or download the Storage object.
+- A new two-account task-lifecycle Playwright test now covers task creation, realtime inbox delivery, accept, feedback, completion and decline. Its CI result is pending; do not describe it as passed until the run completes.
+- Recent staging migrations include Ubestemt task permissions and Realtime publication for relationship tasks. These changes are staging-only.
+- The focused SECURITY DEFINER audit and internal-table privilege review are documented in `docs/SECURITY_CHECKLIST.md`.
+- CI success is not a substitute for independent security review, legal/DPIA, age assurance, privacy review, deletion/retention operations, accessibility, moderation operations, backups/restore or full production readiness.
 
 
 See [docs/FOUNDATION.md](docs/FOUNDATION.md) for the backend/data foundation plan and security constraints.
