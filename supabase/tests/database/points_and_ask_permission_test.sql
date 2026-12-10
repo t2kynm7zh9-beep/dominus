@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(34);
+select extensions.plan(38);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -115,6 +115,18 @@ select extensions.is(
   where relationship_id='67000000-0000-4000-8000-000000000001' and threshold_kind='punishment'),
  1,
  'each threshold is notified at most once in a reset period'
+);
+select extensions.throws_ok(
+ $update public.relationship_point_entries set reason='Edited history'
+   where relationship_id='67000000-0000-4000-8000-000000000001'$,
+ '42501',null,
+ 'Top cannot edit an existing point entry'
+);
+select extensions.throws_ok(
+ $delete from public.relationship_point_entries
+   where relationship_id='67000000-0000-4000-8000-000000000001'$,
+ '42501',null,
+ 'Top cannot delete point history'
 );
 
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
@@ -257,9 +269,19 @@ select extensions.ok(
  'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
 );
 select extensions.throws_ok(
- $$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$$,
+ $select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$,
  'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
  'Skammekrog cannot exceed 24 hours'
+);
+select extensions.ok(
+ public.revoke_relationship_point_action((select id from public.relationship_point_actions
+  where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'
+  order by created_at desc limit 1)),
+ 'Top can withdraw an active punishment'
+);
+select extensions.ok(
+ public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Ny aktiv begrundelse',60,'{}'::jsonb) is not null,
+ 'Top can assign a new timed punishment after withdrawing the previous one'
 );
 
 -- The Sub can pause even while point and ask controls are enabled.
@@ -272,7 +294,7 @@ select extensions.is(
 );
 select extensions.ok(
  (select paused_at is not null and expires_at is null
-  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'),
+  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1),
  'active point actions freeze while the relationship is paused'
 );
 select extensions.throws_ok(
@@ -285,7 +307,7 @@ update public.relationships set status='active'
 where id='67000000-0000-4000-8000-000000000001';
 select extensions.ok(
  (select paused_at is null and expires_at>clock_timestamp()
-  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'),
+  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1),
  'Top resume restores the remaining punishment duration'
 );
 
