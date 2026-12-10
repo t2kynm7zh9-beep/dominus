@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(33);
+select extensions.plan(34);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -92,8 +92,8 @@ select extensions.is(
 select extensions.is(
  (select count(*)::integer from public.notifications
   where relationship_id='67000000-0000-4000-8000-000000000001' and event_type='points_threshold'),
- 2,
- 'threshold crossing notifies both participants with separate messages'
+ 1,
+ 'Top receives one threshold notification'
 );
 select extensions.throws_ok(
  $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
@@ -118,6 +118,12 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::integer from public.notifications
+  where relationship_id='67000000-0000-4000-8000-000000000001' and event_type='points_threshold'),
+ 1,
+ 'the Sub receives one separate neutral threshold notification'
+);
 select extensions.is(
  (select count(*)::integer from public.relationship_point_entries
   where relationship_id='67000000-0000-4000-8000-000000000001'),
