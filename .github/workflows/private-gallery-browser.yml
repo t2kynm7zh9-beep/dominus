@@ -7,6 +7,7 @@ on:
       - ".github/workflows/private-gallery-browser.yml"
       - "private-gallery.js"
       - "supabase-config.js"
+      - "supabase/**"
   push:
     branches:
       - '**'
@@ -15,6 +16,7 @@ on:
       - ".github/workflows/private-gallery-browser.yml"
       - "private-gallery.js"
       - "supabase-config.js"
+      - "supabase/**"
 
 permissions:
   contents: read
@@ -26,10 +28,34 @@ concurrency:
 jobs:
   two-account-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Start isolated local Supabase stack
+        run: supabase start
+
+      - name: Configure browser app for local Supabase
+        run: |
+          eval "$(supabase status -o env)"
+          echo "DOMINUS_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "DOMINUS_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const url = process.env.DOMINUS_LOCAL_URL;
+          const key = process.env.DOMINUS_LOCAL_ANON_KEY;
+          if (!url || !key) throw new Error("Local Supabase URL or anon key is missing");
+          fs.writeFileSync("supabase-config.js",
+            "// Generated only inside the isolated browser-test runner.\\n" +
+            "window.DOMINUS_SUPABASE_CONFIG = Object.freeze(" +
+            JSON.stringify({ url, publishableKey: key }) + ");\\n");
+          NODE
 
       - name: Install pinned Playwright runtime
         run: |
@@ -55,14 +81,9 @@ jobs:
 
       - name: Verify gallery isolation in two independent authenticated browsers
         env:
-          DOMINUS_E2E_USER_A_EMAIL: ${{ secrets.DOMINUS_E2E_USER_A_EMAIL }}
-          DOMINUS_E2E_USER_A_PASSWORD: ${{ secrets.DOMINUS_E2E_USER_A_PASSWORD }}
-          DOMINUS_E2E_USER_B_EMAIL: ${{ secrets.DOMINUS_E2E_USER_B_EMAIL }}
-          DOMINUS_E2E_USER_B_PASSWORD: ${{ secrets.DOMINUS_E2E_USER_B_PASSWORD }}
           DOMINUS_E2E_BASE_URL: http://127.0.0.1:4173
-        run: |
-          test -n "$DOMINUS_E2E_USER_A_EMAIL" || { echo "::error::Missing DOMINUS_E2E_USER_A_EMAIL repository secret"; exit 1; }
-          test -n "$DOMINUS_E2E_USER_A_PASSWORD" || { echo "::error::Missing DOMINUS_E2E_USER_A_PASSWORD repository secret"; exit 1; }
-          test -n "$DOMINUS_E2E_USER_B_EMAIL" || { echo "::error::Missing DOMINUS_E2E_USER_B_EMAIL repository secret"; exit 1; }
-          test -n "$DOMINUS_E2E_USER_B_PASSWORD" || { echo "::error::Missing DOMINUS_E2E_USER_B_PASSWORD repository secret"; exit 1; }
-          node tests/browser/private-gallery.two-accounts.mjs
+        run: node tests/browser/private-gallery.two-accounts.mjs
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
