@@ -10,8 +10,8 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - Relationship, task, chat, ruleset and Roulette state transitions use database policies/triggers/RPCs.
 - The database schema includes blocks, reports and moderation lifecycle tables.
 - These observations are not an independent security audit and do not prove every policy or edge case is correct.
-- The staging Security Advisor currently reports five RLS-enabled tables without direct policies: `age_assurance`, `intelligence_usage`, `roulette_activity_pool`, `roulette_ready` and `roulette_responses`. Current grants show these tables are accessible only to `service_role`, not `anon` or `authenticated`; confirm this is intentional and add explicit policies only if a client-side use case is approved.
-- The advisor also reports 20 callable `SECURITY DEFINER` functions. Several are deliberate guarded RPCs or internal helpers. Do not blanket-revoke or convert them: review each function's caller requirements, body, grants, fixed `search_path`, and authorization checks individually. In particular, verify moderator-only operations and participant-bound Roulette/task/ruleset transitions.
+- The staging Security Advisor currently reports seven RLS-enabled tables without direct policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses` and `user_presence`. Current table grants show no privileges for `anon` or `authenticated`; these are internal-only tables, not client-readable. Keep them policy-free unless a specific client use case is approved.
+- The advisor reports 62 callable `SECURITY DEFINER` functions for authenticated users. A focused staging audit found all 62 reference `auth.uid()` and pin `search_path`; none failed either check. This does not replace per-function authorization review. Do not blanket-revoke or convert them: review each function's caller requirements, body, grants and authorization checks individually, especially moderator-only operations and participant-bound Roulette/task/ruleset transitions. No `SECURITY DEFINER` function in this audit was executable by `anon`.
 
 ## Required before public launch
 
@@ -49,3 +49,14 @@ Use independent accounts A and B plus an unauthenticated browser:
 ## Operational release gates
 
 Do not invite real users until age assurance, legal/DPIA, moderation, rate limiting, retention/deletion, incident response, backups/restore, monitoring, accessibility, two-account E2E and independent security review are complete.
+
+
+## Latest repeatable staging evidence (10 December 2026)
+
+- [x] GitHub Actions run `48633081171`: frontend syntax, Intelligence Edge Function type-check, generated development bootstrap and full pgTAP database suite passed.
+- [x] Playwright created two fresh accounts through the real signup flow in separate authenticated browser contexts. Account A uploaded a private gallery image; account B could not read Account A's gallery metadata or download the private Storage object.
+- [x] Staging verification confirmed `request_chat_help(uuid)` is absent, the point-action and gallery-access RPCs exist, the private-gallery visibility guard exists, and the gallery metadata and Storage policies are present.
+- [x] The 62 authenticated-callable SECURITY DEFINER functions passed the focused `auth.uid()` and pinned `search_path` checks.
+- [ ] The browser test above is a focused gallery-isolation test, not the complete two-account product test matrix. Online presence, role changes, blocks in both directions, chat, reports, Roulette delivery and all relationship lifecycle paths still require broader end-to-end coverage.
+- [ ] Enable Supabase Auth compromised-password protection in the project dashboard before public release.
+- [ ] Replace the current 18+ self-declaration with an appropriately assessed trusted age-assurance solution before public release.
