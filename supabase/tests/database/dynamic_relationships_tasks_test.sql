@@ -244,16 +244,14 @@ update public.relationships set status='cancelled' where id='30000000-0000-4000-
 select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancelled','initiator can cancel pending invitation');
 select extensions.ok((select ended_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000003'),'cancellation sets end timestamp');
 
--- The assigned Top controls app-level pause/resume; either participant can end the relationship.
+-- Either participant can pause; only Top can resume a defined relationship.
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
-select extensions.throws_ok(
-  $fn$update public.relationships set status='paused' where id='30000000-0000-4000-8000-000000000001'$fn$,
-  'P0001','Only the assigned Top or a participant in an undecided relationship may pause it',
-  'assigned Sub/Slave cannot pause the shared relationship state'
-);
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='paused' where id='30000000-0000-4000-8000-000000000001';
-select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','assigned Top can pause active relationship');
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','assigned Sub/Slave can pause active relationship');
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001';
+update public.relationships set status='paused' where id='30000000-0000-4000-8000-000000000001';
+select extensions.is((select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),'paused','assigned Top can also pause active relationship');
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
   $fn$update public.relationships set status='active' where id='30000000-0000-4000-8000-000000000001'$fn$,
