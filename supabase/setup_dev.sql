@@ -11731,6 +11731,13 @@ begin
     return new;
   end if;
 
+  if tg_op='INSERT' and new.control_settings='{
+    "points":{"enabled":false,"reset_period":"never","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
+    "ask_permission":{"enabled":false,"request_expiry_hours":24,"cooldown_minutes":60}
+  }'::jsonb then
+    return new;
+  end if;
+
   if new.control_settings is null or jsonb_typeof(new.control_settings)<>'object'
      or not (new.control_settings ?& array['points','ask_permission'])
      or (new.control_settings - array['points','ask_permission']::text[])<>'{}'::jsonb then
