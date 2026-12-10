@@ -78,17 +78,13 @@ try {
 
   relationshipId = await pageA.evaluate(async ({ topId, bottomId }) => {
     const client = window.dominusSupabase;
-    const likeA = await client.from("likes").insert({ sender_id: topId, recipient_id: bottomId });
-    if (likeA.error) throw likeA.error;
-    const likeB = await client.from("likes").insert({ sender_id: bottomId, recipient_id: topId });
-    if (likeB.error) throw likeB.error;
     const created = await client.from("relationships").insert({
       initiator_id: topId,
       invitee_id: bottomId,
       initiator_relation_role: "dominant",
       invitee_relation_role: "slave"
     }).select("id").single();
-    if (created.error) throw created.error;
+    if (created.error) throw new Error("Relationship invitation setup failed: " + JSON.stringify(created.error));
     return created.data.id;
   }, { topId: ids[0], bottomId: ids[1] });
 
@@ -182,7 +178,7 @@ try {
     result: "PASS",
     checks: [
       "two separate authenticated accounts",
-      "mutual Connect likes and accepted relationship",
+      "direct Connect invitation and accepted relationship",
       "Top creates task through the control-room UI",
       "Bund receives task through the inbox in realtime",
       "Bund accepts and Top sees the state change in realtime",
