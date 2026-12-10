@@ -11795,6 +11795,7 @@ create trigger relationship_rulesets_control_settings_guard
 before insert or update of control_settings on public.relationship_rulesets
 for each row execute function public.guard_relationship_control_settings();
 revoke all on function public.guard_relationship_control_settings() from public,anon,authenticated;
+grant update (control_settings) on public.relationship_rulesets to authenticated;
 
 create or replace function public.current_relationship_control_settings(target_relationship_id uuid)
 returns jsonb
@@ -12524,6 +12525,10 @@ begin
   end if;
   update public.relationship_ask_requests set status='expired'
     where relationship_id=rel.id and status='pending' and expires_at<=clock_timestamp();
+  update public.relationship_ask_requests
+    set status='expired',grant_type=null,grant_expires_at=null,messages_remaining=null
+    where relationship_id=rel.id and requester_id=auth.uid()
+      and status='allowed' and grant_expires_at<=clock_timestamp();
   if exists(select 1 from public.relationship_ask_requests q where q.relationship_id=rel.id and q.status='pending') then
     raise exception 'An ask request is already pending';
   end if;
@@ -12580,7 +12585,7 @@ begin
   if auth.uid()<>top_id then raise exception 'Only Top may respond to an ask request'; end if;
   if q.expires_at<=clock_timestamp() then
     update public.relationship_ask_requests set status='expired' where id=q.id;
-    raise exception 'Ask request has expired';
+    return 'expired';
   end if;
   ask_mode:=public.current_relationship_control_settings(rel.id)->'ask_permission';
   if coalesce((ask_mode->>'enabled')::boolean,false) is not true then
