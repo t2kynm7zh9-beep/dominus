@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(51);
+select extensions.plan(56);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -362,6 +362,33 @@ select extensions.is(
  'Top online visibility returns after the hide-online consequence is revoked'
 );
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','lock_gallery','Midlertidig gallerilås efter aftale',60,'{}'::jsonb) is not null,
+ 'Top can apply a time-limited gallery lock'
+);
+select extensions.is(
+ public.can_view_private_gallery('66000000-0000-4000-8000-000000000002','67000000-0000-4000-8000-000000000001'),
+ false,
+ 'the gallery lock prevents Top from viewing the Sub gallery'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.can_view_private_gallery('66000000-0000-4000-8000-000000000002','67000000-0000-4000-8000-000000000001'),
+ true,
+ 'a gallery lock never prevents the owner from viewing their own gallery'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.revoke_relationship_point_action((select id from public.relationship_point_actions
+  where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='lock_gallery'
+  order by created_at desc limit 1)),
+ 'Top can revoke a gallery lock'
+);
+select extensions.is(
+ public.can_view_private_gallery('66000000-0000-4000-8000-000000000002','67000000-0000-4000-8000-000000000001'),
+ true,
+ 'gallery access returns after the gallery lock is revoked'
+);
 
 -- The Sub can pause even while point and ask controls are enabled.
 update public.relationships set status='paused'
