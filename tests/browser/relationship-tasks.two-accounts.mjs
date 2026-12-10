@@ -42,6 +42,20 @@ async function signup(page, account) {
   assert.equal(assurance, true, "Each account must have current 18+ assurance");
 }
 
+async function publishProfile(page, suffix) {
+  await page.locator("#tab-profile").click();
+  await page.locator("#profileHandle").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#profileHandle").fill(`e2e_${suffix}_${runId.replace(/[^a-z0-9]/gi, "").slice(-12)}`);
+  await page.locator("#profileDisplayName").fill(`E2E ${suffix}`);
+  await page.locator("#profileConsent").check();
+  await page.locator("#profilePublish").check();
+  await page.locator("#saveProfileBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#profileEditorStatus")?.textContent?.includes("Profilen er gemt og synlig"),
+    null, { timeout: 20000 }
+  );
+}
+
 async function openDynamic(page) {
   await page.locator("#tab-dynamic").click();
   await page.waitForFunction(
@@ -53,6 +67,7 @@ async function openDynamic(page) {
 try {
   await signup(pageA, accountA);
   await signup(pageB, accountB);
+  await Promise.all([publishProfile(pageA, "top"), publishProfile(pageB, "bottom")]);
 
   const ids = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
     const { data, error } = await window.dominusSupabase.auth.getUser();
