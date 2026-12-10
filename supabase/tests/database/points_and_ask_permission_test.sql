@@ -117,14 +117,14 @@ select extensions.is(
  'each threshold is notified at most once in a reset period'
 );
 select extensions.throws_ok(
- $update public.relationship_point_entries set reason='Edited history'
-   where relationship_id='67000000-0000-4000-8000-000000000001'$,
+ $q$update public.relationship_point_entries set reason='Edited history'
+   where relationship_id='67000000-0000-4000-8000-000000000001'$q$,
  '42501',null,
  'Top cannot edit an existing point entry'
 );
 select extensions.throws_ok(
- $delete from public.relationship_point_entries
-   where relationship_id='67000000-0000-4000-8000-000000000001'$,
+ $q$delete from public.relationship_point_entries
+   where relationship_id='67000000-0000-4000-8000-000000000001'$q$,
  '42501',null,
  'Top cannot delete point history'
 );
@@ -269,7 +269,7 @@ select extensions.ok(
  'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
 );
 select extensions.throws_ok(
- $select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$,
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
  'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
  'Skammekrog cannot exceed 24 hours'
 );
