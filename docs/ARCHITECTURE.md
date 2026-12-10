@@ -30,7 +30,7 @@ The app has five main navigation areas:
 6. A like or match is not consent to chat or an activity. Each chat, task, ruleset and Roulette activity has its own acceptance state.
 7. No service-role key, age-provider secret, AI provider key or payment secret belongs in browser files.
 8. Chat and moderation are implemented as development features but still require abuse handling, rate limits, retention/deletion policy, operational staffing and independent security review.
-9. The current profile photo picker only previews a selected image locally in the browser; it does not upload or persist the image.
+9. Profile photos and private gallery images are stored separately. Gallery objects are private, downloaded through authenticated Storage access, and checked against current relationship permissions. Previously downloaded copies cannot be recalled.
 10. No payments, subscriptions, Findom or public image/video hosting are enabled.
 
 ## Staging and production separation
