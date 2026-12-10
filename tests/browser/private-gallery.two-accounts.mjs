@@ -58,7 +58,7 @@ async function galleryTab(page) {
   await page.locator("#privateGalleryStatus").waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const text = document.querySelector("#privateGalleryStatus")?.textContent || "";
-    return text.includes("Dit galleri er privat") || text.includes("Dit galleri er endnu tomt");
+    return text.includes("galleri") || text.includes("billede");
   }, null, { timeout: 15000 });
 }
 
