@@ -6,11 +6,36 @@
   const captionInput = document.getElementById("privateGalleryCaption");
   const uploadButton = document.getElementById("privateGalleryUploadBtn");
   const itemsHost = document.getElementById("privateGalleryItems");
+  const sharingHost = document.getElementById("privateGallerySharing");
   if (!status || !selector || !itemsHost) return;
   let user = null, relationships = [], sequence = 0, busy = false;
   const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
   const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
-  const clearItems = () => { itemsHost.replaceChildren(); };
+  const clearItems = () => { itemsHost.replaceChildren(); sharingHost?.replaceChildren(); };
+  async function renderSharingControls() {
+    if(!sharingHost||!user)return;
+    sharingHost.replaceChildren();
+    const heading=el("strong","","Deling i dine relationer"); sharingHost.append(heading);
+    for(const rel of relationships) {
+      const mine=rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role;
+      const other=rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role;
+      if(!["sub","slave","undefined"].includes(mine))continue;
+      const {data}=await client.from("relationship_gallery_permissions").select("enabled")
+        .eq("relationship_id",rel.id).eq("owner_id",user.id).maybeSingle();
+      const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&other==="dominant");
+      const label=el("label","relationship-online-setting");
+      const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;
+      label.append(toggle,el("span","","Del mit galleri i denne relation"));
+      sharingHost.append(label);
+      toggle.addEventListener("change",async()=>{
+        const value=toggle.checked;toggle.disabled=true;
+        const {data:result,error}=await client.rpc("set_relationship_gallery_access",{p_relationship_id:rel.id,p_enabled:value});
+        if(error||result!==true){toggle.checked=!value;say("Delingsindstillingen kunne ikke ændres.","error");}
+        else say(value?"Galleriet deles i denne relation.":"Deling er trukket tilbage i denne relation.","success");
+        toggle.disabled=false;
+      });
+    }
+  }
   const extFor = type => type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
   async function currentUser() {
     const {data,error}=await client.auth.getSession();
@@ -29,6 +54,7 @@
       selector.add(new Option("Relation "+(index+1)+" · privat adgang",rel.id));
       selector.options[selector.options.length-1].dataset.owner=other;
     });
+    await renderSharingControls();
   }
   async function render() {
     const seq=++sequence; clearItems();
