@@ -645,24 +645,34 @@
         && canRespondToRoulette && canSend) {
         const response=el("div","chat-task-response");
         response.append(el("p","small muted","Opgaven kræver dit svar. Du kan acceptere eller afslå direkte her i chatten."));
-        const accept=button("Acceptér opgaven","",async()=>{
-          accept.disabled=true;decline.disabled=true;
-          const {error}=await client.rpc("respond_to_dominant_roulette_task",{
-            target_session_id:task.id,target_decision:"accepted"
-          });
-          if(error){accept.disabled=false;decline.disabled=false;say("Dit svar kunne ikke registreres. Opgaven er ikke accepteret endnu.",true);return;}
-          say("Du har accepteret opgaven.","success");
-          await loadThread(id);
-        });
-        const decline=button("Afslå","secondary",async()=>{
-          decline.disabled=true;accept.disabled=true;
-          const {error}=await client.rpc("respond_to_dominant_roulette_task",{
-            target_session_id:task.id,target_decision:"declined"
-          });
-          if(error){accept.disabled=false;decline.disabled=false;say("Dit svar kunne ikke registreres. Prøv igen.",true);return;}
-          say("Du har afslået opgaven. Dit svar er registreret.","success");
-          await loadThread(id);
-        });
+        const respondToTask=async(decision,primaryButton,secondaryButton)=>{
+          const requestedUserId=user?.id;
+          const requestedRelationshipId=activeRelationshipId;
+          const requestedConversationId=id;
+          if(!requestedUserId||!requestedRelationshipId)return;
+          primaryButton.disabled=true;secondaryButton.disabled=true;
+          try{
+            const {error}=await client.rpc("respond_to_dominant_roulette_task",{
+              target_session_id:task.id,target_decision:decision
+            });
+            if(user?.id!==requestedUserId||activeRelationshipId!==requestedRelationshipId||selectedId!==requestedConversationId)return;
+            if(error){
+              say("Dit svar kunne ikke registreres. Prøv igen.",true);
+              return;
+            }
+            say(decision==="accepted"?"Du har accepteret opgaven.":"Du har afslået opgaven. Dit svar er registreret.","success");
+            await loadThread(id);
+          }catch{
+            if(user?.id===requestedUserId&&activeRelationshipId===requestedRelationshipId&&selectedId===requestedConversationId)
+              say("Dit svar kunne ikke registreres på grund af en forbindelsesfejl. Prøv igen.",true);
+          }finally{
+            if(user?.id===requestedUserId&&activeRelationshipId===requestedRelationshipId&&selectedId===requestedConversationId){
+              primaryButton.disabled=false;secondaryButton.disabled=false;
+            }
+          }
+        };
+        const accept=button("Acceptér opgaven","",()=>respondToTask("accepted",accept,decline));
+        const decline=button("Afslå","secondary",()=>respondToTask("declined",decline,accept));
         response.append(accept,decline);
         item.append(response);
       } else if(task && task.task_sent_at && task.status==="accepted") {
