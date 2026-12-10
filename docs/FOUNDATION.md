@@ -12,7 +12,8 @@ This is still a closed development/staging product. It is not approved for publi
 
 - Age-assurance status records (currently no external age provider integration).
 - Versioned sensitive-profile consent and separate AI-processing consent.
-- Pseudonymous profiles with coarse city, role, visibility and profile text.
+- Pseudonymous profiles with coarse city, role, visibility, profile text and separately stored private profile photos.
+- Private personal galleries with relationship-scoped, revocable image sharing.
 - Blocks, likes, matches and user reports.
 - Relationships with pending/active/paused/ended/declined/cancelled states.
 - Task proposals with explicit acceptance, decline, completion and cancellation.
@@ -31,7 +32,7 @@ This is still a closed development/staging product. It is not approved for publi
 - Blocking must prevent profile discovery and new interactions in either direction.
 - Reports are private to the reporter; moderator access must use a restricted and audited workflow.
 - Never put service-role keys, provider secrets or model API keys in browser code.
-- A local profile photo preview is not uploaded or persisted in this iteration.
+- Profile photos and gallery images use separate private storage buckets. Gallery downloads are authenticated and relationship permissions are checked at request time; previously downloaded copies cannot be recalled.
 
 ## Before public use
 
