@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "tests/browser/**"
+      - ".github/workflows/private-gallery-browser.yml"
       - "*.js"
       - "*.html"
       - "*.css"
@@ -84,6 +86,52 @@ jobs:
 
       - name: Run pgTAP database tests
         run: supabase test db
+
+      - name: Configure browser app for local Supabase
+        run: |
+          eval "$(supabase status -o env)"
+          export DOMINUS_LOCAL_URL="$API_URL"
+          export DOMINUS_LOCAL_ANON_KEY="$ANON_KEY"
+          echo "DOMINUS_LOCAL_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "DOMINUS_LOCAL_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const url = process.env.DOMINUS_LOCAL_URL;
+          const key = process.env.DOMINUS_LOCAL_ANON_KEY;
+          if (!url || !key) throw new Error("Local Supabase URL or anon key is missing");
+          fs.writeFileSync("supabase-config.js", [
+            "// Generated only inside the isolated browser-test runner.",
+            "window.DOMINUS_SUPABASE_CONFIG = Object.freeze(" +
+              JSON.stringify({ url, publishableKey: key }) + ");"
+          ].join(String.fromCharCode(10)) + String.fromCharCode(10));
+          NODE
+
+      - name: Install pinned Playwright runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dominus-e2e" --no-save --no-audit --no-fund playwright@1.58.2
+          ln -s "$RUNNER_TEMP/dominus-e2e/node_modules" "$GITHUB_WORKSPACE/node_modules"
+
+      - name: Check browser test syntax
+        run: node --check tests/browser/private-gallery.two-accounts.mjs
+
+      - name: Install Chromium and system dependencies
+        run: |
+          "$RUNNER_TEMP/dominus-e2e/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Start local static app server
+        run: |
+          nohup python3 -m http.server 4173 --bind 127.0.0.1 > "$RUNNER_TEMP/dominus-http.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/dominus-http.log"
+          exit 1
+
+      - name: Verify gallery isolation in two independent authenticated browsers
+        env:
+          DOMINUS_E2E_BASE_URL: http://127.0.0.1:4173
+        run: node tests/browser/private-gallery.two-accounts.mjs
 
       - name: Stop local Supabase stack
         if: always()
