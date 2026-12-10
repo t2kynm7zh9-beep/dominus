@@ -552,6 +552,7 @@
   const roomRoulette = document.getElementById("roomOpenRoulette");
   const roomChat = document.getElementById("roomOpenChat");
   let openedRoomId = null;
+  let roomOpenSequence = 0;
 
   function relationshipPersonLabel(r,mine,person) {
     const fallback=person?.display_name||person?.handle||"DOMINUS-medlem";
@@ -561,6 +562,7 @@
   }
 
   async function openRelationshipRoom(r, source = "connect") {
+    const requestId = ++roomOpenSequence;
     const currentUserId = user?.id;
     if (!currentUserId || !roomDialog) return;
     const otherId = r.initiator_id === currentUserId ? r.invitee_id : r.initiator_id;
@@ -575,8 +577,9 @@
         const {data}=await client.from("profiles").select("display_name,handle").eq("id",currentUserId).maybeSingle();
         ownProfile=data;
       } catch {}
-      if(user?.id!==currentUserId)return;
+      if(user?.id!==currentUserId || requestId!==roomOpenSequence)return;
     }
+    if(user?.id!==currentUserId || requestId!==roomOpenSequence)return;
     const roleLabel = role => ({dominant:"Styrende part (Hersker/Herskerinde)",sub:"Sub",slave:"Slave",switch:"Switch",other:"Andet",undefined:"Ubestemt"}[role || "undefined"]);
     openedRoomId = r.id;
     window.dominusActiveRelationshipId = r.id;
@@ -607,7 +610,7 @@
         slaveInput.maxLength=32;slaveInput.value=r.submissive_display_name||person?.display_name||"";
         slaveLabel.append(slaveInput);
         const saveNames=button("Gem visningsnavne","",async()=>{
-          if(busy)return;
+          if(busy || requestId!==roomOpenSequence || openedRoomId!==r.id)return;
           if(!dominantInput.value.trim()||!slaveInput.value.trim())return say("Begge navne skal udfyldes.","error");
           busy=true;saveNames.disabled=true;
           const {data,error}=await client.rpc("update_relationship_display_names",{
@@ -616,6 +619,7 @@
             target_submissive_name:slaveInput.value.trim()
           });
           busy=false;saveNames.disabled=false;
+          if(requestId!==roomOpenSequence || openedRoomId!==r.id || user?.id!==currentUserId)return;
           if(error)return say("Visningsnavnene kunne ikke gemmes. Kontrollér relationen, og prøv igen.","error");
           r.dominant_display_name=data.dominant_display_name;
           r.submissive_display_name=data.submissive_display_name;
@@ -636,7 +640,15 @@
     }
     await openRelationshipRoom(relation,source);
   };
-  closeRoomDialog?.addEventListener("click",() => roomDialog?.close());
+  closeRoomDialog?.addEventListener("click",() => {
+    roomOpenSequence++;
+    openedRoomId = null;
+    roomDialog?.close();
+  });
+  roomDialog?.addEventListener("close",() => {
+    roomOpenSequence++;
+    openedRoomId = null;
+  });
   roomDynamic?.addEventListener("click",() => {
     if (!openedRoomId) return;
     window.dominusActiveRelationshipId = openedRoomId;
