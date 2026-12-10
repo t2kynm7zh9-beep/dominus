@@ -115,6 +115,17 @@
     }
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     render();
+    const selected = relationships.find(item => item.id === selectedRelationshipId);
+    if (selected) {
+      window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{
+        detail:{
+          id:selected.id,
+          status:selected.status,
+          initiatorRole:selected.initiator_relation_role,
+          inviteeRole:selected.invitee_relation_role
+        }
+      }));
+    }
   }
 
   let relationshipFilter = "all";
@@ -151,6 +162,7 @@
     if (!active.some(r => r.id === selectedRelationshipId)) {
       selectedRelationshipId = active[0]?.id || null;
     }
+    window.dominusActiveRelationshipId = selectedRelationshipId;
     const roomChooser = el("div","card relationship-room-chooser");
     roomChooser.append(el("span","eyebrow","DOMINUS · RELATIONSRUM"));
     roomChooser.append(el("h3","","Vælg relation"));
