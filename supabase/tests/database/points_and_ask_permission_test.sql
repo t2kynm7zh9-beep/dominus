@@ -47,7 +47,7 @@ insert into public.relationship_rulesets(
  '66000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000002',
  'Points and ask controls',
  '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
- 'DOMINUS test ruleset document with enough text to satisfy the existing minimum length requirement.',
+ 'DOMINUS test ruleset document with enough text to satisfy the existing minimum length requirement. It records a consensual test configuration.',
  'draft','remote','{}'::jsonb,false,'{}'::jsonb,'[]'::jsonb,
  '{
    "points":{"enabled":true,"reset_period":"day","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
@@ -187,11 +187,10 @@ select extensions.throws_ok(
  'a consumed one-message grant cannot be reused'
 );
 select extensions.ok(
- public.send_chat_safety_signal(
-   (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'),
-   'help'
+ public.request_chat_help(
+   (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')
  ) is not null,
- 'the fixed HELP safety action bypasses ask mode and message restrictions'
+ 'the separate help action remains available without inserting a chat message'
 );
 
 select extensions.throws_ok(
