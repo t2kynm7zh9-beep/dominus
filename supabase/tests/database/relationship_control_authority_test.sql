@@ -9,7 +9,7 @@ select extensions.ok(
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only a relationship participant can pause it%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%Only a relationship participant can pause it%'),
+    ilike '%auth.uid() not in (old.initiator_id,old.invitee_id)%'),
   'either participant, including the Sub/Slave, can pause an active relationship'
 );
 
