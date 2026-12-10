@@ -21,6 +21,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
 - [ ] Test withdrawn consent, expired age assurance, both directions of blocking, paused/ended relationships and stale sessions.
 - [ ] Test relationship-scoped online presence in two browsers: only an opted-in Top or Ubestemt participant appears online; a Sub/Slave cannot publish; role changes revoke old opt-ins; blocking and clearing the heartbeat hide the indicator. Automated pgTAP coverage checks the database rules, but browser-level verification remains required.
+- [ ] Test private galleries with two independent accounts: owners always retain access to their own gallery; role-based default sharing is correct; explicit lock/unlock is relationship-scoped; role changes reset prior decisions; ended relationships, blocks and withdrawn age assurance revoke partner access; storage downloads are denied immediately after revocation. Verify that no public or long-lived signed image URLs are created.
 - [ ] Test chat invitations, closure, message access and abuse controls.
 - [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
