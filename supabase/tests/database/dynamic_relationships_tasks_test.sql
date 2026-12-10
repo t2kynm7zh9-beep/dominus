@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(35);
+select extensions.plan(39);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -315,6 +315,72 @@ select extensions.is(
 select extensions.ok(
   (select accepted_at is not null from public.relationships where id='30000000-0000-4000-8000-000000000004'),
   'accepted counterproposal records acceptance timestamp'
+);
+
+
+-- Both Ubestemt participants can propose tasks to one another and accept/complete them.
+reset role;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+insert into public.relationships (
+  id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role
+) values (
+  '30000000-0000-4000-8000-000000000005',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000003',
+  'undefined','undefined'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+update public.relationships set status='active'
+where id='30000000-0000-4000-8000-000000000005';
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_tasks (
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+) values (
+  '40000000-0000-4000-8000-000000000004',
+  '30000000-0000-4000-8000-000000000005',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000003',
+  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low'
+);
+select extensions.is(
+  (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
+  'proposed','first Ubestemt participant can assign a task'
+);
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+insert into public.relationship_tasks (
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+) values (
+  '40000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000005',
+  '20000000-0000-4000-8000-000000000003',
+  '20000000-0000-4000-8000-000000000001',
+  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low'
+);
+select extensions.is(
+  (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
+  '20000000-0000-4000-8000-000000000003'::uuid,'second Ubestemt participant can also assign a task'
+);
+
+update public.relationship_tasks set status='accepted'
+where id='40000000-0000-4000-8000-000000000004';
+update public.relationship_tasks set status='completed'
+where id='40000000-0000-4000-8000-000000000004';
+select extensions.is(
+  (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
+  'completed','Ubestemt assignee can accept and complete a task'
+);
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+update public.relationship_tasks set status='accepted'
+where id='40000000-0000-4000-8000-000000000005';
+update public.relationship_tasks set status='completed'
+where id='40000000-0000-4000-8000-000000000005';
+select extensions.is(
+  (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
+  'completed','first Ubestemt assignee can accept and complete the reverse task'
 );
 
 reset role;
