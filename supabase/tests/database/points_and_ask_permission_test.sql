@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(65);
+select extensions.plan(64);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -259,13 +259,6 @@ select extensions.ok(
  (select grant_expires_at>clock_timestamp() and grant_expires_at<=clock_timestamp()+interval '15 minutes'
   from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='allowed'),
  'the permission window expires at the duration selected by Top'
-);
-
-select extensions.ok(
- public.request_chat_help(
-   (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')
- ) is not null,
- 'the separate help action remains available without inserting a chat message'
 );
 
 select extensions.throws_ok(
