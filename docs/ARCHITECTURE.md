@@ -9,7 +9,7 @@ The app has five main navigation areas:
 - **ROULETTE:** curated shared activities, Remote/physical context, shared readiness, separate accept/decline and stop states; a restricted top-only physical suggestion flow also exists.
 - **INTELLIGENCE:** a consent-gated Scenario Creator backed by a Supabase Edge Function and a server-side model API key.
 - **DYNAMIC:** two-person relationships, pause/end, assigned task proposals, separate Remote/physical rulesets and ruleset requests.
-- **Profil:** private profile settings and preferences, including a local-only photo preview. The current photo preview is not an image upload service.
+- **Profil:** private profile settings and preferences, profile-photo management, and a private personal gallery. Gallery images use a private Storage bucket; access is owner-only by default and can be shared or revoked per active relationship. Profile photos and gallery images are separate storage concerns.
 
 ## Runtime architecture
 
