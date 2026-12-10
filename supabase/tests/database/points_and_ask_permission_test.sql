@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(39);
+select extensions.plan(43);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -290,14 +290,34 @@ select extensions.throws_ok(
  'Skammekrog cannot exceed 24 hours'
 );
 select extensions.ok(
+ public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','En ekstra aktiv begrundelse',120,'{}'::jsonb) is not null,
+ 'Top can create a second overlapping Skammekrog action'
+);
+select extensions.ok(
  public.revoke_relationship_point_action((select id from public.relationship_point_actions
   where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'
   order by created_at desc limit 1)),
- 'Top can withdraw an active punishment'
+ 'Top can withdraw the newest overlapping punishment'
+);
+select extensions.ok(
+ (select submissive_silenced_until>clock_timestamp()+interval '23 hours'
+  from public.relationships where id='67000000-0000-4000-8000-000000000001'),
+ 'revoking the newest punishment preserves the older active Skammekrog deadline'
+);
+select extensions.ok(
+ public.revoke_relationship_point_action((select id from public.relationship_point_actions
+  where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'
+    and revoked_at is null order by created_at limit 1)),
+ 'Top can withdraw the remaining older punishment'
+);
+select extensions.is(
+ (select submissive_silenced_until from public.relationships where id='67000000-0000-4000-8000-000000000001'),
+ null::timestamptz,
+ 'revoking the final active Skammekrog clears the chat restriction'
 );
 select extensions.ok(
  public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Ny aktiv begrundelse',60,'{}'::jsonb) is not null,
- 'Top can assign a new timed punishment after withdrawing the previous one'
+ 'Top can assign a new timed punishment after withdrawing the previous ones'
 );
 
 -- The Sub can pause even while point and ask controls are enabled.
