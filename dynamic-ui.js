@@ -914,7 +914,7 @@
         catalogue.append(el("strong","","Vælg en konsekvens eller belønning"));
         const select=el("select");
         const addGroup=(kind,items)=>{
-          (items||[]).forEach(code=>{
+          (items||[]).filter(code=>kind==="punishment"?["skammekrog","lower_message_limit","hide_online","lock_gallery"].includes(code):["extra_messages"].includes(code)).forEach(code=>{
             const option=el("option","",(kind==="punishment"?"Straf · ":"Belønning · ")+(labels[code]||code));
             option.value=kind+":"+code;select.append(option);
           });
@@ -1441,8 +1441,8 @@
 
     const defaultControlSettings={
       points:{enabled:false,reset_period:"never",timezone:"Europe/Copenhagen",punishment_threshold:-10,reward_threshold:100,
-        punishments:["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],
-        rewards:["extra_messages","gallery_access_offer","special_task"]},
+        punishments:["skammekrog","lower_message_limit","hide_online","lock_gallery"],
+        rewards:["extra_messages"]},
       ask_permission:{enabled:false,request_expiry_hours:24,cooldown_minutes:60}
     };
     const sourceControlSettings=source?.control_settings||defaultControlSettings;
@@ -1483,8 +1483,8 @@
       addText("points_timezone","Relationens tidszone",points.timezone||"Europe/Copenhagen");
       addNumber("points_punishment_threshold","Straffetærskel (minuspoint)",points.punishment_threshold??-10,-10000,-1);
       addNumber("points_reward_threshold","Belønningstærskel (pluspoint)",points.reward_threshold??100,1,10000);
-      const punishmentOptions=[["skammekrog","Skammekrog (maks. 24 timer)"],["write_list","Skrivestraf på huskeliste"],["extra_roulette","Ekstra Roulette-opgave"],["lower_message_limit","Sænket beskedgrænse"],["hide_online","Midlertidigt skjult online-status"],["lock_gallery","Midlertidigt låst galleri"],["apology_letter","Undskyldningsbrev"],["recovery_task","Genoprettelsesopgave"]];
-      const rewardOptions=[["extra_messages","Ekstra beskeder"],["gallery_access_offer","Tilbud om galleriadgang"],["special_task","Særlig opgave"]];
+      const punishmentOptions=[["skammekrog","Skammekrog (maks. 24 timer)"],["lower_message_limit","Sænket beskedgrænse"],["hide_online","Midlertidigt skjult online-status"],["lock_gallery","Midlertidigt låst galleri"]];
+      const rewardOptions=[["extra_messages","Ekstra beskeder"]];
       settingsBody.append(el("p","small muted","Katalogerne er uafhængige. Du kan vælge flere eller færre straffe end belønninger."));
       punishmentOptions.forEach(([key,label])=>addCheckbox("punishment_"+key,label,(points.punishments||[]).includes(key)));
       settingsBody.append(el("strong","","Belønninger"));
@@ -1503,8 +1503,8 @@
         points:{
           enabled:checked("points_enabled"),reset_period:value("points_reset"),timezone:value("points_timezone").trim(),
           punishment_threshold:Number(value("points_punishment_threshold")),reward_threshold:Number(value("points_reward_threshold")),
-          punishments:["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"].filter(key=>checked("punishment_"+key)),
-          rewards:["extra_messages","gallery_access_offer","special_task"].filter(key=>checked("reward_"+key))
+          punishments:["skammekrog","lower_message_limit","hide_online","lock_gallery"].filter(key=>checked("punishment_"+key)),
+          rewards:["extra_messages"].filter(key=>checked("reward_"+key))
         },
         ask_permission:{
           enabled:checked("ask_enabled"),request_expiry_hours:Number(value("ask_expiry")),cooldown_minutes:Number(value("ask_cooldown"))
