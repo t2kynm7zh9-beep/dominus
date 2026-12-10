@@ -16,13 +16,13 @@ $old$;
     top_id:=auth.uid();
     bottom_id:=case when auth.uid()=rel.initiator_id then rel.invitee_id else rel.initiator_id end;
   else raise exception 'A defined Top/Sub relationship or two Ubestemt participants is required'; end if;
-$ new$;
-  old_recipient text := $old$
+$new$;
+  old_point_recipient text := $old$
   if (case when bottom_id=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end) not in ('sub','slave') then
     raise exception 'The point recipient must hold the Sub/Slave role';
   end if;
 $old$;
-  new_recipient text := $new$
+  new_point_recipient text := $new$
   if not (
     (coalesce(rel.initiator_relation_role,'undefined')='undefined'
       and coalesce(rel.invitee_relation_role,'undefined')='undefined')
@@ -30,19 +30,37 @@ $old$;
   ) then
     raise exception 'The point recipient must be Sub/Slave unless both participants are Ubestemt';
   end if;
-$ new$;
+$new$;
+  old_action_recipient text := $old$
+  if (case when bottom_id=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end) not in ('sub','slave') then
+    raise exception 'The action recipient must hold the Sub/Slave role';
+  end if;
+$old$;
+  new_action_recipient text := $new$
+  if not (
+    (coalesce(rel.initiator_relation_role,'undefined')='undefined'
+      and coalesce(rel.invitee_relation_role,'undefined')='undefined')
+    or (case when bottom_id=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end) in ('sub','slave')
+  ) then
+    raise exception 'The action recipient must be Sub/Slave unless both participants are Ubestemt';
+  end if;
+$new$;
 begin
-  foreach definition in array array[
-    pg_get_functiondef('public.add_relationship_points(uuid,integer,text)'::regprocedure),
-    pg_get_functiondef('public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb)'::regprocedure)
-  ] loop
-    if position(old_roles in definition)=0 or position(old_recipient in definition)=0 then
-      raise exception 'Expected point-control role checks were not found; refusing partial migration';
-    end if;
-    definition:=replace(definition,old_roles,new_roles);
-    definition:=replace(definition,old_recipient,new_recipient);
-    execute definition;
-  end loop;
+  definition:=pg_get_functiondef('public.add_relationship_points(uuid,integer,text)'::regprocedure);
+  if position(old_roles in definition)=0 or position(old_point_recipient in definition)=0 then
+    raise exception 'Expected add-points role checks were not found; refusing partial migration';
+  end if;
+  definition:=replace(definition,old_roles,new_roles);
+  definition:=replace(definition,old_point_recipient,new_point_recipient);
+  execute definition;
+
+  definition:=pg_get_functiondef('public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb)'::regprocedure);
+  if position(old_roles in definition)=0 or position(old_action_recipient in definition)=0 then
+    raise exception 'Expected point-action role checks were not found; refusing partial migration';
+  end if;
+  definition:=replace(definition,old_roles,new_roles);
+  definition:=replace(definition,old_action_recipient,new_action_recipient);
+  execute definition;
 
   definition:=pg_get_functiondef('public.revoke_relationship_point_action(uuid)'::regprocedure);
   if position('or (rel.invitee_id=auth.uid() and rel.invitee_relation_role=''dominant'')) then' in definition)=0 then
