@@ -69,7 +69,7 @@ jobs:
           deno test supabase/functions/intelligence-scenario/scenario-validation_test.ts
 
   database-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
