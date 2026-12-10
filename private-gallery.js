@@ -11,7 +11,8 @@
   let user = null, relationships = [], sequence = 0, busy = false, imageUrls = [];
   const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
   const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
-  const clearItems = () => { imageUrls.forEach(url=>URL.revokeObjectURL(url)); imageUrls=[]; itemsHost.replaceChildren(); sharingHost?.replaceChildren(); };
+  const clearItems = () => { imageUrls.forEach(url=>URL.revokeObjectURL(url)); imageUrls=[]; itemsHost.replaceChildren(); };
+  const clearSharing = () => sharingHost?.replaceChildren();
   async function renderSharingControls() {
     if(!sharingHost||!user)return;
     sharingHost.replaceChildren();
@@ -125,9 +126,9 @@
   async function refresh() {
     try {
       user=await currentUser();
-      if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));await render();return;}
+      if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();await render();return;}
       const {data:age,error:ageError}=await client.rpc("can_submit_profile_consent");
-      if(ageError||age!==true){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
+      if(ageError||age!==true){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
       await loadRelationships(); await render();
     } catch { say("Galleriet kunne ikke forbindes. Prøv at genindlæse siden.","error"); }
   }
