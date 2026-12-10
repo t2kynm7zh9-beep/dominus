@@ -1,0 +1,112 @@
+(() => {
+  const client = window.dominusSupabase;
+  const status = document.getElementById("privateGalleryStatus");
+  const selector = document.getElementById("privateGalleryRelationship");
+  const fileInput = document.getElementById("privateGalleryFile");
+  const captionInput = document.getElementById("privateGalleryCaption");
+  const uploadButton = document.getElementById("privateGalleryUploadBtn");
+  const itemsHost = document.getElementById("privateGalleryItems");
+  if (!status || !selector || !itemsHost) return;
+  let user = null, relationships = [], sequence = 0, busy = false;
+  const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
+  const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
+  const clearItems = () => { itemsHost.replaceChildren(); };
+  const extFor = type => type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
+  async function currentUser() {
+    const {data,error}=await client.auth.getSession();
+    if(error) throw error;
+    return data.session?.user || null;
+  }
+  async function loadRelationships() {
+    const {data,error}=await client.from("relationships")
+      .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
+      .eq("status","active").or("initiator_id.eq."+user.id+",invitee_id.eq."+user.id);
+    if(error) throw error;
+    relationships=data||[];
+    selector.replaceChildren(new Option("Mit eget galleri",""));
+    relationships.forEach((rel,index)=>{
+      const other=rel.initiator_id===user.id?rel.invitee_id:rel.initiator_id;
+      selector.add(new Option("Relation "+(index+1)+" · privat adgang",rel.id));
+      selector.options[selector.options.length-1].dataset.owner=other;
+    });
+  }
+  async function render() {
+    const seq=++sequence; clearItems();
+    if(!user) { say("Log ind for at bruge dit private galleri."); uploadButton.disabled=true; return; }
+    const selected=selector.value;
+    const relation=relationships.find(item=>item.id===selected);
+    const owner=relation?(relation.initiator_id===user.id?relation.invitee_id:relation.initiator_id):user.id;
+    const own=!relation;
+    document.getElementById("privateGalleryUpload").classList.toggle("hidden",!own);
+    if(own) uploadButton.disabled=busy;
+    say(own?"Dit galleri er privat. Du kan tilføje og slette dine egne billeder.":"Indlæser billeder, som er delt med dig i denne relation…");
+    const {data,error}=await client.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption,content_type,created_at")
+      .eq("owner_id",owner).order("created_at",{ascending:false}).limit(100);
+    if(seq!==sequence)return;
+    if(error) { say("Galleriet kunne ikke indlæses. Kontrollér relationens adgang, og prøv igen.","error"); return; }
+    const rows=data||[];
+    if(!rows.length) { say(own?"Dit galleri er endnu tomt.":"Der er ingen billeder tilgængelige i dette galleri."); return; }
+    say(rows.length+" billede(r) i "+(own?"dit private galleri.":"relationens delte galleri."));
+    for(const item of rows) {
+      if(seq!==sequence)return;
+      const {data:blob,error:downloadError}=await client.storage.from("private-galleries").download(item.object_path);
+      if(seq!==sequence)return;
+      if(downloadError||!blob) continue;
+      const card=el("article","private-gallery-item");
+      const image=document.createElement("img"); image.alt=item.caption||"Privat galleribillede"; image.loading="lazy"; image.src=URL.createObjectURL(blob);
+      card.append(image);
+      if(item.caption) card.append(el("p","small",item.caption));
+      if(own) {
+        const remove=el("button","secondary","Slet billede"); remove.type="button";
+        remove.addEventListener("click",()=>removeItem(item,remove));
+        card.append(remove);
+      }
+      itemsHost.append(card);
+    }
+  }
+  async function removeItem(item,button) {
+    if(!confirm("Vil du slette billedet permanent fra dit galleri?"))return;
+    button.disabled=true;
+    const {error:storageError}=await client.storage.from("private-galleries").remove([item.object_path]);
+    const {error:rowError}=await client.from("private_gallery_items").delete().eq("id",item.id).eq("owner_id",user.id);
+    if(storageError||rowError) { say("Billedet kunne ikke slettes fuldt ud. Prøv igen.","error"); button.disabled=false; return; }
+    render();
+  }
+  async function upload() {
+    if(busy||!user)return;
+    const file=fileInput.files?.[0];
+    if(!file)return say("Vælg først et billede.","error");
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type))return say("Brug JPG, PNG eller WebP.","error");
+    if(file.size>10*1024*1024)return say("Billedet må højst fylde 10 MB.","error");
+    busy=true; uploadButton.disabled=true; say("Uploader sikkert til dit private galleri…");
+    const id=crypto.randomUUID(), path=user.id+"/"+id+"."+extFor(file.type);
+    const {error:rowError}=await client.from("private_gallery_items").insert({
+      id,owner_id:user.id,object_path:path,caption:captionInput.value.trim(),
+      content_type:file.type,byte_size:file.size
+    });
+    if(rowError) { say("Billedet kunne ikke klargøres. Kontrollér 18+-bekræftelsen.","error"); busy=false;uploadButton.disabled=false;return; }
+    const {error:uploadError}=await client.storage.from("private-galleries").upload(path,file,{contentType:file.type,upsert:false});
+    if(uploadError) {
+      await client.from("private_gallery_items").delete().eq("id",id).eq("owner_id",user.id);
+      say("Upload mislykkedes. Ingen offentlig billedadresse blev oprettet.","error");
+    } else {
+      fileInput.value="";captionInput.value="";say("Billedet er gemt i dit private galleri.","success");
+    }
+    busy=false;uploadButton.disabled=false;render();
+  }
+  async function refresh() {
+    try {
+      user=await currentUser();
+      if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));await render();return;}
+      const {data:age,error:ageError}=await client.rpc("can_submit_profile_consent");
+      if(ageError||age!==true){say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
+      await loadRelationships(); await render();
+    } catch { say("Galleriet kunne ikke forbindes. Prøv at genindlæse siden.","error"); }
+  }
+  selector.addEventListener("change",render);
+  uploadButton.addEventListener("click",upload);
+  window.addEventListener("dominus:auth-state-changed",refresh);
+  window.addEventListener("dominus:age-declaration-updated",refresh);
+  if(client) refresh(); else say("Supabase-forbindelsen mangler.","error");
+})();
