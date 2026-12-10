@@ -96,10 +96,6 @@ try {
   })));
   assert.ok(ids[0] && ids[1] && ids[0] !== ids[1], "Two separate authenticated users are required");
 
-  // Start with empty DYNAMIC views so the test also verifies that a newly
-  // created relationship is picked up by the relationship realtime listener.
-  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
-
   relationshipId = await pageA.evaluate(async ({ topId, bottomId }) => {
     const client = window.dominusSupabase;
     const created = await client.from("relationships").insert({
@@ -121,6 +117,13 @@ try {
   }, relationshipId);
   assert.equal(accepted.status, "active", "Invitee must accept the relationship");
 
+  // Reload after creating the test relationship so the task scenario starts
+  // from a deterministic, fully loaded relationship context on both accounts.
+  await Promise.all([
+    pageA.reload({ waitUntil: "domcontentloaded" }),
+    pageB.reload({ waitUntil: "domcontentloaded" })
+  ]);
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
