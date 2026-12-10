@@ -137,3 +137,6 @@ create policy "Private gallery delete own" on storage.objects
  for delete to authenticated using (
    bucket_id='private-galleries' and split_part(name,'/',1)=auth.uid()::text
  );
+
+create policy "Private gallery permission owner reads" on public.relationship_gallery_permissions
+ for select to authenticated using (owner_id=auth.uid());
