@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(6);
+select extensions.plan(9);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -37,6 +37,19 @@ select extensions.ok(public.can_view_private_gallery(
 select extensions.is(
  (select count(*)::int from storage.objects where bucket_id='private-galleries'),1,
  'the dominant can download the submissive gallery object through authenticated Storage');
+
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'the submissive cannot view the dominant gallery unless explicitly granted access');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.is(public.set_relationship_gallery_access(
+ '73000000-0000-4000-8000-000000000001',true),true,
+ 'the dominant can explicitly grant access to their own gallery');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'the submissive can view the dominant gallery after explicit permission');
 
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
 select extensions.is(public.set_relationship_gallery_access(
