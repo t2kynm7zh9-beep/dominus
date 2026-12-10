@@ -1419,6 +1419,12 @@
     }
   });
 
+  // Signup records the age declaration after the initial SIGNED_IN event.
+  // Re-run the editor and CONNECT eligibility checks when that declaration lands.
+  window.addEventListener("dominus:age-declaration-updated",()=>{
+    setupProfileEditor();
+    refresh();
+  });
   setupProfileEditor();
 })();
 
