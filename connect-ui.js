@@ -924,6 +924,12 @@
   client?.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
     if (user?.id !== nextUser?.id) {
+      // A relationship room belongs to the account that opened it. Close it
+      // immediately on logout/account switch so another session cannot inherit
+      // the previous participant's private relationship details.
+      roomOpenSequence++;
+      openedRoomId = null;
+      if (roomDialog?.open) roomDialog.close();
       editorSequence++;
       ++refreshSequence;
       ++discoverySequence;
