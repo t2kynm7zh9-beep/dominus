@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(3);
+select extensions.plan(5);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -53,6 +53,31 @@ select extensions.is(
   (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
   1,
   'The photo owner retains access to their own private photo'
+);
+
+reset role;
+
+-- Simulate a verified withdrawal. The consent-history trigger preserves the row,
+-- while Storage access must disappear immediately for every other account.
+update public.profile_consents
+set withdrawn_at = now()
+where user_id = '20000000-0000-4000-8000-000000000002'
+  and purpose = 'sensitive_profile'
+  and withdrawn_at is null;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
+select extensions.is(
+  (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
+  0,
+  'Withdrawing profile consent immediately revokes other users photo access'
+);
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select extensions.is(
+  (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
+  1,
+  'The owner retains access to their photo after withdrawing public profile consent'
 );
 
 reset role;
