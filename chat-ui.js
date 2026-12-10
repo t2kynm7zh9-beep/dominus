@@ -443,6 +443,7 @@
     threadHost.replaceChildren();
     const card = el("section","card chat-thread");
     const threadHeader=el("div","chat-thread-header");
+    threadHeader.dataset.onlineUserId=otherId(c);
     threadHeader.append(el("h3","", "Chat med " + personName(otherId(c))));
     threadHeader.append(
       button("Relationsprofil","secondary",()=>{
