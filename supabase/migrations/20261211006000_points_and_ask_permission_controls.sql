@@ -155,7 +155,7 @@ begin
   reset_kind:=settings->>'reset_period';
   if reset_kind='never' then return 'all-time'; end if;
   zone:=settings->>'timezone';
-  select coalesce(sum(coalesce(p.resumed_at,at_time)-p.paused_at),interval '0')
+  select coalesce(sum(least(coalesce(p.resumed_at,at_time),at_time)-p.paused_at),interval '0')
     into paused_total
   from public.relationship_control_pause_periods p
   where p.relationship_id=target_relationship_id and p.paused_at<at_time;
@@ -411,7 +411,7 @@ declare
   config_limit integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_action_type not in ('punishment','reward')
+  if target_action_type is null or target_action_type not in ('punishment','reward') or target_action_code is null
      or target_reason is null or char_length(btrim(target_reason)) not between 3 and 500
      or target_duration_minutes is null or target_duration_minutes not between 1 and 10080
      or target_action_config is null or jsonb_typeof(target_action_config)<>'object' then
@@ -422,10 +422,10 @@ begin
   end if;
   if target_action_code='lower_message_limit' then
     config_limit:=nullif(target_action_config->>'limit','')::integer;
-    if target_action_type<>'punishment' or config_limit not between 1 and 3 then raise exception 'A lower message limit must be between one and three'; end if;
+    if target_action_type<>'punishment' or config_limit is null or config_limit not between 1 and 3 then raise exception 'A lower message limit must be between one and three'; end if;
   elsif target_action_code='extra_messages' then
     config_limit:=nullif(target_action_config->>'count','')::integer;
-    if target_action_type<>'reward' or config_limit not between 1 and 3 then raise exception 'Extra messages must be between one and three'; end if;
+    if target_action_type<>'reward' or config_limit is null or config_limit not between 1 and 3 then raise exception 'Extra messages must be between one and three'; end if;
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
   if not found or rel.status<>'active' then raise exception 'An active relationship is required'; end if;
@@ -850,7 +850,7 @@ declare
   next_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_decision not in ('allow','decline')
+  if target_decision is null or target_decision not in ('allow','decline')
      or (target_response_note is not null and char_length(btrim(target_response_note))>240) then
     raise exception 'Invalid ask response';
   end if;
@@ -869,7 +869,7 @@ begin
     raise exception 'Permission-to-ask mode is no longer enabled';
   end if;
   if target_decision='allow' then
-    if target_grant_type not in ('single_message','time_window')
+    if target_grant_type is null or target_grant_type not in ('single_message','time_window')
        or target_grant_minutes is null or target_grant_minutes not between 1 and 1440 then
       raise exception 'Choose one message or a time window of 1-1440 minutes';
     end if;
