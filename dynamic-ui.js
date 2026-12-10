@@ -325,6 +325,11 @@
       onlineSetting.append(onlineToggle,onlineLabel);
       root.append(onlineSetting);
       root.append(el("p","small muted","Kun denne relationspartner kan se markeringen. Den forsvinder automatisk, når du er offline, og kan slås fra igen her."));
+      const visibilityUserId=user?.id;
+      client.rpc("get_my_online_visibility").then(({data,error})=>{
+        if(error || !root.isConnected || user?.id!==visibilityUserId)return;
+        onlineToggle.checked=(data||[]).some(item=>item.relationship_id===relationship.id && item.enabled===true);
+      });
       onlineToggle.addEventListener("change",async()=>{
         const requestedUserId=user?.id;
         const enabled=onlineToggle.checked;
