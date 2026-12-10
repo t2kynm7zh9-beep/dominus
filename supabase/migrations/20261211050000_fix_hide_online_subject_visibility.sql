@@ -1,5 +1,5 @@
--- hide_online applies to the participant receiving the action (the Sub/Slave),
--- and hides that participant's presence from the assigned Top only.
+-- hide_online is a restriction on the Sub/Slave recipient: while it is active,
+-- that participant cannot see the assigned Top's online presence.
 create or replace function public.get_online_status(p_user_ids uuid[])
 returns table(user_id uuid)
 language sql
@@ -43,13 +43,13 @@ as $$
           or (r.invitee_id=target.id and r.invitee_relation_role in ('dominant','undefined'))
         )
         and not (
-          public.has_active_relationship_point_action(r.id,target.id,'hide_online')
+          public.has_active_relationship_point_action(r.id,auth.uid(),'hide_online')
           and (
-            (r.initiator_id=target.id and r.initiator_relation_role in ('sub','slave')
-              and r.invitee_id=auth.uid() and r.invitee_relation_role='dominant')
+            (r.initiator_id=auth.uid() and r.initiator_relation_role in ('sub','slave')
+              and r.invitee_id=target.id and r.invitee_relation_role='dominant')
             or
-            (r.invitee_id=target.id and r.invitee_relation_role in ('sub','slave')
-              and r.initiator_id=auth.uid() and r.initiator_relation_role='dominant')
+            (r.invitee_id=auth.uid() and r.invitee_relation_role in ('sub','slave')
+              and r.initiator_id=target.id and r.initiator_relation_role='dominant')
           )
         )
     );
