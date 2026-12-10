@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(29);
+select extensions.plan(33);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -186,6 +186,47 @@ select extensions.throws_ok(
  'P0001','Anmod om tilladelse til at spørge, før du sender fri tekst',
  'a consumed one-message grant cannot be reused'
 );
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::integer from public.notifications
+  where relationship_id='67000000-0000-4000-8000-000000000001' and event_type='ask_permission_request'),
+ 1,
+ 'one ask request creates exactly one notification for Top'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+insert into public.relationship_ask_requests(relationship_id,conversation_id,requester_id,expires_at)
+select '67000000-0000-4000-8000-000000000001',id,'66000000-0000-4000-8000-000000000002',clock_timestamp()+interval '24 hours'
+from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_permission_to_ask(
+   (select id from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
+   'allow','time_window',15,null
+ ),
+ 'allowed',
+ 'Top can grant the selected 15-minute message window'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+insert into public.chat_messages(conversation_id,sender_id,body)
+select id,'66000000-0000-4000-8000-000000000002','Første besked i tidsvinduet'
+from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active';
+insert into public.chat_messages(conversation_id,sender_id,body)
+select id,'66000000-0000-4000-8000-000000000002','Anden besked i tidsvinduet'
+from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active';
+select extensions.is(
+ (select status from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='allowed'),
+ 'allowed',
+ 'a time-window grant permits multiple messages without being consumed'
+);
+select extensions.ok(
+ (select grant_expires_at>clock_timestamp() and grant_expires_at<=clock_timestamp()+interval '15 minutes'
+  from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='allowed'),
+ 'the permission window expires at the duration selected by Top'
+);
+
 select extensions.ok(
  public.request_chat_help(
    (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')
@@ -204,6 +245,7 @@ select extensions.throws_ok(
  'the Sub cannot change the existing Skammekrog control'
 );
 
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1440,'{}'::jsonb) is not null,
  'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
