@@ -211,16 +211,19 @@ try {
 
   const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
   await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
+  const responseEditorHandle = await response.elementHandle();
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
     .getByRole("button", { name: "Gem tilbagemelding" }).click();
   const savedResponse = "Testen er gennemført, og færdigkriteriet er opfyldt.";
-  const responseEditor = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
-  await responseEditor.waitFor({ state: "visible", timeout: 20000 });
-  await pageB.waitForFunction(({ titleValue, noteValue }) => {
-    const card = [...document.querySelectorAll(".task-inbox-card")]
-      .find(node => node.textContent.includes(titleValue));
-    return card?.querySelector("textarea")?.value === noteValue;
-  }, { titleValue: title, noteValue: savedResponse }, { timeout: 20000 });
+  // The UI replaces the task panel after the asynchronous UPDATE. Wait for the
+  // original editor to detach before checking the persisted row; otherwise the
+  // still-filled pre-save textarea can make the browser assertion pass too early.
+  await responseEditorHandle.waitForElementState("detached", { timeout: 20000 });
+  await pageB.waitForFunction(async ({ id, expected }) => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("response_note").eq("id", id).single();
+    return !error && data?.response_note === expected;
+  }, { id: taskId, expected: savedResponse }, { timeout: 20000 });
   const persistedResponse = await pageB.evaluate(async ({ id, expected }) => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
       .select("response_note").eq("id", id).single();
