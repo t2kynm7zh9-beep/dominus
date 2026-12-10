@@ -32,3 +32,30 @@ Review the task action library and wording with users, then test the complete li
 ### Permission requests and role changes
 
 Open permission requests are closed as superseded when a mutually approved role change is applied. Their history is retained, but they cannot be acted on under the new role pairing. A new request can be created if the matter remains relevant. Previously completed requests are not altered.
+
+## Planned workflow completion (not implemented yet)
+
+The current task lifecycle is not considered complete until the following separately reviewed stages are implemented. These are roadmap requirements, not claims about current functionality.
+
+### Stage 1 — Top approval and optional evidence
+
+The intended lifecycle is `proposed → accepted → submitted → approved`, with `revision_requested` returning a submission to the assignee. Only the governing Top may approve a submitted task. The assignee cannot approve their own submission. A revision request must include a reason. Approval authority and state transitions must be enforced by database constraints/triggers or narrowly scoped RPCs, not only by the UI. Evidence is optional and task-dependent; any evidence must use private, relationship-scoped access and must not be exposed through public URLs.
+
+Stage 1 must include a two-account safety regression test: while the relationship has active skammekrog and silence restrictions, Bund must still be able to end the relationship, block Top, and report Top. The test must verify successful database effects and must prove that chat restrictions cannot suppress or bypass these safety actions.
+
+### Stage 2 — Daily questions
+
+Top may ask a question manually or enable an automatic daily question at a chosen time. Automatic questions must have a defined answer source selected by Top (the accepted ruleset, Top's own question library, or facts Top explicitly chose to share). Supported answer formats must be fair to minor spelling/case/whitespace differences; multiple choice or normalized answers are preferred. Bund gets one attempt, sees the correct answer afterward, and Top may override the result. Wrong answers may trigger minus points only when enabled by Top, explicitly present in the accepted ruleset, and within a Top-configured daily maximum. No answer or a paused relationship must never trigger a penalty. Keep answer history private to the relationship participants.
+
+### Stage 3 — Routines and “Husk mig”
+
+Recurring good-morning/good-night routines and recurring “Husk mig” reminders are separate from calendar appointments and one-off requests. Top configures “Husk mig” as a repeated task with an interval, active time window, response deadline, quiet hours, daily cap, and minimum spacing. Bund receives a notification and a “Jeg husker dig” button. Each press records its timestamp; Top sees a timeline of timely, late, and missed responses. Consequences may be applied only when included in the accepted ruleset. Changes take effect only after Bund accepts them. All reminders and response windows freeze while the relationship is paused.
+
+### Always-accessible help and safety navigation
+
+Help pages, safety information, and links to professional support must be reachable from a persistent app navigation area that Bund can access regardless of chat restrictions, skammekrog, silence, or relationship pause. This is an information/navigation area, not a chat shortcut and must not send a message to Top. End relationship, block, and report actions remain separately accessible and independently enforced.
+
+### Required validation for each stage
+
+Each stage must ship as a separate small pull request against `staging`, with pgTAP coverage and a two-account browser test. No stage is considered complete based on UI-only checks. PR #15 and migration reconciliation must be complete first; no merge to `main` is permitted before the full browser/security matrix and integration review pass.
+
