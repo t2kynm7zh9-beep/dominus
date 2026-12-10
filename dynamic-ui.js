@@ -378,6 +378,42 @@
         }
       });
     }
+    if (relationship.status === "active") {
+      const gallerySetting=el("label","relationship-online-setting");
+      const galleryToggle=document.createElement("input");
+      galleryToggle.type="checkbox";
+      galleryToggle.setAttribute("aria-label","Giv modparten adgang til mit private galleri");
+      const galleryLabel=el("span","","Giv modparten adgang til mit private galleri");
+      gallerySetting.append(galleryToggle,galleryLabel);
+      root.append(gallerySetting);
+      root.append(el("p","small muted","Adgangen gælder kun denne relation. Du kan låse galleriet igen her; adgang til allerede gemte kopier kan ikke tilbagekaldes."));
+      const galleryUserId=user?.id;
+      client.from("relationship_gallery_permissions")
+        .select("enabled")
+        .eq("relationship_id",relationship.id).eq("owner_id",galleryUserId)
+        .maybeSingle().then(({data,error})=>{
+          if(error || !root.isConnected || user?.id!==galleryUserId)return;
+          galleryToggle.checked=data?.enabled===true;
+        });
+      galleryToggle.addEventListener("change",async()=>{
+        const requestedUserId=user?.id,enabled=galleryToggle.checked;
+        galleryToggle.disabled=true;
+        try {
+          const {data,error}=await client.rpc("set_relationship_gallery_access",{
+            p_relationship_id:relationship.id,p_enabled:enabled
+          });
+          if(user?.id!==requestedUserId)return;
+          if(error || data!==true) {
+            galleryToggle.checked=!enabled;
+            say("Galleriadgangen kunne ikke ændres. Dit tidligere valg er bevaret.","error");
+            return;
+          }
+          say(enabled?"Modparten har nu adgang til dit galleri i denne relation.":"Galleriadgangen er låst i denne relation.","success");
+        } catch {
+          if(user?.id===requestedUserId) { galleryToggle.checked=!enabled; say("Galleriadgangen kunne ikke ændres på grund af en forbindelsesfejl.","error"); }
+        } finally { galleryToggle.disabled=false; }
+      });
+    }
     const permissionHost = el("div","control-room-activity");
     const scheduleHost = el("div","control-room-activity");
     const historyHost = el("div","control-room-activity");
