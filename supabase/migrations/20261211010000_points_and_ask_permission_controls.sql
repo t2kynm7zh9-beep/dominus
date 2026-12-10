@@ -1186,6 +1186,13 @@ end;
 $$;
 revoke all on function public.enqueue_notification(uuid,uuid,uuid,uuid,text,text,text,text,text,uuid,text) from public,anon,authenticated;
 
+-- Keep both participants' control panels live without granting write access.
+alter publication supabase_realtime add table
+  public.relationship_point_entries,
+  public.relationship_point_threshold_events,
+  public.relationship_point_actions,
+  public.relationship_ask_requests;
+
 comment on column public.relationship_rulesets.control_settings is
   'Point system and permission-to-ask settings. Only the assigned Top can edit a draft; settings apply only after the assigned Sub/Slave accepts the ruleset.';
 
