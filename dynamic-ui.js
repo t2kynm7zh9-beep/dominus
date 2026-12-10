@@ -35,7 +35,9 @@
         event: "*", schema: "public", table: "relationships"
       }, payload => {
         const row = payload.new || payload.old;
-        if (row?.id && relationships.some(r => r.id === row.id)) load();
+        // New invitations are not in the local relationship list yet. Refresh
+        // whenever the changed row belongs to the signed-in participant.
+        if (row?.id && user?.id && [row.initiator_id,row.invitee_id].includes(user.id)) load();
       })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_role_change_requests"
