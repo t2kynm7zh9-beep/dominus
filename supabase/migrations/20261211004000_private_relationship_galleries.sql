@@ -40,7 +40,10 @@ begin
   if not found then return false; end if;
   owner_role := case when p_owner_id=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
   viewer_role := case when viewer=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
-  if owner_role in ('sub','slave') and viewer_role='dominant' then return true; end if;
+  if owner_role in ('sub','slave') and viewer_role='dominant' then
+    return coalesce((select gp.enabled from public.relationship_gallery_permissions gp
+      where gp.relationship_id=rel.id and gp.owner_id=p_owner_id and gp.viewer_id=viewer),true);
+  end if;
   return exists (
     select 1 from public.relationship_gallery_permissions gp
     where gp.relationship_id=rel.id and gp.owner_id=p_owner_id
@@ -63,7 +66,10 @@ begin
   if not found then raise exception 'Active relationship required'; end if;
   other_user := case when auth.uid()=rel.initiator_id then rel.invitee_id else rel.initiator_id end;
   my_role := case when auth.uid()=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
-  if my_role not in ('dominant','undefined') then raise exception 'Only the gallery owner in the governing or undecided role can change this setting'; end if;
+  if my_role not in ('dominant','undefined','sub','slave')
+     or (my_role in ('sub','slave') and p_enabled=true) then
+    raise exception 'A Sub/Slave may withdraw sharing but cannot grant gallery access to the governing participant';
+  end if;
   insert into public.relationship_gallery_permissions(relationship_id,owner_id,viewer_id,enabled,updated_at)
   values(p_relationship_id,auth.uid(),other_user,p_enabled,now())
   on conflict (relationship_id,owner_id,viewer_id) do update
