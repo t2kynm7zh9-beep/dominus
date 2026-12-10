@@ -1205,7 +1205,8 @@
     matchesHost.replaceChildren();
     if (discoveryHost) discoveryHost.replaceChildren(node("div","card muted","Profilen skjules, mens samtykket trækkes tilbage."));
     if (saveProfileBtn) saveProfileBtn.disabled = true;
-    if (withdrawConsentBtn) withdrawConsentBtn.disabled = true;
+    const withdrawButton = document.getElementById("withdrawProfileConsentBtn");
+    if (withdrawButton) withdrawButton.disabled = true;
     editorForm?.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
 
     try {
@@ -1261,7 +1262,8 @@
     } finally {
       if (request === editorSequence && user?.id === activeUser.id) {
         if (saveProfileBtn) saveProfileBtn.disabled = false;
-        if (withdrawConsentBtn) withdrawConsentBtn.disabled = false;
+        const currentWithdrawButton = document.getElementById("withdrawProfileConsentBtn");
+        if (currentWithdrawButton) currentWithdrawButton.disabled = false;
       }
     }
   }
