@@ -94,6 +94,7 @@ try {
   await pageA.waitForFunction(() => {
     const text = document.querySelector("#privateGalleryStatus")?.textContent || "";
     return text.includes("billede(r) i dit private galleri") ||
+      text.includes("Dit galleri er endnu tomt") ||
       text.includes("kunne ikke") || text.includes("mislykkedes");
   }, null, { timeout: 20000 });
   const galleryStatus = await pageA.locator("#privateGalleryStatus").textContent();
