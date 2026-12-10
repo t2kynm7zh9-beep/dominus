@@ -512,21 +512,7 @@
         else say("Rapportering understøttes ikke i denne browser.",true);
       }),
       button("Blokér","secondary",() => blockFromChat(otherId(c))),
-      button("Jeg har brug for hjælp","secondary",async()=>{
-        const helpButton=[...safetyActions.querySelectorAll("button")].find(item=>item.textContent==="Jeg har brug for hjælp");
-        if(helpButton)helpButton.disabled=true;
-        const {error:helpError}=await client.rpc("request_chat_help",{target_conversation_id:id});
-        if(user?.id!==requestedUserId||selectedId!==id)return;
-        if(helpError){
-          say("Hjælpeanmodningen kunne ikke sendes. Vent lidt, og prøv igen.",true);
-          if(helpButton)helpButton.disabled=false;
-          return;
-        }
-        say("Din hjælpeanmodning er sendt til den anden deltager.");
-      })
     );
-    const helpActionButton=[...safetyActions.querySelectorAll("button")].find(item=>item.textContent==="Jeg har brug for hjælp");
-    if(helpActionButton)helpActionButton.disabled=c.status!=="active"||!["active","paused"].includes(activeRelationshipStatus);
     card.append(safetyActions,reportDialog);
     if (error) {
       card.append(el("p","muted","Beskederne kunne ikke indlæses. Adgangen kan være ændret."));
