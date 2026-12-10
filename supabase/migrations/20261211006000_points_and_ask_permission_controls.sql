@@ -886,7 +886,9 @@ alter table public.notifications drop constraint if exists notifications_event_t
 alter table public.notifications add constraint notifications_event_type_check check (event_type in (
   'connect_interest','connect_request','connect_counterproposal','connect_response',
   'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response',
-  'roulette_task','roulette_task_response','safety_signal','points_threshold','ask_permission_request','ask_permission_response'
+  'roulette_task','roulette_task_response','safety_signal',
+  'permission_request','permission_response','schedule_proposal','schedule_response',
+  'points_threshold','ask_permission_request','ask_permission_response'
 ));
 create or replace function public.enqueue_notification(
   target_recipient_id uuid,target_actor_id uuid,target_relationship_id uuid,target_conversation_id uuid,
@@ -903,7 +905,9 @@ begin
      or target_event_type not in (
        'connect_interest','connect_request','connect_counterproposal','connect_response',
        'role_change','role_change_response','ruleset_request','ruleset_request_response','ruleset_proposal','ruleset_change_request','ruleset_response',
-       'roulette_task','roulette_task_response','safety_signal','points_threshold','ask_permission_request','ask_permission_response'
+       'roulette_task','roulette_task_response','safety_signal',
+       'permission_request','permission_response','schedule_proposal','schedule_response',
+       'points_threshold','ask_permission_request','ask_permission_response'
      )
      or target_tab not in ('connect','dynamic') or target_event_key is null then return; end if;
   insert into public.notifications(recipient_id,actor_id,relationship_id,conversation_id,event_type,title,body,target_tab,source_table,source_id,event_key)
@@ -915,3 +919,61 @@ revoke all on function public.enqueue_notification(uuid,uuid,uuid,uuid,text,text
 
 comment on column public.relationship_rulesets.control_settings is
   'Point system and permission-to-ask settings. Only the assigned Top can edit a draft; settings apply only after the assigned Sub/Slave accepts the ruleset.';
+
+ 
+-- A fixed help request is a separate safety action, not a chat message. It is
+-- therefore available even when ordinary text is locked by Skammekrog or ask mode.
+create or replace function public.request_chat_help(target_conversation_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  conv public.chat_conversations%rowtype;
+  rel public.relationships%rowtype;
+  recipient uuid;
+  recent_help timestamptz;
+  event_key_value text;
+  notification_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into conv from public.chat_conversations c
+    where c.id=target_conversation_id and c.status='active'
+      and auth.uid() in (c.requester_id,c.recipient_id)
+    for update;
+  if not found then raise exception 'An active relationship chat is required'; end if;
+  select * into rel from public.relationships r
+    where r.id=conv.relationship_id and r.status in ('active','paused')
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and conv.requester_id in (r.initiator_id,r.invitee_id)
+      and conv.recipient_id in (r.initiator_id,r.invitee_id)
+    for update;
+  if not found then raise exception 'The relationship is not available for a help request'; end if;
+  recipient:=case when auth.uid()=conv.requester_id then conv.recipient_id else conv.requester_id end;
+  if exists(select 1 from public.blocks b where
+    (b.blocker_id=auth.uid() and b.blocked_id=recipient)
+    or (b.blocker_id=recipient and b.blocked_id=auth.uid())) then
+    raise exception 'The relationship is blocked';
+  end if;
+  select max(n.created_at) into recent_help
+    from public.notifications n
+    where n.relationship_id=rel.id and n.actor_id=auth.uid()
+      and n.recipient_id=recipient and n.event_type='safety_signal'
+      and n.created_at>clock_timestamp()-interval '5 minutes';
+  if recent_help is not null then raise exception 'Please wait before sending another help request'; end if;
+  event_key_value:='chat-help:'||gen_random_uuid()::text;
+  perform public.enqueue_notification(
+    recipient,auth.uid(),rel.id,conv.id,'safety_signal',
+    'Jeg har brug for hjælp',
+    'Din relation beder om hjælp. Kontakt personen og afklar, hvad der er brug for.',
+    'connect','chat_conversations',conv.id,event_key_value
+  );
+  select n.id into notification_id from public.notifications n where n.event_key=event_key_value;
+  return notification_id;
+end;
+$$;
+revoke all on function public.request_chat_help(uuid) from public,anon;
+grant execute on function public.request_chat_help(uuid) to authenticated;
+comment on function public.request_chat_help(uuid) is
+  'Creates a rate-limited safety notification without inserting a chat message or bypassing chat restrictions.';
