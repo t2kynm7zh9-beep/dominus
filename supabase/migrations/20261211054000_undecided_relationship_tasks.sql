@@ -30,7 +30,7 @@ begin
       (creator_role='dominant' and assignee_role in ('sub','slave'))
       or (creator_role='undefined' and assignee_role='undefined')
     ) then
-      raise exception 'Tasks require a Dominant-to-Sub/Slave pairing or a mutually undecided relationship';
+      raise exception 'Only the relationship Dominant can assign a task to its Sub or Slave';
     end if;
     return new;
   end if;
