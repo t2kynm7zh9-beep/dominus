@@ -315,6 +315,43 @@
     const protocolModes=el("div","control-room-activity");
     protocol.append(protocolModes);
     root.append(protocol);
+    if (relationship.status === "active") {
+      const onlineSetting = el("label","relationship-online-setting");
+      const onlineToggle = document.createElement("input");
+      onlineToggle.type = "checkbox";
+      onlineToggle.dataset.relationshipOnlineToggle = relationship.id;
+      onlineToggle.setAttribute("aria-label","Vis min online-status i denne relation");
+      const onlineLabel = el("span","","Vis min online-status i denne relation");
+      onlineSetting.append(onlineToggle,onlineLabel);
+      root.append(onlineSetting);
+      root.append(el("p","small muted","Kun denne relationspartner kan se markeringen. Den forsvinder automatisk, når du er offline, og kan slås fra igen her."));
+      onlineToggle.addEventListener("change",async()=>{
+        const requestedUserId=user?.id;
+        const enabled=onlineToggle.checked;
+        onlineToggle.disabled=true;
+        try {
+          const {data,error}=await client.rpc("set_relationship_online_visibility",{
+            p_relationship_id:relationship.id,
+            p_enabled:enabled
+          });
+          if(user?.id!==requestedUserId)return;
+          if(error || data!==true) {
+            onlineToggle.checked=!enabled;
+            say("Online-status kunne ikke opdateres. Dit tidligere valg er bevaret.","error");
+            return;
+          }
+          say(enabled?"Online-status vises nu i denne relation.":"Online-status er skjult i denne relation.","success");
+          window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
+        } catch {
+          if(user?.id===requestedUserId) {
+            onlineToggle.checked=!enabled;
+            say("Online-status kunne ikke opdateres på grund af en forbindelsesfejl.","error");
+          }
+        } finally {
+          onlineToggle.disabled=false;
+        }
+      });
+    }
     const permissionHost = el("div","control-room-activity");
     const scheduleHost = el("div","control-room-activity");
     const historyHost = el("div","control-room-activity");
