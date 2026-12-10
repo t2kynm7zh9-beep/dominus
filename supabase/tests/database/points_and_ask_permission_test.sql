@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(64);
+select extensions.plan(66);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -412,9 +412,22 @@ select extensions.ok(
 
 
 -- Both participants receive equal ruleset-configuration rights while both are Ubestemt.
-update public.relationships
-set initiator_relation_role='undefined',invitee_relation_role='undefined'
-where id='67000000-0000-4000-8000-000000000001';
+-- Move to Ubestemt through the same two-party approval workflow used in the app.
+select extensions.ok(
+ public.request_relationship_role_change('67000000-0000-4000-8000-000000000001','undefined') is not null,
+ 'Top can propose a transition to Ubestemt'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_role_change(
+   (select id from public.relationship_role_change_requests
+    where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
+   'approve'
+ ),
+ 'approved',
+ 'the other participant explicitly approves the transition to Ubestemt'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
 select extensions.lives_ok(
  $q$
  insert into public.relationship_rulesets(
