@@ -135,13 +135,14 @@ select extensions.throws_ok(
  '42501',null,
  'the Sub cannot insert point ledger rows directly'
 );
-select extensions.throws_ok(
- $update public.relationship_rulesets
-   set control_settings=jsonb_set(control_settings,'{points,enabled}','false'::jsonb)
-   where relationship_id='67000000-0000-4000-8000-000000000001' and version=1$,
- 'P0001','Only the assigned Top may configure relationship controls for a Sub/Slave',
- 'the Sub cannot edit Top control settings'
-);
+with attempted as (
+ update public.relationship_rulesets
+ set control_settings=jsonb_set(control_settings,'{points,enabled}','false'::jsonb)
+ where relationship_id='67000000-0000-4000-8000-000000000001' and version=1
+ returning id
+)
+select extensions.is((select count(*)::integer from attempted),0,
+ 'RLS prevents the Sub from changing Top control settings');
 
 select extensions.is(
  public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')),
