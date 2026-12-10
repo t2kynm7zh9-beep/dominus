@@ -314,7 +314,7 @@ select extensions.ok(
 );
 select extensions.throws_ok(
  $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'While paused')$$,
- 'P0001','An active relationship is required',
+ 'P0001','An active, age-verified relationship is required',
  'points cannot change while the relationship is paused'
 );
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
