@@ -11701,7 +11701,7 @@ create policy "DOMINUS profile photos read" on storage.objects
    and public.can_read_profile_photo(split_part(name,'/',1))
  );
 
--- ===== supabase/migrations/20261211006000_points_and_ask_permission_controls.sql =====
+-- ===== supabase/migrations/20261211010000_points_and_ask_permission_controls.sql =====
 
 -- DOMINUS: consent-led point system and permission-to-ask chat mode.
 -- Settings are part of a ruleset proposal and become effective only after
