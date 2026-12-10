@@ -1446,7 +1446,7 @@
       ask_permission:{enabled:false,request_expiry_hours:24,cooldown_minutes:60}
     };
     const sourceControlSettings=source?.control_settings||defaultControlSettings;
-    const canEditControlSettings=mode==="remote"&&relationRoles(relationship).mine==="dominant";
+    const canEditControlSettings=mode==="remote"&&(relationRoles(relationship).mine==="dominant"||bothUndecided);
     const controlInputs={};
     if(canEditControlSettings){
       const settingsPanel=el("details","ruleset-question-group");
