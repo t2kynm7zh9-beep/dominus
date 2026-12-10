@@ -1018,7 +1018,7 @@
     const host=el("div","ruleset-mode-content");
     panel.append(host);
     root.append(panel);
-    const rulesetFields="id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,created_at";
+    const rulesetFields="id,version,created_by,assigned_to,title,answers,questionnaire_answers,structured_rules,concrete_rules,document,status,mode,hide_after_acceptance,control_settings,created_at";
     const [latestResult,acceptedResult]=await Promise.all([
       client.from("relationship_rulesets").select(rulesetFields)
         .eq("relationship_id",relationship.id).eq("mode",mode)
@@ -1221,6 +1221,79 @@
     const hide=document.createElement("input");hide.type="checkbox";hide.checked=source?.hide_after_acceptance===true;hide.disabled=mode!=="in_person";
     hideWrap.prepend(hide);if(mode==="in_person")form.append(hideWrap);
 
+    const defaultControlSettings={
+      points:{enabled:false,reset_period:"never",timezone:"Europe/Copenhagen",punishment_threshold:-10,reward_threshold:100,
+        punishments:["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],
+        rewards:["extra_messages","gallery_access_offer","special_task"]},
+      ask_permission:{enabled:false,request_expiry_hours:24,cooldown_minutes:60}
+    };
+    const sourceControlSettings=source?.control_settings||defaultControlSettings;
+    const canEditControlSettings=mode==="remote"&&relationRoles(relationship).mine==="dominant";
+    const controlInputs={};
+    if(canEditControlSettings){
+      const settingsPanel=el("details","ruleset-question-group");
+      const settingsSummary=el("summary","","Kontrolindstillinger · gælder efter accept");
+      const settingsBody=el("div","ruleset-question-list");
+      settingsPanel.append(settingsSummary,settingsBody);
+      const points=sourceControlSettings.points||defaultControlSettings.points;
+      const ask=sourceControlSettings.ask_permission||defaultControlSettings.ask_permission;
+      const addCheckbox=(key,label,checked,parent=settingsBody)=>{
+        const wrap=el("label","auth-age",label);
+        const input=document.createElement("input");input.type="checkbox";input.checked=checked===true;
+        wrap.prepend(input);parent.append(wrap);controlInputs[key]=input;
+      };
+      const addNumber=(key,label,value,min,max,parent=settingsBody)=>{
+        const wrap=el("label","ruleset-question",label);
+        const input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.required=true;input.value=String(value);
+        wrap.append(input);parent.append(wrap);controlInputs[key]=input;
+      };
+      const addSelect=(key,label,value,options,parent=settingsBody)=>{
+        const wrap=el("label","ruleset-question",label);
+        const select=el("select","ruleset-answer");
+        options.forEach(([v,t])=>{const option=el("option","",t);option.value=v;select.append(option);});
+        select.value=value;wrap.append(select);parent.append(wrap);controlInputs[key]=select;
+      };
+      const addText=(key,label,value,parent=settingsBody)=>{
+        const wrap=el("label","ruleset-question",label);
+        const input=el("input");input.type="text";input.maxLength=80;input.required=true;input.value=value;
+        wrap.append(input);parent.append(wrap);controlInputs[key]=input;
+      };
+      settingsBody.append(el("p","small muted","Disse indstillinger er forslag. De aktiveres først, når modtageren accepterer denne Remote-version."));
+      settingsBody.append(el("strong","","Pointssystem"));
+      addCheckbox("points_enabled","Aktivér pointssystem",points.enabled);
+      addSelect("points_reset","Nulstilling",points.reset_period,[["never","Aldrig"],["day","Dagligt"],["week","Ugentligt"],["month","Månedligt"],["year","Årligt"]]);
+      addText("points_timezone","Relationens tidszone",points.timezone||"Europe/Copenhagen");
+      addNumber("points_punishment_threshold","Straffetærskel (minuspoint)",points.punishment_threshold??-10,-10000,-1);
+      addNumber("points_reward_threshold","Belønningstærskel (pluspoint)",points.reward_threshold??100,1,10000);
+      const punishmentOptions=[["skammekrog","Skammekrog (maks. 24 timer)"],["write_list","Skrivestraf på huskeliste"],["extra_roulette","Ekstra Roulette-opgave"],["lower_message_limit","Sænket beskedgrænse"],["hide_online","Midlertidigt skjult online-status"],["lock_gallery","Midlertidigt låst galleri"],["apology_letter","Undskyldningsbrev"],["recovery_task","Genoprettelsesopgave"]];
+      const rewardOptions=[["extra_messages","Ekstra beskeder"],["gallery_access_offer","Tilbud om galleriadgang"],["special_task","Særlig opgave"]];
+      settingsBody.append(el("p","small muted","Katalogerne er uafhængige. Du kan vælge flere eller færre straffe end belønninger."));
+      punishmentOptions.forEach(([key,label])=>addCheckbox("punishment_"+key,label,(points.punishments||[]).includes(key)));
+      settingsBody.append(el("strong","","Belønninger"));
+      rewardOptions.forEach(([key,label])=>addCheckbox("reward_"+key,label,(points.rewards||[]).includes(key)));
+      settingsBody.append(el("strong","","Anmod om lov til at spørge"));
+      addCheckbox("ask_enabled","Aktivér anmodning om at spørge",ask.enabled);
+      addNumber("ask_expiry","Anmodningen udløber efter timer",ask.request_expiry_hours??24,1,72);
+      addNumber("ask_cooldown","Ventetid mellem anmodninger (minutter)",ask.cooldown_minutes??60,15,1440);
+      form.append(settingsPanel);
+    }
+    const getControlSettings=()=>{
+      if(!canEditControlSettings)return defaultControlSettings;
+      const value=key=>controlInputs[key]?.value;
+      const checked=key=>controlInputs[key]?.checked===true;
+      return {
+        points:{
+          enabled:checked("points_enabled"),reset_period:value("points_reset"),timezone:value("points_timezone").trim(),
+          punishment_threshold:Number(value("points_punishment_threshold")),reward_threshold:Number(value("points_reward_threshold")),
+          punishments:["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"].filter(key=>checked("punishment_"+key)),
+          rewards:["extra_messages","gallery_access_offer","special_task"].filter(key=>checked("reward_"+key))
+        },
+        ask_permission:{
+          enabled:checked("ask_enabled"),request_expiry_hours:Number(value("ask_expiry")),cooldown_minutes:Number(value("ask_cooldown"))
+        }
+      };
+    };
+
     const getValues=()=>{
       const questionnaire=Object.fromEntries(Object.entries(questionControls).map(([id,c])=>[id,c.select.value==="__custom__"?c.custom.value.trim():c.select.value]));
       const structured=Object.values(questionControls).filter(c=>questionnaire[c.id]).map(c=>({
@@ -1264,6 +1337,7 @@
         title:title.value.trim(),answers:v.answers,questionnaire_answers:v.questionnaire,
         structured_rules:v.structured,concrete_rules:v.concrete,mode,
         hide_after_acceptance:v.hide,
+        control_settings:getControlSettings(),
         document:buildRulesetDocument(v.answers,v.concrete,mode,v.hide,v.structured)
       };
       let result;
