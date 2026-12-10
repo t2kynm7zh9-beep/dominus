@@ -1,0 +1,246 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(23);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('66000000-0000-4000-8000-000000000001','authenticated','authenticated','points-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('66000000-0000-4000-8000-000000000002','authenticated','authenticated','points-sub@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('66000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('66000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('66000000-0000-4000-8000-000000000001','sensitive_profile','points-ask-v1'),
+ ('66000000-0000-4000-8000-000000000002','sensitive_profile','points-ask-v1');
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('66000000-0000-4000-8000-000000000001','points_top','Top','dominant',true),
+ ('66000000-0000-4000-8000-000000000002','points_sub','Sub','slave',true);
+insert into public.likes(sender_id,recipient_id)
+values
+ ('66000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000002'),
+ ('66000000-0000-4000-8000-000000000002','66000000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('67000000-0000-4000-8000-000000000001',
+ '66000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000002',
+ 'pending','dominant','slave');
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='67000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_rulesets(
+ relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+) values (
+ '67000000-0000-4000-8000-000000000001',1,
+ '66000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000002',
+ 'Points and ask controls',
+ '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
+ 'DOMINUS test ruleset document with enough text to satisfy the existing minimum length requirement.',
+ 'draft','remote','{}'::jsonb,false,'{}'::jsonb,'[]'::jsonb,
+ '{
+   "points":{"enabled":true,"reset_period":"day","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
+   "ask_permission":{"enabled":true,"request_expiry_hours":24,"cooldown_minutes":15}
+ }'::jsonb
+);
+update public.relationship_rulesets set status='proposed'
+where relationship_id='67000000-0000-4000-8000-000000000001' and version=1;
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_ruleset(
+   (select id from public.relationship_rulesets where relationship_id='67000000-0000-4000-8000-000000000001'),
+   'accepted'
+ ),
+ 'accepted',
+ 'the Sub explicitly accepts the ruleset before control settings become active'
+);
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (public.get_relationship_control_settings('67000000-0000-4000-8000-000000000001')#>>'{ask_permission,enabled}')::boolean,
+ true,
+ 'accepted permission-to-ask setting is visible to Top'
+);
+select extensions.is(
+ (public.get_relationship_points_state('67000000-0000-4000-8000-000000000001')->>'enabled')::boolean,
+ true,
+ 'accepted point system is enabled'
+);
+select extensions.is(
+ public.add_relationship_points('67000000-0000-4000-8000-000000000001',-10,'Aftalt pointbegrundelse')->>'balance',
+ '-10',
+ 'Top can append a reasoned point deduction'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_threshold_events
+  where relationship_id='67000000-0000-4000-8000-000000000001' and threshold_kind='punishment'),
+ 1,
+ 'crossing the punishment threshold creates one event'
+);
+select extensions.is(
+ (select count(*)::integer from public.notifications
+  where relationship_id='67000000-0000-4000-8000-000000000001' and event_type='points_threshold'),
+ 2,
+ 'threshold crossing notifies both participants with separate messages'
+);
+select extensions.throws_ok(
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
+ 'P0001',null,
+ 'point changes require a non-empty reason'
+);
+select extensions.is(
+ public.add_relationship_points('67000000-0000-4000-8000-000000000001',20,'Korrigerende ny post')->>'balance',
+ '10',
+ 'point corrections are recorded as a new entry rather than editing history'
+);
+select extensions.is(
+ public.add_relationship_points('67000000-0000-4000-8000-000000000001',-20,'Ny begrundet regulering')->>'balance',
+ '-10',
+ 'crossing the same threshold again in the same period does not create another event'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_threshold_events
+  where relationship_id='67000000-0000-4000-8000-000000000001' and threshold_kind='punishment'),
+ 1,
+ 'each threshold is notified at most once in a reset period'
+);
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_entries
+  where relationship_id='67000000-0000-4000-8000-000000000001'),
+ 3,
+ 'the Sub can read the complete point history'
+);
+select extensions.throws_ok(
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',5,'Unauthorized')$$,
+ 'P0001','Only Top may award or deduct points',
+ 'the Sub cannot add or deduct points through the RPC'
+);
+select extensions.throws_ok(
+ $$insert into public.relationship_point_entries(relationship_id,actor_id,subject_id,delta,reason,period_key)
+   values('67000000-0000-4000-8000-000000000001','66000000-0000-4000-8000-000000000002','66000000-0000-4000-8000-000000000002',5,'Direct insert','test')$$,
+ '42501',null,
+ 'the Sub cannot insert point ledger rows directly'
+);
+select extensions.throws_ok(
+ $$update public.relationship_rulesets set control_settings='{}'::jsonb
+   where relationship_id='67000000-0000-4000-8000-000000000001' and version=1$$,
+ '42501',null,
+ 'the Sub cannot edit Top control settings'
+);
+
+select extensions.is(
+ public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')),
+ (select id from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
+ 'the Sub can create one permission-to-ask request'
+);
+select extensions.throws_ok(
+ $$select public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'))$$,
+ 'P0001','An ask request is already pending',
+ 'a second open request is rejected'
+);
+select extensions.throws_ok(
+ $$insert into public.chat_messages(conversation_id,sender_id,body)
+   select id,'66000000-0000-4000-8000-000000000002','Fri tekst uden tilladelse'
+   from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'$$,
+ 'P0001','Anmod om tilladelse til at spørge, før du sender fri tekst',
+ 'the database chat trigger blocks Sub free text while ask mode is active'
+);
+
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.respond_permission_to_ask(
+   (select id from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
+   'allow','single_message',1,null
+ ),
+ 'allowed',
+ 'Top can grant exactly one message'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+insert into public.chat_messages(conversation_id,sender_id,body)
+select id,'66000000-0000-4000-8000-000000000002','Besked med engangstilladelse'
+from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active';
+select extensions.is(
+ (select status from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001'),
+ 'consumed',
+ 'single-message permission is consumed by exactly one successful chat message'
+);
+select extensions.throws_ok(
+ $$insert into public.chat_messages(conversation_id,sender_id,body)
+   select id,'66000000-0000-4000-8000-000000000002','Anden fri besked'
+   from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'$$,
+ 'P0001','Anmod om tilladelse til at spørge, før du sender fri tekst',
+ 'a consumed one-message grant cannot be reused'
+);
+select extensions.ok(
+ public.send_chat_safety_signal(
+   (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'),
+   'help'
+ ) is not null,
+ 'the fixed HELP safety action bypasses ask mode and message restrictions'
+);
+
+select extensions.throws_ok(
+ $$select public.update_submissive_chat_controls('67000000-0000-4000-8000-000000000001',2::smallint)$$,
+ 'P0001','Only the assigned Top in an active, age-verified relationship may set chat controls',
+ 'the Sub cannot change the existing message limit'
+);
+select extensions.throws_ok(
+ $$select public.set_submissive_chat_silence('67000000-0000-4000-8000-000000000001',5)$$,
+ 'P0001','Only the assigned Top in an active, age-verified relationship may set Skammekrog',
+ 'the Sub cannot change the existing Skammekrog control'
+);
+
+select extensions.ok(
+ public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1440,'{}'::jsonb) is not null,
+ 'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
+);
+select extensions.throws_ok(
+ $$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$$,
+ 'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
+ 'Skammekrog cannot exceed 24 hours'
+);
+
+-- The Sub can pause even while point and ask controls are enabled.
+update public.relationships set status='paused'
+where id='67000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.relationships where id='67000000-0000-4000-8000-000000000001'),
+ 'paused',
+ 'the Sub can always pause the relationship'
+);
+select extensions.ok(
+ (select paused_at is not null and expires_at is null
+  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'),
+ 'active point actions freeze while the relationship is paused'
+);
+select extensions.throws_ok(
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'While paused')$$,
+ 'P0001','An active relationship is required',
+ 'points cannot change while the relationship is paused'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='active'
+where id='67000000-0000-4000-8000-000000000001';
+select extensions.ok(
+ (select paused_at is null and expires_at>clock_timestamp()
+  from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='skammekrog'),
+ 'Top resume restores the remaining punishment duration'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
