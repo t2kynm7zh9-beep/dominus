@@ -6,7 +6,7 @@
   const markAllButton=document.getElementById("markAllNotificationsRead");
   if(!client||!host||!status||!badge||!markAllButton)return;
 
-  let user=null, rows=[], channel=null, loading=false, queued=false, filter="all", sequence=0;
+  let user=null, rows=[], channel=null, loading=false, queued=false, filter="all", sequence=0, navigationSequence=0;
   const el=(tag,cls,value)=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;
@@ -110,17 +110,22 @@
   }
   async function markRead(id){
     if(!user)return;
+    const requestedUserId=user.id;
     const row=rows.find(item=>item.id===id);
     if(!row||row.read_at)return;
     const {error}=await client.from("notifications")
       .update({read_at:new Date().toISOString()})
-      .eq("id",id).eq("recipient_id",user.id);
+      .eq("id",id).eq("recipient_id",requestedUserId);
+    if(user?.id!==requestedUserId)return;
     if(error){say("Notifikationen kunne ikke markeres som læst.",true);return;}
     await load();
   }
   async function openNotification(row){
     if(!user)return;
+    const requestedUserId=user.id;
+    const requestId=++navigationSequence;
     await markRead(row.id);
+    if(user?.id!==requestedUserId || requestId!==navigationSequence)return;
     if(row.target_tab==="dynamic"&&row.relationship_id){
       window.dominusShowTab?.("dynamic");
       window.dispatchEvent(new CustomEvent("dominus:open-relationship",{detail:{relationshipId:row.relationship_id}}));
@@ -158,6 +163,7 @@
     const nextUser=session?.user||null;
     if(user?.id!==nextUser?.id){
       sequence++;
+      navigationSequence++;
       if(channel)client.removeChannel(channel);
       channel=null;
       rows=[];
