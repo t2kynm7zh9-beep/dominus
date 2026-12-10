@@ -1247,9 +1247,12 @@
       localProfilePhotoUrl = null;
       if (removeProfilePhotoBtn) removeProfilePhotoBtn.disabled = true;
       if (request === editorSequence && user?.id === activeUser.id) {
-        editorSay("Samtykket er trukket tilbage, profilen er skjult, og profilbilledet er fjernet fra profilen.", "success");
+        document.getElementById("withdrawProfileConsentBtn")?.remove();
         await setupProfileEditor();
-        if (request === editorSequence && user?.id === activeUser.id) await refresh();
+        if (user?.id === activeUser.id) {
+          await refresh();
+          if (user?.id === activeUser.id) editorSay("Samtykket er trukket tilbage, profilen er skjult, og profilbilledet er fjernet fra profilen.", "success");
+        }
       }
     } catch {
       if (request === editorSequence && user?.id === activeUser.id) {
