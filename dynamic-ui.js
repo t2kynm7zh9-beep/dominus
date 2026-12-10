@@ -1477,19 +1477,22 @@
     selectedRelationshipId=id;
     render();
   });
+  let openRelationshipSequence = 0;
   window.addEventListener("dominus:open-relationship",event=>{
     const id=event.detail?.relationshipId;
     if(!id)return;
-    if(relationships.some(r=>r.id===id)){
+    const requestId=++openRelationshipSequence;
+    const requestedUserId=user?.id||null;
+    const selectRequestedRelationship=()=>{
+      if(requestId!==openRelationshipSequence || user?.id!==requestedUserId)return;
+      if(!relationships.some(r=>r.id===id))return;
       selectedRelationshipId=id;
       render();
+    };
+    if(relationships.some(r=>r.id===id)){
+      selectRequestedRelationship();
     }else{
-      load().then(()=>{
-        if(relationships.some(r=>r.id===id)){
-          selectedRelationshipId=id;
-          render();
-        }
-      });
+      load().then(selectRequestedRelationship);
     }
   });
   client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
