@@ -90,6 +90,20 @@ try {
     buffer: png
   });
   await pageA.locator("#privateGalleryCaption").fill(marker);
+  await pageA.evaluate(() => {
+    const client = window.dominusSupabase;
+    const originalFrom = client.storage.from.bind(client.storage);
+    client.storage.from = bucket => {
+      const api = originalFrom(bucket);
+      const originalUpload = api.upload.bind(api);
+      api.upload = async (...args) => {
+        const result = await originalUpload(...args);
+        window.__dominusGalleryStorageError = result.error?.message || null;
+        return result;
+      };
+      return api;
+    };
+  });
   await pageA.locator("#privateGalleryUploadBtn").click();
   await pageA.waitForFunction(() => {
     const text = document.querySelector("#privateGalleryStatus")?.textContent || "";
@@ -98,8 +112,9 @@ try {
       text.includes("kunne ikke") || text.includes("mislykkedes");
   }, null, { timeout: 20000 });
   const galleryStatus = await pageA.locator("#privateGalleryStatus").textContent();
+  const storageError = await pageA.evaluate(() => window.__dominusGalleryStorageError || null);
   assert.match(galleryStatus || "", /billede\(r\) i dit private galleri/,
-    `Owner gallery upload did not complete: ${galleryStatus}`);
+    `Owner gallery upload did not complete: ${galleryStatus}; Storage error: ${storageError || "not reached"}`);
 
   const fixture = await pageA.evaluate(async caption => {
     const client = window.dominusSupabase;
