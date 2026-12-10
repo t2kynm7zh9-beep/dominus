@@ -214,10 +214,9 @@ try {
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
     .getByRole("button", { name: "Gem tilbagemelding" }).click();
   const savedResponse = "Testen er gennemført, og færdigkriteriet er opfyldt.";
-  // The UI replaces the task panel after the asynchronous UPDATE. Wait for the
-  // original editor to detach before checking the persisted row; otherwise the
-  // still-filled pre-save textarea can make the browser assertion pass too early.
-  await response.waitFor({ state: "detached", timeout: 20000 });
+  // The response editor intentionally remains in the task card after save.
+  // Verify persistence against the database instead of waiting for the textarea
+  // to disappear; its continued presence is part of the normal UI.
   await pageB.waitForFunction(async ({ id, expected }) => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
       .select("response_note").eq("id", id).single();
