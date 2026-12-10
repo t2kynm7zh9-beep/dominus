@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(45);
+select extensions.plan(47);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -329,6 +329,39 @@ select extensions.ok(
  public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Ny aktiv begrundelse',60,'{}'::jsonb) is not null,
  'Top can assign a new timed punishment after withdrawing the previous ones'
 );
+
+select extensions.ok(
+ public.set_relationship_online_visibility('67000000-0000-4000-8000-000000000001',true),
+ 'Top can opt into online visibility for this relationship'
+);
+select extensions.ok(
+ public.set_my_online_presence(),
+ 'Top can publish an online heartbeat after opting in'
+);
+select extensions.ok(
+ public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','hide_online','Skjult online-status efter aftale',60,'{}'::jsonb) is not null,
+ 'Top can apply the temporary hide-online consequence to the Sub'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::integer from public.get_online_status(array['66000000-0000-4000-8000-000000000001'::uuid])),
+ 0,
+ 'the punished Sub cannot see Top online while hide-online is active'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.revoke_relationship_point_action((select id from public.relationship_point_actions
+  where relationship_id='67000000-0000-4000-8000-000000000001' and action_code='hide_online'
+  order by created_at desc limit 1)),
+ 'Top can revoke the hide-online consequence'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::integer from public.get_online_status(array['66000000-0000-4000-8000-000000000001'::uuid])),
+ 1,
+ 'Top online visibility returns after the hide-online consequence is revoked'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
 
 -- The Sub can pause even while point and ask controls are enabled.
 update public.relationships set status='paused'
