@@ -15,22 +15,27 @@
   const clearSharing = () => sharingHost?.replaceChildren();
   async function renderSharingControls() {
     if(!sharingHost||!user)return;
+    const sharingUserId=user.id;
+    const sharingRelationships=[...relationships];
     sharingHost.replaceChildren();
     const heading=el("strong","","Deling i dine relationer"); sharingHost.append(heading);
-    for(const [index,rel] of relationships.entries()) {
+    for(const [index,rel] of sharingRelationships.entries()) {
       const mine=(rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role)||"undefined";
       const other=(rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role)||"undefined";
       if(!["sub","slave","undefined"].includes(mine))continue;
-      const {data}=await client.from("relationship_gallery_permissions").select("enabled")
-        .eq("relationship_id",rel.id).eq("owner_id",user.id).maybeSingle();
-      const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&other==="dominant");
+      const {data,error}=await client.from("relationship_gallery_permissions").select("enabled")
+        .eq("relationship_id",rel.id).eq("owner_id",sharingUserId).maybeSingle();
+      if(user?.id!==sharingUserId||!sharingHost.isConnected)return;
+      if(error){say("Delingsindstillingerne kunne ikke indlæses.","error");continue;}
+      const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&["dominant","undefined"].includes(other));
       const label=el("label","relationship-online-setting");
       const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;
       label.append(toggle,el("span","","Del mit galleri i relation "+(index+1)));
       sharingHost.append(label);
       toggle.addEventListener("change",async()=>{
-        const value=toggle.checked;toggle.disabled=true;
+        const value=toggle.checked,requestedUserId=user?.id;toggle.disabled=true;
         const {data:result,error}=await client.rpc("set_relationship_gallery_access",{p_relationship_id:rel.id,p_enabled:value});
+        if(user?.id!==requestedUserId||requestedUserId!==sharingUserId)return;
         if(error||result!==true){toggle.checked=!value;say("Delingsindstillingen kunne ikke ændres.","error");}
         else say(value?"Galleriet deles i denne relation.":"Deling er trukket tilbage i denne relation.","success");
         toggle.disabled=false;
