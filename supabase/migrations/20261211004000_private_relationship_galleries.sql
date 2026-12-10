@@ -44,7 +44,7 @@ begin
   if not found then return false; end if;
   owner_role := case when p_owner_id=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
   viewer_role := case when viewer=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
-  if owner_role in ('sub','slave') and viewer_role='dominant' then
+  if owner_role in ('sub','slave') and viewer_role in ('dominant','undefined') then
     return coalesce((select gp.enabled from public.relationship_gallery_permissions gp
       where gp.relationship_id=rel.id and gp.owner_id=p_owner_id and gp.viewer_id=viewer),true);
   end if;
