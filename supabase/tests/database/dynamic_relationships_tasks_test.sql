@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(40);
+select extensions.plan(41);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -121,6 +121,14 @@ select extensions.is(
   'proposed',
   'task starts as proposed'
 );
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
+select extensions.is(
+  (select count(*)::int from public.relationship_tasks where id='40000000-0000-4000-8000-000000000001'),
+  0,
+  'non-participant cannot read a relationship task'
+);
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 select extensions.is(
   (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000001'),
   '20000000-0000-4000-8000-000000000001'::uuid,
