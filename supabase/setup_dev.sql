@@ -11637,7 +11637,10 @@ as $$
     );
 $$;
 
-create or replace function public.can_read_profile_photo(owner_path text)
+drop policy if exists "DOMINUS profile photos read" on storage.objects;
+drop function if exists public.can_read_profile_photo(text);
+
+create function public.can_read_profile_photo(owner_path text)
 returns boolean
 language sql
 stable
