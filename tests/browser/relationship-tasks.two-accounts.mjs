@@ -154,6 +154,30 @@ try {
   assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
   assert.ok(finalRow.completed_at, "Completion timestamp must be recorded");
 
+  const declinedTitle = `E2E-afslag-${runId}`;
+  await pageA.locator(".task-plan-title").fill(declinedTitle);
+  await pageA.locator(".task-plan-description").fill("Frivillig testopgave. Færdigkriterium: modtageren tager stilling.");
+  await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  const declinedFixture = await pageA.evaluate(async titleValue => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status").eq("title", titleValue).single();
+    if (error) throw error;
+    return data;
+  }, declinedTitle);
+  const declinedCard = pageB.locator(".task-inbox-card").filter({ hasText: declinedTitle });
+  await declinedCard.waitFor({ state: "visible", timeout: 20000 });
+  await declinedCard.getByRole("button", { name: "Afslå" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
+    .getByText(declinedTitle).waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Afslået").waitFor({ timeout: 20000 });
+  const declinedRow = await pageA.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("status").eq("id", id).single();
+    if (error) throw error;
+    return data;
+  }, declinedFixture.id);
+  assert.equal(declinedRow.status, "declined", "Recipient decline must persist in the database");
+
   console.log(JSON.stringify({
     result: "PASS",
     checks: [
@@ -164,6 +188,7 @@ try {
       "Bund accepts and Top sees the state change in realtime",
       "Bund saves a response note",
       "Bund completes the task and Top sees completion in realtime",
+      "Bund declines a separate proposal and Top sees the decline in realtime",
       "database records status, response note and system timestamps"
     ]
   }, null, 2));
