@@ -480,7 +480,8 @@
       if(item.cancelled_at) historyItems.push({at:item.cancelled_at,title:"Aftale annulleret · "+item.title,detail:"Annulleret"});
     });
     historyItems.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
-    if(!historyItems.length) historyHost.append(el("p","small muted","Der er endnu ingen registrerede hændelser."));
+    if(scheduleHistoryResult.error) historyHost.append(el("p","small muted","Kalenderhændelser kunne ikke indlæses fuldt ud."));
+    if(!historyItems.length) historyHost.append(el("p","small muted",scheduleHistoryResult.error?"Historikken kunne ikke indlæses lige nu.":"Der er endnu ingen registrerede hændelser."));
     else historyItems.slice(0,15).forEach(item=>{
       const row=el("div","control-room-row");
       row.append(el("strong","",item.title),el("span","small muted",(item.at?new Date(item.at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"}):"")+(item.detail?" · "+item.detail:"")));
