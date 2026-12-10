@@ -83,7 +83,7 @@ select extensions.ok(public.can_view_private_gallery(
  'after a role swap, the new dominant receives default access to the new submissive gallery');
 reset role;
 alter table public.relationships disable trigger relationships_guard_state;
-update public.relationships set status='ended'
+update public.relationships set status='ended',ended_at=now()
  where id='73000000-0000-4000-8000-000000000001';
 alter table public.relationships enable trigger relationships_guard_state;
 set local role authenticated;
