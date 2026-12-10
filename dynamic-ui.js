@@ -116,16 +116,14 @@
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     render();
     const selected = relationships.find(item => item.id === selectedRelationshipId);
-    if (selected) {
-      window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{
-        detail:{
-          id:selected.id,
-          status:selected.status,
-          initiatorRole:selected.initiator_relation_role,
-          inviteeRole:selected.invitee_relation_role
-        }
-      }));
-    }
+    window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{
+      detail:selected ? {
+        id:selected.id,
+        status:selected.status,
+        initiatorRole:selected.initiator_relation_role,
+        inviteeRole:selected.invitee_relation_role
+      } : {id:null,status:null}
+    }));
   }
 
   let relationshipFilter = "all";
