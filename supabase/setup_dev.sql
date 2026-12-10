@@ -11243,3 +11243,22 @@ $$;
 
 revoke all on function public.respond_relationship_role_change(uuid,text) from public,anon;
 grant execute on function public.respond_relationship_role_change(uuid,text) to authenticated;
+
+
+-- ===== supabase/migrations/20261211002000_relationship_state_realtime.sql =====
+
+-- Publish relationship state changes so both participants' DYNAMIC views
+-- can refresh role assignments, pause/resume state and relationship status.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname='supabase_realtime'
+         and schemaname='public'
+         and tablename='relationships'
+     ) then
+    execute 'alter publication supabase_realtime add table public.relationships';
+  end if;
+end;
+$$;

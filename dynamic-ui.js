@@ -32,6 +32,12 @@
     roleChangeChannelUserId = user.id;
     roleChangeChannel = client.channel("dynamic-role-changes-" + user.id)
       .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationships"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (row?.id && relationships.some(r => r.id === row.id)) load();
+      })
+      .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_role_change_requests"
       }, payload => {
         const row = payload.new || payload.old;
