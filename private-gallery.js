@@ -8,12 +8,12 @@
   const itemsHost = document.getElementById("privateGalleryItems");
   const sharingHost = document.getElementById("privateGallerySharing");
   if (!status || !selector || !itemsHost) return;
-  let user = null, relationships = [], sequence = 0, busy = false, imageUrls = [];
+  let user = null, relationships = [], sequence = 0, refreshSequence = 0, busy = false, imageUrls = [];
   const say = (message, kind="") => { status.textContent=message; status.className="notice"+(kind?" "+kind:""); };
   const el = (tag, cls, value) => { const node=document.createElement(tag); if(cls) node.className=cls; if(value!==undefined) node.textContent=value; return node; };
   const clearItems = () => { imageUrls.forEach(url=>URL.revokeObjectURL(url)); imageUrls=[]; itemsHost.replaceChildren(); };
   const clearSharing = () => sharingHost?.replaceChildren();
-  async function renderSharingControls() {
+  async function renderSharingControls(expectedRefresh=refreshSequence) {
     if(!sharingHost||!user)return;
     const sharingUserId=user.id;
     const sharingRelationships=[...relationships];
@@ -25,7 +25,7 @@
       if(!["sub","slave","undefined"].includes(mine))continue;
       const {data,error}=await client.from("relationship_gallery_permissions").select("enabled")
         .eq("relationship_id",rel.id).eq("owner_id",sharingUserId).maybeSingle();
-      if(user?.id!==sharingUserId||!sharingHost.isConnected)return;
+      if(expectedRefresh!==refreshSequence||user?.id!==sharingUserId||!sharingHost.isConnected)return;
       if(error){say("Delingsindstillingerne kunne ikke indlæses.","error");continue;}
       const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&["dominant","undefined"].includes(other));
       const label=el("label","relationship-online-setting");
@@ -48,11 +48,13 @@
     if(error) throw error;
     return data.session?.user || null;
   }
-  async function loadRelationships() {
+  async function loadRelationships(expectedRefresh=refreshSequence) {
+    const requestedUserId=user?.id;
     const {data,error}=await client.from("relationships")
       .select("id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role,status")
       .eq("status","active").or("initiator_id.eq."+user.id+",invitee_id.eq."+user.id);
     if(error) throw error;
+    if(expectedRefresh!==refreshSequence||user?.id!==requestedUserId)return;
     relationships=data||[];
     selector.replaceChildren(new Option("Mit eget galleri",""));
     relationships.forEach((rel,index)=>{
@@ -60,7 +62,7 @@
       selector.add(new Option("Relation "+(index+1)+" · privat adgang",rel.id));
       selector.options[selector.options.length-1].dataset.owner=other;
     });
-    await renderSharingControls();
+    await renderSharingControls(expectedRefresh);
   }
   async function render() {
     const seq=++sequence; clearItems();
@@ -129,13 +131,22 @@
     busy=false;uploadButton.disabled=false;render();
   }
   async function refresh() {
+    const refreshId=++refreshSequence;
     try {
-      user=await currentUser();
+      const sessionUser=await currentUser();
+      if(refreshId!==refreshSequence)return;
+      user=sessionUser;
       if(!user){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();await render();return;}
+      const requestedUserId=user.id;
       const {data:age,error:ageError}=await client.rpc("can_submit_profile_consent");
+      if(refreshId!==refreshSequence||user?.id!==requestedUserId)return;
       if(ageError||age!==true){relationships=[];selector.replaceChildren(new Option("Mit eget galleri",""));clearSharing();say("Bekræft 18+ for at bruge dit private galleri.");uploadButton.disabled=true;clearItems();return;}
-      await loadRelationships(); await render();
-    } catch { say("Galleriet kunne ikke forbindes. Prøv at genindlæse siden.","error"); }
+      await loadRelationships(refreshId);
+      if(refreshId!==refreshSequence||user?.id!==requestedUserId)return;
+      await render();
+    } catch {
+      if(refreshId===refreshSequence)say("Galleriet kunne ikke forbindes. Prøv at genindlæse siden.","error");
+    }
   }
   selector.addEventListener("change",render);
   uploadButton.addEventListener("click",upload);
