@@ -11263,7 +11263,7 @@ begin
 end;
 $$;
 
--- ===== supabase/migrations/20261211002000_profile_photo_block_access.sql =====
+-- ===== supabase/migrations/20261211003000_profile_photo_block_access.sql =====
 
 -- Keep Storage policy checks behind one narrowly scoped SECURITY DEFINER
 -- helper. The underlying age/consent helpers are intentionally not executable
