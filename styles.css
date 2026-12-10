@@ -593,3 +593,18 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .private-gallery-card>label{display:block;margin:10px 0}
 .private-gallery-card select,.private-gallery-card input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
 @media(min-width:560px){.private-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Sub/Slave task inbox */
+.slave-task-module{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.slave-task-module>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.slave-task-module>summary::-webkit-details-marker{display:none}
+.slave-task-module>summary strong{color:var(--gold)}
+.task-inbox-group{margin-top:14px}
+.task-inbox-card{padding:13px;margin:9px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+.task-inbox-card>strong{display:block;font-size:15px;overflow-wrap:anywhere}
+.task-inbox-card p{overflow-wrap:anywhere}
+.task-inbox-card textarea{display:block;width:100%;min-width:0;box-sizing:border-box;margin:7px 0 10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--cream);resize:vertical}
+.task-inbox-card .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.task-inbox-card .row button{flex:1;min-width:110px}
+@media(max-width:420px){.task-inbox-card .row{flex-direction:column}.task-inbox-card .row button{width:100%}}
