@@ -23,7 +23,7 @@ as $$
     );
 $$;
 
-create or replace function public.can_read_profile_photo(p_owner_id text)
+create or replace function public.can_read_profile_photo(owner_path text)
 returns boolean
 language sql
 stable
@@ -32,7 +32,7 @@ set search_path = ''
 as $$
   select case
     when (select auth.uid()) is null then false
-    when p_owner_id = (select auth.uid())::text then true
+    when owner_path = (select auth.uid())::text then true
     else
       exists (
         select 1 from public.age_assurance viewer_age
@@ -42,24 +42,24 @@ as $$
       )
       and exists (
         select 1 from public.age_assurance owner_age
-        where owner_age.user_id::text = p_owner_id
+        where owner_age.user_id::text = owner_path
           and owner_age.status = 'verified'
           and (owner_age.expires_at is null or owner_age.expires_at > now())
       )
       and exists (
         select 1 from public.profiles p
-        where p.id::text = p_owner_id and p.is_visible = true
+        where p.id::text = owner_path and p.is_visible = true
       )
       and exists (
         select 1 from public.profile_consents pc
-        where pc.user_id::text = p_owner_id
+        where pc.user_id::text = owner_path
           and pc.purpose = 'sensitive_profile'
           and pc.withdrawn_at is null
       )
       and not exists (
         select 1 from public.blocks b
-        where (b.blocker_id::text = (select auth.uid())::text and b.blocked_id::text = p_owner_id)
-           or (b.blocker_id::text = p_owner_id and b.blocked_id::text = (select auth.uid())::text)
+        where (b.blocker_id::text = (select auth.uid())::text and b.blocked_id::text = owner_path)
+           or (b.blocker_id::text = owner_path and b.blocked_id::text = (select auth.uid())::text)
       )
   end;
 $$;
