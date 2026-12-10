@@ -171,8 +171,13 @@ select extensions.throws_ok(
 select extensions.is(pg_temp.try_update_top_control_settings(),0,
  'RLS or the database trigger prevents the Sub from changing Top control settings');
 
+with request as materialized (
+ select public.request_permission_to_ask(
+   (select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')
+ ) as id
+)
 select extensions.is(
- public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')),
+ (select id from request),
  (select id from public.relationship_ask_requests where relationship_id='67000000-0000-4000-8000-000000000001' and status='pending'),
  'the Sub can create one permission-to-ask request'
 );
