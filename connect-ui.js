@@ -1185,19 +1185,39 @@
   }
 
   async function withdrawProfileConsent() {
-    const { data: sessionData } = await client.auth.getSession();
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
     const activeUser = sessionData.session?.user;
-    if (!activeUser || user?.id !== activeUser.id || !window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
-    saveProfileBtn.disabled = true;
+    if (sessionError || !activeUser || user?.id !== activeUser.id) {
+      editorSay("Log ind igen for at ændre samtykket.", "error");
+      return;
+    }
+    if (!window.confirm("Træk dit samtykke tilbage? Din profil skjules, og offentlig adgang til den ophører.")) return;
+
+    // Invalidate any profile save or discovery request already in flight.
+    // The database also checks active consent before a profile can be viewed.
+    const request = ++editorSequence;
+    ++refreshSequence;
+    ++discoverySequence;
+    discoveryProfiles = [];
+    profiles = [];
+    matches = [];
+    profilesHost.replaceChildren();
+    matchesHost.replaceChildren();
+    if (discoveryHost) discoveryHost.replaceChildren(node("div","card muted","Profilen skjules, mens samtykket trækkes tilbage."));
+    if (saveProfileBtn) saveProfileBtn.disabled = true;
+    if (withdrawConsentBtn) withdrawConsentBtn.disabled = true;
+    editorForm?.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+
     try {
       const { error: hideError } = await client.from("profiles")
         .update({ is_visible: false, avatar_path: null })
         .eq("id", activeUser.id);
-      if (user?.id !== activeUser.id) return;
-      if (hideError && hideError.code !== "PGRST116") {
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (hideError) {
         editorSay("Profilen kunne ikke skjules. Samtykket er ikke ændret.", "error");
         return;
       }
+
       const { data: withdrawn, error } = await client.from("profile_consents")
         .update({ withdrawn_at: new Date().toISOString() })
         .eq("user_id", activeUser.id)
@@ -1205,24 +1225,41 @@
         .is("withdrawn_at", null)
         .select("id")
         .maybeSingle();
-      if (user?.id !== activeUser.id) return;
+      if (request !== editorSequence || user?.id !== activeUser.id) return;
       if (error || !withdrawn) {
         editorSay("Samtykket kunne ikke bekræftes trukket tilbage. Profilen er skjult, men kontrollér samtykkestatus.", "error");
         return;
       }
+
       const oldPhotoPath = profilePhotoInput?.dataset.currentPath;
-      if (oldPhotoPath) await client.storage.from("profile-photos").remove([oldPhotoPath]);
+      if (oldPhotoPath) {
+        const { error: photoDeleteError } = await client.storage.from("profile-photos").remove([oldPhotoPath]);
+        if (request !== editorSequence || user?.id !== activeUser.id) return;
+        if (photoDeleteError) {
+          editorSay("Samtykket er trukket tilbage, og profilen er skjult. Profilbilledet kunne ikke slettes automatisk; det er ikke offentligt tilgængeligt.", "error");
+        }
+      }
       if (profilePhotoInput) {
         profilePhotoInput.dataset.currentPath = "";
         profilePhotoInput.value = "";
       }
-      editorSay("Samtykket er trukket tilbage, profilen er skjult, og profilbilledet er slettet.", "success");
-      await setupProfileEditor();
-      await refresh();
+      if (localProfilePhotoUrl) URL.revokeObjectURL(localProfilePhotoUrl);
+      localProfilePhotoUrl = null;
+      if (removeProfilePhotoBtn) removeProfilePhotoBtn.disabled = true;
+      if (request === editorSequence && user?.id === activeUser.id) {
+        editorSay("Samtykket er trukket tilbage, profilen er skjult, og profilbilledet er fjernet fra profilen.", "success");
+        await setupProfileEditor();
+        if (request === editorSequence && user?.id === activeUser.id) await refresh();
+      }
     } catch {
-      if (user?.id === activeUser.id) editorSay("Samtykket kunne ikke opdateres på grund af en forbindelsesfejl. Kontrollér profilens synlighed.", "error");
+      if (request === editorSequence && user?.id === activeUser.id) {
+        editorSay("Samtykket kunne ikke opdateres på grund af en forbindelsesfejl. Kontrollér profilens synlighed.", "error");
+      }
     } finally {
-      saveProfileBtn.disabled = false;
+      if (request === editorSequence && user?.id === activeUser.id) {
+        if (saveProfileBtn) saveProfileBtn.disabled = false;
+        if (withdrawConsentBtn) withdrawConsentBtn.disabled = false;
+      }
     }
   }
 
