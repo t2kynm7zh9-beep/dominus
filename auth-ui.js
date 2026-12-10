@@ -74,6 +74,7 @@
 
   const showSession = session => {
     const signedIn = Boolean(session?.user);
+    window.dispatchEvent(new CustomEvent("dominus:auth-state-changed", { detail: { userId: session?.user?.id || null } }));
     document.getElementById("accountAccessCard")?.classList.toggle("is-signed-in",signedIn);
     if (sessionBadge) sessionBadge.textContent = signedIn ? "Logget ind" : "Ikke logget ind";
     logoutBtn.classList.toggle("hidden", !signedIn);
