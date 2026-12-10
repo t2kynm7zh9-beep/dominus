@@ -547,12 +547,17 @@ begin
       set expires_at=clock_timestamp()+make_interval(secs=>remaining_seconds),
           paused_at=null,remaining_seconds=null
     where relationship_id=new.id and revoked_at is null and paused_at is not null;
-  elsif new.status='ended' and old.status='paused' then
-    update public.relationship_control_pause_periods
-      set resumed_at=clock_timestamp()
-    where relationship_id=new.id and resumed_at is null;
+  elsif new.status='ended' and old.status in ('active','paused') then
+    if old.status='paused' then
+      update public.relationship_control_pause_periods
+        set resumed_at=clock_timestamp()
+      where relationship_id=new.id and resumed_at is null;
+    end if;
     update public.relationship_point_actions set revoked_at=clock_timestamp()
       where relationship_id=new.id and revoked_at is null;
+    update public.relationships
+      set submissive_silenced_until=null,submissive_silence_remaining_seconds=null
+    where id=new.id;
   end if;
   return new;
 end;
