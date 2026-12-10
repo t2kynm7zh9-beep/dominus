@@ -918,8 +918,8 @@
         const select=el("select");
         const addGroup=(kind,items)=>{
           (items||[]).filter(code=>kind==="punishment"
-            ?["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"].includes(code)
-            :["extra_messages","gallery_access_offer","special_task"].includes(code)).forEach(code=>{
+            ?["skammekrog","lower_message_limit","hide_online","lock_gallery"].includes(code)
+            :["extra_messages"].includes(code)).forEach(code=>{
             const option=el("option","",(kind==="punishment"?"Straf · ":"Belønning · ")+(labels[code]||code));
             option.value=kind+":"+code;select.append(option);
           });
