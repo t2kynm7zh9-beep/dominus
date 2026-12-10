@@ -278,17 +278,17 @@ select extensions.ok(
  'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
 );
 select extensions.throws_ok(
- $q$q$q$q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
  'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
  'Skammekrog cannot exceed 24 hours'
 );
 select extensions.throws_ok(
- $q$q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','write_list','Aftalt begrundelse',60,'{}'::jsonb)$q$,
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','write_list','Aftalt begrundelse',60,'{}'::jsonb)$q$,
  'P0001','This point action is not implemented yet',
  'the database rejects a catalogue punishment until its delivery flow is implemented'
 );
 select extensions.throws_ok(
- $q$q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','reward','special_task','Aftalt begrundelse',60,'{}'::jsonb)$q$,
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','reward','special_task','Aftalt begrundelse',60,'{}'::jsonb)$q$,
  'P0001','This point action is not implemented yet',
  'the database rejects a catalogue reward until its delivery flow is implemented'
 );
@@ -467,7 +467,7 @@ select extensions.is(
 );
 
 select extensions.lives_ok(
- $q$q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',2,'Exploring the other side while undecided')$q$,
+ $q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',2,'Exploring the other side while undecided')$q$,
  'either Ubestemt participant can award points to the other'
 );
 select extensions.is(
