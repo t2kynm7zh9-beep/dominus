@@ -61,7 +61,12 @@
         event: "*", schema: "public", table: "relationship_tasks"
       }, payload => {
         const row = payload.new || payload.old;
-        if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
+        // Task events can arrive while the local relationship list is being
+        // refreshed. Participant identity is a second, privacy-safe match.
+        if (row?.relationship_id && user?.id && (
+          relationships.some(r => r.id === row.relationship_id) ||
+          [row.created_by,row.assigned_to].includes(user.id)
+        )) load();
       })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_point_entries"
