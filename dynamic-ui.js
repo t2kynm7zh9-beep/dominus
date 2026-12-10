@@ -332,7 +332,7 @@
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
-    const [tasksResult,rulesResult,currentRemoteRulesetResult,currentPhysicalRulesetResult,permissionResult,roleHistoryResult,scheduleResult] = await Promise.all([
+    const [tasksResult,rulesResult,currentRemoteRulesetResult,currentPhysicalRulesetResult,permissionResult,roleHistoryResult,scheduleResult,scheduleHistoryResult] = await Promise.all([
       client.from("roulette_sessions")
         .select("id,title,status,mode,interaction_mode,delivery_mode,task_sent_at,created_at,resolved_at")
         .eq("relationship_id",relationship.id)
@@ -357,6 +357,10 @@
         .select("id,requested_by,status,requested_initiator_role,requested_invitee_role,created_at,responded_at,applied_at")
         .eq("relationship_id",relationship.id)
         .order("created_at",{ascending:false}).limit(20),
+      client.from("relationship_schedule_items")
+        .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at,cancelled_at")
+        .eq("relationship_id",relationship.id)
+        .order("start_at",{ascending:false}).limit(30),
       client.from("relationship_schedule_items")
         .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at,cancelled_at")
         .eq("relationship_id",relationship.id)
@@ -470,7 +474,7 @@
       historyItems.push({at:item.created_at,title:"Rolleforslag",detail:rolePairLabel(item.requested_initiator_role,item.requested_invitee_role)+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Rollebeslutning",detail:({approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]||item.status});
     });
-    if(!scheduleResult.error) (scheduleResult.data||[]).forEach(item=>{
+    if(!scheduleHistoryResult.error) (scheduleHistoryResult.data||[]).forEach(item=>{
       historyItems.push({at:item.created_at,title:(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title,detail:"Foreslået"});
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Planlægningssvar · "+item.title,detail:item.response_note||({accepted:"Aftalt",declined:"Afslået"}[item.status]||item.status)});
       if(item.cancelled_at) historyItems.push({at:item.cancelled_at,title:"Aftale annulleret · "+item.title,detail:"Annulleret"});
