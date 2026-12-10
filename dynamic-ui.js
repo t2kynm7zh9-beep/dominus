@@ -789,6 +789,185 @@
       });
   }
 
+  function renderPointsPanel(relationship,target,ownRole) {
+    const panel=el("details","dynamic-accordion points-panel");
+    const summary=el("summary","","Pointssystem");
+    const content=el("div","ruleset-content");
+    panel.append(summary,content);target.append(panel);
+    const labels={
+      skammekrog:"Skammekrog",write_list:"Skrivestraf på huskeliste",extra_roulette:"Ekstra Roulette-opgave",
+      lower_message_limit:"Sænket beskedgrænse",hide_online:"Skjult online-status",lock_gallery:"Låst galleri",
+      apology_letter:"Undskyldningsbrev",recovery_task:"Genoprettelsesopgave",extra_messages:"Ekstra beskeder",
+      gallery_access_offer:"Tilbud om galleriadgang",special_task:"Særlig opgave"
+    };
+    let saving=false;
+    async function refresh(){
+      const [stateResult,settingsResult,entriesResult,actionsResult]=await Promise.all([
+        client.rpc("get_relationship_points_state",{target_relationship_id:relationship.id}),
+        client.rpc("get_relationship_control_settings",{target_relationship_id:relationship.id}),
+        client.from("relationship_point_entries").select("id,delta,reason,created_at")
+          .eq("relationship_id",relationship.id).order("created_at",{ascending:false}).limit(12),
+        client.from("relationship_point_actions").select("id,action_type,action_code,reason,created_at,expires_at,paused_at,revoked_at")
+          .eq("relationship_id",relationship.id).order("created_at",{ascending:false}).limit(12)
+      ]);
+      if(!panel.isConnected)return;
+      content.replaceChildren();
+      if(stateResult.error||settingsResult.error){
+        content.append(el("p","small muted","Pointssystemets status kunne ikke indlæses lige nu."));
+        return;
+      }
+      const state=stateResult.data||{},settings=settingsResult.data?.points||{};
+      const entries=entriesResult.data||[],actions=actionsResult.data||[];
+      const line=el("div","control-room-row");
+      line.append(el("strong","",String(state.balance??0)+" point"),
+        el("span","small muted","Nulstilling: "+({never:"Aldrig",day:"Dagligt",week:"Ugentligt",month:"Månedligt",year:"Årligt"}[state.reset_period]||"—")+" · "+(state.timezone||"Europe/Copenhagen")));
+      content.append(line);
+      if(!state.enabled){
+        content.append(el("p","small muted","Pointssystemet er ikke slået til i det senest accepterede Remote-regelsæt. Top kan foreslå indstillinger i en ny version; de træder først i kraft efter accept."));
+      }else{
+        const negative=Number(state.punishment_threshold),positive=Number(state.reward_threshold),balance=Number(state.balance||0);
+        const statusText=balance<=negative
+          ?"Straffetærsklen er nået · Top skal selv vælge, om der skal handles."
+          :balance>=positive
+            ?"Belønningstærsklen er nået · Top skal selv vælge, om der skal handles."
+            :"Straffetærskel: "+negative+" ("+(balance-negative)+" point til grænsen) · Belønningstærskel: +"+positive+" ("+(positive-balance)+" point tilbage).";
+        content.append(el("p","notice",statusText));
+      }
+      if(entriesResult.error)content.append(el("p","small muted","Point-historikken kunne ikke indlæses."));
+      else if(!entries.length)content.append(el("p","small muted","Der er endnu ingen pointposter."));
+      else{
+        content.append(el("strong","","Historik"));
+        entries.forEach(entry=>{
+          const row=el("div","control-room-row");
+          row.append(el("strong","",(entry.delta>0?"+":"")+entry.delta+" point"),
+            el("span","small muted",new Date(entry.created_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
+          row.append(el("p","small muted",entry.reason));
+          content.append(row);
+        });
+      }
+      if(actionsResult.error)content.append(el("p","small muted","Pointkonsekvenser kunne ikke indlæses."));
+      else if(actions.length){
+        content.append(el("strong","","Konsekvenser og belønninger"));
+        actions.forEach(action=>{
+          const stateLabel=action.revoked_at?"Trukket tilbage":action.paused_at?"Frosset under pause":action.expires_at&&new Date(action.expires_at)>new Date()?"Aktiv":"Udløbet";
+          const row=el("div","control-room-row");
+          row.append(el("strong","",labels[action.action_code]||action.action_code),
+            el("span","small muted",stateLabel+(action.expires_at?" · til "+new Date(action.expires_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"}):"")));
+          row.append(el("p","small muted",action.reason));
+          if(ownRole==="dominant"&&action.action_type==="punishment"&&!action.revoked_at&&action.expires_at&&new Date(action.expires_at)>new Date()){
+            row.append(btn("Træk tilbage","secondary",async()=>{
+              const {error}=await client.rpc("revoke_relationship_point_action",{target_action_id:action.id});
+              if(error){say("Konsekvensen kunne ikke trækkes tilbage.","error");return;}
+              say("Konsekvensen er trukket tilbage.","success");await refresh();
+            }));
+          }
+          content.append(row);
+        });
+      }
+      if(ownRole==="dominant"&&relationship.status==="active"&&state.enabled){
+        const pointForm=el("div","control-room-activity");
+        pointForm.append(el("strong","","Registrér point"));
+        const amount=el("input");amount.type="number";amount.min="1";amount.max="100";amount.step="1";amount.value="1";amount.setAttribute("aria-label","Antal point");
+        const reason=el("textarea");reason.rows=2;reason.maxLength=500;reason.placeholder="Påkrævet begrundelse";reason.setAttribute("aria-label","Begrundelse for point");
+        const pointActions=el("div","row");
+        const add=(delta,buttonLabel)=>{
+          const actionButton=btn(buttonLabel,"secondary",async()=>{
+            if(saving||!reason.value.trim()||!amount.value)return;
+            saving=true;actionButton.disabled=true;
+            const {error}=await client.rpc("add_relationship_points",{
+              target_relationship_id:relationship.id,target_delta:delta*Number(amount.value),target_reason:reason.value.trim()
+            });
+            saving=false;actionButton.disabled=false;
+            if(error){say("Pointene kunne ikke registreres. Kontrollér begrundelse og aktivt regelsæt.","error");return;}
+            reason.value="";say("Pointposten er registreret.","success");await refresh();
+          });
+          pointActions.append(actionButton);
+        };
+        add(1,"Giv pluspoint");add(-1,"Giv minuspoint");
+        pointForm.append(amount,reason,pointActions);content.append(pointForm);
+
+        const catalogue=el("div","control-room-activity");
+        catalogue.append(el("strong","","Vælg en konsekvens eller belønning"));
+        const select=el("select");
+        const addGroup=(kind,items)=>{
+          (items||[]).forEach(code=>{
+            const option=el("option","",(kind==="punishment"?"Straf · ":"Belønning · ")+(labels[code]||code));
+            option.value=kind+":"+code;select.append(option);
+          });
+        };
+        addGroup("punishment",settings.punishments);addGroup("reward",settings.rewards);
+        const duration=el("input");duration.type="number";duration.min="1";duration.max="10080";duration.value="60";duration.setAttribute("aria-label","Varighed i minutter");
+        const configValue=el("input");configValue.type="number";configValue.min="1";configValue.max="3";configValue.value="1";configValue.setAttribute("aria-label","Beskedantal eller grænse");
+        const actionReason=el("textarea");actionReason.rows=2;actionReason.maxLength=500;actionReason.placeholder="Påkrævet begrundelse for valget";
+        const apply=btn("Registrér valg","",async()=>{
+          if(saving||!select.value||!actionReason.value.trim())return;
+          const [type,code]=select.value.split(":");
+          const config=code==="lower_message_limit"?{limit:Number(configValue.value)}:code==="extra_messages"?{count:Number(configValue.value)}:{};
+          saving=true;apply.disabled=true;
+          const {error}=await client.rpc("apply_relationship_point_action",{
+            target_relationship_id:relationship.id,target_action_type:type,target_action_code:code,
+            target_reason:actionReason.value.trim(),target_duration_minutes:Number(duration.value),target_action_config:config
+          });
+          saving=false;apply.disabled=false;
+          if(error){say("Valget kunne ikke registreres. Kontrollér katalog, varighed og indstillinger.","error");return;}
+          actionReason.value="";say("Valget er registreret. Det udløber automatisk.","success");await refresh();
+        });
+        catalogue.append(select,duration,configValue,actionReason,apply);
+        if(!select.options.length)catalogue.append(el("p","small muted","Der er ingen aktive katalogvalg i det accepterede regelsæt."));
+        content.append(catalogue);
+      }
+    }
+    refresh();
+  }
+
+  function renderAskPermissionPanel(relationship,target,ownRole){
+    const panel=el("details","dynamic-accordion ask-permission-panel");
+    panel.append(el("summary","","Anmod om lov til at spørge"));
+    const content=el("div","ruleset-content");panel.append(content);target.append(panel);
+    async function refresh(){
+      const [settingsResult,requestsResult]=await Promise.all([
+        client.rpc("get_relationship_control_settings",{target_relationship_id:relationship.id}),
+        client.from("relationship_ask_requests").select("id,requester_id,status,created_at,expires_at,responded_at,response_note,grant_type,grant_expires_at")
+          .eq("relationship_id",relationship.id).order("created_at",{ascending:false}).limit(10)
+      ]);
+      if(!panel.isConnected)return;
+      content.replaceChildren();
+      if(settingsResult.error||requestsResult.error){content.append(el("p","small muted","Anmodningsstatus kunne ikke indlæses."));return;}
+      const enabled=settingsResult.data?.ask_permission?.enabled===true;
+      if(!enabled){content.append(el("p","small muted","Funktionen er ikke slået til i det senest accepterede Remote-regelsæt."));return;}
+      const requests=requestsResult.data||[];
+      if(!requests.length)content.append(el("p","small muted","Der er endnu ingen anmodninger."));
+      requests.forEach(item=>{
+        const mine=item.requester_id===user.id;
+        const expired=item.status==="pending"&&new Date(item.expires_at)<=new Date();
+        const state=expired?"Udløbet":({pending:"Afventer Top",allowed:item.grant_type==="single_message"?"Én besked tilladt":"Tidsvindue åbnet",declined:"Ikke nu",consumed:"Tilladelsen brugt",expired:"Udløbet",cancelled:"Annulleret"})[item.status]||item.status;
+        const row=el("div","control-room-row");
+        row.append(el("strong","",mine?"Din anmodning":"Anmodning fra modparten"),
+          el("span","small muted",state+" · "+new Date(item.created_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
+        if(item.response_note)row.append(el("p","small muted",item.response_note));
+        if(item.grant_expires_at&&item.status==="allowed")row.append(el("p","small muted","Tilladelsen udløber "+new Date(item.grant_expires_at).toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})));
+        if(ownRole==="dominant"&&relationship.status==="active"&&item.status==="pending"&&!expired&&!mine){
+          const minutes=el("input");minutes.type="number";minutes.min="1";minutes.max="1440";minutes.value="15";minutes.setAttribute("aria-label","Tidsvindue i minutter");
+          const note=el("input");note.type="text";note.maxLength=240;note.placeholder="Kort besked ved afslag (valgfri)";
+          row.append(minutes,note,
+            btn("Tillad én besked","",()=>respond(item.id,"allow","single_message",1,null)),
+            btn("Tillad tidsvindue","secondary",()=>respond(item.id,"allow","time_window",Number(minutes.value),null)),
+            btn("Ikke nu","secondary",()=>respond(item.id,"decline",null,null,note.value.trim()||null)));
+        }
+        content.append(row);
+      });
+    }
+    async function respond(id,decision,grantType,minutes,note){
+      const {error}=await client.rpc("respond_permission_to_ask",{
+        target_request_id:id,target_decision:decision,target_grant_type:grantType,
+        target_grant_minutes:minutes,target_response_note:note
+      });
+      if(error){say("Anmodningen kunne ikke behandles. Kontrollér, at den stadig er aktiv.","error");return;}
+      say(decision==="allow"?"Tilladelsen er givet.":"Anmodningen er afslået.","success");await refresh();
+    }
+    refresh();
+  }
+
   function renderRelationship(r,target=host) {
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = visibleProfiles.find(p => p.id === otherId);
@@ -802,15 +981,16 @@
     const partnerRelationRole=assignedRoles.other;
     const bothUndecided=ownRelationRole==="undefined"&&partnerRelationRole==="undefined";
     const canManagePause=ownRelationRole==="dominant"||bothUndecided;
+    const canPauseRelationship=true;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
     heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? "SAT PÅ PAUSE" : "AFSLUTTET"));
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
-    if (r.status === "active" && canManagePause) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
+    if (r.status === "active" && canPauseRelationship) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused" && canManagePause) actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
-    if (r.status === "active" && !canManagePause && ["sub","slave"].includes(ownRelationRole)) {
-      actions.append(el("p","small muted","Pause og genoptagelse styres af den styrende part. Du kan altid afslutte relationen."));
+    if (r.status === "active" && ["sub","slave"].includes(ownRelationRole)) {
+      actions.append(el("p","small muted","Du kan altid sætte relationen på pause eller afslutte den. Genoptagelse kræver Top."));
     }
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
@@ -847,6 +1027,9 @@
       }
       body.append(rolePanel);
     }
+
+    renderPointsPanel(r,body,ownRelationRole);
+    renderAskPermissionPanel(r,body,ownRelationRole);
 
     const tasks = el("div","dynamic-accordion");
     tasks.append(el("strong","","Opgaver fra Roulette"));
