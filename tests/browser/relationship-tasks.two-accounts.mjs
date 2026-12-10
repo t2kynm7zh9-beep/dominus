@@ -135,6 +135,27 @@ try {
   await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
+  // Independent observer separates Realtime delivery from the app inbox renderer.
+  await pageB.evaluate(async relationshipId => {
+    const client = window.dominusSupabase;
+    window.__taskRealtimeObserverEvents = [];
+    const channel = client.channel("e2e-task-observer-" + relationshipId)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "relationship_tasks",
+        filter: "relationship_id=eq." + relationshipId
+      }, payload => window.__taskRealtimeObserverEvents.push(payload.new));
+    window.__taskRealtimeObserverChannel = channel;
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Independent task observer did not join")), 10000);
+      channel.subscribe(status => {
+        if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timeout); reject(new Error("Independent task observer status: " + status));
+        }
+      });
+    });
+  }, relationshipId);
+
   await pageA.locator(".task-plan-title").fill(title);
   await pageA.locator(".task-plan-description").fill(description);
   await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
@@ -153,6 +174,28 @@ try {
   assert.equal(taskFixture.status, "proposed");
   assert.equal(taskFixture.created_by, ids[0]);
   assert.equal(taskFixture.assigned_to, ids[1]);
+
+  const recipientRead = await pageB.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status,created_by,assigned_to").eq("id", id).maybeSingle();
+    return { data, error: error ? { code: error.code, message: error.message } : null };
+  }, taskId);
+  const realtimeObserved = await pageB.waitForFunction(
+    () => (window.__taskRealtimeObserverEvents || []).length > 0,
+    null, { timeout: 8000 }
+  ).then(() => true).catch(() => false);
+  if (!recipientRead.data || !realtimeObserved) {
+    const diagnostics = await pageB.evaluate(() => ({
+      observerEvents: window.__taskRealtimeObserverEvents || [],
+      channelState: window.__taskRealtimeObserverChannel?.state || null,
+      channels: window.dominusSupabase.realtime.channels.map(channel => ({
+        topic: channel.topic, state: channel.state
+      }))
+    }));
+    throw new Error("Recipient task delivery diagnostics: " + JSON.stringify({
+      recipientRead, realtimeObserved, diagnostics
+    }));
+  }
 
   const recipientCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
   await recipientCard.waitFor({ state: "visible", timeout: 20000 });
