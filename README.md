@@ -4,7 +4,7 @@ DOMINUS is a privacy-first adult BDSM connection and relationship-tools concept 
 
 ## Repository status
 
-**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. The Intelligence Edge Function is deployed to the staging Supabase project only. The current 18+ control is a self-declaration, not independent identity or age verification, and full two-account browser end-to-end testing has not yet been completed. Do not use real sensitive user data.
+**Development prototype — not ready for public use.** The `staging` branch contains the current development implementation and is connected to a separate EU-region Supabase staging project. Netlify production continues to build from `main`; staging changes have not been merged or deployed to production. Supabase email authentication, CONNECT discovery/matching, chat, DYNAMIC relationships and rulesets, shared/private Roulette, moderation UI, and the Intelligence Scenario Creator are implemented in development code. The Intelligence Edge Function is deployed to the staging Supabase project only. The current 18+ control is a self-declaration, not independent identity or age verification, and the two-account private-gallery isolation browser test now passes in CI, but the complete relationship, chat, role-change and abuse-control browser matrix has not yet been completed. Do not use real sensitive user data.
 
 ## Product direction
 
@@ -38,13 +38,13 @@ The DYNAMIC schema and workflow are described in [docs/DYNAMIC_RELATIONSHIPS_TAS
 
 Migrations 010–032 cover DYNAMIC relationships/tasks and optional rulesets, AI consent/quota, spontaneous shared and private Roulette, CONNECT chat, private profile preferences, measurable Roulette activity criteria, audited report moderation, least-privilege function grants, RLS performance optimization, and relationship-specific Roulette role permissions. They are included in the empty-project bootstrap. For an existing Supabase project, apply each migration incrementally and in order; never rerun the full bootstrap. Migration 014 adds owner-only preferences with separate consent and automatic deletion on withdrawal. Migrations 015–019 add concrete Roulette completion criteria, preserve round history, permit either participant to stop an accepted activity, and prevent overlapping active rounds. Migration 020 adds trusted moderator authorization, audited report decisions and the restricted review panel. Migration 021 allows an age-verified user to send a direct Connect invitation to a profile that has opted into visibility, without requiring mutual likes. Migration 022 adds optional, versioned relationship rulesets. Migration 023 separates Remote and physical rulesets, generates concrete selectable rules, and adds a private physical Roulette mode that requires prior acceptance of the visibility choice. Migrations 024–026 restrict direct execution of internal trigger functions. Migration 027 optimizes `auth.uid()` evaluation in RLS policies without changing their intended access rules.
 
-## Staging validation (5 December 2026)
+## Staging validation (10 December 2026)
 
 - Separate Supabase staging project: 20 public tables and 29 applied migrations.
-- Latest recorded GitHub Actions validation: all 3 jobs passed (database, Intelligence type-check/validation, and frontend syntax).
+- Latest GitHub Actions run `48633081171`: all 3 jobs passed (full pgTAP database suite, Intelligence Edge Function type-check, frontend syntax, generated bootstrap verification, and two-account private-gallery browser isolation test).
 - Database suite: 219 pgTAP checks across 17 files, all passing.
 - Migrations 027–029 are applied to staging only. They optimize RLS evaluation and add a restricted response RPC for relationship rulesets, including revalidation of age assurance at acceptance.
-- No Intelligence Edge Function is deployed yet. Its scenario validation tests and type-check pass in CI, but live generation is not available. AI generation therefore remains unavailable until the function and its server-side provider secret are deployed safely.
+- The Intelligence Edge Function is deployed to staging only; production remains untouched. AI generation availability and provider-secret configuration must be verified separately before public launch.
 - CI success is not a substitute for two-account browser testing, independent security review, age assurance, privacy/legal review, deletion/retention operations, or production readiness.
 
 
