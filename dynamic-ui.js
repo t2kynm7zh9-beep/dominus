@@ -360,7 +360,7 @@
       client.from("relationship_schedule_items")
         .select("id,item_kind,title,details,start_at,end_at,recurrence,recurrence_until,status,created_by,response_note,created_at,responded_at,cancelled_at")
         .eq("relationship_id",relationship.id)
-        .order("start_at",{ascending:false}).limit(30)
+        .order("created_at",{ascending:false}).limit(30)
     ]);
     if (sequence !== controlRoomSequence || selectedRelationshipId !== relationship.id || !root.isConnected) return;
     if (tasksResult.error) {
