@@ -80,6 +80,9 @@
       return;
     }
     const {data: verified,error: verifyError} = await client.rpc("can_submit_profile_consent");
+    // Auth can change while the consent check is in flight. Never let a stale
+    // session clear or overwrite the relationship context of the newer user.
+    if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (verifyError || verified !== true) {
       controlRoomSequence++;
       selectedRelationshipId = null;
