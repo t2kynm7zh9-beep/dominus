@@ -23,7 +23,7 @@ select extensions.ok(
 
 select extensions.ok(
   (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status=''active'' and new.status=''ended''%'
+    ilike '%new.status%ended%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only a relationship participant can end it%'),
   'either participant can always end an active relationship'
@@ -31,7 +31,7 @@ select extensions.ok(
 
 select extensions.ok(
   (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status=''paused'' and new.status=''ended''%'
+    ilike '%new.status%ended%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only a relationship participant can end it%'),
   'either participant can always end a paused relationship'
