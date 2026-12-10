@@ -1333,6 +1333,14 @@
         avatar_path: profilePhotoInput.dataset.currentPath || null
       };
       let uploadedPhotoPath = null;
+      const cleanupUploadedPhoto = async () => {
+        if (!uploadedPhotoPath || user?.id !== activeUser.id) return;
+        try {
+          await client.storage.from("profile-photos").remove([uploadedPhotoPath]);
+        } catch {
+          // A failed cleanup must not replace the original profile-save result.
+        }
+      };
       const photoFile = profilePhotoInput.files?.[0];
       if (photoFile) {
         const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
@@ -1342,7 +1350,10 @@
           cacheControl: "3600",
           upsert: false
         });
-        if (request !== editorSequence || user?.id !== activeUser.id) return;
+        if (request !== editorSequence || user?.id !== activeUser.id) {
+          await cleanupUploadedPhoto();
+          return;
+        }
         if (uploadError) {
           editorSay("Profilbilledet kunne ikke uploades. Profilen blev ikke ændret.", "error");
           return;
@@ -1353,17 +1364,24 @@
         .select("id,avatar_path")
         .eq("id", activeUser.id)
         .maybeSingle();
-      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (request !== editorSequence || user?.id !== activeUser.id) {
+        await cleanupUploadedPhoto();
+        return;
+      }
       if (lookupError) {
+        await cleanupUploadedPhoto();
         editorSay("Din profil kunne ikke kontrolleres. Ingen ændringer blev gemt.", "error");
         return;
       }
       const result = existing
         ? await client.from("profiles").update(payload).eq("id", activeUser.id)
         : await client.from("profiles").insert({ ...payload, id: activeUser.id });
-      if (request !== editorSequence || user?.id !== activeUser.id) return;
+      if (request !== editorSequence || user?.id !== activeUser.id) {
+        await cleanupUploadedPhoto();
+        return;
+      }
       if (result.error) {
-        if (uploadedPhotoPath) await client.storage.from("profile-photos").remove([uploadedPhotoPath]);
+        await cleanupUploadedPhoto();
         const message = result.error.code === "23505"
           ? "Aliaset er allerede i brug. Vælg et andet."
           : "Profilen kunne ikke gemmes. Kontrollér felterne og prøv igen.";
