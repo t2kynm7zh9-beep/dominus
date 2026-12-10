@@ -61,6 +61,10 @@
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages"},payload => {
         if (payload.new && payload.new.conversation_id === selectedId) loadThread(selectedId);
       })
+      .on("postgres_changes",{event:"*",schema:"public",table:"relationship_ask_requests"},payload => {
+        const row=payload.new||payload.old;
+        if(row?.relationship_id===activeRelationshipId&&selectedId)loadThread(selectedId);
+      })
       .subscribe();
   }
 
