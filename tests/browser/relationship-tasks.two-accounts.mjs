@@ -86,9 +86,13 @@ async function openDynamic(page) {
     const client = window.dominusSupabase;
     const { data } = await client.auth.getSession();
     const userId = data.session?.user?.id;
-    return Boolean(userId && client.realtime.channels.some(channel =>
-      channel.topic === `realtime:dynamic-role-changes-${userId}` && channel.state === "joined"
-    ));
+    const topics = new Set(client.realtime.channels
+      .filter(channel => channel.state === "joined")
+      .map(channel => channel.topic));
+    return Boolean(userId &&
+      topics.has(`realtime:dynamic-role-changes-${userId}`) &&
+      topics.has(`realtime:dynamic-task-updates-${userId}`)
+    );
   }, null, { timeout: 15000 });
 }
 
