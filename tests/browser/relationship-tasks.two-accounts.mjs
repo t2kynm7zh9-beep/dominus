@@ -138,12 +138,15 @@ try {
   await pageA.locator(".task-plan-title").fill(title);
   await pageA.locator(".task-plan-description").fill(description);
   await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  // The UI handler inserts asynchronously and then reloads the sent-task list.
+  // Wait for that persisted UI state before querying the row independently.
+  await pageA.locator(".task-sent-list").getByText(title).waitFor({ state: "visible", timeout: 20000 });
 
   const taskFixture = await pageA.evaluate(async titleValue => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
       .select("id,status,created_by,assigned_to")
       .eq("title", titleValue).single();
-    if (error) throw error;
+    if (error) throw new Error("Task row was not readable after UI confirmation: " + JSON.stringify(error));
     return data;
   }, title);
   taskId = taskFixture.id;
