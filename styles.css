@@ -608,3 +608,14 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .task-inbox-card .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .task-inbox-card .row button{flex:1;min-width:110px}
 @media(max-width:420px){.task-inbox-card .row{flex-direction:column}.task-inbox-card .row button{width:100%}}
+
+
+/* Relationship task planning and assignment */
+.task-planning-panel{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.task-planning-panel>strong{display:block;color:var(--gold);font-size:16px}
+.task-planning-panel .task-plan-form{display:grid;grid-template-columns:1fr;gap:7px;margin-top:12px}
+.task-plan-form input,.task-plan-form textarea,.task-plan-form select{width:100%;min-width:0;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
+.task-plan-form textarea{resize:vertical;min-height:96px}
+.task-plan-form button{margin-top:8px}
+.task-sent-list{display:grid;gap:8px}
+.task-sent-list .task-inbox-card{margin:0}
