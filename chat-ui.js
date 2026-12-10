@@ -511,7 +511,19 @@
         if (typeof reportDialog.showModal === "function") reportDialog.showModal();
         else say("Rapportering understøttes ikke i denne browser.",true);
       }),
-      button("Blokér","secondary",() => blockFromChat(otherId(c)))
+      button("Blokér","secondary",() => blockFromChat(otherId(c))),
+      button("Jeg har brug for hjælp","secondary",async()=>{
+        const helpButton=[...safetyActions.querySelectorAll("button")].find(item=>item.textContent==="Jeg har brug for hjælp");
+        if(helpButton)helpButton.disabled=true;
+        const {error:helpError}=await client.rpc("request_chat_help",{target_conversation_id:id});
+        if(user?.id!==requestedUserId||selectedId!==id)return;
+        if(helpError){
+          say("Hjælpeanmodningen kunne ikke sendes. Vent lidt, og prøv igen.",true);
+          if(helpButton)helpButton.disabled=false;
+          return;
+        }
+        say("Din hjælpeanmodning er sendt til den anden deltager.");
+      })
     );
     card.append(safetyActions,reportDialog);
     if (error) {
@@ -551,7 +563,7 @@
       ? (relationship.initiator_id===user.id?relationship.invitee_relation_role:relationship.initiator_relation_role)
       : "undefined";
     const bothUndecided=(myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined";
-    const canManageChatControls=myRole==="dominant";
+    const canManageChatControls=myRole==="dominant" || bothUndecided;
     const canRespondToRoulette=["sub","slave"].includes(myRole) || bothUndecided;
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
@@ -586,7 +598,9 @@
       const controls=el("details","card chat-dominant-controls");
       controls.open=false;
       controls.append(el("summary","","Chatindstillinger"));
-      controls.append(el("p","small muted","Kun Top kan ændre beskedgrænsen og skammekrogen. Den anden part kan altid sætte relationen på pause, stoppe, forlade, blokere eller rapportere."));
+      controls.append(el("p","small muted",bothUndecided
+        ? "I har samme adgang til chatindstillinger. Beskedgrænsen og skammekrogen gemmes til en eventuel Sub/Slave-rolle. Ingen af jer begrænses, mens I begge er Ubestemt."
+        : "Kun Top kan ændre beskedgrænsen og skammekrogen. Den anden part kan altid sætte relationen på pause, forlade, blokere eller rapportere."));
       const limitLabel=el("label","","Beskeder i træk");
       const limitSelect=el("select","");
       for(const [value,label] of [["","Ubegrænset"],["1","1 besked"],["2","2 beskeder"],["3","3 beskeder"]]){
@@ -733,7 +747,7 @@
         });
         requestButton.disabled=!!messageLockReason||!!pendingAsk;
         form.append(requestButton);
-        form.append(el("p","small muted","Fri tekst er låst. Top skal først give tilladelse; STOP og Jeg har brug for hjælp er fortsat tilgængelige."));
+        form.append(el("p","small muted","Fri tekst er låst. Top skal først give tilladelse; Hjælpeknappen er fortsat tilgængelig og sender en separat notifikation uden at åbne fri tekst."));
       }else{
         const input = el("textarea");
         input.maxLength = 3000;
