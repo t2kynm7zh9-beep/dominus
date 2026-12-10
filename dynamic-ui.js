@@ -1002,6 +1002,7 @@
 
   async function renderAssignedTaskModule(relationship,target) {
     const panel=el("details","dynamic-accordion slave-task-module");
+    panel.open=true;
     const heading=el("summary","");
     heading.append(el("strong","","Mine opgaver"));
     panel.append(heading);
@@ -1040,6 +1041,7 @@
         return;
       }
       say(successMessage,"success");
+      panel.remove();
       renderAssignedTaskModule(relationship,target);
     }
     function renderGroup(label,group){
