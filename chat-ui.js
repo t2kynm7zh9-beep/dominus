@@ -775,6 +775,12 @@
     if (activeRelationshipStatus !== "active") selectedId = null;
     refresh();
   });
+  window.addEventListener("dominus:relationship-context-updated",event => {
+    const relationshipId=event.detail?.id;
+    if(!relationshipId || relationshipId!==activeRelationshipId)return;
+    const partnerId=activePartnerId;
+    setRelationshipContext(relationshipId,partnerId).then(()=>refresh());
+  });
 
   client.auth.onAuthStateChange((_event,session) => {
     const nextUser = session?.user || null;
