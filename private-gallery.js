@@ -16,7 +16,7 @@
     if(!sharingHost||!user)return;
     sharingHost.replaceChildren();
     const heading=el("strong","","Deling i dine relationer"); sharingHost.append(heading);
-    for(const rel of relationships) {
+    for(const [index,rel] of relationships.entries()) {
       const mine=(rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role)||"undefined";
       const other=(rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role)||"undefined";
       if(!["sub","slave","undefined"].includes(mine))continue;
@@ -25,7 +25,7 @@
       const enabled=data?data.enabled===true:(["sub","slave"].includes(mine)&&other==="dominant");
       const label=el("label","relationship-online-setting");
       const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;
-      label.append(toggle,el("span","","Del mit galleri i denne relation"));
+      label.append(toggle,el("span","","Del mit galleri i relation "+(index+1)));
       sharingHost.append(label);
       toggle.addEventListener("change",async()=>{
         const value=toggle.checked;toggle.disabled=true;
