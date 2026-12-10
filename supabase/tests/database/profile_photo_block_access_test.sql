@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(5);
+select extensions.plan(7);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -56,6 +56,30 @@ select extensions.is(
 );
 
 reset role;
+
+-- Hiding a profile must revoke other viewers immediately without locking
+-- the owner out of their own private object.
+update public.profiles set is_visible = false
+where id = '20000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
+select extensions.is(
+  (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
+  0,
+  'Hiding a profile immediately revokes other users photo access'
+);
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select extensions.is(
+  (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
+  1,
+  'The owner retains access to their photo while the profile is hidden'
+);
+
+reset role;
+update public.profiles set is_visible = true
+where id = '20000000-0000-4000-8000-000000000002';
 
 -- Simulate a verified withdrawal. The consent-history trigger preserves the row,
 -- while Storage access must disappear immediately for every other account.
