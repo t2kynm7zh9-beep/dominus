@@ -5,7 +5,7 @@ select extensions.plan(10);
 
 select extensions.ok(
   (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status = ''active'' and new.status = ''paused''%'
+    ilike '%old.status=''active'' and new.status=''paused''%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only a relationship participant can pause it%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
@@ -15,7 +15,7 @@ select extensions.ok(
 
 select extensions.ok(
   (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status = ''paused'' and new.status = ''active''%'
+    ilike '%old.status=''paused'' and new.status=''active''%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only the assigned Top or a participant in an undecided relationship may resume it%'),
   'only the assigned Top or either undecided participant can resume a paused relationship'
