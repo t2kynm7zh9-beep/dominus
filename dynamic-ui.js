@@ -1007,6 +1007,7 @@
     heading.append(el("strong","","Mine opgaver"));
     panel.append(heading);
     panel.append(el("p","small muted","Her finder du opgaver, der er sendt direkte til dig i denne relation. Du bestemmer selv, om du vil acceptere eller afslå. Accepterede opgaver kan altid stoppes."));
+    if(relationship.status!=="active")panel.append(el("p","small muted","Relationen er ikke aktiv. Opgaverne vises som historik; nye opgaver kan ikke accepteres eller færdigmeldes."));
     const list=el("div","task-inbox-list");
     panel.append(list);
     target.append(panel);
@@ -1058,7 +1059,9 @@
         card.append(el("p","small muted","Deadline: "+dateLabel(task.due_at)));
         if(task.status==="proposed"){
           const actions=el("div","row");
-          actions.append(btn("Acceptér opgave","",()=>changeTask(task,{status:"accepted"},"Opgaven er accepteret.")));
+          const acceptButton=btn("Acceptér opgave","",()=>changeTask(task,{status:"accepted"},"Opgaven er accepteret."));
+          acceptButton.disabled=relationship.status!=="active";
+          actions.append(acceptButton);
           actions.append(btn("Afslå","secondary",()=>changeTask(task,{status:"declined"},"Opgaven er afslået.")));
           card.append(actions);
         }else if(task.status==="accepted"){
@@ -1070,7 +1073,9 @@
           card.append(el("label","", "Din tilbagemelding"),response);
           const actions=el("div","row");
           actions.append(btn("Gem tilbagemelding","secondary",()=>changeTask(task,{response_note:response.value},"Din tilbagemelding er gemt.")));
-          actions.append(btn("Markér som udført","",()=>changeTask(task,{status:"completed"},"Opgaven er markeret som udført.")));
+          const completeButton=btn("Markér som udført","",()=>changeTask(task,{status:"completed"},"Opgaven er markeret som udført."));
+          completeButton.disabled=relationship.status!=="active";
+          actions.append(completeButton);
           actions.append(btn("Stop opgaven","secondary",()=>{
             if(window.confirm("Vil du stoppe denne opgave? Den bliver registreret som stoppet.")){
               changeTask(task,{status:"cancelled"},"Opgaven er stoppet.");
@@ -1158,9 +1163,9 @@
     tasks.append(el("strong","","Opgaver fra Roulette"));
     tasks.append(el("p","small muted","Alle nye opgaver oprettes via Roulette. Den, der spinner, vælger selv, om resultatet skal sendes til relationschatten eller holdes privat. Modtageren kan acceptere eller afslå en sendt opgave. Der oprettes ikke separate opgaver her."));
     body.append(tasks);
-    if(r.status==="active" && ["sub","slave"].includes(ownRelationRole)) {
+    if(["sub","slave"].includes(ownRelationRole)) {
       renderAssignedTaskModule(r,body);
-      renderPermissionRequestForm(r,body);
+      if(r.status==="active")renderPermissionRequestForm(r,body);
     }
     // The governing participant and both Ubestemt participants get the shared calendar in the control room.
     // Only the assigned Sub/Slave needs the relationship-card entry point.
