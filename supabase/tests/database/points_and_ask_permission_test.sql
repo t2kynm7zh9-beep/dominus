@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(60);
+select extensions.plan(65);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -458,6 +458,42 @@ select extensions.is(
   where relationship_id='67000000-0000-4000-8000-000000000001' and version=3 and created_by='66000000-0000-4000-8000-000000000002'),
  1,
  'the second participant proposal is stored as a separate draft'
+);
+
+select extensions.lives_ok(
+ $select public.add_relationship_points('67000000-0000-4000-8000-000000000001',2,'Exploring the other side while undecided')$,
+ 'either Ubestemt participant can award points to the other'
+);
+select extensions.is(
+ (select subject_id from public.relationship_point_entries
+  where relationship_id='67000000-0000-4000-8000-000000000001'
+  order by created_at desc limit 1),
+ '66000000-0000-4000-8000-000000000001'::uuid,
+ 'points awarded by the second participant belong to the first participant'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select extensions.lives_ok(
+ $select public.apply_relationship_point_action(
+   '67000000-0000-4000-8000-000000000001','reward','extra_messages',
+   'Exploring the other side while undecided',60,'{"count":1}'::jsonb
+ )$,
+ 'either Ubestemt participant can apply an accepted action to the other'
+);
+select extensions.is(
+ (select subject_id from public.relationship_point_actions
+  where relationship_id='67000000-0000-4000-8000-000000000001'
+  order by created_at desc limit 1),
+ '66000000-0000-4000-8000-000000000002'::uuid,
+ 'the action is assigned to the other Ubestemt participant'
+);
+select extensions.lives_ok(
+ $select public.revoke_relationship_point_action((
+   select id from public.relationship_point_actions
+   where relationship_id='67000000-0000-4000-8000-000000000001'
+     and created_by='66000000-0000-4000-8000-000000000001'
+   order by created_at desc limit 1
+ ))$,
+ 'an Ubestemt participant can revoke their own exploratory punishment/action'
 );
 
 reset role;
