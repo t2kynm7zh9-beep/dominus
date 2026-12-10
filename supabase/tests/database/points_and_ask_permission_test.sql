@@ -48,7 +48,7 @@ insert into public.relationship_rulesets(
  'Points and ask controls',
  '{"purpose":"Purpose","communication":"Communication","expectations":"Expectations","boundaries":"Boundaries","routines":"Routines","responsibilities":"Responsibilities","privacy":"Privacy","checkins":"Check-ins","review":"Review","stop_signal":"Stop"}'::jsonb,
  'DOMINUS test ruleset document with enough text to satisfy the existing minimum length requirement. It records a consensual test configuration.',
- 'draft','remote','{}'::jsonb,false,'{}'::jsonb,'[]'::jsonb,
+ 'draft','remote','{"communication":"Aftalt kommunikation"}'::jsonb,false,'{}'::jsonb,'[]'::jsonb,
  '{
    "points":{"enabled":true,"reset_period":"day","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
    "ask_permission":{"enabled":true,"request_expiry_hours":24,"cooldown_minutes":15}
