@@ -525,6 +525,8 @@
         say("Din hjælpeanmodning er sendt til den anden deltager.");
       })
     );
+    const helpActionButton=[...safetyActions.querySelectorAll("button")].find(item=>item.textContent==="Jeg har brug for hjælp");
+    if(helpActionButton)helpActionButton.disabled=c.status!=="active"||!["active","paused"].includes(activeRelationshipStatus);
     card.append(safetyActions,reportDialog);
     if (error) {
       card.append(el("p","muted","Beskederne kunne ikke indlæses. Adgangen kan være ændret."));
