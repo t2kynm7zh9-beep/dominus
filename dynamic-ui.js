@@ -1484,7 +1484,7 @@
     const requestId=++openRelationshipSequence;
     const requestedUserId=user?.id||null;
     const selectRequestedRelationship=()=>{
-      if(requestId!==openRelationshipSequence || user?.id!==requestedUserId)return;
+      if(requestId!==openRelationshipSequence || (requestedUserId && user?.id!==requestedUserId))return;
       if(!relationships.some(r=>r.id===id))return;
       selectedRelationshipId=id;
       render();
