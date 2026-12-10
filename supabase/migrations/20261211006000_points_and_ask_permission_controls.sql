@@ -798,7 +798,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists relationship_ask_request_guard on public.relationship_ask_requests;
 create trigger relationship_ask_request_guard
 before insert or update on public.relationship_ask_requests
@@ -880,7 +880,7 @@ begin
     'connect','relationship_ask_requests',request_id,'ask-permission-request:'||request_id::text);
   return request_id;
 end;
-$;
+$$;
 revoke all on function public.request_permission_to_ask(uuid) from public,anon;
 grant execute on function public.request_permission_to_ask(uuid) to authenticated;
 
@@ -950,7 +950,7 @@ begin
     'connect','relationship_ask_requests',q.id,'ask-permission-response:'||q.id::text);
   return next_status;
 end;
-$;
+$$;
 revoke all on function public.respond_permission_to_ask(uuid,text,text,integer,text) from public,anon;
 grant execute on function public.respond_permission_to_ask(uuid,text,text,integer,text) to authenticated;
 
