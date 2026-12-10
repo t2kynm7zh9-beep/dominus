@@ -11738,28 +11738,35 @@ begin
     return new;
   end if;
 
-  if new.control_settings is null or jsonb_typeof(new.control_settings)<>'object'
+  if new.control_settings is null or jsonb_typeof(new.control_settings) is distinct from 'object'
      or not (new.control_settings ?& array['points','ask_permission'])
      or (new.control_settings - array['points','ask_permission']::text[])<>'{}'::jsonb then
     raise exception 'Invalid relationship control settings';
   end if;
   points:=new.control_settings->'points';
   ask_mode:=new.control_settings->'ask_permission';
-  if jsonb_typeof(points)<>'object' or jsonb_typeof(ask_mode)<>'object'
-     or jsonb_typeof(points->'enabled')<>'boolean'
-     or jsonb_typeof(ask_mode->'enabled')<>'boolean'
+  if jsonb_typeof(points) is distinct from 'object'
+     or jsonb_typeof(ask_mode) is distinct from 'object'
+     or jsonb_typeof(points->'enabled') is distinct from 'boolean'
+     or jsonb_typeof(ask_mode->'enabled') is distinct from 'boolean'
+     or points->>'reset_period' is null
      or points->>'reset_period' not in ('never','day','week','month','year')
+     or points->>'timezone' is null
      or not exists(select 1 from pg_timezone_names z where z.name=points->>'timezone')
-     or jsonb_typeof(points->'punishment_threshold')<>'number'
-     or (points->>'punishment_threshold')::integer not between -10000 and -1
-     or jsonb_typeof(points->'reward_threshold')<>'number'
-     or (points->>'reward_threshold')::integer not between 1 and 10000
-     or jsonb_typeof(points->'punishments')<>'array'
-     or jsonb_typeof(points->'rewards')<>'array'
-     or jsonb_typeof(ask_mode->'request_expiry_hours')<>'number'
-     or (ask_mode->>'request_expiry_hours')::integer not between 1 and 72
-     or jsonb_typeof(ask_mode->'cooldown_minutes')<>'number'
-     or (ask_mode->>'cooldown_minutes')::integer not between 15 and 1440 then
+     or jsonb_typeof(points->'punishment_threshold') is distinct from 'number'
+     or (points->>'punishment_threshold')::numeric<>trunc((points->>'punishment_threshold')::numeric)
+     or (points->>'punishment_threshold')::numeric not between -10000 and -1
+     or jsonb_typeof(points->'reward_threshold') is distinct from 'number'
+     or (points->>'reward_threshold')::numeric<>trunc((points->>'reward_threshold')::numeric)
+     or (points->>'reward_threshold')::numeric not between 1 and 10000
+     or jsonb_typeof(points->'punishments') is distinct from 'array'
+     or jsonb_typeof(points->'rewards') is distinct from 'array'
+     or jsonb_typeof(ask_mode->'request_expiry_hours') is distinct from 'number'
+     or (ask_mode->>'request_expiry_hours')::numeric<>trunc((ask_mode->>'request_expiry_hours')::numeric)
+     or (ask_mode->>'request_expiry_hours')::numeric not between 1 and 72
+     or jsonb_typeof(ask_mode->'cooldown_minutes') is distinct from 'number'
+     or (ask_mode->>'cooldown_minutes')::numeric<>trunc((ask_mode->>'cooldown_minutes')::numeric)
+     or (ask_mode->>'cooldown_minutes')::numeric not between 15 and 1440 then
     raise exception 'Invalid point thresholds, reset settings, timezone, catalogue or ask-mode limits';
   end if;
   if exists (
