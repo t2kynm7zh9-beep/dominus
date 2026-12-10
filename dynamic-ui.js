@@ -471,9 +471,12 @@
       if(item.responded_at) historyItems.push({at:item.responded_at,title:item.status==="superseded"?"Lukket ved rolleafklaring · "+item.title:"Beslutning · "+item.title,detail:item.response_note||(({approved:"Godkendt",declined:"Afslået",clarification_requested:"Uddybning ønskes",superseded:"Forældet efter rolleafklaring"})[item.status]||item.status)});
     });
     if(!roleHistoryResult.error) (roleHistoryResult.data||[]).forEach(item=>{
-      historyItems.push({at:item.created_at,title:"Rolleforslag",detail:rolePairLabel(item.requested_initiator_role,item.requested_invitee_role)+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
+      const proposedPair=rolePairLabel(item.requested_initiator_role,item.requested_invitee_role);
+      historyItems.push({at:item.created_at,title:"Rolleforslag",detail:proposedPair+" · "+({pending:"Afventer",approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]});
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Rollebeslutning",detail:({approved:"Godkendt",declined:"Afslået",cancelled:"Trukket tilbage"})[item.status]||item.status});
+      if(item.applied_at) historyItems.push({at:item.applied_at,title:"Rollefordeling trådt i kraft",detail:proposedPair});
     });
+    if(roleHistoryResult.error) historyHost.append(el("p","small muted","Rollehistorikken kunne ikke indlæses fuldt ud."));
     if(!scheduleHistoryResult.error) (scheduleHistoryResult.data||[]).forEach(item=>{
       historyItems.push({at:item.created_at,title:(item.item_kind==="routine"?"Rutine · ":"Aftale · ")+item.title,detail:"Foreslået"});
       if(item.responded_at) historyItems.push({at:item.responded_at,title:"Planlægningssvar · "+item.title,detail:item.response_note||({accepted:"Aftalt",declined:"Afslået"}[item.status]||item.status)});
