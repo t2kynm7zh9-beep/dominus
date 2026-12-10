@@ -338,6 +338,87 @@
     say("DYNAMIC er klar. Alle relationer og opgaver er frivillige og kan afslås eller stoppes.");
   }
 
+  async function renderTaskPlanningPanel(relationship,target,roles,person) {
+    const panel=el("section","task-planning-panel");
+    panel.append(el("strong","","Opret og administrér opgaver"));
+    const bothUndecided=roles.mine==="undefined" && roles.other==="undefined";
+    const canAssign=roles.mine==="dominant" || bothUndecided;
+    panel.append(el("p","small muted",bothUndecided
+      ?"I er begge Ubestemt. I kan derfor begge foreslå opgaver til hinanden, indtil I har aftalt roller."
+      :"Opgaver foreslås af den styrende part og sendes til modpartens frivillige accept."));
+    if(!canAssign) {
+      panel.append(el("p","small muted","Opgaveoprettelse er ikke tilgængelig med den nuværende rollefordeling."));
+    } else if(relationship.status!=="active") {
+      panel.append(el("p","small muted","Opgaver kan kun oprettes i en aktiv relation."));
+    } else {
+      const title=el("input","task-plan-title");title.type="text";title.maxLength=100;title.placeholder="Opgavens titel";
+      title.setAttribute("aria-label","Opgavens titel");
+      const description=el("textarea","task-plan-description");description.rows=4;description.maxLength=2000;
+      description.placeholder="Beskriv opgaven konkret, herunder hvad der skal gøres, rammerne og præcis hvornår opgaven er gennemført.";
+      description.setAttribute("aria-label","Opgavebeskrivelse og færdigkriterium");
+      const due=el("input","task-plan-due");due.type="datetime-local";due.setAttribute("aria-label","Deadline (valgfri)");
+      const mode=el("select","task-plan-mode");
+      [["hybrid","Remote eller fysisk"],["remote","Remote"],["in_person","Fysisk"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;mode.append(option);});
+      const intensity=el("select","task-plan-intensity");
+      [["low","Lav intensitet"],["moderate","Moderat intensitet"],["high","Høj intensitet"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;intensity.append(option);});
+      const submit=btn("Send opgave til accept","",async()=>{
+        if(!title.value.trim()||!description.value.trim()){
+          say("Udfyld titel og beskrivelse med et tydeligt færdigkriterium.","error");return;
+        }
+        if(busy)return;
+        busy=true;submit.disabled=true;
+        const requestedUserId=user?.id;
+        try {
+          const {error}=await client.from("relationship_tasks").insert({
+            relationship_id:relationship.id,created_by:requestedUserId,
+            assigned_to:person?.id,title:title.value.trim(),description:description.value.trim(),
+            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed"
+          });
+          if(user?.id!==requestedUserId)return;
+          if(error){say("Opgaven kunne ikke sendes. Kontrollér relationens roller og status.","error");return;}
+          say("Opgaven er sendt. Den vises hos modparten, som selv vælger, om den accepteres.","success");
+          await load();
+        } catch {
+          if(user?.id===requestedUserId)say("Opgaven kunne ikke sendes på grund af en forbindelsesfejl.","error");
+        } finally {busy=false;submit.disabled=false;}
+      });
+      const form=el("div","task-plan-form");
+      form.append(el("label","small muted","Titel"),title,el("label","small muted","Instruktion og tydeligt færdigkriterium"),description,
+        el("label","small muted","Deadline (valgfri)"),due,el("label","small muted","Udførelse"),mode,
+        el("label","small muted","Intensitet"),intensity,submit);
+      panel.append(form);
+    }
+    const sent=el("div","task-sent-list");
+    panel.append(el("h4","section","Sendte opgaver"),sent);
+    target.append(panel);
+    const requestedUserId=user?.id;
+    const {data:tasks,error}=await client.from("relationship_tasks")
+      .select("id,title,description,due_at,mode,intensity,status,response_note,created_at,accepted_at,completed_at,cancelled_at")
+      .eq("relationship_id",relationship.id).eq("created_by",requestedUserId)
+      .order("created_at",{ascending:false}).limit(30);
+    if(!panel.isConnected||user?.id!==requestedUserId)return;
+    if(error){sent.append(el("p","small muted","Sendte opgaver kunne ikke indlæses."));return;}
+    if(!(tasks||[]).length){sent.append(el("p","small muted","Du har endnu ikke sendt opgaver i denne relation."));return;}
+    const labels={proposed:"Afventer accept",accepted:"Accepteret · i gang",completed:"Færdigmeldt",declined:"Afslået",cancelled:"Stoppet"};
+    (tasks||[]).forEach(task=>{
+      const row=el("article","task-inbox-card");
+      row.append(el("strong","",task.title),el("p","small muted",labels[task.status]||task.status));
+      if(task.description)row.append(el("p","",task.description));
+      if(task.due_at)row.append(el("p","small muted","Deadline: "+new Date(task.due_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
+      if(task.response_note)row.append(el("p","small muted","Tilbagemelding: "+task.response_note));
+      if(task.completed_at)row.append(el("p","small muted","Færdigmeldt: "+new Date(task.completed_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
+      if(["proposed","accepted"].includes(task.status)&&relationship.status==="active"){
+        row.append(btn(task.status==="proposed"?"Træk opgave tilbage":"Stop opgaven","secondary",async()=>{
+          if(!window.confirm(task.status==="proposed"?"Vil du trække opgaven tilbage?":"Vil du stoppe den aktive opgave?"))return;
+          const {error}=await client.from("relationship_tasks").update({status:"cancelled"}).eq("id",task.id);
+          if(error){say("Opgaven kunne ikke stoppes.","error");return;}
+          say("Opgaven er stoppet.","success");await load();
+        }));
+      }
+      sent.append(row);
+    });
+  }
+
   async function renderControlRoom(relationship, person) {
     const roles = relationshipRoles(relationship);
     if (!["dominant","undefined"].includes(roles.mine)) return;
@@ -553,6 +634,7 @@
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
     renderSchedulePanel(relationship,scheduleHost,scheduleResult.data||[],scheduleResult.error);
+    renderTaskPlanningPanel(relationship,scheduleHost,roles,person);
     if(permissionResult.error) {
       permissionHost.append(el("p","small muted","Tilladelsesforespørgsler kunne ikke indlæses lige nu."));
     } else {
