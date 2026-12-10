@@ -2,17 +2,10 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
 const baseURL = process.env.DOMINUS_E2E_BASE_URL || "http://127.0.0.1:4173";
-const accountA = {
-  email: process.env.DOMINUS_E2E_USER_A_EMAIL,
-  password: process.env.DOMINUS_E2E_USER_A_PASSWORD
-};
-const accountB = {
-  email: process.env.DOMINUS_E2E_USER_B_EMAIL,
-  password: process.env.DOMINUS_E2E_USER_B_PASSWORD
-};
-for (const [label, account] of [["A", accountA], ["B", accountB]]) {
-  assert.ok(account.email && account.password, `Missing staging E2E credentials for account ${label}`);
-}
+const runId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const password = `Dominus-E2E-${runId}-SafePassword!`;
+const accountA = { email: `gallery-a-${runId}@example.test`, password };
+const accountB = { email: `gallery-b-${runId}@example.test`, password };
 
 const browser = await chromium.launch({ headless: true });
 const contextA = await browser.newContext();
@@ -28,7 +21,7 @@ let ownerId;
 let objectPath;
 let uploadedId;
 
-async function login(page, account) {
+async function signup(page, account) {
   await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     () => document.querySelector("#authStatus")?.textContent?.includes("Forbindelse til Supabase oprettet."),
@@ -37,7 +30,13 @@ async function login(page, account) {
   );
   await page.locator("#authEmail").fill(account.email);
   await page.locator("#authPassword").fill(account.password);
-  await page.locator("#loginBtn").click();
+  await page.locator("#ageDeclaration").check();
+  await page.locator("#signupBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("18+-erklæring er registreret"),
+    null,
+    { timeout: 30000 }
+  );
   await page.waitForFunction(
     () => document.querySelector("#appSessionStatus")?.textContent?.trim() === "Logget ind",
     null,
@@ -63,8 +62,8 @@ async function galleryTab(page) {
 }
 
 try {
-  await login(pageA, accountA);
-  await login(pageB, accountB);
+  await signup(pageA, accountA);
+  await signup(pageB, accountB);
 
   const identities = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
     const { data, error } = await window.dominusSupabase.auth.getUser();
@@ -82,7 +81,7 @@ try {
     if (error) throw error;
     return data?.length || 0;
   }, { a: identities[0], b: identities[1] });
-  assert.equal(activePairCount, 0, "Dedicated staging E2E accounts must not already have an active relationship");
+  assert.equal(activePairCount, 0, "Fresh local E2E accounts must not already have an active relationship");
 
   await galleryTab(pageA);
   await pageA.locator("#privateGalleryFile").setInputFiles({
@@ -132,7 +131,7 @@ try {
     result: "PASS",
     checks: [
       "two independent authenticated browser contexts",
-      "both accounts have current 18+ assurance",
+      "two fresh accounts created through the real signup flow",\n      "both accounts have current 18+ assurance",
       "account A uploads a private gallery image",
       "account B cannot read account A gallery metadata",
       "account B cannot download account A private Storage object"
