@@ -43,3 +43,6 @@ begin
   execute definition;
 end;
 $migration$;
+
+comment on column public.relationship_rulesets.control_settings is
+  'Point and ask settings may be proposed by the assigned Top, or by either participant while both are Ubestemt. Settings apply only after the other participant accepts the ruleset.';
