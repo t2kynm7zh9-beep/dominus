@@ -795,11 +795,11 @@ begin
       raise exception 'Only Top may respond to an ask request';
     end if;
     if new.status='allowed' then
-      if new.grant_type not in ('single_message','time_window')
+      if new.grant_type is null or new.grant_type not in ('single_message','time_window')
          or new.grant_expires_at is null
          or new.grant_expires_at<=clock_timestamp()
          or new.grant_expires_at>clock_timestamp()+interval '24 hours'
-         or (new.grant_type='single_message' and new.messages_remaining<>1)
+         or (new.grant_type='single_message' and new.messages_remaining is distinct from 1)
          or (new.grant_type='time_window' and new.messages_remaining is not null) then
         raise exception 'Ask permission must be one message or a maximum 24-hour time window';
       end if;
