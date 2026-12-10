@@ -9,7 +9,7 @@
   let user = null;
   let activePartnerName = "Din relation";
   let activeMyName = "Dig";
-  let activeRelationshipData = null;
+  let activeRelationshipData = null, activeControlSettings = null;
   let silenceCountdownTimer = null;
   let conversations = [];
   let selectedId = null;
@@ -208,6 +208,7 @@
     activePartnerName = "Din relation";
     activeMyName = "Dig";
     activeRelationshipData = null;
+    activeControlSettings = null;
     activeRelationshipStatus = null;
     activeRelationshipId = null;
     selectedId = null;
@@ -260,6 +261,9 @@
             ? (data.submissive_display_name||"Slave")
             : "Dig";
         activeRelationshipData=data;
+        const {data:controlSettings,error:controlSettingsError}=await client.rpc("get_relationship_control_settings",{target_relationship_id:relationshipId});
+        if(sequence!==relationshipContextSequence||user?.id!==requestedUserId)return;
+        activeControlSettings=controlSettingsError?null:controlSettings;
         activeRelationshipId = relationshipId;
       }
       if (sequence !== relationshipContextSequence || user?.id !== requestedUserId) return;
@@ -534,7 +538,7 @@
       ? (relationship.initiator_id===user.id?relationship.invitee_relation_role:relationship.initiator_relation_role)
       : "undefined";
     const bothUndecided=(myRole||"undefined")==="undefined" && (otherRole||"undefined")==="undefined";
-    const canManageChatControls=myRole==="dominant" || bothUndecided;
+    const canManageChatControls=myRole==="dominant";
     const canRespondToRoulette=["sub","slave"].includes(myRole) || bothUndecided;
     if(silenceCountdownTimer)window.clearInterval(silenceCountdownTimer);
     silenceCountdownTimer=null;
@@ -569,9 +573,7 @@
       const controls=el("details","card chat-dominant-controls");
       controls.open=false;
       controls.append(el("summary","","Chatindstillinger"));
-      controls.append(el("p","small muted",bothUndecided
-        ? "I har samme adgang til chatindstillinger. Beskedgrænsen og skammekrogen gemmes til en eventuel Sub/Slave-rolle. Ingen af jer begrænses, mens I begge er Ubestemt."
-        : "Du bestemmer, hvor mange beskeder din Sub/Slave kan sende, før du svarer, og om chatten midlertidigt skal sættes på pause."));
+      controls.append(el("p","small muted","Kun Top kan ændre beskedgrænsen og skammekrogen. Den anden part kan altid sætte relationen på pause, stoppe, forlade, blokere eller rapportere."));
       const limitLabel=el("label","","Beskeder i træk");
       const limitSelect=el("select","");
       for(const [value,label] of [["","Ubegrænset"],["1","1 besked"],["2","2 beskeder"],["3","3 beskeder"]]){
