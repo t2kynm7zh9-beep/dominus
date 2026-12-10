@@ -2021,6 +2021,16 @@
       load().then(selectRequestedRelationship);
     }
   });
+  // auth-ui emits this after it has reflected the current session in the app.
+  // Refresh DYNAMIC when the app-level session identity changes as well as on
+  // Supabase auth events, avoiding a stale age-gate result after signup/login.
+  window.addEventListener("dominus:auth-state-changed",event=>{
+    const nextUserId=event.detail?.userId||null;
+    if(nextUserId!==(user?.id||null)){
+      loadSequence++;
+      window.setTimeout(load,0);
+    }
+  });
   client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
   load();
 })();
