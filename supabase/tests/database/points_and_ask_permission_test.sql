@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(38);
+select extensions.plan(39);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -228,6 +228,11 @@ select extensions.is(
  'Top can grant the selected 15-minute message window'
 );
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $q$select public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active'))$q$,
+ 'P0001','An ask permission is already active',
+ 'a second request cannot overlap an active time-window grant'
+);
 insert into public.chat_messages(conversation_id,sender_id,body)
 select id,'66000000-0000-4000-8000-000000000002','Første besked i tidsvinduet'
 from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active';
