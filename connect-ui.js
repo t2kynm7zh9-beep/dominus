@@ -697,11 +697,30 @@
         checkbox.setAttribute("aria-label", "Vis mig som online for denne relation");
         checkbox.dataset.relationshipOnlineToggle = r.id;
         checkbox.addEventListener("change", async () => {
+          const requestedUserId = currentUserId;
+          const previousValue = !checkbox.checked;
+          const enabled = checkbox.checked;
           checkbox.disabled = true;
-          const { error } = await client.rpc("set_relationship_online_visibility", { p_relationship_id: r.id, p_enabled: checkbox.checked });
-          checkbox.disabled = false;
-          if (error) { checkbox.checked = !checkbox.checked; say("Online-synligheden kunne ikke ændres. Prøv igen.", "error"); return; }
-          window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
+          try {
+            const { error } = await client.rpc("set_relationship_online_visibility", {
+              p_relationship_id: r.id,
+              p_enabled: enabled
+            });
+            if (user?.id !== requestedUserId || !checkbox.isConnected) return;
+            if (error) {
+              checkbox.checked = previousValue;
+              say("Online-synligheden kunne ikke ændres. Dit tidligere valg er bevaret.", "error");
+              return;
+            }
+            window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
+          } catch {
+            if (user?.id === requestedUserId && checkbox.isConnected) {
+              checkbox.checked = previousValue;
+              say("Online-synligheden kunne ikke ændres på grund af en forbindelsesfejl.", "error");
+            }
+          } finally {
+            if (user?.id === requestedUserId && checkbox.isConnected) checkbox.disabled = false;
+          }
         });
         visibility.append(checkbox, node("span","small","Vis mig som online for denne relation"));
         card.append(
