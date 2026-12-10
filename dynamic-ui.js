@@ -68,6 +68,10 @@
     if (requestId !== loadSequence) return;
     user = sessionData.session?.user || null;
     if (!user) {
+      controlRoomSequence++;
+      selectedRelationshipId = null;
+      window.dominusActiveRelationshipId = null;
+      window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{detail:{id:null,status:null}}));
       if (roleChangeChannel) client.removeChannel(roleChangeChannel);
       roleChangeChannel = null;
       roleChangeChannelUserId = null;
@@ -77,6 +81,10 @@
     }
     const {data: verified,error: verifyError} = await client.rpc("can_submit_profile_consent");
     if (verifyError || verified !== true) {
+      controlRoomSequence++;
+      selectedRelationshipId = null;
+      window.dominusActiveRelationshipId = null;
+      window.dispatchEvent(new CustomEvent("dominus:relationship-context-updated",{detail:{id:null,status:null}}));
       say("DYNAMIC kræver 18+-bekræftelse. Bekræft din 18+-erklæring for at fortsætte.");
       card("Relationer og opgaver er låst, indtil 18+-bekræftelse er gennemført.");
       return;
