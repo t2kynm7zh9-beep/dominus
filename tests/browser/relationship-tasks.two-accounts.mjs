@@ -82,6 +82,14 @@ async function openDynamic(page) {
     });
     throw new Error("DYNAMIC did not become ready: " + JSON.stringify({ status, diagnostic }));
   }
+  await page.waitForFunction(async () => {
+    const client = window.dominusSupabase;
+    const { data } = await client.auth.getSession();
+    const userId = data.session?.user?.id;
+    return Boolean(userId && client.realtime.channels.some(channel =>
+      channel.topic === `realtime:dynamic-role-changes-${userId}` && channel.state === "joined"
+    ));
+  }, null, { timeout: 15000 });
 }
 
 try {
