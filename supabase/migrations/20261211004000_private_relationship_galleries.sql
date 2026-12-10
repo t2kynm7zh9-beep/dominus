@@ -70,9 +70,8 @@ begin
   if not found then raise exception 'Active relationship required'; end if;
   other_user := case when auth.uid()=rel.initiator_id then rel.invitee_id else rel.initiator_id end;
   my_role := case when auth.uid()=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
-  if my_role not in ('dominant','undefined','sub','slave')
-     or (my_role in ('sub','slave') and p_enabled=true) then
-    raise exception 'A Sub/Slave may withdraw sharing but cannot grant gallery access to the governing participant';
+  if my_role not in ('dominant','undefined','sub','slave') then
+    raise exception 'A valid relationship role is required';
   end if;
   insert into public.relationship_gallery_permissions(relationship_id,owner_id,viewer_id,enabled,updated_at)
   values(p_relationship_id,auth.uid(),other_user,p_enabled,now())
