@@ -5835,10 +5835,16 @@ begin
   values (
     c.id,
     auth.uid(),
-    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
-    coalesce(s.description,'') || E'\n\n' ||
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
+
+' ||
+    coalesce(s.description,'') || E'
+
+' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.'
+    E'
+
+' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.'
   ) returning id into message_id;
 
   update public.roulette_sessions
@@ -6440,19 +6446,28 @@ begin
   order by created_at desc limit 1 for update;
   if not found then raise exception 'An active chat must be opened before sending a Roulette task'; end if;
 
-  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
-    coalesce(s.description,'') || E'\n\n' ||
+  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
+
+' ||
+    coalesce(s.description,'') || E'
+
+' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
+    E'
+
+' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
 
   if nullif(s.task_options->>'clothing','') is not null then
-    message_body := message_body || E'\n' || 'Påklædning: ' || (s.task_options->>'clothing');
+    message_body := message_body || E'
+' || 'Påklædning: ' || (s.task_options->>'clothing');
   end if;
   if nullif(s.task_options->>'equipment','') is not null then
-    message_body := message_body || E'\n' || 'Remedier: ' || (s.task_options->>'equipment');
+    message_body := message_body || E'
+' || 'Remedier: ' || (s.task_options->>'equipment');
   end if;
   if nullif(s.task_options->>'timeframe','') is not null then
-    message_body := message_body || E'\n' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
+    message_body := message_body || E'
+' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
   end if;
 
   insert into public.chat_messages(conversation_id,sender_id,body)
@@ -6948,19 +6963,28 @@ begin
   order by created_at desc limit 1 for update;
   if not found then raise exception 'An active relationship chat is required'; end if;
 
-  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
-    coalesce(s.description,'') || E'\n\n' ||
+  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
+
+' ||
+    coalesce(s.description,'') || E'
+
+' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
+    E'
+
+' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
 
   if nullif(s.task_options->>'clothing','') is not null then
-    message_body := message_body || E'\n' || 'Påklædning: ' || (s.task_options->>'clothing');
+    message_body := message_body || E'
+' || 'Påklædning: ' || (s.task_options->>'clothing');
   end if;
   if nullif(s.task_options->>'equipment','') is not null then
-    message_body := message_body || E'\n' || 'Remedier: ' || (s.task_options->>'equipment');
+    message_body := message_body || E'
+' || 'Remedier: ' || (s.task_options->>'equipment');
   end if;
   if nullif(s.task_options->>'timeframe','') is not null then
-    message_body := message_body || E'\n' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
+    message_body := message_body || E'
+' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
   end if;
 
   insert into public.chat_messages(conversation_id,sender_id,body,roulette_session_id)
@@ -7573,16 +7597,25 @@ begin
   insert into public.chat_messages(conversation_id,sender_id,body,roulette_session_id)
   values (
     c.id,auth.uid(),
-    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
-    coalesce(s.description,'') || E'\n\n' ||
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
+
+' ||
+    coalesce(s.description,'') || E'
+
+' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
+    E'
+
+' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
     case when nullif(s.task_options->>'clothing','') is not null
-      then E'\nPåklædning: ' || (s.task_options->>'clothing') else '' end ||
+      then E'
+Påklædning: ' || (s.task_options->>'clothing') else '' end ||
     case when nullif(s.task_options->>'equipment','') is not null
-      then E'\nRemedier: ' || (s.task_options->>'equipment') else '' end ||
+      then E'
+Remedier: ' || (s.task_options->>'equipment') else '' end ||
     case when nullif(s.task_options->>'timeframe','') is not null
-      then E'\nTidshorisont: ' || (s.task_options->>'timeframe') else '' end,
+      then E'
+Tidshorisont: ' || (s.task_options->>'timeframe') else '' end,
     s.id
   ) returning id into message_id;
 
@@ -11489,7 +11522,10 @@ drop trigger if exists reset_relationship_gallery_permissions_on_role_change on 
 create trigger reset_relationship_gallery_permissions_on_role_change
 after update of initiator_relation_role,invitee_relation_role on public.relationships
 for each row execute function public.reset_relationship_gallery_permissions_on_role_change();
-\n-- ===== supabase/migrations/20261211005000_private_gallery_api_grants.sql =====\n\n-- Explicit least-privilege API grants for private relationship galleries.
+
+-- ===== supabase/migrations/20261211005000_private_gallery_api_grants.sql =====
+
+-- Explicit least-privilege API grants for private relationship galleries.
 -- RLS controls rows; these grants control which operations authenticated users may attempt.
 
 revoke all on table public.private_gallery_items,
@@ -11513,7 +11549,8 @@ revoke all on function public.set_relationship_gallery_access(uuid,boolean) from
 grant execute on function public.set_relationship_gallery_access(uuid,boolean) to authenticated;
 
 revoke all on function public.can_read_private_gallery_object(text) from public, anon;
-grant execute on function public.can_read_private_gallery_object(text) to authenticated;\n
+grant execute on function public.can_read_private_gallery_object(text) to authenticated;
+
 
 -- ===== supabase/migrations/20261211005100_private_gallery_age_check_helper.sql =====
 
