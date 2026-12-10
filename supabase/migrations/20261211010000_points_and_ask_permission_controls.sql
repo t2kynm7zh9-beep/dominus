@@ -755,11 +755,11 @@ create table if not exists public.relationship_ask_requests (
   grant_expires_at timestamptz,
   messages_remaining smallint,
   constraint relationship_ask_request_grant_state check (
-    (status='allowed' and grant_expires_at is not null
-      and ((grant_type='single_message' and messages_remaining=1)
+    (status='allowed' and grant_type is not null and grant_expires_at is not null
+      and ((grant_type='single_message' and messages_remaining is not distinct from 1)
         or (grant_type='time_window' and messages_remaining is null)))
     or (status not in ('allowed','consumed') and grant_type is null and grant_expires_at is null and messages_remaining is null)
-    or (status='consumed' and grant_type='single_message' and grant_expires_at is not null and messages_remaining=0)
+    or (status='consumed' and grant_type='single_message' and grant_expires_at is not null and messages_remaining is not distinct from 0)
   )
 );
 create unique index if not exists relationship_ask_one_pending
