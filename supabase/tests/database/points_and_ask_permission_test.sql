@@ -111,7 +111,7 @@ select extensions.is(
  'Top receives one threshold notification'
 );
 select extensions.throws_ok(
- $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
+ $$q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
  'P0001',null,
  'point changes require a non-empty reason'
 );
@@ -278,7 +278,7 @@ select extensions.ok(
  'Top can apply a catalogue punishment with a maximum 24-hour Skammekrog'
 );
 select extensions.throws_ok(
- $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
+ $q$q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','skammekrog','Aftalt begrundelse',1441,'{}'::jsonb)$q$,
  'P0001','Skammekrog must be a punishment and cannot exceed 24 hours',
  'Skammekrog cannot exceed 24 hours'
 );
@@ -434,7 +434,7 @@ select extensions.lives_ok(
    relationship_id,version,created_by,assigned_to,title,answers,document,status,
    mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
  )
- select relationship_id,2,auth.uid(),invitee_id,'Top proposal while undecided',answers,document,'draft',
+ select relationship_id,2,auth.uid(),'66000000-0000-4000-8000-000000000002'::uuid,'Top proposal while undecided',answers,document,'draft',
    mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
  from public.relationship_rulesets where relationship_id='67000000-0000-4000-8000-000000000001' and version=1
  $q$,
@@ -453,7 +453,7 @@ select extensions.lives_ok(
    relationship_id,version,created_by,assigned_to,title,answers,document,status,
    mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
  )
- select relationship_id,3,auth.uid(),initiator_id,'Second proposal while undecided',answers,document,'draft',
+ select relationship_id,3,auth.uid(),'66000000-0000-4000-8000-000000000001'::uuid,'Second proposal while undecided',answers,document,'draft',
    mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
  from public.relationship_rulesets where relationship_id='67000000-0000-4000-8000-000000000001' and version=1
  $q$,
@@ -467,7 +467,7 @@ select extensions.is(
 );
 
 select extensions.lives_ok(
- $select public.add_relationship_points('67000000-0000-4000-8000-000000000001',2,'Exploring the other side while undecided')$,
+ $select public.add_relationship_points('67000000-0000-4000-8000-000000000001',2,'Exploring the other side while undecided')$q$,
  'either Ubestemt participant can award points to the other'
 );
 select extensions.is(
@@ -482,7 +482,7 @@ select extensions.lives_ok(
  $select public.apply_relationship_point_action(
    '67000000-0000-4000-8000-000000000001','punishment','hide_online',
    'Exploring the other side while undecided',60,'{}'::jsonb
- )$,
+ )$q$,
  'either Ubestemt participant can apply an accepted action to the other'
 );
 select extensions.is(
@@ -493,12 +493,12 @@ select extensions.is(
  'the action is assigned to the other Ubestemt participant'
 );
 select extensions.lives_ok(
- $select public.revoke_relationship_point_action((
+ $q$select public.revoke_relationship_point_action((
    select id from public.relationship_point_actions
    where relationship_id='67000000-0000-4000-8000-000000000001'
      and created_by='66000000-0000-4000-8000-000000000001'
    order by created_at desc limit 1
- ))$,
+ ))$q$,
  'an Ubestemt participant can revoke their own exploratory punishment/action'
 );
 
