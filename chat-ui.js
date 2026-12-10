@@ -437,6 +437,15 @@
       const result = await client.from("chat_messages").select("id,sender_id,body,created_at,roulette_session_id").eq("conversation_id",id).order("created_at",{ascending:true}).limit(200);
       data = result.data;
       error = result.error;
+      const [settingsResult,askResult]=await Promise.all([
+        client.rpc("get_relationship_control_settings",{target_relationship_id:activeRelationshipId}),
+        client.from("relationship_ask_requests")
+          .select("id,status,created_at,expires_at,grant_type,grant_expires_at,response_note")
+          .eq("relationship_id",activeRelationshipId).eq("requester_id",requestedUserId)
+          .order("created_at",{ascending:false}).limit(1).maybeSingle()
+      ]);
+      activeControlSettings=settingsResult.error?null:settingsResult.data;
+      var latestAskRequest=askResult.error?null:askResult.data;
     } catch {
       if (requestSequence === threadLoadSequence && user?.id === requestedUserId && selectedId === id) {
         threadHost.replaceChildren(el("div","card muted","Beskederne kunne ikke indlæses på grund af en forbindelsesfejl. Prøv igen."));
@@ -692,14 +701,7 @@
         : "Denne samtale er skrivebeskyttet. Historikken kan fortsat læses."));
     } else {
       const form = el("form","chat-thread-form");
-      const input = el("textarea");
-      input.maxLength = 3000;
-      input.required = true;
-      input.rows = 3;
-      input.placeholder = "Skriv en besked…";
-      input.setAttribute("aria-label","Skriv en besked");
-      const submit = el("button","","Send besked");
-      submit.type = "submit";
+      const askModeEnabled=activeControlSettings?.ask_permission?.enabled===true&&["sub","slave"].includes(myRole);
       let messageLockReason="";
       if(["sub","slave"].includes(myRole) && relationship?.submissive_silenced_until && new Date(relationship.submissive_silenced_until).getTime()>Date.now()) {
         messageLockReason="Du er i skammekrogen og kan ikke skrive endnu.";
@@ -708,12 +710,41 @@
         const sentSinceReply=(data||[]).filter(message=>message.sender_id===user.id&&(!lastDominantMessage||new Date(message.created_at)>new Date(lastDominantMessage.created_at))).length;
         if(sentSinceReply>=relationship.submissive_message_limit) messageLockReason="Du har brugt dine "+relationship.submissive_message_limit+" besked(er). Vent på svar fra den styrende part.";
       }
-      if(messageLockReason){
-        input.disabled=true;submit.disabled=true;
-        card.append(el("p","notice",messageLockReason));
-      }
-      form.append(input,submit);
-      form.addEventListener("submit",async event => {
+      if(askModeEnabled){
+        const pendingAsk=latestAskRequest?.status==="pending"&&new Date(latestAskRequest.expires_at)>new Date();
+        const allowedAsk=latestAskRequest?.status==="allowed"&&latestAskRequest.grant_expires_at&&new Date(latestAskRequest.grant_expires_at)>new Date();
+        if(messageLockReason)form.append(el("p","notice",messageLockReason));
+        else if(pendingAsk)form.append(el("p","notice","Din anmodning afventer Top. Du får besked, når der er taget stilling."));
+        else if(allowedAsk)form.append(el("p","notice",latestAskRequest.grant_type==="single_message"?"Du har fået tilladelse til én besked.":"Du har fået et tidsvindue til at spørge."));
+        const requestButton=button(pendingAsk?"Anmodning afventer":"Anmod om at spørge",pendingAsk?"secondary":"",async()=>{
+          if(requestButton.disabled||busy)return;
+          requestButton.disabled=true;
+          const {error:requestError}=await client.rpc("request_permission_to_ask",{target_conversation_id:id});
+          if(user?.id!==requestedUserId||selectedId!==id)return;
+          if(requestError){
+            say("Anmodningen kunne ikke sendes. Der kan være en aktiv begrænsning eller ventetid.","error");
+            requestButton.disabled=false;return;
+          }
+          say("Din anmodning er sendt til Top.","success");await loadThread(id);
+        });
+        requestButton.disabled=!!messageLockReason||!!pendingAsk;
+        form.append(requestButton);
+        form.append(el("p","small muted","Fri tekst er låst. Top skal først give tilladelse; STOP og Jeg har brug for hjælp er fortsat tilgængelige."));
+      }else{
+        const input = el("textarea");
+        input.maxLength = 3000;
+        input.required = true;
+        input.rows = 3;
+        input.placeholder = "Skriv en besked…";
+        input.setAttribute("aria-label","Skriv en besked");
+        const submit = el("button","","Send besked");
+        submit.type = "submit";
+        if(messageLockReason){
+          input.disabled=true;submit.disabled=true;
+          card.append(el("p","notice",messageLockReason));
+        }
+        form.append(input,submit);
+        form.addEventListener("submit",async event => {
       event.preventDefault();
       const body = input.value.trim();
       if (!body || busy) return;
@@ -743,7 +774,8 @@
         busy = false;
         submit.disabled = false;
       }
-      });
+        });
+      }
       card.append(form);
     }
     threadHost.append(card);
