@@ -1201,17 +1201,17 @@
       "KONKRETE REGLER\\n"+(concrete.length ? concrete.join("\\n\\n") : "Ingen grundlæggende regelvalg")+
       "\\n\\nREGLER FRA SPØRGESKEMA\\n"+(selected.length ? selected.map(rule=>rule.label+"\\n"+rule.value.trim()).join("\\n\\n") : "Ingen yderligere valg")+
       "\\n\\nAFTALEGRUNDLAG\\n"+notes.join("\\n\\n")+
-      (mode==="remote"&&controlSettings ? "\\\\n\\\\nKONTROLINDSTILLINGER (AKTIVERES FØRST EFTER ACCEPT)\\\\n"+
+      (mode==="remote"&&controlSettings ? "\\n\\nKONTROLINDSTILLINGER (AKTIVERES FØRST EFTER ACCEPT)\\n"+
         "Pointssystem: "+(controlSettings.points?.enabled?"Aktiveret":"Deaktiveret")+
         " · Nulstilling: "+(controlSettings.points?.reset_period||"never")+
         " · Straffetærskel: "+controlSettings.points?.punishment_threshold+
         " · Belønningstærskel: "+controlSettings.points?.reward_threshold+
         " · Tidszone: "+(controlSettings.points?.timezone||"Europe/Copenhagen")+
-        "\\\\nStraffekatalog: "+(controlSettings.points?.punishments||[]).join(", ")+
-        "\\\\nBelønningskatalog: "+(controlSettings.points?.rewards||[]).join(", ")+
-        "\\\\nAnmod om lov til at spørge: "+(controlSettings.ask_permission?.enabled?"Aktiveret":"Deaktiveret")+
+        "\\nStraffekatalog: "+(controlSettings.points?.punishments||[]).join(", ")+
+        "\\nBelønningskatalog: "+(controlSettings.points?.rewards||[]).join(", ")+
+        "\\nAnmod om lov til at spørge: "+(controlSettings.ask_permission?.enabled?"Aktiveret":"Deaktiveret")+
         " · Udløb: "+(controlSettings.ask_permission?.request_expiry_hours||24)+" timer"+
-        " · Ventetid: "+(controlSettings.ask_permission?.cooldown_minutes||60)+" minutter\\\\n\\\\n" : "")+
+        " · Ventetid: "+(controlSettings.ask_permission?.cooldown_minutes||60)+" minutter\\n\\n" : "")+
       "\\n\\nSAMTYKKE OG STOP\\nDette regelsæt gælder kun for den valgte kontekst. Det er frivilligt og bliver først en fælles aftale, når modtageren har læst og accepteret det. Begge kan altid sige nej, ændre mening eller stoppe. Et stop respekteres straks og udløser aldrig straf. Ingen regel er automatisk samtykke til en ny aktivitet.";
   }
   async function renderRuleset(relationship, person, otherId, relationshipCard) {
