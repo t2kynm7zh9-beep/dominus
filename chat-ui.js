@@ -730,12 +730,16 @@
         const sentSinceReply=(data||[]).filter(message=>message.sender_id===user.id&&(!lastDominantMessage||new Date(message.created_at)>new Date(lastDominantMessage.created_at))).length;
         if(sentSinceReply>=relationship.submissive_message_limit) messageLockReason="Du har brugt dine "+relationship.submissive_message_limit+" besked(er). Vent på svar fra den styrende part.";
       }
-      if(askModeEnabled){
-        const pendingAsk=latestAskRequest?.status==="pending"&&new Date(latestAskRequest.expires_at)>new Date();
-        const allowedAsk=latestAskRequest?.status==="allowed"&&latestAskRequest.grant_expires_at&&new Date(latestAskRequest.grant_expires_at)>new Date();
+      const pendingAsk=askModeEnabled&&latestAskRequest?.status==="pending"&&new Date(latestAskRequest.expires_at)>new Date();
+      const allowedAsk=askModeEnabled&&latestAskRequest?.status==="allowed"&&latestAskRequest.grant_expires_at&&new Date(latestAskRequest.grant_expires_at)>new Date();
+      if(askModeEnabled&&allowedAsk){
+        form.append(el("p","notice",latestAskRequest.grant_type==="single_message"
+          ?"Top har givet tilladelse til én besked. Tilladelsen bruges, når beskeden sendes."
+          :"Top har åbnet et tidsvindue. Du kan spørge frit, indtil vinduet udløber."));
+      }
+      if(askModeEnabled&&!allowedAsk){
         if(messageLockReason)form.append(el("p","notice",messageLockReason));
         else if(pendingAsk)form.append(el("p","notice","Din anmodning afventer Top. Du får besked, når der er taget stilling."));
-        else if(allowedAsk)form.append(el("p","notice",latestAskRequest.grant_type==="single_message"?"Du har fået tilladelse til én besked.":"Du har fået et tidsvindue til at spørge."));
         const requestButton=button(pendingAsk?"Anmodning afventer":"Anmod om at spørge",pendingAsk?"secondary":"",async()=>{
           if(requestButton.disabled||busy)return;
           requestButton.disabled=true;
