@@ -148,6 +148,18 @@
 <button type="submit" id="saveProfileBtn" class="full">Gem profil</button>
 </form>
 </div>
+<div class="card private-gallery-card" id="privateGalleryCard">
+<h3>Privat galleri</h3>
+<p class="muted small">Dine billeder er private som udgangspunkt. Adgang gives kun i den enkelte aktive relation og kan tilbagekaldes. Billeder kan ikke trækkes tilbage fra enheder, hvor de allerede er gemt.</p>
+<div id="privateGalleryStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
+<label>Vis galleri for relation<select id="privateGalleryRelationship"><option value="">Mit eget galleri</option></select></label>
+<div id="privateGalleryUpload">
+<label class="photo-picker">Tilføj billede<input id="privateGalleryFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Billedtekst (valgfri)<input id="privateGalleryCaption" maxlength="300" placeholder="Tilføj en kort billedtekst"></label>
+<button type="button" class="full" id="privateGalleryUploadBtn" disabled>Upload til mit private galleri</button>
+</div>
+<div id="privateGalleryItems" class="private-gallery-grid" aria-live="polite"></div>
+</div>
 <div class="card" id="privatePreferencesCard">
 <h3>Private præferencer</h3>
 <p class="muted small">Dette er dine egne indstillinger – ikke en offentlig del af profilen. De bruges ikke til matching eller AI i denne version. Du bestemmer selv, om du vil registrere dem.</p>
@@ -201,4 +213,4 @@
 </section>
 <div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer juridisk gennemgang, moderation og fuld sikkerhedstest.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="private-gallery.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
