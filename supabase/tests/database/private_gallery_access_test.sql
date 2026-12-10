@@ -16,10 +16,12 @@ insert into public.age_assurance(user_id,provider,status,verified_at) values
  ('70000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
  ('70000000-0000-4000-8000-000000000003','test-fixture','verified',now());
 
+alter table public.relationships disable trigger relationships_guard_state;
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
 values ('73000000-0000-4000-8000-000000000001',
  '70000000-0000-4000-8000-000000000001',
  '70000000-0000-4000-8000-000000000002','active','dominant','sub');
+alter table public.relationships enable trigger relationships_guard_state;
 
 insert into public.private_gallery_items(id,owner_id,object_path,caption,content_type,byte_size)
 values ('74000000-0000-4000-8000-000000000001',
