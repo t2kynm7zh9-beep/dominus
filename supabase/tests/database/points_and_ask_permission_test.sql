@@ -136,9 +136,10 @@ select extensions.throws_ok(
  'the Sub cannot insert point ledger rows directly'
 );
 select extensions.throws_ok(
- $$update public.relationship_rulesets set control_settings='{}'::jsonb
-   where relationship_id='67000000-0000-4000-8000-000000000001' and version=1$$,
- '42501',null,
+ $update public.relationship_rulesets
+   set control_settings=jsonb_set(control_settings,'{points,enabled}','false'::jsonb)
+   where relationship_id='67000000-0000-4000-8000-000000000001' and version=1$,
+ 'P0001','Only the assigned Top may configure relationship controls for a Sub/Slave',
  'the Sub cannot edit Top control settings'
 );
 
