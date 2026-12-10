@@ -11798,12 +11798,16 @@ revoke all on function public.guard_relationship_control_settings() from public,
 
 create or replace function public.current_relationship_control_settings(target_relationship_id uuid)
 returns jsonb
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select coalesce((
+begin
+  if auth.uid() is null or not public.is_relationship_participant(target_relationship_id) then
+    raise exception 'Relationship participant access required';
+  end if;
+  return coalesce((
     select rs.control_settings
     from public.relationship_rulesets rs
     where rs.relationship_id=target_relationship_id
@@ -11814,8 +11818,10 @@ as $$
     "points":{"enabled":false,"reset_period":"never","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
     "ask_permission":{"enabled":false,"request_expiry_hours":24,"cooldown_minutes":60}
   }'::jsonb);
+end;
 $$;
-revoke all on function public.current_relationship_control_settings(uuid) from public,anon,authenticated;
+revoke all on function public.current_relationship_control_settings(uuid) from public,anon;
+grant execute on function public.current_relationship_control_settings(uuid) to authenticated;
 
 create or replace function public.get_relationship_control_settings(target_relationship_id uuid)
 returns jsonb
