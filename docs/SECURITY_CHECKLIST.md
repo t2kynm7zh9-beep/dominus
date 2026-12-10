@@ -24,6 +24,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Test private galleries with two independent accounts: owners always retain access to their own gallery; role-based default sharing is correct; explicit lock/unlock is relationship-scoped; role changes reset prior decisions; ended relationships, blocks and withdrawn age assurance revoke partner access; storage downloads are denied immediately after revocation. Verify that no public or long-lived signed image URLs are created.
 - [ ] Test chat invitations, closure, message access and abuse controls.
 - [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
+- [ ] Complete the new two-account task browser test: direct invitation, task creation, realtime inbox delivery, accept, feedback, complete, decline and sender-side state updates. The first run exposed a relationship-fixture setup issue; the fixture now uses the supported direct-invitation path and the rerun is pending.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
 - [ ] Define retention, account deletion, data export, backups, restore and incident response.
 - [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
