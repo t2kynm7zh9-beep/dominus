@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(22);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -116,5 +116,22 @@ select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'the gallery owner retains access to their own images after relationship end');
 reset role;
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','SELECT'),
+ 'authenticated members can read gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','INSERT'),
+ 'authenticated members can upload their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','UPDATE'),
+ 'authenticated members can update their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','DELETE'),
+ 'authenticated members can delete their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.relationship_gallery_permissions','SELECT'),
+ 'authenticated members can read only their own gallery permission rows subject to RLS');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','INSERT'),
+ 'authenticated members cannot directly create gallery permission rows');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','UPDATE'),
+ 'authenticated members cannot directly update gallery permission rows');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','DELETE'),
+ 'authenticated members cannot directly delete gallery permission rows');
+
 select * from extensions.finish();
 rollback;
