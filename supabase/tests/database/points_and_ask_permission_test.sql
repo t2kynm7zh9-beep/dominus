@@ -111,7 +111,7 @@ select extensions.is(
  'Top receives one threshold notification'
 );
 select extensions.throws_ok(
- $$q$q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'')$$,
  'P0001',null,
  'point changes require a non-empty reason'
 );
@@ -158,7 +158,7 @@ select extensions.is(
  'the Sub can read the complete point history'
 );
 select extensions.throws_ok(
- $$q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',5,'Unauthorized')$$,
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',5,'Unauthorized')$$,
  'P0001','Only Top may award or deduct points',
  'the Sub cannot add or deduct points through the RPC'
 );
@@ -397,7 +397,7 @@ select extensions.ok(
  'active point actions freeze while the relationship is paused'
 );
 select extensions.throws_ok(
- $$q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'While paused')$$,
+ $$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'While paused')$$,
  'P0001','An active, age-verified relationship is required',
  'points cannot change while the relationship is paused'
 );
