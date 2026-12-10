@@ -131,7 +131,8 @@ try {
     result: "PASS",
     checks: [
       "two independent authenticated browser contexts",
-      "two fresh accounts created through the real signup flow",\n      "both accounts have current 18+ assurance",
+      "two fresh accounts created through the real signup flow",
+      "both accounts have current 18+ assurance",
       "account A uploads a private gallery image",
       "account B cannot read account A gallery metadata",
       "account B cannot download account A private Storage object"
