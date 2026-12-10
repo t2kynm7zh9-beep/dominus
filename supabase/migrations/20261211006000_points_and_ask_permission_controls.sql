@@ -762,7 +762,7 @@ create or replace function public.guard_relationship_ask_request()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if tg_op='INSERT' then
     if new.requester_id is distinct from auth.uid() or new.status<>'pending'
@@ -810,7 +810,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   conv public.chat_conversations%rowtype;
   rel public.relationships%rowtype;
@@ -892,7 +892,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   q public.relationship_ask_requests%rowtype;
   rel public.relationships%rowtype;
