@@ -12527,16 +12527,24 @@ begin
     end if;
   elsif old.status='pending' and new.status='cancelled' then
     if auth.uid() is distinct from old.requester_id then raise exception 'Only the requester may cancel their request'; end if;
+    if new.responded_by is not null or new.responded_at is not null
+       or new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null then
+      raise exception 'Cancelled requests cannot contain a response or grant';
+    end if;
   elsif old.status='allowed' and new.status='consumed' then
     if auth.uid() is distinct from old.requester_id or old.grant_type<>'single_message'
        or new.messages_remaining<>0 or new.grant_type is distinct from old.grant_type
-       or new.grant_expires_at is distinct from old.grant_expires_at then
+       or new.grant_expires_at is distinct from old.grant_expires_at
+       or new.responded_by is distinct from old.responded_by
+       or new.responded_at is distinct from old.responded_at
+       or new.response_note is distinct from old.response_note then
       raise exception 'Only the requester may consume a single-message permission';
     end if;
   elsif old.status='allowed' and new.status='expired' then
     if old.grant_expires_at>clock_timestamp() then raise exception 'Ask permission has not expired'; end if;
     if new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null
-       or new.responded_by is distinct from old.responded_by or new.responded_at is distinct from old.responded_at then
+       or new.responded_by is distinct from old.responded_by or new.responded_at is distinct from old.responded_at
+       or new.response_note is distinct from old.response_note then
       raise exception 'Expired permissions cannot retain a grant';
     end if;
   else
