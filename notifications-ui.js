@@ -65,6 +65,7 @@
     const current=++sequence;
     try{
       const {data:sessionData,error:sessionError}=await client.auth.getSession();
+      if(current!==sequence)return;
       if(sessionError)throw sessionError;
       const nextUser=sessionData.session?.user||null;
       if(user?.id!==nextUser?.id){
@@ -113,12 +114,16 @@
     const requestedUserId=user.id;
     const row=rows.find(item=>item.id===id);
     if(!row||row.read_at)return;
-    const {error}=await client.from("notifications")
-      .update({read_at:new Date().toISOString()})
-      .eq("id",id).eq("recipient_id",requestedUserId);
-    if(user?.id!==requestedUserId)return;
-    if(error){say("Notifikationen kunne ikke markeres som læst.",true);return;}
-    await load();
+    try{
+      const {error}=await client.from("notifications")
+        .update({read_at:new Date().toISOString()})
+        .eq("id",id).eq("recipient_id",requestedUserId);
+      if(user?.id!==requestedUserId)return;
+      if(error){say("Notifikationen kunne ikke markeres som læst.",true);return;}
+      await load();
+    }catch{
+      if(user?.id===requestedUserId)say("Notifikationen kunne ikke markeres som læst på grund af en forbindelsesfejl.",true);
+    }
   }
   async function openNotification(row){
     if(!user)return;
