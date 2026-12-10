@@ -1,0 +1,170 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const baseURL = process.env.DOMINUS_E2E_BASE_URL || "http://127.0.0.1:4173";
+const runId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const password = `Dominus-E2E-${runId}-SafePassword!`;
+const accountA = { email: `tasks-top-${runId}@example.test`, password };
+const accountB = { email: `tasks-bottom-${runId}@example.test`, password };
+const title = `E2E-opgave-${runId}`;
+const description = "Gennemfør den aftalte, ufarlige testaktivitet og skriv en kort tilbagemelding. Færdigkriterium: tilbagemeldingen er gemt.";
+const browser = await chromium.launch({ headless: true });
+const contextA = await browser.newContext();
+const contextB = await browser.newContext();
+const pageA = await contextA.newPage();
+const pageB = await contextB.newPage();
+let relationshipId;
+let taskId;
+
+async function signup(page, account) {
+  await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("Forbindelse til Supabase oprettet."),
+    null, { timeout: 20000 }
+  );
+  await page.locator("#authEmail").fill(account.email);
+  await page.locator("#authPassword").fill(account.password);
+  await page.locator("#ageDeclaration").check();
+  await page.locator("#signupBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("18+-erklæring er registreret"),
+    null, { timeout: 30000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#appSessionStatus")?.textContent?.trim() === "Logget ind",
+    null, { timeout: 20000 }
+  );
+  const assurance = await page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.rpc("can_submit_profile_consent");
+    if (error) throw error;
+    return data === true;
+  });
+  assert.equal(assurance, true, "Each account must have current 18+ assurance");
+}
+
+async function openDynamic(page) {
+  await page.locator("#tab-dynamic").click();
+  await page.waitForFunction(
+    () => document.querySelector("#dynamicStatus")?.textContent?.includes("DYNAMIC er klar"),
+    null, { timeout: 20000 }
+  );
+}
+
+try {
+  await signup(pageA, accountA);
+  await signup(pageB, accountB);
+
+  const ids = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.auth.getUser();
+    if (error) throw error;
+    return data.user?.id;
+  })));
+  assert.ok(ids[0] && ids[1] && ids[0] !== ids[1], "Two separate authenticated users are required");
+
+  relationshipId = await pageA.evaluate(async ({ topId, bottomId }) => {
+    const client = window.dominusSupabase;
+    const likeA = await client.from("likes").insert({ sender_id: topId, recipient_id: bottomId });
+    if (likeA.error) throw likeA.error;
+    const likeB = await client.from("likes").insert({ sender_id: bottomId, recipient_id: topId });
+    if (likeB.error) throw likeB.error;
+    const created = await client.from("relationships").insert({
+      initiator_id: topId,
+      invitee_id: bottomId,
+      initiator_relation_role: "dominant",
+      invitee_relation_role: "slave"
+    }).select("id").single();
+    if (created.error) throw created.error;
+    return created.data.id;
+  }, { topId: ids[0], bottomId: ids[1] });
+
+  const accepted = await pageB.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .update({ status: "active", invitee_relation_role: "slave" })
+      .eq("id", id).select("id,status").single();
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.equal(accepted.status, "active", "Invitee must accept the relationship");
+
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
+  await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
+  await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
+
+  await pageA.locator(".task-plan-title").fill(title);
+  await pageA.locator(".task-plan-description").fill(description);
+  await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+
+  const taskFixture = await pageA.evaluate(async titleValue => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status,created_by,assigned_to")
+      .eq("title", titleValue).single();
+    if (error) throw error;
+    return data;
+  }, title);
+  taskId = taskFixture.id;
+  assert.equal(taskFixture.status, "proposed");
+  assert.equal(taskFixture.created_by, ids[0]);
+  assert.equal(taskFixture.assigned_to, ids[1]);
+
+  const recipientCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
+  await recipientCard.waitFor({ state: "visible", timeout: 20000 });
+  await recipientCard.getByRole("button", { name: "Acceptér opgave" }).click();
+  await recipientCard.getByText("Accepteret · i gang").waitFor({ timeout: 20000 });
+
+  const senderStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
+  await senderStatus.waitFor({ timeout: 20000 });
+
+  const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
+  await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByRole("button", { name: "Gem tilbagemelding" }).click();
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByText("Testen er gennemført, og færdigkriteriet er opfyldt.").waitFor({ timeout: 20000 });
+
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByRole("button", { name: "Markér som udført" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
+    .getByText(title).waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Færdigmeldt").waitFor({ timeout: 20000 });
+
+  const finalRow = await pageA.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("status,response_note,accepted_at,completed_at")
+      .eq("id", id).single();
+    if (error) throw error;
+    return data;
+  }, taskId);
+  assert.equal(finalRow.status, "completed");
+  assert.equal(finalRow.response_note, "Testen er gennemført, og færdigkriteriet er opfyldt.");
+  assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
+  assert.ok(finalRow.completed_at, "Completion timestamp must be recorded");
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    checks: [
+      "two separate authenticated accounts",
+      "mutual Connect likes and accepted relationship",
+      "Top creates task through the control-room UI",
+      "Bund receives task through the inbox in realtime",
+      "Bund accepts and Top sees the state change in realtime",
+      "Bund saves a response note",
+      "Bund completes the task and Top sees completion in realtime",
+      "database records status, response note and system timestamps"
+    ]
+  }, null, 2));
+} finally {
+  if (relationshipId && taskId) {
+    try {
+      await pageA.evaluate(async ({ relationshipId, taskId }) => {
+        const client = window.dominusSupabase;
+        await client.from("relationship_tasks").delete().eq("id", taskId);
+        await client.from("relationships").update({ status: "ended" }).eq("id", relationshipId);
+      }, { relationshipId, taskId });
+    } catch (error) {
+      console.error("E2E cleanup warning:", error?.message || error);
+    }
+  }
+  await contextA.close();
+  await contextB.close();
+  await browser.close();
+}
