@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(14);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -82,6 +82,26 @@ select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'after a role swap, the new dominant receives default access to the new submissive gallery');
 reset role;
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'a block between relationship participants immediately revokes gallery access');
+reset role;
+delete from public.blocks
+where blocker_id='70000000-0000-4000-8000-000000000001'
+  and blocked_id='70000000-0000-4000-8000-000000000002';
+delete from public.age_assurance where user_id='70000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'withdrawn or missing 18+ assurance immediately revokes gallery access');
+reset role;
+
 alter table public.relationships disable trigger relationships_guard_state;
 update public.relationships set status='ended',ended_at=now()
  where id='73000000-0000-4000-8000-000000000001';
