@@ -371,7 +371,7 @@
         try {
           const {error}=await client.from("relationship_tasks").insert({
             relationship_id:relationship.id,created_by:requestedUserId,
-            assigned_to:person?.id,title:title.value.trim(),description:description.value.trim(),
+            assigned_to:(relationship.initiator_id===requestedUserId?relationship.invitee_id:relationship.initiator_id),title:title.value.trim(),description:description.value.trim(),
             due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed"
           });
           if(user?.id!==requestedUserId)return;
@@ -407,7 +407,7 @@
       if(task.due_at)row.append(el("p","small muted","Deadline: "+new Date(task.due_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
       if(task.response_note)row.append(el("p","small muted","Tilbagemelding: "+task.response_note));
       if(task.completed_at)row.append(el("p","small muted","Færdigmeldt: "+new Date(task.completed_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
-      if(["proposed","accepted"].includes(task.status)&&relationship.status==="active"){
+      if(["proposed","accepted"].includes(task.status)){
         row.append(btn(task.status==="proposed"?"Træk opgave tilbage":"Stop opgaven","secondary",async()=>{
           if(!window.confirm(task.status==="proposed"?"Vil du trække opgaven tilbage?":"Vil du stoppe den aktive opgave?"))return;
           const {error}=await client.from("relationship_tasks").update({status:"cancelled"}).eq("id",task.id);
@@ -1243,11 +1243,11 @@
 
     const tasks = el("div","dynamic-accordion");
     tasks.append(el("strong","","Opgaver fra Roulette"));
-    tasks.append(el("p","small muted","Alle nye opgaver oprettes via Roulette. Den, der spinner, vælger selv, om resultatet skal sendes til relationschatten eller holdes privat. Modtageren kan acceptere eller afslå en sendt opgave. Der oprettes ikke separate opgaver her."));
+    tasks.append(el("p","small muted","Roulette-resultater håndteres her. Direkte tildelte opgaver findes i opgavemodulet nedenfor og kan accepteres eller afslås uafhængigt af Roulette."));
     body.append(tasks);
-    if(["sub","slave"].includes(ownRelationRole)) {
+    if(["sub","slave","undefined"].includes(ownRelationRole)) {
       renderAssignedTaskModule(r,body);
-      if(r.status==="active")renderPermissionRequestForm(r,body);
+      if(r.status==="active" && ["sub","slave"].includes(ownRelationRole))renderPermissionRequestForm(r,body);
     }
     // The governing participant and both Ubestemt participants get the shared calendar in the control room.
     // Only the assigned Sub/Slave needs the relationship-card entry point.
