@@ -13082,7 +13082,7 @@ $$;
 revoke all on function public.revoke_relationship_point_action(uuid) from public,anon;
 grant execute on function public.revoke_relationship_point_action(uuid) to authenticated;
 
--- ===== supabase/migrations/20261211030000_undecided_point_controls.sql =====
+-- ===== supabase/migrations/20261211030100_undecided_point_controls.sql =====
 
 -- Give both Ubestemt participants the same exploratory point-control rights as Top.
 -- The other participant is the recipient; this does not impose a Sub/Slave chat restriction.
