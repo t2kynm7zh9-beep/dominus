@@ -30,7 +30,11 @@ let uploadedId;
 
 async function login(page, account) {
   await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
-  await page.locator("#authStatus").waitFor({ state: "visible" });
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("Forbindelse til Supabase oprettet."),
+    null,
+    { timeout: 20000 }
+  );
   await page.locator("#authEmail").fill(account.email);
   await page.locator("#authPassword").fill(account.password);
   await page.locator("#loginBtn").click();
@@ -62,13 +66,23 @@ try {
   await login(pageA, accountA);
   await login(pageB, accountB);
 
-  const identity = await pageA.evaluate(async () => {
+  const identities = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
     const { data, error } = await window.dominusSupabase.auth.getUser();
     if (error) throw error;
     return data.user?.id || null;
-  });
-  assert.ok(identity, "Account A must resolve to an authenticated user");
-  ownerId = identity;
+  })));
+  assert.ok(identities[0] && identities[1], "Both accounts must resolve to authenticated users");
+  assert.notEqual(identities[0], identities[1], "The two browser contexts must represent different users");
+  ownerId = identities[0];
+  const activePairCount = await pageA.evaluate(async ({ a, b }) => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("id")
+      .eq("status", "active")
+      .or(`and(initiator_id.eq.${a},invitee_id.eq.${b}),and(initiator_id.eq.${b},invitee_id.eq.${a})`);
+    if (error) throw error;
+    return data?.length || 0;
+  }, { a: identities[0], b: identities[1] });
+  assert.equal(activePairCount, 0, "Dedicated staging E2E accounts must not already have an active relationship");
 
   await galleryTab(pageA);
   await pageA.locator("#privateGalleryFile").setInputFiles({
@@ -78,7 +92,7 @@ try {
   });
   await pageA.locator("#privateGalleryCaption").fill(marker);
   await pageA.locator("#privateGalleryUploadBtn").click();
-  await pageA.getByText("Billedet er gemt i dit private galleri.").waitFor({ timeout: 20000 });
+  await pageA.locator("#privateGalleryItems").getByText(marker).waitFor({ timeout: 20000 });
 
   const fixture = await pageA.evaluate(async caption => {
     const client = window.dominusSupabase;
