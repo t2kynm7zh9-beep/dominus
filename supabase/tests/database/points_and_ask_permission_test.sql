@@ -3,6 +3,21 @@ create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 select extensions.plan(39);
 
+create function pg_temp.try_update_top_control_settings() returns integer
+language plpgsql
+as $test$
+declare affected integer:=0;
+begin
+  update public.relationship_rulesets
+    set control_settings=jsonb_set(control_settings,'{points,enabled}','false'::jsonb)
+    where relationship_id='67000000-0000-4000-8000-000000000001' and version=1;
+  get diagnostics affected = row_count;
+  return affected;
+exception when insufficient_privilege or raise_exception then
+  return 0;
+end;
+$test$;
+
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at
@@ -153,21 +168,8 @@ select extensions.throws_ok(
  '42501',null,
  'the Sub cannot insert point ledger rows directly'
 );
-do $test$
-declare
-  affected integer:=0;
-begin
-  begin
-    update public.relationship_rulesets
-      set control_settings=jsonb_set(control_settings,'{points,enabled}','false'::jsonb)
-      where relationship_id='67000000-0000-4000-8000-000000000001' and version=1;
-    get diagnostics affected = row_count;
-  exception when insufficient_privilege or raise_exception then
-    affected:=0;
-  end;
-  perform extensions.is(affected,0,'RLS or the database trigger prevents the Sub from changing Top control settings');
-end;
-$test$;
+select extensions.is(pg_temp.try_update_top_control_settings(),0,
+ 'RLS or the database trigger prevents the Sub from changing Top control settings');
 
 select extensions.is(
  public.request_permission_to_ask((select id from public.chat_conversations where relationship_id='67000000-0000-4000-8000-000000000001' and status='active')),
