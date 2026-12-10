@@ -4,7 +4,7 @@
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
   let user = null, relationships = [], visibleProfiles = [], roleChangeRequests = [], roleChangeLoadError = false, selectedRelationshipId = null, busy = false;
-  let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null, controlRoomSequence = 0;
+  let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null, taskChannel = null, taskChannelUserId = null, controlRoomSequence = 0;
 
   const el = (tag, cls, value) => {
     const n = document.createElement(tag);
@@ -58,17 +58,6 @@
         if (row?.relationship_id && relationships.some(r => r.id === row.relationship_id)) load();
       })
       .on("postgres_changes", {
-        event: "*", schema: "public", table: "relationship_tasks"
-      }, payload => {
-        const row = payload.new || payload.old;
-        // Task events can arrive while the local relationship list is being
-        // refreshed. Participant identity is a second, privacy-safe match.
-        if (row?.relationship_id && user?.id && (
-          relationships.some(r => r.id === row.relationship_id) ||
-          [row.created_by,row.assigned_to].includes(user.id)
-        )) load();
-      })
-      .on("postgres_changes", {
         event: "*", schema: "public", table: "relationship_point_entries"
       }, payload => {
         const row=payload.new||payload.old;
@@ -95,6 +84,28 @@
       .subscribe();
   }
 
+  function syncTaskRealtime() {
+    if (!client || !user) return;
+    if (taskChannel && taskChannelUserId === user.id) return;
+    if (taskChannel) client.removeChannel(taskChannel);
+    taskChannelUserId = user.id;
+    // Keep task delivery isolated from the broader relationship channel.
+    // A dedicated channel avoids coupling inbox refreshes to unrelated
+    // relationship/control-room subscriptions.
+    taskChannel = client.channel("dynamic-task-updates-" + user.id)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "relationship_tasks"
+      }, payload => {
+        const row = payload.new || payload.old;
+        if (!row?.relationship_id || !user?.id) return;
+        if (
+          relationships.some(r => r.id === row.relationship_id) ||
+          [row.created_by,row.assigned_to].includes(user.id)
+        ) load();
+      })
+      .subscribe();
+  }
+
   async function load() {
     const requestId = ++loadSequence;
     const requestedUserId = user?.id || null;
@@ -112,6 +123,9 @@
       if (roleChangeChannel) client.removeChannel(roleChangeChannel);
       roleChangeChannel = null;
       roleChangeChannelUserId = null;
+      if (taskChannel) client.removeChannel(taskChannel);
+      taskChannel = null;
+      taskChannelUserId = null;
       say("Log ind for at bruge DYNAMIC.");
       card("Relationer og opgaver vises, når du er logget ind.");
       return;
@@ -153,6 +167,7 @@
       roleChangeLoadError = false;
     }
     syncRoleChangeRealtime();
+    syncTaskRealtime();
     const otherIds = [...new Set(relationships.map(r => r.initiator_id === user.id ? r.invitee_id : r.initiator_id))];
     if (otherIds.length) {
       const peopleResult = await client.from("profiles").select("id,handle,display_name,city").in("id",otherIds);
