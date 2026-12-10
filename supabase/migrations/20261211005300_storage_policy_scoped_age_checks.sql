@@ -23,7 +23,7 @@ as $$
     );
 $$;
 
-create or replace function public.can_read_profile_photo(p_owner_id uuid)
+create or replace function public.can_read_profile_photo(p_owner_id text)
 returns boolean
 language sql
 stable
@@ -32,7 +32,7 @@ set search_path = ''
 as $$
   select case
     when (select auth.uid()) is null then false
-    when p_owner_id = (select auth.uid()) then true
+    when p_owner_id = (select auth.uid())::text then true
     else
       exists (
         select 1 from public.age_assurance viewer_age
@@ -48,24 +48,24 @@ as $$
       )
       and exists (
         select 1 from public.profiles p
-        where p.id = p_owner_id and p.is_visible = true
+        where p.id::text = p_owner_id and p.is_visible = true
       )
       and exists (
         select 1 from public.profile_consents pc
-        where pc.user_id = p_owner_id
+        where pc.user_id::text = p_owner_id
           and pc.purpose = 'sensitive_profile'
           and pc.withdrawn_at is null
       )
       and not exists (
         select 1 from public.blocks b
-        where (b.blocker_id = (select auth.uid()) and b.blocked_id = p_owner_id)
-           or (b.blocker_id = p_owner_id and b.blocked_id = (select auth.uid()))
+        where (b.blocker_id = (select auth.uid()) and b.blocked_id::text = p_owner_id)
+           or (b.blocker_id::text = p_owner_id and b.blocked_id = (select auth.uid()))
       )
   end;
 $$;
 
 revoke all on function public.can_upload_profile_photo() from public, anon;
-revoke all on function public.can_read_profile_photo(uuid) from public, anon;
+revoke all on function public.can_read_profile_photo(text) from public, anon;
 grant execute on function public.can_upload_profile_photo() to authenticated;
 grant execute on function public.can_read_profile_photo(uuid) to authenticated;
 
@@ -81,5 +81,5 @@ drop policy if exists "DOMINUS profile photos read" on storage.objects;
 create policy "DOMINUS profile photos read" on storage.objects
  for select to authenticated using (
    bucket_id='profile-photos'
-   and public.can_read_profile_photo(split_part(name,'/',1)::uuid)
+   and public.can_read_profile_photo(split_part(name,'/',1))
  );
