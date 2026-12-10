@@ -776,11 +776,10 @@
     refresh();
   });
   window.addEventListener("dominus:relationship-context-updated",event => {
+    // DYNAMIC owns the selected relationship. A changed ID is a context
+    // switch, not a stale event; verify the new relationship from the DB.
     const relationshipId=event.detail?.id || null;
-    if (relationshipId && relationshipId !== activeRelationshipId) return;
-    if (!relationshipId && !activeRelationshipId) return;
-    const partnerId=relationshipId ? activePartnerId : null;
-    setRelationshipContext(relationshipId,partnerId).then(()=>refresh());
+    setRelationshipContext(relationshipId).then(()=>refresh());
   });
 
   client.auth.onAuthStateChange((_event,session) => {
