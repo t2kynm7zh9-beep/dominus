@@ -87,8 +87,8 @@ drop policy if exists "participants create tasks in active relationships" on pub
 create policy "participants create tasks in active relationships"
 on public.relationship_tasks for insert to authenticated
 with check (
-  created_by = auth.uid()
-  and assigned_to <> auth.uid()
+  created_by = (select auth.uid())
+  and assigned_to <> (select auth.uid())
   and public.can_access_relationship_content(relationship_id)
   and exists (
     select 1 from public.relationships r
@@ -102,7 +102,7 @@ create policy "participants update task state"
 on public.relationship_tasks for update to authenticated
 using (
   public.can_access_relationship_content(relationship_id)
-  and (created_by = auth.uid() or assigned_to = auth.uid())
+  and (created_by = (select auth.uid()) or assigned_to = (select auth.uid()))
 )
 with check (
   public.can_access_relationship_content(relationship_id)
@@ -121,8 +121,23 @@ create policy relationship_schedule_items_participant_read
 -- Roulette sessions can no longer be read directly after either participant blocks.
 drop policy if exists "participants read their roulette sessions"
   on public.roulette_sessions;
-drop policy if exists "participants read their roulette sessions"
+drop policy if exists "participants read delivered or own local roulette sessions"
   on public.roulette_sessions;
-create policy "participants read their roulette sessions"
-on public.roulette_sessions for select to authenticated
-using (public.can_access_relationship_content(relationship_id));
+create policy "participants read delivered or own local roulette sessions"
+on public.roulette_sessions
+for select to authenticated
+using (
+  public.can_access_relationship_content(relationship_id)
+  and exists (
+    select 1 from public.relationships r
+    where r.id=roulette_sessions.relationship_id
+      and (
+        (r.initiator_id=(select auth.uid()) and coalesce(r.initiator_relation_role,'undefined') not in ('sub','slave'))
+        or (r.invitee_id=(select auth.uid()) and coalesce(r.invitee_relation_role,'undefined') not in ('sub','slave'))
+      )
+  )
+  and (
+    created_by=(select auth.uid())
+    or (delivery_mode='chat' and display_mode<>'top_only')
+  )
+);
