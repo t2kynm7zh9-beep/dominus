@@ -10,6 +10,16 @@ insert into auth.users (
  ('86200000-0000-4000-8000-000000000001','authenticated','authenticated','boundary-filter-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
  ('86200000-0000-4000-8000-000000000002','authenticated','authenticated','boundary-filter-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('86200000-0000-4000-8000-000000000001','self_declaration','verified',now()),
+ ('86200000-0000-4000-8000-000000000002','self_declaration','verified',now());
+
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values
+ ('86200000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1'),
+ ('86200000-0000-4000-8000-000000000002','dominus-boundaries-2026-12-v1');
+
 -- Active profiles are required for BOTH participants; an empty active profile
 -- means the participant explicitly confirmed that no catalog limits apply.
 set local role authenticated;
