@@ -429,7 +429,8 @@
       }
       reviewCard.append(list);
       if(review.approved) {
-        reviewCard.append(el("p","small success","Din godkendelse af denne konkrete aktivitet udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+"."));
+        reviewCard.append(el("p","small success","Din godkendelse af denne konkrete aktivitet udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+". Du kan trække den tilbage, indtil opgaven er accepteret."));
+        reviewCard.append(button("Træk min godkendelse tilbage","secondary",()=>withdrawSoftBoundary(session)));
       } else {
         reviewCard.append(el("p","small","Godkendelsen gælder kun denne aktivitet og højst 15 minutter."));
         reviewCard.append(button("Jeg accepterer min egen bløde grænse","",()=>approveSoftBoundary(session)));
@@ -526,6 +527,20 @@
       say("Din godkendelse gælder kun denne aktivitet og udløber efter højst 15 minutter.","success");
       await refresh();
     },"Din godkendelse kunne ikke registreres på grund af en forbindelsesfejl.");
+  }
+
+  async function withdrawSoftBoundary(session) {
+    if(!session || busy) return;
+    if(!window.confirm("Træk din godkendelse af denne konkrete aktivitet tilbage? Opgaven kan ikke accepteres, før du eventuelt godkender igen.")) return;
+    await runAction(async requestedUserId=>{
+      const {error}=await client.rpc("withdraw_my_roulette_soft_boundary_approval",{
+        target_session_id:session.id
+      });
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Din godkendelse kunne ikke trækkes tilbage.","error");
+      say("Din godkendelse er trukket tilbage. Opgaven er igen blokeret for accept.","success");
+      await refresh();
+    },"Din godkendelse kunne ikke trækkes tilbage på grund af en forbindelsesfejl.");
   }
 
   function readTaskOptions() {
