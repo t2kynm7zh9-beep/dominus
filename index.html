@@ -204,6 +204,22 @@
 </form>
 <p class="muted small">Del ikke navne, kontaktoplysninger eller detaljer, der kan identificere dig eller andre. Dette modul er adskilt fra den offentlige profil.</p>
 </div>
+<div class="card" id="boundaryProfileCard">
+<h3>Private grænseprofil</h3>
+<p class="muted small">Registrér dine egne grænser til brug for sikkerhedsfiltrering i Roulette. Profilen er privat: din relation kan ikke læse dine individuelle valg.</p>
+<div id="boundaryProfileStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at fortsætte.</div>
+<div id="boundaryConsentPanel">
+<label class="auth-age"><input id="boundaryConsentCheck" type="checkbox"> Jeg giver særskilt samtykke til, at DOMINUS gemmer min private grænseprofil til sikkerhedsfiltrering. Jeg kan til enhver tid trække samtykket tilbage, hvorefter profilen deaktiveres og mine valg slettes.</label>
+<button type="button" id="grantBoundaryConsent" class="full" disabled>Giv samtykke til privat grænseprofil</button>
+</div>
+<div id="boundaryProfileFields" hidden></div>
+<div class="auth-actions">
+<button type="button" id="saveBoundaryDraft" class="secondary" hidden>Gem som kladde</button>
+<button type="button" id="activateBoundaryProfile" hidden>Aktivér grænseprofil</button>
+</div>
+<button type="button" id="withdrawBoundaryConsent" class="secondary full" disabled>Træk samtykke tilbage og slet grænseprofil</button>
+<p class="muted small">Hård grænse betyder absolut stop. Blød grænse betyder, at særskilt afklaring er nødvendig. Indtil DOMINUS har et eksplicit afklaringsflow, blokerer Roulette konservativt også aktiviteter, der overskrider en blød grænse. Alle kategorier skal have et niveau, før profilen kan aktiveres.</p>
+</div>
 <section class="card hidden" id="moderatorPanel" aria-labelledby="moderatorPanelTitle">
 <h3 id="moderatorPanelTitle">Moderation · rapporter</h3>
 <p class="muted small">Kun autoriserede moderatorer kan se sager. Alle statusændringer registreres i revisionssporet.</p>
