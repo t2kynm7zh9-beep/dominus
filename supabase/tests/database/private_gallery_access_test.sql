@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(24);
+select extensions.plan(25);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -96,6 +96,12 @@ reset role;
 delete from public.blocks
 where blocker_id='70000000-0000-4000-8000-000000000001'
   and blocked_id='70000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'unblocking alone does not restore access to the former partner gallery');
+reset role;
 delete from public.age_assurance where user_id='70000000-0000-4000-8000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
