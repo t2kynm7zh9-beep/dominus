@@ -365,7 +365,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   s public.roulette_sessions%rowtype;
 begin
@@ -393,7 +393,7 @@ begin
   where a.session_id=s.id and a.user_id=auth.uid();
   return found;
 end;
-$;
+$$;
 
 revoke all on function public.get_my_roulette_soft_boundary_review(uuid)
   from public, anon;
