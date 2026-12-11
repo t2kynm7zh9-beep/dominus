@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(66);
+select extensions.plan(68);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -496,6 +496,20 @@ select extensions.throws_ok(
  '42501',
  'permission denied for table participant_roulette_soft_boundary_approvals',
  'participants cannot directly read the private soft-boundary approval ledger'
+);
+select extensions.throws_ok(
+ $$select * from public.participant_roulette_soft_boundary_approval_events$$,
+ '42501',
+ 'permission denied for table participant_roulette_soft_boundary_approval_events',
+ 'participants cannot directly read the private approval audit trail'
+);
+select extensions.throws_ok(
+ $$update public.participant_roulette_soft_boundary_approval_events
+   set event_type='withdrawn'
+   where session_id=current_setting('test.soft_consent_session')::uuid$$,
+ '42501',
+ 'permission denied for table participant_roulette_soft_boundary_approval_events',
+ 'participants cannot alter the private approval audit trail'
 );
 reset role;
 select extensions.is(
