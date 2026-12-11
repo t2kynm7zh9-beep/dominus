@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select select extensions.plan(28);;
+select select select extensions.plan(29);;;
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -149,9 +149,13 @@ select extensions.is(
  'participant cannot publish presence using only a revoked relationship opt-in'
 );
 select extensions.throws_ok(
- $select public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',true)$,
+ $fn$select public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',true)$fn$,
  'P0001','Active relationship required',
  'participant cannot re-enable online visibility on a revoked relationship'
+);
+select extensions.is(
+ public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',false),
+ true,'participant can still withdraw online visibility after block revocation'
 );
 
 -- A role change away from Top must revoke the previous relationship opt-in.
