@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(18);
+select extensions.plan(20);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -14,15 +14,15 @@ insert into auth.users (
 -- have read-only access and cannot define or broaden the vocabulary.
 insert into public.boundary_attribute_catalog(catalog_version,attribute_key,allowed_values,is_active)
 values
- (1,'physical_contact',array['avoid','limited','allowed'],true),
- (1,'public_setting',array['avoid','limited','allowed'],true);
+ (1,'physical_contact',array['none','non_intimate','intimate'],true),
+ (1,'public_setting',array['private','public'],true);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
 
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"avoid","severity":"hard"},{"attribute_key":"public_setting","value":"limited","severity":"soft"}]'::jsonb,
+  '[{"attribute_key":"physical_contact","value":"intimate","severity":"hard"},{"attribute_key":"public_setting","value":"public","severity":"soft"}]'::jsonb,
   true
  ),1,'participant A creates and activates version one'
 );
@@ -44,9 +44,19 @@ select extensions.is(
 );
 
 select extensions.throws_ok(
- $$select public.save_my_boundary_profile('[{"attribute_key":"not_reviewed","value":"avoid","severity":"hard"}]'::jsonb,true)$$,
+ $select public.save_my_boundary_profile('[{"attribute_key":"not_reviewed","value":"avoid","severity":"hard"}]'::jsonb,true)$,
  'P0001','Unknown or unsupported boundary attribute value',
  'unknown catalog keys fail closed'
+);
+select extensions.throws_ok(
+ $select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"unknown_level","severity":"hard"}]'::jsonb,true)$,
+ 'P0001','Unknown or unsupported boundary attribute value',
+ 'values outside the reviewed catalog fail closed'
+);
+select extensions.throws_ok(
+ $select public.save_my_boundary_profile(null,true)$,
+ 'P0001','Boundary items must be a JSON array',
+ 'SQL null payloads cannot be mistaken for an empty boundary profile'
 );
 select extensions.throws_ok(
  $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"avoid","severity":"override"}]'::jsonb,true)$$,
@@ -66,7 +76,7 @@ select extensions.throws_ok(
 
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"limited","severity":"hard"}]'::jsonb,
+  '[{"attribute_key":"physical_contact","value":"non_intimate","severity":"hard"}]'::jsonb,
   false
  ),2,'replacing a profile increments its version'
 );
