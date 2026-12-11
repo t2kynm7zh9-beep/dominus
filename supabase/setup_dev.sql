@@ -16047,9 +16047,12 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into s from public.roulette_sessions where id=target_session_id;
-  if not found or s.status <> 'revealed' or s.delivery_mode <> 'chat'
-     or s.task_sent_at is null then
-    raise exception 'No delivered chat task is awaiting soft-boundary review';
+  if not found or s.status <> 'revealed'
+     or not (
+       (s.created_by=auth.uid() and s.display_mode='shared')
+       or (s.created_by<>auth.uid() and s.delivery_mode='chat' and s.task_sent_at is not null)
+     ) then
+    raise exception 'No task owned by this participant is awaiting soft-boundary review';
   end if;
   select * into r from public.relationships
   where id=s.relationship_id and status='active'
@@ -16107,9 +16110,12 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into s from public.roulette_sessions where id=target_session_id for update;
-  if not found or s.status <> 'revealed' or s.delivery_mode <> 'chat'
-     or s.task_sent_at is null or s.created_by=auth.uid() then
-    raise exception 'Only the task recipient can review a delivered chat task';
+  if not found or s.status <> 'revealed'
+     or not (
+       (s.created_by=auth.uid() and s.display_mode='shared')
+       or (s.created_by<>auth.uid() and s.delivery_mode='chat' and s.task_sent_at is not null)
+     ) then
+    raise exception 'Only a participant may approve their own conflict on the shared task';
   end if;
   select * into r from public.relationships
   where id=s.relationship_id and status='active'
@@ -16213,8 +16219,29 @@ begin
   elsif new.task_sent_at is not null and
         (tg_op='INSERT' or old.task_sent_at is null) then
     if new.delivery_mode <> 'chat'
+       or new.display_mode <> 'shared'
        or not public.is_roulette_activity_hard_allowed(new.activity_id,participant_a,participant_b) then
       raise exception 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles';
+    end if;
+
+    -- The creator must personally clear their own soft conflict before delivery.
+    current_conflicts := public.roulette_soft_boundary_conflicts(new.activity_id,new.created_by);
+    if jsonb_array_length(current_conflicts)>0 then
+      select p.version,p.catalog_version into current_profile_version,current_catalog_version
+      from public.participant_boundary_profiles p
+      where p.user_id=new.created_by and p.status='active';
+      select * into approval
+      from public.participant_roulette_soft_boundary_approvals a
+      where a.session_id=new.id and a.user_id=new.created_by;
+      if approval.session_id is null
+         or approval.activity_id is distinct from new.activity_id
+         or approval.profile_version is distinct from current_profile_version
+         or approval.catalog_version is distinct from current_catalog_version
+         or approval.conflict_snapshot is distinct from current_conflicts
+         or approval.consent_text_version <> 'dominus-soft-boundary-2026-12-v1'
+         or approval.expires_at <= clock_timestamp() then
+        raise exception 'The task creator must personally approve their own soft-boundary conflicts before delivery';
+      end if;
     end if;
   end if;
 
