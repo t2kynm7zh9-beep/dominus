@@ -599,7 +599,12 @@
     await runAction(async requestedUserId=>{
       const {data,error}=await client.rpc("respond_to_dominant_roulette_task",{target_session_id:session.id,target_decision:decision});
       if(user?.id!==requestedUserId) return;
-      if(error) return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
+      if(error) {
+        if(String(error.message||"").includes("must personally approve")) {
+          return say("En nødvendig personlig grænsegodkendelse mangler eller er udløbet. Ingen kan acceptere, før alle relevante godkendelser er aktuelle.","error");
+        }
+        return say("Dit svar kunne ikke gemmes. Opdatér status og prøv igen.","error");
+      }
       say(data==="accepted"?"Du har accepteret opgaven. Husk, at du altid kan stoppe.":"Du har afslået opgaven. Ingen skal gennemføre den.",data==="accepted"?"success":"");
       await refresh();
     },"Dit svar kunne ikke gemmes på grund af en forbindelsesfejl.");
