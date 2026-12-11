@@ -380,9 +380,9 @@ reset role;
 delete from public.age_assurance
 where user_id='86000000-0000-4000-8000-000000000004';
 select extensions.throws_ok(
- $update public.roulette_sessions
+ $$update public.roulette_sessions
    set task_sent_at=clock_timestamp()
-   where id=current_setting('test.unverified_session')::uuid$,
+   where id=current_setting('test.unverified_session')::uuid$$,
  'P0001',
  'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
  'the central guard blocks delivery if either participant loses verified-adult status'
