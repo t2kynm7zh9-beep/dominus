@@ -404,43 +404,43 @@ select extensions.ok(
 
 -- Blocking revokes shared relationship access for both accounts. Removing the
 -- block does not restore access: a future explicit reauthorization flow is required.
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 insert into public.blocks(blocker_id,blocked_id)
-values ('20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001');
+values ('20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001');
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 select extensions.is(
   (select count(*)::int from public.relationship_tasks
-   where id='40000000-0000-4000-8000-000000000004'),
+   where id='40000000-0000-4000-8000-000000000001'),
   0,
   'blocked participant cannot read shared relationship tasks'
 );
 select extensions.is(
-  public.can_access_relationship_content('30000000-0000-4000-8000-000000000005'),
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000001'),
   false,
   'block revokes the first participant shared relationship access'
 );
 
-select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 select extensions.is(
   (select count(*)::int from public.relationship_tasks
-   where id='40000000-0000-4000-8000-000000000004'),
+   where id='40000000-0000-4000-8000-000000000001'),
   0,
   'the blocker also loses shared relationship task access'
 );
 delete from public.blocks
-where blocker_id='20000000-0000-4000-8000-000000000003'
+where blocker_id='20000000-0000-4000-8000-000000000002'
   and blocked_id='20000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 select extensions.is(
-  public.can_access_relationship_content('30000000-0000-4000-8000-000000000005'),
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000001'),
   false,
   'unblocking alone does not silently restore relationship access'
 );
 select extensions.is(
   (select count(*)::int from public.relationship_tasks
-   where id='40000000-0000-4000-8000-000000000004'),
+   where id='40000000-0000-4000-8000-000000000001'),
   0,
   'private task history remains unavailable after unblocking'
 );
