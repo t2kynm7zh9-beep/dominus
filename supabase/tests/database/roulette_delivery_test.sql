@@ -407,7 +407,8 @@ select extensions.ok(
 );
 reset role;
 update public.participant_roulette_soft_boundary_approvals
-set expires_at=clock_timestamp()-interval '1 second'
+set approved_at=clock_timestamp()-interval '16 minutes',
+    expires_at=clock_timestamp()-interval '2 minutes'
 where session_id=current_setting('test.soft_consent_session')::uuid
   and user_id='86000000-0000-4000-8000-000000000003';
 set local role authenticated;
