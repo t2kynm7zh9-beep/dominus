@@ -416,7 +416,7 @@
     card.append(el("p","small muted","◷ "+session.duration_minutes+" min · "+(session.interaction_mode==="in_person"?"Fysisk":"Remote")));
 
     if(reviewError) {
-      card.append(el("div","notice error","Din egen grænsegennemgang kunne ikke kontrolleres. Opgaven kan ikke sendes, før kontrollen virker."));
+      card.append(el("div","notice error","Aktiviteten kan ikke godkendes. Den kan overskride en hård grænse, eller relationens/alderskontrollens status er ændret. Du kan afslå resultatet."));
     } else if(review?.required) {
       const reviewCard=el("div","notice");
       reviewCard.append(el("strong","","Aktiviteten berører en eller flere af dine bløde grænser."));
@@ -485,7 +485,7 @@
     });
     if(activeSession?.id!==session.id) return;
     if(error) {
-      card.append(el("div","notice error","Din grænsegennemgang kunne ikke indlæses. Du kan afslå opgaven, men ikke acceptere, før kontrollen virker."));
+      card.append(el("div","notice error","Aktiviteten kan ikke godkendes. Den kan overskride en hård grænse, eller relationens/alderskontrollens status er ændret. Du kan afslå opgaven, men ikke acceptere."));
     } else {
       review = data;
       if(review?.required) {
