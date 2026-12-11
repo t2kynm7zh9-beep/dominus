@@ -39,7 +39,7 @@ insert into public.roulette_activity_pool
 values
  ('challenge','Boundary filter fixture','A reviewed fixture used only by automated boundary tests.',10,'low','remote',
   'The fixture is used only to verify server-side boundary filtering.',clock_timestamp())
-returning id \\gset
+returning id \gset
 
 insert into public.roulette_activity_boundary_requirements
  (activity_id,catalog_version,attribute_key,required_value)
