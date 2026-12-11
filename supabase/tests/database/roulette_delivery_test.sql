@@ -331,7 +331,7 @@ select public.save_my_boundary_profile(
  '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
 );
 select set_config('test.blocked_session',
- public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')::text,true);
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 reset role;
 update public.roulette_sessions
 set activity_id=:'id',title='Boundary guard fixture',
@@ -349,6 +349,7 @@ select extensions.is(
  0,
  'a blocked Roulette task does not leave a chat message behind'
 );
+select public.cancel_roulette_session(current_setting('test.blocked_session')::uuid);
 select set_config('test.blocked_local_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','in_person')::text,true);
 reset role;
