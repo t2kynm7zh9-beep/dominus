@@ -354,7 +354,7 @@
     } else {
       if (activeSession.status === "revealed" && activeSession.display_mode === "shared") {
         if (activeSession.created_by === user?.id) {
-          renderDominantApproval(activeSession);
+          await renderDominantApproval(activeSession);
           say(activeSession.task_sent_at
             ? "Opgaven er sendt til chatten."
             : activeSession.local_approved_at
@@ -397,26 +397,61 @@
     }
   }
 
-  function renderDominantApproval(session) {
+  async function renderDominantApproval(session) {
     resultHost.replaceChildren();
+    let review=null;
+    let reviewError=false;
+    const {data,error}=await client.rpc("get_my_roulette_soft_boundary_review",{
+      target_session_id:session.id
+    });
+    if(activeSession?.id!==session.id) return;
+    if(error) reviewError=true;
+    else review=data;
+
     const card=el("div","card result scenario-result");
     card.append(el("span","pill","RESULTAT · "+categoryLabel(session.category).toUpperCase()));
     card.append(el("h2","",session.title||"Aktivitet"));
     card.append(el("p","",personalizeActivityText(session.description,session)));
     if(session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: "+personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ "+session.duration_minutes+" min · "+(session.interaction_mode==="in_person"?"Fysisk":"Remote")));
+
+    if(reviewError) {
+      card.append(el("div","notice error","Din egen grænsegennemgang kunne ikke kontrolleres. Opgaven kan ikke sendes, før kontrollen virker."));
+    } else if(review?.required) {
+      const reviewCard=el("div","notice");
+      reviewCard.append(el("strong","","Aktiviteten berører en eller flere af dine bløde grænser."));
+      reviewCard.append(el("p","small","Du skal selv tage stilling til dine egne grænser. Du kan ikke godkende den anden deltagers grænser."));
+      const list=el("ul","");
+      for(const conflict of (review.conflicts||[])) {
+        list.append(el("li","small",
+          conflict.attribute_key.replaceAll("_"," ")+": din grænse er "+conflict.boundary_value+
+          ", mens aktiviteten er klassificeret som "+conflict.required_value+"."));
+      }
+      reviewCard.append(list);
+      if(review.approved) {
+        reviewCard.append(el("p","small success","Din godkendelse af denne konkrete aktivitet udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+"."));
+      } else {
+        reviewCard.append(el("p","small","Godkendelsen gælder kun denne aktivitet og højst 15 minutter."));
+        reviewCard.append(button("Jeg accepterer min egen bløde grænse","",()=>approveSoftBoundary(session)));
+      }
+      card.append(reviewCard);
+    }
+
+    const canDeliver=!reviewError && (!review?.required || review.approved);
     if(session.task_sent_at) {
-      card.append(el("div","notice success","Opgaven er sendt til chatten som en besked fra dig."));
+      card.append(el("div","notice success","Opgaven er sendt til chatten som et forslag. Modtageren skal selv gennemgå sine eventuelle bløde grænser og acceptere."));
     } else {
       card.append(el("div","notice","Resultatet er privat for dig, indtil du vælger levering. At spinne er ikke et samtykke til at udføre opgaven."));
-      if(session.interaction_mode==="in_person") card.append(el("p","small muted","Ved privat fysisk brug skal den anden deltager have forklaret opgaven og give et tydeligt mundtligt ja, før I begynder."));
-      if(session.local_approved_at) {
-        card.append(el("div","notice success","Godkendt til privat/fysisk brug. Den anden deltager har ikke fået en besked eller notifikation. Forklar opgaven og få et tydeligt mundtligt ja før start."));
-        card.append(button("Send nu til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
-      } else {
-        card.append(button("Send til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
-        if(session.interaction_mode==="in_person") {
-          card.append(button("Kun til mig · fysisk fremmøde","secondary",()=>approveLocalTask(session)));
+      if(session.interaction_mode==="in_person") card.append(el("p","small muted","Ved privat fysisk brug skal den anden deltager have forklaret opgaven og give et tydeligt mundtligt ja før start."));
+      if(canDeliver) {
+        if(session.local_approved_at) {
+          card.append(el("div","notice success","Godkendt til privat/fysisk brug. Den anden deltager har ikke fået en besked eller notifikation."));
+          card.append(button("Send nu til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
+        } else {
+          card.append(button("Send til "+relationLabel(relationships.find(r=>r.id===session.relationship_id)),"",()=>approveAndSendTask(session)));
+          if(session.interaction_mode==="in_person" && !review?.required) {
+            card.append(button("Kun til mig · fysisk fremmøde","secondary",()=>approveLocalTask(session)));
+          }
         }
       }
       card.append(button("Afslå resultat","secondary",()=>declineDominantTask(session)));
