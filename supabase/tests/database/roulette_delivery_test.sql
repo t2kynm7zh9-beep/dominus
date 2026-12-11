@@ -443,7 +443,7 @@ select extensions.throws_ok(
 );
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select public.cancel_roulette_session(current_setting('test.soft_consent_session')::uuid);
+select public.stop_roulette_session(current_setting('test.soft_consent_session')::uuid);
 select public.save_my_boundary_profile('[]'::jsonb,true);
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select public.save_my_boundary_profile('[]'::jsonb,true);
