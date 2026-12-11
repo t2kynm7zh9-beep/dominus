@@ -500,7 +500,8 @@
         }
         reviewCard.append(list);
         if(review.approved) {
-          reviewCard.append(el("p","small success","Du har godkendt denne konkrete aktivitet. Godkendelsen udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+"."));
+          reviewCard.append(el("p","small success","Du har godkendt denne konkrete aktivitet. Godkendelsen udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+". Du kan trække den tilbage, indtil opgaven er accepteret."));
+          reviewCard.append(button("Træk min godkendelse tilbage","secondary",()=>withdrawSoftBoundary(session)));
         } else {
           reviewCard.append(el("p","small","Et ja gælder kun denne aktivitet i højst 15 minutter. Du kan altid afslå eller stoppe."));
           reviewCard.append(button("Jeg accepterer denne bløde grænse","",()=>approveSoftBoundary(session)));
@@ -577,7 +578,12 @@
       await saveTaskOptions(session.id);
       const {error}=await client.rpc("approve_roulette_and_send_task",{target_session_id:session.id});
       if(user?.id!==requestedUserId) return;
-      if(error) return say("Opgaven kunne ikke sendes. Kontrollér, at chatten er aktiv, og prøv igen.","error");
+      if(error) {
+        if(String(error.message||"").includes("task creator must personally approve")) {
+          return say("Din personlige godkendelse mangler eller er udløbet. Gennemgå dine bløde grænser og godkend aktiviteten igen, før du sender den.","error");
+        }
+        return say("Opgaven kunne ikke sendes. Kontrollér, at chatten er aktiv, og prøv igen.","error");
+      }
       say("Opgaven er sendt til chatten som en besked fra dig.","success");
       await refresh();
     },"Opgaven kunne ikke sendes på grund af en forbindelsesfejl.");
