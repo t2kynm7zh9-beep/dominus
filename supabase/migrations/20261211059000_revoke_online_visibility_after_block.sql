@@ -14,10 +14,20 @@ begin
   from public.relationships r
   where r.id=p_relationship_id
     and r.status='active'
-    and auth.uid() in (r.initiator_id,r.invitee_id)
-    and public.can_access_relationship_content(r.id);
+    and auth.uid() in (r.initiator_id,r.invitee_id);
   if not found then raise exception 'Active relationship required'; end if;
 
+  -- Consent withdrawal must remain available even after a block, role change,
+  -- or loss of profile consent. Enabling visibility is the privileged action.
+  if not p_enabled then
+    delete from public.relationship_presence_preferences
+    where relationship_id=p_relationship_id and visible_user_id=auth.uid();
+    return true;
+  end if;
+
+  if not public.can_access_relationship_content(rel.id) then
+    raise exception 'Active relationship required';
+  end if;
   my_role:=case when rel.initiator_id=auth.uid()
     then rel.initiator_relation_role else rel.invitee_relation_role end;
   if my_role not in ('dominant','undefined') then
@@ -28,20 +38,14 @@ begin
     raise exception 'Active profile consent and age verification required';
   end if;
 
-  if p_enabled then
-    insert into public.relationship_presence_preferences(
-      relationship_id,visible_user_id,enabled,updated_at
-    ) values(p_relationship_id,auth.uid(),true,now())
-    on conflict(relationship_id,visible_user_id)
-    do update set enabled=true,updated_at=now();
-  else
-    delete from public.relationship_presence_preferences
-    where relationship_id=p_relationship_id and visible_user_id=auth.uid();
-  end if;
+  insert into public.relationship_presence_preferences(
+    relationship_id,visible_user_id,enabled,updated_at
+  ) values(p_relationship_id,auth.uid(),true,now())
+  on conflict(relationship_id,visible_user_id)
+  do update set enabled=true,updated_at=now();
   return true;
 end;
 $$;
-
 create or replace function public.set_my_online_presence()
 returns boolean
 language plpgsql
