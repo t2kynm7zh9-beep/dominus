@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(24);
+select select extensions.plan(28);;
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -126,6 +126,32 @@ values('84100000-0000-4000-8000-000000000004','84100000-0000-4000-8000-000000000
 select extensions.is(
  (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000003'::uuid])),
  0,'a block in either direction immediately hides online presence'
+);
+
+-- Removing the block must not restore relationship-scoped online visibility.
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000004',true);
+delete from public.blocks
+where blocker_id='84100000-0000-4000-8000-000000000004'
+  and blocked_id='84100000-0000-4000-8000-000000000003';
+
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.get_online_status(array['84100000-0000-4000-8000-000000000004'::uuid])),
+ 0,'unblocking does not restore online visibility for the revoked relationship'
+);
+select extensions.is(
+ (select count(*)::int from public.get_my_online_visibility()
+  where relationship_id='85100000-0000-4000-8000-000000000002'),
+ 0,'revoked relationship online preference is no longer visible'
+);
+select extensions.is(
+ public.set_my_online_presence(),false,
+ 'participant cannot publish presence using only a revoked relationship opt-in'
+);
+select extensions.throws_ok(
+ $select public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',true)$,
+ 'P0001','Active relationship required',
+ 'participant cannot re-enable online visibility on a revoked relationship'
 );
 
 -- A role change away from Top must revoke the previous relationship opt-in.
