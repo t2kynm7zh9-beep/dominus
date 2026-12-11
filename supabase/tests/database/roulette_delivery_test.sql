@@ -444,7 +444,7 @@ select extensions.is(
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.throws_ok(
- $select * from public.participant_roulette_soft_boundary_approvals$,
+ $$select * from public.participant_roulette_soft_boundary_approvals$$,
  '42501',
  'permission denied for table participant_roulette_soft_boundary_approvals',
  'participants cannot directly read the private soft-boundary approval ledger'
