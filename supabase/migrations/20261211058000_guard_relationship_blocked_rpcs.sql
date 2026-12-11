@@ -724,3 +724,278 @@ begin
   return exists(select 1 from public.relationship_gallery_permissions gp where gp.relationship_id=rel.id and gp.owner_id=p_owner_id and gp.viewer_id=viewer and gp.enabled=true);
 end;
 $$;
+
+
+-- Additional SECURITY DEFINER Roulette RPCs must share the same block gate.
+create or replace function public.approve_roulette_local_task(target_session_id uuid)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  caller_role text;
+  other_role text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or s.created_by <> auth.uid() or s.status <> 'revealed'
+     or s.delivery_mode <> 'local' or s.task_sent_at is not null
+     or s.interaction_mode <> 'in_person' or s.display_mode<>'shared' then
+    raise exception 'Only the creator can approve an unsent local physical task';
+  end if;
+
+  select * into r from public.relationships where id=s.relationship_id for update;
+  if not found or r.status <> 'active'
+     or not public.can_access_relationship_content(s.relationship_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+
+  caller_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+  other_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.invitee_relation_role,'undefined')
+    else coalesce(r.initiator_relation_role,'undefined') end;
+
+  if not (
+    (coalesce(r.initiator_relation_role,'undefined')='undefined'
+      and coalesce(r.invitee_relation_role,'undefined')='undefined')
+    or (caller_role='dominant' and other_role in ('sub','slave'))
+  ) then
+    raise exception 'Only an equal undecided participant or the assigned Top may approve this task';
+  end if;
+
+  update public.roulette_sessions
+  set local_approved_at=coalesce(local_approved_at,now())
+  where id=target_session_id
+  returning local_approved_at into s.local_approved_at;
+  return s.local_approved_at;
+end;
+$$;
+
+create or replace function public.approve_roulette_and_send_task(target_session_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  c public.chat_conversations%rowtype;
+  caller_role text;
+  other_role text;
+  message_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or s.status <> 'revealed' or s.created_by <> auth.uid()
+     or s.task_sent_at is not null or s.delivery_mode not in ('local','chat') or s.display_mode<>'shared' then
+    raise exception 'Only the creator can explicitly send an unsent revealed task';
+  end if;
+
+  select * into r from public.relationships where id=s.relationship_id for update;
+  if not found or r.status <> 'active'
+     or auth.uid() not in (r.initiator_id,r.invitee_id)
+     or not public.can_access_relationship_content(s.relationship_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+
+  caller_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+  other_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.invitee_relation_role,'undefined')
+    else coalesce(r.initiator_relation_role,'undefined') end;
+
+  if not (
+    (coalesce(r.initiator_relation_role,'undefined')='undefined'
+      and coalesce(r.invitee_relation_role,'undefined')='undefined')
+    or (caller_role='dominant' and other_role in ('sub','slave'))
+  ) then
+    raise exception 'Only an equal undecided participant or the assigned Top may send this task';
+  end if;
+
+  select * into c from public.chat_conversations
+  where relationship_id=s.relationship_id and status='active'
+    and (requester_id=auth.uid() or recipient_id=auth.uid())
+  order by created_at desc limit 1 for update;
+  if not found then raise exception 'An active chat must be opened before sending a Roulette task'; end if;
+
+  insert into public.chat_messages(conversation_id,sender_id,body,roulette_session_id)
+  values (
+    c.id,auth.uid(),
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
+    'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
+    case when nullif(s.task_options->>'clothing','') is not null
+      then E'\nPåklædning: ' || (s.task_options->>'clothing') else '' end ||
+    case when nullif(s.task_options->>'equipment','') is not null
+      then E'\nRemedier: ' || (s.task_options->>'equipment') else '' end ||
+    case when nullif(s.task_options->>'timeframe','') is not null
+      then E'\nTidshorisont: ' || (s.task_options->>'timeframe') else '' end,
+    s.id
+  ) returning id into message_id;
+
+  update public.roulette_sessions
+  set delivery_mode='chat',dominant_approved_at=now(),task_sent_at=now()
+  where id=target_session_id;
+
+  return message_id;
+end;
+$$;
+
+create or replace function public.update_dominant_roulette_options(
+  target_session_id uuid,
+  target_options jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  caller_role text;
+  other_role text;
+  normalized jsonb;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if coalesce(jsonb_typeof(target_options),'') <> 'object'
+     or (target_options - array['clothing','equipment','timeframe']) <> '{}'::jsonb
+     or coalesce(length(target_options->>'clothing'),0)>200
+     or coalesce(length(target_options->>'equipment'),0)>200
+     or coalesce(length(target_options->>'timeframe'),0)>40 then
+    raise exception 'Invalid Roulette options';
+  end if;
+
+  normalized := jsonb_strip_nulls(jsonb_build_object(
+    'clothing',nullif(btrim(target_options->>'clothing'),''),
+    'equipment',nullif(btrim(target_options->>'equipment'),''),
+    'timeframe',nullif(btrim(target_options->>'timeframe'),'')
+  ));
+
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or s.created_by<>auth.uid() or s.status<>'revealed'
+     or s.task_sent_at is not null or s.delivery_mode not in ('local','chat') or s.display_mode<>'shared' then
+    raise exception 'Only the creator may adjust an unsent Roulette task';
+  end if;
+
+  select * into r from public.relationships where id=s.relationship_id for update;
+  if not found or r.status<>'active'
+     or not public.can_access_relationship_content(s.relationship_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'An active, age-verified relationship is required';
+  end if;
+
+  caller_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+  other_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.invitee_relation_role,'undefined')
+    else coalesce(r.initiator_relation_role,'undefined') end;
+
+  if not (
+    (coalesce(r.initiator_relation_role,'undefined')='undefined'
+      and coalesce(r.invitee_relation_role,'undefined')='undefined')
+    or (caller_role='dominant' and other_role in ('sub','slave'))
+  ) then
+    raise exception 'Only an equal undecided participant or the assigned Top may adjust this task';
+  end if;
+
+  update public.roulette_sessions set task_options=normalized where id=target_session_id;
+  return normalized;
+end;
+$$;
+
+create or replace function public.get_my_pending_roulette_tasks(target_relationship_id uuid)
+returns table(
+  id uuid,title text,description text,completion_criteria text,
+  duration_minutes integer,interaction_mode text,task_options jsonb,created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not public.is_relationship_participant(target_relationship_id)
+     or not public.can_access_relationship_content(target_relationship_id) then
+    raise exception 'Relationship participant required';
+  end if;
+  return;
+end;
+$$;
+
+create or replace function public.respond_to_dominant_roulette_task(
+  target_session_id uuid,
+  target_decision text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.roulette_sessions%rowtype;
+  r public.relationships%rowtype;
+  recipient_role text;
+  creator_role text;
+  undecided boolean;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid task response'; end if;
+
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or s.status<>'revealed' or s.delivery_mode<>'chat'
+     or s.task_sent_at is null or s.created_by=auth.uid() then
+    raise exception 'No delivered task is awaiting your response';
+  end if;
+
+  select * into r from public.relationships where id=s.relationship_id for update;
+  if not found or r.status<>'active'
+     or auth.uid() not in (r.initiator_id,r.invitee_id)
+     or not public.can_access_relationship_content(s.relationship_id)
+     or not public.is_age_verified(r.initiator_id)
+     or not public.is_age_verified(r.invitee_id) then
+    raise exception 'The relationship is no longer active';
+  end if;
+
+  undecided := coalesce(r.initiator_relation_role,'undefined')='undefined'
+    and coalesce(r.invitee_relation_role,'undefined')='undefined';
+  recipient_role := case when auth.uid()=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+  creator_role := case when s.created_by=r.initiator_id
+    then coalesce(r.initiator_relation_role,'undefined')
+    else coalesce(r.invitee_relation_role,'undefined') end;
+
+  if not (
+    (undecided)
+    or (creator_role='dominant' and recipient_role in ('sub','slave'))
+  ) then
+    raise exception 'Only the task recipient may respond';
+  end if;
+
+  update public.roulette_sessions set status=target_decision,resolved_at=now()
+  where id=target_session_id;
+
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision)
+  on conflict (session_id,user_id) do update
+    set decision=excluded.decision,responded_at=now();
+
+  return target_decision;
+end;
+$$;
