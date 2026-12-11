@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(42);
+select extensions.plan(44);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -347,6 +347,25 @@ select extensions.is(
  (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.blocked_session')::uuid),
  0,
  'a blocked Roulette task does not leave a chat message behind'
+);
+select set_config('test.blocked_local_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','in_person')::text,true);
+reset role;
+update public.roulette_sessions
+set activity_id=:'id',title='Boundary guard fixture',
+    description='An intentionally over-limit activity for the database guard test.'
+where id=current_setting('test.blocked_local_session')::uuid;
+set local role authenticated;
+select extensions.throws_ok(
+ $select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$,
+ 'P0001',
+ 'Roulette activity does not fit both participants current active boundary profiles',
+ 'the central database guard also blocks local approval when a soft boundary is exceeded'
+);
+select extensions.is(
+ (select local_approved_at is null from public.roulette_sessions where id=current_setting('test.blocked_local_session')::uuid),
+ true,
+ 'a blocked local approval leaves the private task unapproved'
 );
 select public.save_my_boundary_profile('[]'::jsonb,true);
 
