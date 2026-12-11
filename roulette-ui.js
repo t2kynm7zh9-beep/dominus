@@ -432,7 +432,7 @@
         reviewCard.append(el("p","small success","Din godkendelse af denne konkrete aktivitet udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+". Du kan trække den tilbage, indtil opgaven er accepteret."));
         reviewCard.append(button("Træk min godkendelse tilbage","secondary",()=>withdrawSoftBoundary(session)));
       } else {
-        reviewCard.append(el("p","small","Godkendelsen gælder kun denne aktivitet og højst 15 minutter."));
+        reviewCard.append(el("p","small","Et ja gælder kun denne konkrete aktivitet i højst 15 minutter. Det ændrer ikke din grænseprofil og er ikke et generelt samtykke. Du kan trække godkendelsen tilbage før accept og altid stoppe aktiviteten."));
         reviewCard.append(button("Jeg accepterer min egen bløde grænse","",()=>approveSoftBoundary(session)));
       }
       card.append(reviewCard);
@@ -503,7 +503,7 @@
           reviewCard.append(el("p","small success","Du har godkendt denne konkrete aktivitet. Godkendelsen udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+". Du kan trække den tilbage, indtil opgaven er accepteret."));
           reviewCard.append(button("Træk min godkendelse tilbage","secondary",()=>withdrawSoftBoundary(session)));
         } else {
-          reviewCard.append(el("p","small","Et ja gælder kun denne aktivitet i højst 15 minutter. Du kan altid afslå eller stoppe."));
+          reviewCard.append(el("p","small","Et ja gælder kun denne konkrete aktivitet i højst 15 minutter. Det ændrer ikke din grænseprofil og er ikke et generelt samtykke. Du kan trække godkendelsen tilbage før accept og altid afslå eller stoppe aktiviteten."));
           reviewCard.append(button("Jeg accepterer denne bløde grænse","",()=>approveSoftBoundary(session)));
         }
         card.append(reviewCard);
