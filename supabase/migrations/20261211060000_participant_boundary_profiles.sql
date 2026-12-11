@@ -88,7 +88,7 @@ begin
   if auth.uid() is null then
     raise exception 'Authentication required';
   end if;
-  if p_activate is null or jsonb_typeof(p_items) <> 'array' then
+  if p_activate is null or jsonb_typeof(p_items) is distinct from 'array' then
     raise exception 'Boundary items must be a JSON array';
   end if;
 
