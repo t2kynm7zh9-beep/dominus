@@ -16159,13 +16159,43 @@ begin
 end;
 $$;
 
+create or replace function public.withdraw_my_roulette_soft_boundary_approval(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  s public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into s from public.roulette_sessions
+  where id=target_session_id for update;
+  if not found or s.status <> 'revealed'
+     or auth.uid() not in (
+       select r.initiator_id from public.relationships r where r.id=s.relationship_id
+       union
+       select r.invitee_id from public.relationships r where r.id=s.relationship_id
+     ) then
+    raise exception 'Only a participant may withdraw approval before acceptance';
+  end if;
+  delete from public.participant_roulette_soft_boundary_approvals a
+  where a.session_id=s.id and a.user_id=auth.uid();
+  return found;
+end;
+$;
+
 revoke all on function public.get_my_roulette_soft_boundary_review(uuid)
   from public, anon;
 revoke all on function public.approve_my_roulette_soft_boundary(uuid)
   from public, anon;
+revoke all on function public.withdraw_my_roulette_soft_boundary_approval(uuid)
+  from public, anon;
 grant execute on function public.get_my_roulette_soft_boundary_review(uuid)
   to authenticated;
 grant execute on function public.approve_my_roulette_soft_boundary(uuid)
+  to authenticated;
+grant execute on function public.withdraw_my_roulette_soft_boundary_approval(uuid)
   to authenticated;
 
 -- Delivery is only a proposal: hard conflicts still block, soft conflicts are
