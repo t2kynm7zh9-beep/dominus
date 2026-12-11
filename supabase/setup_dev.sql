@@ -15075,3 +15075,391 @@ comment on function public.save_my_boundary_profile(jsonb,boolean) is
   'Atomically replaces the caller own boundary profile and increments its version. Only catalog-defined attributes and values are accepted.';
 comment on function public.withdraw_my_boundary_profile() is
   'Withdraws the caller own boundary profile and removes its items, regardless of relationship state.';
+
+-- ===== supabase/migrations/20261211070000_roulette_boundary_enforcement.sql =====
+
+-- Reviewed, versioned Roulette boundary catalog and fail-closed activity filter.
+-- This migration only changes the development branch. It does not deploy to Supabase.
+
+insert into public.boundary_attribute_catalog
+  (catalog_version, attribute_key, allowed_values, is_active)
+values
+  (1, 'physical_contact', array['none','non_intimate','intimate'], true),
+  (1, 'public_setting', array['private','public'], true),
+  (1, 'body_exposure', array['none','partial','full'], true),
+  (1, 'pain', array['none','mild','high'], true),
+  (1, 'restraint', array['none','light','restrictive'], true),
+  (1, 'humiliation', array['none','mild','high'], true),
+  (1, 'financial_commitment', array['none','low','high'], true)
+on conflict (catalog_version, attribute_key) do nothing;
+
+alter table public.roulette_activity_pool
+  add column if not exists boundary_reviewed_at timestamptz;
+
+create table if not exists public.roulette_activity_boundary_requirements (
+  activity_id uuid not null references public.roulette_activity_pool(id) on delete cascade,
+  catalog_version integer not null,
+  attribute_key text not null,
+  required_value text not null,
+  created_at timestamptz not null default now(),
+  primary key (activity_id, catalog_version, attribute_key),
+  foreign key (catalog_version, attribute_key)
+    references public.boundary_attribute_catalog(catalog_version, attribute_key)
+);
+
+alter table public.roulette_activity_boundary_requirements enable row level security;
+revoke all on public.roulette_activity_boundary_requirements from public, anon, authenticated;
+
+-- Existing curated activities have been reviewed against the current catalog.
+-- Their requirements are deliberately conservative: no contact, exposure, pain,
+-- restraint, humiliation, public setting, or financial commitment.
+insert into public.roulette_activity_boundary_requirements
+  (activity_id, catalog_version, attribute_key, required_value)
+select p.id, 1, c.attribute_key,
+       case c.attribute_key
+         when 'public_setting' then 'private'
+         else 'none'
+       end
+from public.roulette_activity_pool p
+cross join public.boundary_attribute_catalog c
+where p.active = true
+  and c.catalog_version = 1
+  and c.is_active = true
+on conflict (activity_id, catalog_version, attribute_key) do nothing;
+
+update public.roulette_activity_pool p
+set boundary_reviewed_at = clock_timestamp()
+where p.active = true
+  and not exists (
+    select 1
+    from public.boundary_attribute_catalog c
+    where c.catalog_version = 1
+      and c.is_active = true
+      and not exists (
+        select 1
+        from public.roulette_activity_boundary_requirements r
+        where r.activity_id = p.id
+          and r.catalog_version = c.catalog_version
+          and r.attribute_key = c.attribute_key
+      )
+  );
+
+-- An activity is eligible only when BOTH participants have active profiles
+-- for the current catalog, the activity has a complete reviewed classification,
+-- and neither participant has a hard boundary exceeded by the activity.
+create or replace function public.is_roulette_activity_allowed(
+  target_activity_id uuid,
+  participant_a uuid,
+  participant_b uuid
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  current_catalog_version integer;
+  active_attribute_count integer;
+  requirement_count integer;
+begin
+  if target_activity_id is null
+     or participant_a is null
+     or participant_b is null
+     or participant_a = participant_b then
+    return false;
+  end if;
+
+  select max(c.catalog_version) into current_catalog_version
+  from public.boundary_attribute_catalog c
+  where c.is_active = true;
+
+  if current_catalog_version is null then
+    return false;
+  end if;
+
+  if not exists (
+    select 1 from public.participant_boundary_profiles p
+    where p.user_id = participant_a
+      and p.status = 'active'
+      and p.catalog_version = current_catalog_version
+  ) or not exists (
+    select 1 from public.participant_boundary_profiles p
+    where p.user_id = participant_b
+      and p.status = 'active'
+      and p.catalog_version = current_catalog_version
+  ) then
+    return false;
+  end if;
+
+  select count(*) into active_attribute_count
+  from public.boundary_attribute_catalog c
+  where c.catalog_version = current_catalog_version
+    and c.is_active = true;
+
+  select count(*) into requirement_count
+  from public.roulette_activity_boundary_requirements r
+  where r.activity_id = target_activity_id
+    and r.catalog_version = current_catalog_version;
+
+  if requirement_count <> active_attribute_count then
+    return false;
+  end if;
+
+  if not exists (
+    select 1
+    from public.roulette_activity_pool a
+    where a.id = target_activity_id
+      and a.active = true
+      and a.boundary_reviewed_at is not null
+  ) then
+    return false;
+  end if;
+
+  -- Missing catalog values or incomplete classifications fail closed.
+  if exists (
+    select 1
+    from public.roulette_activity_boundary_requirements r
+    join public.boundary_attribute_catalog c
+      on c.catalog_version = r.catalog_version
+     and c.attribute_key = r.attribute_key
+     and c.is_active = true
+    where r.activity_id = target_activity_id
+      and r.catalog_version = current_catalog_version
+      and array_position(c.allowed_values, r.required_value) is null
+  ) then
+    return false;
+  end if;
+
+  -- A boundary value is the highest level the participant permits.
+  -- Until the UI can present and collect an explicit soft-boundary review,
+  -- both hard and soft exceedances are blocked conservatively.
+  if exists (
+    select 1
+    from public.participant_boundary_items b
+    join public.boundary_attribute_catalog c
+      on c.catalog_version = b.catalog_version
+     and c.attribute_key = b.attribute_key
+     and c.is_active = true
+    join public.roulette_activity_boundary_requirements r
+      on r.activity_id = target_activity_id
+     and r.catalog_version = b.catalog_version
+     and r.attribute_key = b.attribute_key
+    where b.profile_user_id in (participant_a, participant_b)
+      and b.severity in ('hard','soft')
+      and array_position(c.allowed_values, r.required_value)
+          > array_position(c.allowed_values, b.attribute_value)
+  ) then
+    return false;
+  end if;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.is_roulette_activity_allowed(uuid,uuid,uuid)
+  from public, anon, authenticated;
+
+-- A profile change invalidates any open Roulette result for that participant.
+-- This prevents an already-revealed activity from remaining actionable after
+-- either participant changes or withdraws their boundary profile.
+create or replace function public.cancel_open_roulette_after_boundary_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  changed_user_id uuid;
+begin
+  changed_user_id := coalesce(new.user_id, old.user_id);
+
+  update public.roulette_sessions s
+  set status = 'cancelled',
+      resolved_at = clock_timestamp()
+  from public.relationships r
+  where r.id = s.relationship_id
+    and changed_user_id in (r.initiator_id, r.invitee_id)
+    and s.status in ('waiting','revealed');
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists cancel_roulette_after_boundary_profile_change
+  on public.participant_boundary_profiles;
+create trigger cancel_roulette_after_boundary_profile_change
+after insert or update or delete
+on public.participant_boundary_profiles
+for each row execute function public.cancel_open_roulette_after_boundary_change();
+
+comment on table public.boundary_attribute_catalog is
+  'Reviewed ordered safety dimensions. Boundary values represent the maximum level a participant permits.';
+comment on table public.roulette_activity_boundary_requirements is
+  'Server-maintained complete classification for each Roulette activity. Unreviewed or incomplete activities are ineligible.';
+comment on function public.is_roulette_activity_allowed(uuid,uuid,uuid) is
+  'Fail-closed shared filter: requires current active profiles for both participants and blocks any activity exceeding either hard boundary.';
+
+-- ===== supabase/migrations/20261211080000_roulette_boundary_integration.sql =====
+
+-- Enforce the shared boundary filter at the Roulette reveal and acceptance points.
+-- No client-side filtering is trusted for safety.
+
+create or replace function public.mark_roulette_ready(target_session_id uuid)
+returns table(session_status text, activity_title text, activity_description text, activity_duration integer, activity_intensity text, activity_mode text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  ready_count integer;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into session_row from public.roulette_sessions s
+  where s.id = target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+
+  select * into relationship_row from public.relationships r
+  where r.id = session_row.relationship_id for update;
+  if not found or relationship_row.status <> 'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+
+  if session_row.status <> 'waiting' then
+    return query select session_row.status,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.description else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.duration_minutes else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.intensity else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.mode else null end;
+    return;
+  end if;
+
+  insert into public.roulette_ready(session_id,user_id)
+  values(target_session_id,auth.uid()) on conflict do nothing;
+
+  select count(*) into ready_count
+  from public.roulette_ready rr
+  where rr.session_id = target_session_id;
+
+  if ready_count = 2 then
+    select * into chosen
+    from public.roulette_activity_pool p
+    where p.category = session_row.category
+      and p.active = true
+      and public.is_roulette_activity_allowed(
+        p.id, relationship_row.initiator_id, relationship_row.invitee_id
+      )
+    order by random()
+    limit 1;
+
+    if not found then
+      raise exception 'No reviewed Roulette activity fits both active boundary profiles';
+    end if;
+
+    update public.roulette_sessions s set
+      status='revealed',
+      activity_id=chosen.id,
+      title=chosen.title,
+      description=chosen.description,
+      duration_minutes=chosen.duration_minutes,
+      intensity=chosen.intensity,
+      mode=chosen.mode,
+      completion_criteria=chosen.completion_criteria,
+      revealed_at=clock_timestamp()
+    where s.id=target_session_id returning * into session_row;
+  end if;
+
+  return query select session_row.status,
+    case when session_row.status='revealed' then session_row.title else null end,
+    case when session_row.status='revealed' then session_row.description else null end,
+    case when session_row.status='revealed' then session_row.duration_minutes else null end,
+    case when session_row.status='revealed' then session_row.intensity else null end,
+    case when session_row.status='revealed' then session_row.mode else null end;
+end;
+$$;
+
+create or replace function public.respond_roulette(target_session_id uuid, target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  if session_row.status <> 'revealed' then
+    raise exception 'Roulette result is not awaiting a response';
+  end if;
+
+  if target_decision = 'accepted' then
+    select * into relationship_row from public.relationships r
+    where r.id = session_row.relationship_id for update;
+    if not found or relationship_row.status <> 'active'
+       or not public.is_age_verified(relationship_row.initiator_id)
+       or not public.is_age_verified(relationship_row.invitee_id) then
+      raise exception 'Both verified adults must remain in an active relationship';
+    end if;
+
+    if not public.is_roulette_activity_allowed(
+      session_row.activity_id,
+      relationship_row.initiator_id,
+      relationship_row.invitee_id
+    ) then
+      update public.roulette_sessions
+      set status='cancelled',resolved_at=clock_timestamp()
+      where id=target_session_id;
+      return 'cancelled';
+    end if;
+  end if;
+
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+
+  if target_decision='declined' then
+    update public.roulette_sessions
+    set status='declined',resolved_at=clock_timestamp()
+    where id=target_session_id;
+    return 'declined';
+  end if;
+
+  select count(*) into accepted_count
+  from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+
+  if accepted_count=2 then
+    update public.roulette_sessions
+    set status='accepted',resolved_at=clock_timestamp()
+    where id=target_session_id;
+    return 'accepted';
+  end if;
+
+  return 'awaiting_other';
+end;
+$$;
+
+comment on function public.mark_roulette_ready(uuid) is
+  'Reveals only activities that pass the server-side boundary filter for both relationship participants.';
+comment on function public.respond_roulette(uuid,text) is
+  'Requires a fresh boundary check before acceptance; either participant can still decline.';
