@@ -110,8 +110,8 @@ with check (
   and (created_by = auth.uid() or assigned_to = auth.uid())
 );
 
--- Schedule history is readable while the relationship is accessible; its RPC
--- mutations are guarded separately in the same migration.
+-- Schedule history is readable only while shared relationship access is allowed.
+-- SECURITY DEFINER schedule mutation RPCs receive explicit guards in a follow-up.
 drop policy if exists relationship_schedule_items_participant_read
   on public.relationship_schedule_items;
 create policy relationship_schedule_items_participant_read
