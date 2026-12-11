@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(29);
+select extensions.plan(31);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -156,6 +156,24 @@ select extensions.throws_ok(
 select extensions.is(
  public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',false),
  true,'participant can still withdraw online visibility after block revocation'
+);
+
+-- Withdrawing consent must also remain possible after the relationship ends.
+reset role;
+update public.relationships set status='ended'
+where id='85100000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','84100000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',false),
+ true,'participant can withdraw online visibility after the relationship has ended'
+);
+reset role;
+select extensions.is(
+ (select count(*)::int from public.relationship_presence_preferences
+  where relationship_id='85100000-0000-4000-8000-000000000002'
+    and visible_user_id='84100000-0000-4000-8000-000000000003'),
+ 0,'ended relationship online visibility preference is physically removed'
 );
 
 -- A role change away from Top must revoke the previous relationship opt-in.
