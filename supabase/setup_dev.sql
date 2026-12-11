@@ -14964,7 +14964,10 @@ begin
     from jsonb_array_elements(p_items) as x(value)
     where jsonb_typeof(x.value) <> 'object'
        or (x.value - array['attribute_key','value','severity']) <> '{}'::jsonb
-       or jsonb_object_length(x.value) <> 3
+       or case when jsonb_typeof(x.value) = 'object'
+          then (select count(*) from jsonb_object_keys(x.value)) <> 3
+          else true
+       end
        or jsonb_typeof(x.value->'attribute_key') <> 'string'
        or jsonb_typeof(x.value->'value') <> 'string'
        or jsonb_typeof(x.value->'severity') <> 'string'
