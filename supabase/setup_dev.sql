@@ -13563,23 +13563,16 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  matched_relationship_id uuid;
 begin
-  select r.id into matched_relationship_id
+  -- One block can relate to several historical relationship records between
+  -- the same two accounts. Revoke each record, not only the newest one.
+  insert into public.relationship_access_revocations(relationship_id, revoked_by)
+  select r.id, new.blocker_id
   from public.relationships r
-  where (
-      (r.initiator_id = new.blocker_id and r.invitee_id = new.blocked_id)
-      or (r.initiator_id = new.blocked_id and r.invitee_id = new.blocker_id)
-    )
-  order by r.created_at desc
-  limit 1;
+  where (r.initiator_id = new.blocker_id and r.invitee_id = new.blocked_id)
+     or (r.initiator_id = new.blocked_id and r.invitee_id = new.blocker_id)
+  on conflict (relationship_id) do nothing;
 
-  if matched_relationship_id is not null then
-    insert into public.relationship_access_revocations(relationship_id, revoked_by)
-    values (matched_relationship_id, new.blocker_id)
-    on conflict (relationship_id) do nothing;
-  end if;
   return new;
 end;
 $$;
