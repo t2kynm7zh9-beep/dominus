@@ -328,7 +328,7 @@ where c.catalog_version=1 and c.is_active;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select public.save_my_boundary_profile(
- '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
+ '[{"attribute_key":"physical_contact","value":"none","severity":"hard"}]'::jsonb,true
 );
 select set_config('test.blocked_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
@@ -342,7 +342,7 @@ select extensions.throws_ok(
  $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
  'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
- 'the central database guard blocks delivery when a soft boundary is exceeded'
+ 'the central database guard blocks delivery when a hard boundary is exceeded'
 );
 select extensions.is(
  (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.blocked_session')::uuid),
@@ -362,7 +362,7 @@ select extensions.throws_ok(
  $$select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$$,
  'P0001',
  'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
- 'the central database guard also blocks local approval when a soft boundary is exceeded'
+ 'the central database guard also blocks local approval when a hard boundary is exceeded'
 );
 select extensions.is(
  (select local_approved_at is null from public.roulette_sessions where id=current_setting('test.blocked_local_session')::uuid),
