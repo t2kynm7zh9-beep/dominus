@@ -374,3 +374,61 @@ begin
   return new_session_id;
 end;
 $$;
+
+
+-- Gallery sharing is relationship content: block revocation must survive unblock.
+create or replace function public.can_view_private_gallery(p_owner_id uuid,p_relationship_id uuid)
+returns boolean language plpgsql stable security definer set search_path = ''
+as $$
+declare rel public.relationships; viewer uuid := (select auth.uid()); owner_role text; viewer_role text;
+begin
+  if viewer is null then return false; end if;
+  if viewer=p_owner_id then return true; end if;
+  if not public.can_access_relationship_content(p_relationship_id) then return false; end if;
+  if p_relationship_id is null then return false; end if;
+  if not public.is_age_verified(viewer) or not public.is_age_verified(p_owner_id) then return false; end if;
+  if exists (select 1 from public.blocks b where
+    (b.blocker_id=viewer and b.blocked_id=p_owner_id)
+    or (b.blocker_id=p_owner_id and b.blocked_id=viewer)) then return false; end if;
+  select * into rel from public.relationships r
+   where r.id=p_relationship_id and r.status='active'
+     and viewer in (r.initiator_id,r.invitee_id)
+     and p_owner_id in (r.initiator_id,r.invitee_id);
+  if not found then return false; end if;
+  owner_role := case when p_owner_id=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
+  viewer_role := case when viewer=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
+  if owner_role in ('sub','slave') and viewer_role in ('dominant','undefined') then
+    return coalesce((select gp.enabled from public.relationship_gallery_permissions gp
+      where gp.relationship_id=rel.id and gp.owner_id=p_owner_id and gp.viewer_id=viewer),true);
+  end if;
+  return exists (
+    select 1 from public.relationship_gallery_permissions gp
+    where gp.relationship_id=rel.id and gp.owner_id=p_owner_id
+      and gp.viewer_id=viewer and gp.enabled=true
+  );
+end;
+$$;
+
+create or replace function public.set_relationship_gallery_access(p_relationship_id uuid,p_enabled boolean)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+declare rel public.relationships; other_user uuid; my_role text;
+begin
+  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+  select * into rel from public.relationships r
+   where r.id=p_relationship_id and r.status='active'
+     and (select auth.uid()) in (r.initiator_id,r.invitee_id)
+     and public.can_access_relationship_content(p_relationship_id) for update;
+  if not found then raise exception 'Active relationship required'; end if;
+  other_user := case when (select auth.uid())=rel.initiator_id then rel.invitee_id else rel.initiator_id end;
+  my_role := case when (select auth.uid())=rel.initiator_id then coalesce(rel.initiator_relation_role,'undefined') else coalesce(rel.invitee_relation_role,'undefined') end;
+  if my_role not in ('dominant','undefined','sub','slave') then
+    raise exception 'A valid relationship role is required';
+  end if;
+  insert into public.relationship_gallery_permissions(relationship_id,owner_id,viewer_id,enabled,updated_at)
+  values(p_relationship_id,(select auth.uid()),other_user,p_enabled,now())
+  on conflict (relationship_id,owner_id,viewer_id) do update
+    set enabled=excluded.enabled,updated_at=now();
+  return true;
+end;
+$$;
