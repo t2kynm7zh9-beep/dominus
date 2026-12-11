@@ -125,8 +125,8 @@ begin
   end if;
 
   -- A boundary value is the highest level the participant permits.
-  -- Until the UI can present and collect an explicit soft-boundary review,
-  -- both hard and soft exceedances are blocked conservatively.
+  -- Soft exceedances are intentionally allowed by this helper only;
+  -- the recipient must approve their own exact conflict before acceptance.
   if exists (
     select 1
     from public.participant_boundary_items b
@@ -431,3 +431,6 @@ comment on table public.participant_roulette_soft_boundary_approvals is
   'Private immutable-by-client approval snapshots. Each participant may approve only their own soft conflicts for one delivered chat task; approvals expire after 15 minutes.';
 comment on function public.approve_my_roulette_soft_boundary(uuid) is
   'Records only the authenticated participant own explicit soft-boundary approval, bound to activity and profile/catalog versions for 15 minutes.';
+
+comment on function public.is_roulette_activity_hard_allowed(uuid,uuid,uuid) is
+  'Fail-closed hard-boundary filter for delivered proposals; soft conflicts require recipient-owned, current approval before acceptance.';
