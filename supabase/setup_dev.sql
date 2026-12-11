@@ -13710,27 +13710,27 @@ revoke all on function public.guard_relationship_blocked_write() from public, an
 
 drop trigger if exists relationship_tasks_block_access_guard on public.relationship_tasks;
 create trigger relationship_tasks_block_access_guard
-before insert or update or delete on public.relationship_tasks
+before insert or update on public.relationship_tasks
 for each row execute function public.guard_relationship_blocked_write();
 
 drop trigger if exists relationship_schedule_block_access_guard on public.relationship_schedule_items;
 create trigger relationship_schedule_block_access_guard
-before insert or update or delete on public.relationship_schedule_items
+before insert or update on public.relationship_schedule_items
 for each row execute function public.guard_relationship_blocked_write();
 
 drop trigger if exists roulette_sessions_block_access_guard on public.roulette_sessions;
 create trigger roulette_sessions_block_access_guard
-before insert or update or delete on public.roulette_sessions
+before insert or update on public.roulette_sessions
 for each row execute function public.guard_relationship_blocked_write();
 
 drop trigger if exists roulette_ready_block_access_guard on public.roulette_ready;
 create trigger roulette_ready_block_access_guard
-before insert or update or delete on public.roulette_ready
+before insert or update on public.roulette_ready
 for each row execute function public.guard_relationship_blocked_write();
 
 drop trigger if exists roulette_responses_block_access_guard on public.roulette_responses;
 create trigger roulette_responses_block_access_guard
-before insert or update or delete on public.roulette_responses
+before insert or update on public.roulette_responses
 for each row execute function public.guard_relationship_blocked_write();
 
 -- Schedule SECURITY DEFINER RPCs: retain their existing validation and add a
