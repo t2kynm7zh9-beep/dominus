@@ -331,10 +331,12 @@ select public.save_my_boundary_profile(
 );
 select set_config('test.blocked_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')::text,true);
+reset role;
 update public.roulette_sessions
 set activity_id=:'id',title='Boundary guard fixture',
     description='An intentionally over-limit activity for the database guard test.'
 where id=current_setting('test.blocked_session')::uuid;
+set local role authenticated;
 select extensions.throws_ok(
  $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
