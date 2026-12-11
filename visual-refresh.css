@@ -296,3 +296,14 @@ hr{border:0;border-top:1px solid var(--line)}
 .roulette-dialog{width:min(96vw,800px);max-width:800px}
 .roulette-dialog .roulette-view{display:block}
 .roulette-dialog .roulette-panel{margin-top:12px}
+
+/* Private participant-owned boundary profile */
+#boundaryProfileCard{max-width:760px;margin:18px auto}
+#boundaryProfileCard .boundary-attribute{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+#boundaryProfileCard .boundary-attribute legend{grid-column:1/-1;padding:0 5px;font-weight:750;color:var(--ink)}
+#boundaryProfileCard .boundary-attribute label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+#boundaryProfileCard .boundary-attribute select{width:100%;min-width:0;min-height:44px;margin:0}
+#boundaryProfileCard [hidden]{display:none!important}
+#boundaryProfileCard .auth-actions{display:flex;flex-wrap:wrap;gap:9px}
+#boundaryProfileCard .auth-actions button{flex:1 1 180px}
+@media(max-width:520px){#boundaryProfileCard .boundary-attribute{grid-template-columns:1fr}}
