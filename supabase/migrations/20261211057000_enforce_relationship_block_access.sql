@@ -2,10 +2,11 @@
 -- explicit reauthorization flow is implemented. Unblocking alone must not restore it.
 create table if not exists public.relationship_access_revocations (
   relationship_id uuid primary key references public.relationships(id) on delete cascade,
-  revoked_by uuid not null references auth.users(id) on delete restrict,
+  revoked_by uuid references auth.users(id) on delete set null,
   revoked_at timestamptz not null default now()
 );
 
+alter table public.relationship_access_revocations enable row level security;
 revoke all on public.relationship_access_revocations from public, anon, authenticated;
 
 create or replace function public.record_relationship_access_revocation()
