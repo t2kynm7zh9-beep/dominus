@@ -359,7 +359,7 @@ set activity_id=:'id',title='Boundary guard fixture',
 where id=current_setting('test.blocked_local_session')::uuid;
 set local role authenticated;
 select extensions.throws_ok(
- $select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$,
+ $$select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$$,
  'P0001',
  'Roulette activity does not fit both participants current active boundary profiles',
  'the central database guard also blocks local approval when a soft boundary is exceeded'
