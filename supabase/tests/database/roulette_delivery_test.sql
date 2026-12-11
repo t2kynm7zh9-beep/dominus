@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(63);
+select extensions.plan(65);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -404,6 +404,22 @@ select extensions.is(
 select extensions.ok(
  public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
  'the creator must personally approve their own soft-boundary conflict before delivery'
+);
+reset role;
+update public.participant_roulette_soft_boundary_approvals
+set expires_at=clock_timestamp()-interval '1 second'
+where session_id=current_setting('test.soft_consent_session')::uuid
+  and user_id='86000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
+ false,
+ 'an expired creator approval is no longer considered valid'
+);
+select extensions.ok(
+ public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
+ 'the creator must renew an expired approval before delivery'
 );
 select extensions.ok(
  public.approve_roulette_and_send_task(current_setting('test.soft_consent_session')::uuid) is not null,
