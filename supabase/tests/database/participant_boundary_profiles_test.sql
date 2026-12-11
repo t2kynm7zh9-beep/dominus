@@ -1,0 +1,112 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(17);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('86100000-0000-4000-8000-000000000001','authenticated','authenticated','boundary-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86100000-0000-4000-8000-000000000002','authenticated','authenticated','boundary-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+-- Catalog fixtures are inserted as the migration/test owner. Authenticated users
+-- have read-only access and cannot define or broaden the vocabulary.
+insert into public.boundary_attribute_catalog(catalog_version,attribute_key,allowed_values,is_active)
+values
+ (1,'physical_contact',array['avoid','limited','allowed'],true),
+ (1,'public_setting',array['avoid','limited','allowed'],true);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
+
+select extensions.is(
+ public.save_my_boundary_profile(
+  '[{"attribute_key":"physical_contact","value":"avoid","severity":"hard"},{"attribute_key":"public_setting","value":"limited","severity":"soft"}]'::jsonb,
+  true
+ ),1,'participant A creates and activates version one'
+);
+select extensions.is(
+ (select status from public.participant_boundary_profiles where user_id='86100000-0000-4000-8000-000000000001'),
+ 'active','participant A profile is active'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items),
+ 2,'participant A can read their own two boundary items'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_profiles where user_id='86100000-0000-4000-8000-000000000002'),
+ 0,'participant A cannot read participant B profile'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items where profile_user_id='86100000-0000-4000-8000-000000000002'),
+ 0,'participant A cannot read participant B boundary items'
+);
+
+select extensions.throws_ok(
+ $$select public.save_my_boundary_profile('[{"attribute_key":"not_reviewed","value":"avoid","severity":"hard"}]'::jsonb,true)$$,
+ 'P0001','Unknown or unsupported boundary attribute value',
+ 'unknown catalog keys fail closed'
+);
+select extensions.throws_ok(
+ $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"avoid","severity":"override"}]'::jsonb,true)$$,
+ 'P0001','Invalid boundary item',
+ 'unsupported severity is rejected'
+);
+select extensions.throws_ok(
+ $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"avoid","severity":"hard"},{"attribute_key":"physical_contact","value":"limited","severity":"soft"}]'::jsonb,true)$$,
+ 'P0001','Duplicate boundary attribute',
+ 'duplicate attribute keys are rejected'
+);
+select extensions.throws_ok(
+ $$select public.save_my_boundary_profile('{"attribute_key":"physical_contact"}'::jsonb,true)$$,
+ 'P0001','Boundary items must be a JSON array',
+ 'non-array payload is rejected'
+);
+
+select extensions.is(
+ public.save_my_boundary_profile(
+  '[{"attribute_key":"physical_contact","value":"limited","severity":"hard"}]'::jsonb,
+  false
+ ),2,'replacing a profile increments its version'
+);
+select extensions.is(
+ (select status from public.participant_boundary_profiles where user_id='86100000-0000-4000-8000-000000000001'),
+ 'draft','saving without activation leaves profile in draft'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items),
+ 1,'profile replacement removes stale items atomically'
+);
+
+select extensions.throws_ok(
+ $$insert into public.participant_boundary_profiles(user_id) values ('86100000-0000-4000-8000-000000000002')$$,
+ '42501',null,'authenticated users cannot write profile rows directly'
+);
+select extensions.throws_ok(
+ $$insert into public.boundary_attribute_catalog(catalog_version,attribute_key,allowed_values) values (1,'client_added',array['avoid'])$$,
+ '42501',null,'authenticated users cannot modify the server catalog'
+);
+
+select extensions.is(
+ public.withdraw_my_boundary_profile(),true,
+ 'participant can withdraw their own profile'
+);
+select extensions.is(
+ (select status from public.participant_boundary_profiles where user_id='86100000-0000-4000-8000-000000000001'),
+ 'withdrawn','withdrawal changes profile status'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items),
+ 0,'withdrawal physically removes the caller boundary items'
+);
+
+select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.save_my_boundary_profile('[]'::jsonb,true),1,
+ 'participant B can independently activate an explicitly empty profile'
+);
+
+select * from extensions.finish();
+reset role;
+rollback;
