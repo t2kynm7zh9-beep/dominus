@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(46);
+select extensions.plan(47);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -443,6 +443,12 @@ select extensions.is(
    where id='40000000-0000-4000-8000-000000000001'),
   0,
   'private task history remains unavailable after unblocking'
+);
+
+select extensions.is(
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000004'),
+  false,
+  'unblocking does not restore access to another historical relationship for the same pair'
 );
 
 reset role;
