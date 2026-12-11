@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(40);
+select extensions.plan(42);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -13,6 +13,21 @@ values
 insert into public.age_assurance(user_id,provider,status,verified_at)
 select id,'test-fixture','verified',now() from auth.users
 where id::text like '86000000-0000-4000-8000-00000000000_';
+
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+select id,'dominus-boundaries-2026-12-v1' from auth.users
+where id::text like '86000000-0000-4000-8000-00000000000_';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+reset role;
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 select id,'sensitive_profile','roulette-delivery-v1' from auth.users
@@ -305,5 +320,46 @@ select extensions.throws_ok(
  'the database blocks direct Roulette creation without an active chat'
 );
 reset role;
+
+-- A private result cannot bypass boundaries when the creator tries to send it.
+insert into public.roulette_activity_pool
+ (category,title,description,duration_minutes,intensity,mode,completion_criteria,boundary_reviewed_at)
+values
+ ('challenge','Boundary guard fixture','An intentionally over-limit activity for the database guard test.',10,'low','remote',
+  'The task must remain undelivered when either participant boundary blocks it.',clock_timestamp())
+returning id \\gset
+
+insert into public.roulette_activity_boundary_requirements
+ (activity_id,catalog_version,attribute_key,required_value)
+select :'id',1,c.attribute_key,
+       case when c.attribute_key='physical_contact' then 'intimate'
+            when c.attribute_key='public_setting' then 'private'
+            else 'none' end
+from public.boundary_attribute_catalog c
+where c.catalog_version=1 and c.is_active;
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select public.save_my_boundary_profile(
+ '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
+);
+select set_config('test.blocked_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')::text,true);
+update public.roulette_sessions
+set activity_id=:'id',title='Boundary guard fixture',
+    description='An intentionally over-limit activity for the database guard test.'
+where id=current_setting('test.blocked_session')::uuid;
+select extensions.throws_ok(
+ $select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$,
+ 'P0001',
+ 'Roulette activity does not fit both participants current active boundary profiles',
+ 'the central database guard blocks delivery when a soft boundary is exceeded'
+);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.blocked_session')::uuid),
+ 0,
+ 'a blocked Roulette task does not leave a chat message behind'
+);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+
 select * from extensions.finish();
 rollback;
