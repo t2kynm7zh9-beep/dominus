@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(13);
+select extensions.plan(14);
 
 select extensions.ok(
   not exists (
@@ -103,6 +103,16 @@ select extensions.ok(
     and pg_get_functiondef('public.clear_online_visibility_when_role_changes()'::regprocedure)
     ilike '%invitee_relation_role%'),
   'changing to a submissive role clears the previous online opt-in for that relationship'
+);
+
+select extensions.ok(
+  (select pg_get_functiondef('public.get_online_status(uuid[])'::regprocedure)
+    ilike '%has_active_relationship_point_action%'
+    and pg_get_functiondef('public.get_online_status(uuid[])'::regprocedure)
+    ilike '%hide_online%'
+    and pg_get_functiondef('public.get_online_status(uuid[])'::regprocedure)
+    ilike '%slave%'),
+  'the hide_online restriction prevents the Sub/Slave from seeing the assigned Top online'
 );
 
 select * from extensions.finish();
