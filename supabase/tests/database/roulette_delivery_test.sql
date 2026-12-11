@@ -94,7 +94,7 @@ select extensions.throws_ok(
  'the assigned Slave cannot call the legacy pre-approval task disclosure RPC'
 );
 select extensions.throws_ok(
- $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')$$,
+ $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')$$,
  'P0001',
  'Roulette is available to both participants while undecided, or to the assigned Top',
  'an assigned Slave cannot create a Roulette round'
