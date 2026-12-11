@@ -371,7 +371,7 @@
           spinButton.disabled = true;
           return;
         }
-        renderSlaveTaskResponse(activeSession);
+        await renderSlaveTaskResponse(activeSession);
         say("Du har modtaget en opgave i chatten. Dit svar er frivilligt, og du kan afslå.");
         setWheelLabel("OPGAVE", "Se opgaven og svar");
         spinButton.disabled = true;
@@ -434,7 +434,7 @@
     resultHost.append(card);
   }
 
-  function renderSlaveTaskResponse(session) {
+  async function renderSlaveTaskResponse(session) {
     resultHost.replaceChildren();
     const card=el("div","card result scenario-result");
     card.append(el("span","pill","OPGAVE MODTAGET"));
@@ -442,9 +442,55 @@
     card.append(el("p","",personalizeActivityText(session.description,session)));
     if(session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: "+personalizeActivityText(session.completion_criteria,session)));
     card.append(el("div","notice","Det er frivilligt at acceptere. Du kan afslå eller stoppe uden straf."));
-    card.append(button("Acceptér opgaven","",()=>respondToTask(session,"accepted")));
+
+    let review = null;
+    const {data,error}=await client.rpc("get_my_roulette_soft_boundary_review",{
+      target_session_id:session.id
+    });
+    if(activeSession?.id!==session.id) return;
+    if(error) {
+      card.append(el("div","notice error","Din grænsegennemgang kunne ikke indlæses. Du kan afslå opgaven, men ikke acceptere, før kontrollen virker."));
+    } else {
+      review = data;
+      if(review?.required) {
+        const reviewCard=el("div","notice");
+        reviewCard.append(el("strong","","Denne aktivitet berører en eller flere af dine bløde grænser."));
+        reviewCard.append(el("p","small","Du skal selv tage stilling. Den anden deltager kan ikke godkende på dine vegne."));
+        const list=el("ul","");
+        for(const conflict of (review.conflicts||[])) {
+          list.append(el("li","small",
+            conflict.attribute_key.replaceAll("_"," ")+": din grænse er "+conflict.boundary_value+
+            ", mens aktiviteten er klassificeret som "+conflict.required_value+"."));
+        }
+        reviewCard.append(list);
+        if(review.approved) {
+          reviewCard.append(el("p","small success","Du har godkendt denne konkrete aktivitet. Godkendelsen udløber "+new Date(review.expires_at).toLocaleTimeString("da-DK")+"."));
+        } else {
+          reviewCard.append(el("p","small","Et ja gælder kun denne aktivitet i højst 15 minutter. Du kan altid afslå eller stoppe."));
+          reviewCard.append(button("Jeg accepterer denne bløde grænse","",()=>approveSoftBoundary(session)));
+        }
+        card.append(reviewCard);
+      }
+    }
+
+    if(!error && (!review?.required || review.approved)) {
+      card.append(button("Acceptér opgaven","",()=>respondToTask(session,"accepted")));
+    }
     card.append(button("Afslå opgaven","secondary",()=>respondToTask(session,"declined")));
     resultHost.append(card);
+  }
+
+  async function approveSoftBoundary(session) {
+    if(!session || busy) return;
+    await runAction(async requestedUserId=>{
+      const {error}=await client.rpc("approve_my_roulette_soft_boundary",{
+        target_session_id:session.id
+      });
+      if(user?.id!==requestedUserId) return;
+      if(error) return say("Din godkendelse kunne ikke registreres. Opgaven forbliver blokeret.","error");
+      say("Din godkendelse gælder kun denne aktivitet og udløber efter højst 15 minutter.","success");
+      await refresh();
+    },"Din godkendelse kunne ikke registreres på grund af en forbindelsesfejl.");
   }
 
   function readTaskOptions() {
