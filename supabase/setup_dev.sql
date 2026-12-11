@@ -14814,6 +14814,16 @@ as $$
         and public.can_access_relationship_content(r.id)
         and ((r.initiator_id=target.id and r.initiator_relation_role in ('dominant','undefined'))
           or (r.invitee_id=target.id and r.invitee_relation_role in ('dominant','undefined')))
+        and not (
+          public.has_active_relationship_point_action(r.id,auth.uid(),'hide_online')
+          and (
+            (r.initiator_id=auth.uid() and r.initiator_relation_role in ('sub','slave')
+              and r.invitee_id=target.id and r.invitee_relation_role='dominant')
+            or
+            (r.invitee_id=auth.uid() and r.invitee_relation_role in ('sub','slave')
+              and r.initiator_id=target.id and r.initiator_relation_role='dominant')
+          )
+        )
     );
 $$;
 
