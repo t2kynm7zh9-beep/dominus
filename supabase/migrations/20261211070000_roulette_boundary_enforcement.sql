@@ -122,7 +122,45 @@ begin
   where r.activity_id = target_activity_id
     and r.catalog_version = current_catalog_version;
 
-  if requirement_count <> active_attribute_count then
+  if requirement_count <> active_attribute_count
+     or exists (
+       select 1
+       from public.boundary_attribute_catalog c
+       where c.catalog_version = current_catalog_version
+         and c.is_active = true
+         and not exists (
+           select 1
+           from public.roulette_activity_boundary_requirements r
+           where r.activity_id = target_activity_id
+             and r.catalog_version = c.catalog_version
+             and r.attribute_key = c.attribute_key
+         )
+     )
+     or exists (
+       select 1
+       from public.roulette_activity_boundary_requirements r
+       left join public.boundary_attribute_catalog c
+         on c.catalog_version = r.catalog_version
+        and c.attribute_key = r.attribute_key
+        and c.is_active = true
+       where r.activity_id = target_activity_id
+         and r.catalog_version = current_catalog_version
+         and c.attribute_key is null
+     ) then
+    return false;
+  end if;
+
+  if exists (
+    select 1
+    from public.participant_boundary_items b
+    join public.boundary_attribute_catalog c
+      on c.catalog_version = b.catalog_version
+     and c.attribute_key = b.attribute_key
+     and c.is_active = true
+    where b.profile_user_id in (participant_a, participant_b)
+      and b.catalog_version = current_catalog_version
+      and array_position(c.allowed_values, b.attribute_value) is null
+  ) then
     return false;
   end if;
 
