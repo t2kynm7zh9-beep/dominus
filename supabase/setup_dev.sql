@@ -15991,6 +15991,23 @@ create table if not exists public.participant_roulette_soft_boundary_approvals (
 alter table public.participant_roulette_soft_boundary_approvals enable row level security;
 revoke all on public.participant_roulette_soft_boundary_approvals from public, anon, authenticated;
 
+-- Private append-only event history for explicit approvals and withdrawals.
+create table if not exists public.participant_roulette_soft_boundary_approval_events (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.roulette_sessions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null check (event_type in ('approved','withdrawn')),
+  activity_id uuid not null references public.roulette_activity_pool(id),
+  catalog_version integer not null,
+  profile_version integer not null,
+  conflict_snapshot jsonb not null check (jsonb_typeof(conflict_snapshot)='array'),
+  consent_text_version text not null check (consent_text_version='dominus-soft-boundary-2026-12-v1'),
+  occurred_at timestamptz not null default clock_timestamp(),
+  expires_at timestamptz
+);
+alter table public.participant_roulette_soft_boundary_approval_events enable row level security;
+revoke all on public.participant_roulette_soft_boundary_approval_events from public,anon,authenticated;
+
 create or replace function public.roulette_soft_boundary_conflicts(
   target_activity_id uuid,
   target_user_id uuid
@@ -16155,6 +16172,14 @@ begin
     consent_text_version=excluded.consent_text_version,
     approved_at=excluded.approved_at,
     expires_at=excluded.expires_at;
+
+  insert into public.participant_roulette_soft_boundary_approval_events(
+    session_id,user_id,event_type,activity_id,catalog_version,profile_version,
+    conflict_snapshot,consent_text_version,occurred_at,expires_at
+  ) values (
+    s.id,auth.uid(),'approved',s.activity_id,catalog_version_now,profile_version_now,
+    conflicts,'dominus-soft-boundary-2026-12-v1',clock_timestamp(),approved_until
+  );
   return approved_until;
 end;
 $$;
@@ -16179,6 +16204,15 @@ begin
      ) then
     raise exception 'Only a participant may withdraw approval before acceptance';
   end if;
+  insert into public.participant_roulette_soft_boundary_approval_events(
+    session_id,user_id,event_type,activity_id,catalog_version,profile_version,
+    conflict_snapshot,consent_text_version,occurred_at,expires_at
+  )
+  select a.session_id,a.user_id,'withdrawn',a.activity_id,a.catalog_version,a.profile_version,
+         a.conflict_snapshot,a.consent_text_version,clock_timestamp(),a.expires_at
+  from public.participant_roulette_soft_boundary_approvals a
+  where a.session_id=s.id and a.user_id=auth.uid();
+
   delete from public.participant_roulette_soft_boundary_approvals a
   where a.session_id=s.id and a.user_id=auth.uid();
   return found;
@@ -16315,4 +16349,7 @@ comment on function public.approve_my_roulette_soft_boundary(uuid) is
 
 comment on function public.is_roulette_activity_hard_allowed(uuid,uuid,uuid) is
   'Fail-closed hard-boundary filter for delivered proposals; soft conflicts require recipient-owned, current approval before acceptance.';
+
+comment on table public.participant_roulette_soft_boundary_approval_events is
+  'Private append-only server-written audit trail of participant-owned soft-boundary approvals and withdrawals.';
 
