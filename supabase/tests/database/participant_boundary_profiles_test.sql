@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(20);
+select extensions.plan(23);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -9,6 +9,11 @@ insert into auth.users (
 ) values
  ('86100000-0000-4000-8000-000000000001','authenticated','authenticated','boundary-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
  ('86100000-0000-4000-8000-000000000002','authenticated','authenticated','boundary-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('86100000-0000-4000-8000-000000000001','self_declaration','verified',now()),
+ ('86100000-0000-4000-8000-000000000002','self_declaration','verified',now());
 
 -- Catalog fixtures are inserted as the migration/test owner. Authenticated users
 -- have read-only access and cannot define or broaden the vocabulary.
@@ -19,6 +24,13 @@ values
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.save_my_boundary_profile('[]'::jsonb,true)$,
+ 'P0001','Active verified-adult boundary consent required',
+ 'a boundary profile cannot be created without explicit consent'
+);
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values ('86100000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1');
 
 select extensions.is(
  public.save_my_boundary_profile(
@@ -112,11 +124,24 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000002',true);
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values ('86100000-0000-4000-8000-000000000002','dominus-boundaries-2026-12-v1');
 select extensions.is(
  public.save_my_boundary_profile('[]'::jsonb,true),1,
  'participant B can independently activate an explicitly empty profile'
 );
 
+update public.participant_boundary_consents
+set withdrawn_at=clock_timestamp()
+where user_id='86100000-0000-4000-8000-000000000002' and withdrawn_at is null;
+select extensions.is(
+ (select status from public.participant_boundary_profiles where user_id='86100000-0000-4000-8000-000000000002'),
+ 'withdrawn','withdrawing consent also withdraws the boundary profile'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items),
+ 0,'withdrawing consent deletes all boundary selections'
+);
 select * from extensions.finish();
 reset role;
 rollback;
