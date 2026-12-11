@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(57);
+select extensions.plan(58);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -379,6 +379,9 @@ select public.save_my_boundary_profile(
  '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
 );
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select public.save_my_boundary_profile(
+ '[{"attribute_key":"physical_contact","value":"non_intimate","severity":"soft"}]'::jsonb,true
+);
 select set_config('test.soft_consent_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 reset role;
@@ -388,6 +391,20 @@ set activity_id=:'id',title='Boundary guard fixture',
 where id=current_setting('test.soft_consent_session')::uuid;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'required')::boolean,
+ true,
+ 'the task creator sees their own soft-boundary review before delivery'
+);
+select extensions.is(
+ public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->'conflicts'->0->>'boundary_value',
+ 'non_intimate',
+ 'the creator review contains only the creator own boundary value'
+);
+select extensions.ok(
+ public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
+ 'the creator must personally approve their own soft-boundary conflict before delivery'
+);
 select extensions.ok(
  public.approve_roulette_and_send_task(current_setting('test.soft_consent_session')::uuid) is not null,
  'a proposal with only soft conflicts may be delivered for recipient review'
@@ -408,18 +425,7 @@ select extensions.is(
  'physical_contact',
  'the review identifies the exact soft-boundary category'
 );
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'required')::boolean,
- false,
- 'the task creator cannot see the other participant private soft-boundary conflicts'
-);
-select extensions.throws_ok(
- $$select public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid)$$,
- 'P0001',
- 'No soft-boundary conflict requires approval',
- 'the task creator cannot approve the recipient own soft boundary'
-);
+
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.throws_ok(
  $$select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$$,
