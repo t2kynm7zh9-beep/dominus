@@ -18,6 +18,13 @@ values
  ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
  ('81000000-0000-4000-8000-000000000003','test-fixture','verified',now()),
  ('81000000-0000-4000-8000-000000000004','test-fixture','verified',now());
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values
+ ('81000000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000002','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000003','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000004','dominus-boundaries-2026-12-v1');
+
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
  ('81000000-0000-4000-8000-000000000001','sensitive_profile','roulette-lifecycle-v2'),
@@ -39,6 +46,15 @@ values
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000004',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+
 insert into public.relationships(id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role)
 values ('82000000-0000-4000-8000-000000000001',
  '81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002','dominant','slave');
