@@ -86,7 +86,7 @@ select extensions.ok(
  public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
- 'a soft boundary does not act as a hard exclusion'
+ 'a soft boundary is conservatively blocked until the review-confirmation UI is implemented'
 );
 
 select extensions.ok(
