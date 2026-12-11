@@ -288,7 +288,7 @@ begin
   select * into s from public.roulette_sessions where id=target_session_id for update;
   if not found or s.status <> 'revealed'
      or not (
-       s.created_by=auth.uid()
+       (s.created_by=auth.uid() and s.display_mode='shared')
        or (s.created_by<>auth.uid() and s.delivery_mode='chat' and s.task_sent_at is not null)
      ) then
     raise exception 'Only a participant may approve their own conflict on the shared task';
