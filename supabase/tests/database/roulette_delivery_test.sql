@@ -94,7 +94,7 @@ select extensions.throws_ok(
  'the assigned Slave cannot call the legacy pre-approval task disclosure RPC'
 );
 select extensions.throws_ok(
- $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','remote')$$,
+ $$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')$$,
  'P0001',
  'Roulette is available to both participants while undecided, or to the assigned Top',
  'an assigned Slave cannot create a Roulette round'
@@ -326,7 +326,7 @@ from public.boundary_attribute_catalog c
 where c.catalog_version=1 and c.is_active;
 
 set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select public.save_my_boundary_profile(
  '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
 );
@@ -350,7 +350,7 @@ select extensions.is(
  'a blocked Roulette task does not leave a chat message behind'
 );
 select set_config('test.blocked_local_session',
- public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','challenge','in_person')::text,true);
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','in_person')::text,true);
 reset role;
 update public.roulette_sessions
 set activity_id=:'id',title='Boundary guard fixture',
@@ -369,7 +369,7 @@ select extensions.is(
  'a blocked local approval leaves the private task unapproved'
 );
 select public.save_my_boundary_profile('[]'::jsonb,true);
-
+select public.cancel_roulette_session(current_setting('test.blocked_local_session')::uuid);
 
 reset role;
 update public.chat_conversations
