@@ -113,7 +113,7 @@ select extensions.throws_ok(
  'an assigned Slave cannot approve a creator-private physical task'
 );
 select extensions.throws_ok(
- $$select public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid)$$,
+ $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
  'Only the creator can explicitly send an unsent revealed task',
  'an assigned Slave cannot send the Top-created task to chat'
@@ -174,7 +174,7 @@ select extensions.ok(
  'the approved chat message includes the creator-selected prerequisites'
 );
 select extensions.throws_ok(
- $$select public.approve_roulette_and_send_task(current_setting('test.fixed_session')::uuid)$$,
+ $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
  'Only the creator can explicitly send an unsent revealed task',
  'a second send attempt is rejected'
@@ -313,7 +313,7 @@ insert into public.roulette_activity_pool
 values
  ('challenge','Boundary guard fixture','An intentionally over-limit activity for the database guard test.',10,'low','remote',
   'The task must remain undelivered when either participant boundary blocks it.',clock_timestamp())
-returning id \\gset
+returning id \gset
 
 insert into public.roulette_activity_boundary_requirements
  (activity_id,catalog_version,attribute_key,required_value)
@@ -336,7 +336,7 @@ set activity_id=:'id',title='Boundary guard fixture',
     description='An intentionally over-limit activity for the database guard test.'
 where id=current_setting('test.blocked_session')::uuid;
 select extensions.throws_ok(
- $select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$,
+ $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
  'Roulette activity does not fit both participants current active boundary profiles',
  'the central database guard blocks delivery when a soft boundary is exceeded'
