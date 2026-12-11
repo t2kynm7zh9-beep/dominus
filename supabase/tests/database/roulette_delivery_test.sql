@@ -408,14 +408,16 @@ select extensions.is(
  'physical_contact',
  'the review identifies the exact soft-boundary category'
 );
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid)$,
+ $$select public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid)$$,
  'P0001',
  'Only the task recipient can review a delivered chat task',
  'the task creator cannot approve the recipient own soft boundary'
 );
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.throws_ok(
- $select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$,
+ $$select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$$,
  'P0001',
  'Each participant must personally approve their current soft-boundary conflicts before accepting',
  'the recipient cannot accept a soft-conflicting task before personal approval'
@@ -434,7 +436,8 @@ select extensions.is(
  'accepted',
  'the task is accepted after the recipient own current approval'
 );
-reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.throws_ok(
  $select * from public.participant_roulette_soft_boundary_approvals$,
  '42501',
