@@ -14,8 +14,8 @@ insert into auth.users (
 -- have read-only access and cannot define or broaden the vocabulary.
 insert into public.boundary_attribute_catalog(catalog_version,attribute_key,allowed_values,is_active)
 values
- (1,'physical_contact',array['none','non_intimate','intimate'],true),
- (1,'public_setting',array['private','public'],true);
+ (2,'physical_contact',array['none','non_intimate','intimate'],true),
+ (2,'public_setting',array['private','public'],true);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
