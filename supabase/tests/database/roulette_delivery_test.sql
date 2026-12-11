@@ -507,6 +507,7 @@ select public.save_my_boundary_profile('[]'::jsonb,true);
 
 -- Adult verification is rechecked centrally at the final state transition,
 -- not merely when the Roulette session is created.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select set_config('test.unverified_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')::text,true);
 reset role;
