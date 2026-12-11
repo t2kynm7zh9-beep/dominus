@@ -106,7 +106,7 @@ using (
 )
 with check (
   public.can_access_relationship_content(relationship_id)
-  and (created_by = auth.uid() or assigned_to = auth.uid())
+  and (created_by = (select auth.uid()) or assigned_to = (select auth.uid()))
 );
 
 -- Schedule history is readable only while shared relationship access is allowed.
