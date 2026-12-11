@@ -250,7 +250,7 @@ begin
   select * into r from public.relationships
   where id=s.relationship_id and status='active'
     and auth.uid() in (initiator_id,invitee_id);
-  if not found or auth.uid()=s.created_by
+  if not found
      or not public.can_access_relationship_content(s.relationship_id)
      or not public.is_age_verified(r.initiator_id)
      or not public.is_age_verified(r.invitee_id)
