@@ -16104,7 +16104,8 @@ begin
       and approval.catalog_version=current_catalog_version
       and approval.profile_version=current_profile_version
       and approval.conflict_snapshot=conflicts
-      and approval.expires_at>clock_timestamp(),
+      and approval.consent_text_version='dominus-soft-boundary-2026-12-v1'
+      and approval.expires_at>statement_timestamp(),
     'approved_at',case when approval.session_id is not null then approval.approved_at else null end,
     'expires_at',case when approval.session_id is not null then approval.expires_at else null end
   );
