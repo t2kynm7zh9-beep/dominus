@@ -13762,7 +13762,7 @@ begin
   select * into rel from public.relationships where id=target_relationship_id for update;
   if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
      or not public.can_access_relationship_content(target_relationship_id) then
-    raise exception 'An accessible active relationship is required';
+    raise exception 'An active relationship is required';
   end if;
   if chosen_kind is null or chosen_kind not in ('appointment','routine')
      or chosen_recurrence is null or chosen_recurrence not in ('none','daily','weekly','monthly') then
@@ -13796,7 +13796,7 @@ begin
   select * into rel from public.relationships where id=item.relationship_id for update;
   if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
      or not public.can_access_relationship_content(item.relationship_id) then
-    raise exception 'An accessible active relationship is required';
+    raise exception 'An active relationship is required';
   end if;
   next_status:=case decision when 'accept' then 'accepted' else 'declined' end;
   update public.relationship_schedule_items set status=next_status,response_note=nullif(btrim(coalesce($3,'')),''),
@@ -13813,7 +13813,7 @@ begin
   if not found or item.status not in ('pending','accepted') then raise exception 'This schedule item can no longer be cancelled'; end if;
   select * into rel from public.relationships where id=item.relationship_id for update;
   if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.can_access_relationship_content(item.relationship_id) then raise exception 'An accessible active relationship is required'; end if;
+     or not public.can_access_relationship_content(item.relationship_id) then raise exception 'An active relationship is required'; end if;
   update public.relationship_schedule_items set status='cancelled',cancelled_by=auth.uid(),cancelled_at=now() where id=item.id;
   return 'cancelled';
 end; $$;
@@ -13828,7 +13828,7 @@ begin
     then raise exception 'Only an accepted one-time item that has started can be completed'; end if;
   select * into rel from public.relationships where id=item.relationship_id for update;
   if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.can_access_relationship_content(item.relationship_id) then raise exception 'An accessible active relationship is required'; end if;
+     or not public.can_access_relationship_content(item.relationship_id) then raise exception 'An active relationship is required'; end if;
   update public.relationship_schedule_items set status='completed' where id=item.id;
   return 'completed';
 end; $$;
