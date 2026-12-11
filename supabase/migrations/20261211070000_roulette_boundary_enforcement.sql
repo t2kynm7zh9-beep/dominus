@@ -152,7 +152,8 @@ begin
   end if;
 
   -- A boundary value is the highest level the participant permits.
-  -- A hard boundary blocks any activity requirement ranked above that level.
+  -- Until the UI can present and collect an explicit soft-boundary review,
+  -- both hard and soft exceedances are blocked conservatively.
   if exists (
     select 1
     from public.participant_boundary_items b
@@ -165,7 +166,7 @@ begin
      and r.catalog_version = b.catalog_version
      and r.attribute_key = b.attribute_key
     where b.profile_user_id in (participant_a, participant_b)
-      and b.severity = 'hard'
+      and b.severity in ('hard','soft')
       and array_position(c.allowed_values, r.required_value)
           > array_position(c.allowed_values, b.attribute_value)
   ) then
