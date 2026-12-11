@@ -432,3 +432,262 @@ begin
   return true;
 end;
 $$;
+
+
+-- Final Roulette definitions retain all existing role/delivery/privacy constraints;
+-- can_manage_roulette_relationship additionally denies durable block revocations.
+create or replace function public.can_manage_roulette_relationship(target_relationship_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.relationships r
+    where r.id=target_relationship_id
+      and public.can_access_relationship_content(target_relationship_id)
+      and r.status='active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and (
+        (coalesce(r.initiator_relation_role,'undefined')='undefined'
+          and coalesce(r.invitee_relation_role,'undefined')='undefined')
+        or (r.initiator_id=auth.uid()
+          and coalesce(r.initiator_relation_role,'undefined')='dominant'
+          and coalesce(r.invitee_relation_role,'undefined') in ('sub','slave'))
+        or (r.invitee_id=auth.uid()
+          and coalesce(r.invitee_relation_role,'undefined')='dominant'
+          and coalesce(r.initiator_relation_role,'undefined') in ('sub','slave'))
+      )
+  );
+$$;
+
+create or replace function public.get_my_roulette_state(target_session_id uuid)
+returns table(is_ready boolean,my_decision text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare s public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into s from public.roulette_sessions where id=target_session_id for share;
+  if not found or not public.is_relationship_participant(s.relationship_id)
+     or (s.delivery_mode='local' and s.created_by<>auth.uid())
+     or (s.display_mode='top_only' and s.created_by<>auth.uid())
+     or not public.can_manage_roulette_relationship(s.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  return query select
+    exists(select 1 from public.roulette_ready rr where rr.session_id=target_session_id and rr.user_id=auth.uid()),
+    (select rp.decision from public.roulette_responses rp where rp.session_id=target_session_id and rp.user_id=auth.uid());
+end;
+$$;
+
+create or replace function public.cancel_roulette_session(target_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare s public.roulette_sessions%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into s from public.roulette_sessions where id=target_session_id for update;
+  if not found or not public.is_relationship_participant(s.relationship_id)
+     or (s.delivery_mode='local' and s.created_by<>auth.uid())
+     or (s.display_mode='top_only' and s.created_by<>auth.uid())
+     or not public.can_manage_roulette_relationship(s.relationship_id) then
+    raise exception 'Roulette session not found';
+  end if;
+  if s.status not in ('waiting','revealed') then return false; end if;
+  update public.roulette_sessions set status='cancelled',resolved_at=now() where id=target_session_id;
+  return true;
+end;
+$$;
+
+create or replace function public.mark_roulette_ready(target_session_id uuid)
+returns table(session_status text,activity_title text,activity_description text,activity_duration integer,activity_intensity text,activity_mode text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  ready_count integer;
+  chosen public.roulette_activity_pool%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or not public.is_relationship_participant(session_row.relationship_id)
+     or session_row.display_mode<>'shared' or session_row.delivery_mode<>'chat'
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  select * into relationship_row from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or relationship_row.status<>'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+  if session_row.status<>'waiting' then
+    return query select session_row.status,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.title else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.description else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.duration_minutes else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.intensity else null end,
+      case when session_row.status in ('revealed','accepted','declined') then session_row.mode else null end;
+    return;
+  end if;
+  insert into public.roulette_ready(session_id,user_id)
+  values(target_session_id,auth.uid()) on conflict do nothing;
+  select count(*) into ready_count from public.roulette_ready rr where rr.session_id=target_session_id;
+  if ready_count=2 then
+    select * into chosen from public.roulette_activity_pool p
+    where p.category=session_row.category and p.active=true
+      and p.mode in (session_row.interaction_mode,'hybrid')
+    order by random() limit 1;
+    if not found then raise exception 'No active Roulette activities for this category and context'; end if;
+    update public.roulette_sessions s set
+      status='revealed',activity_id=chosen.id,title=chosen.title,description=chosen.description,
+      duration_minutes=chosen.duration_minutes,intensity=chosen.intensity,mode=chosen.mode,
+      completion_criteria=chosen.completion_criteria,revealed_at=now()
+    where s.id=target_session_id returning * into session_row;
+  end if;
+  return query select session_row.status,
+    case when session_row.status='revealed' then session_row.title else null end,
+    case when session_row.status='revealed' then session_row.description else null end,
+    case when session_row.status='revealed' then session_row.duration_minutes else null end,
+    case when session_row.status='revealed' then session_row.intensity else null end,
+    case when session_row.status='revealed' then session_row.mode else null end;
+end;
+$$;
+
+create or replace function public.respond_roulette(target_session_id uuid,target_decision text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  session_row public.roulette_sessions%rowtype;
+  relationship_row public.relationships%rowtype;
+  accepted_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid response'; end if;
+  select * into session_row from public.roulette_sessions s
+  where s.id=target_session_id for update;
+  if not found or session_row.display_mode<>'shared'
+     or session_row.delivery_mode<>'chat'
+     or not public.is_relationship_participant(session_row.relationship_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
+  end if;
+  if session_row.status<>'revealed' then raise exception 'Roulette result is not awaiting a response'; end if;
+  select * into relationship_row from public.relationships r
+  where r.id=session_row.relationship_id for update;
+  if not found or relationship_row.status<>'active'
+     or not public.is_age_verified(relationship_row.initiator_id)
+     or not public.is_age_verified(relationship_row.invitee_id) then
+    raise exception 'Both verified adults must remain in an active relationship';
+  end if;
+  insert into public.roulette_responses(session_id,user_id,decision)
+  values(target_session_id,auth.uid(),target_decision);
+  if target_decision='declined' then
+    update public.roulette_sessions set status='declined',resolved_at=now() where id=target_session_id;
+    return 'declined';
+  end if;
+  select count(*) into accepted_count from public.roulette_responses rr
+  where rr.session_id=target_session_id and rr.decision='accepted';
+  if accepted_count=2 then
+    update public.roulette_sessions set status='accepted',resolved_at=now() where id=target_session_id;
+    return 'accepted';
+  end if;
+  return 'awaiting_other';
+end;
+$$;
+
+create or replace function public.create_dominant_roulette_session(
+  target_relationship_id uuid,
+  target_category text,
+  target_mode text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  caller_relation_role text;
+  other_relation_role text;
+  undecided boolean;
+  chosen public.roulette_activity_pool%rowtype;
+  new_session_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise')
+     or target_mode not in ('remote','in_person') then
+    raise exception 'Invalid Roulette category or context';
+  end if;
+
+  select * into rel from public.relationships r
+  where r.id = target_relationship_id for update;
+
+  if not found or rel.status <> 'active'
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.can_access_relationship_content(target_relationship_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.is_age_verified(rel.initiator_id)
+     or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'Both participants must have current age assurance';
+  end if;
+  if not exists (
+    select 1 from public.chat_conversations c
+    where c.relationship_id=target_relationship_id
+      and c.status='active'
+      and auth.uid() in (c.requester_id,c.recipient_id)
+  ) then
+    raise exception 'Open the active relationship chat before using Roulette';
+  end if;
+
+  caller_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.initiator_relation_role,'undefined')
+    else coalesce(rel.invitee_relation_role,'undefined') end;
+  other_relation_role := case when auth.uid() = rel.initiator_id
+    then coalesce(rel.invitee_relation_role,'undefined')
+    else coalesce(rel.initiator_relation_role,'undefined') end;
+  undecided := coalesce(rel.initiator_relation_role,'undefined') = 'undefined'
+    and coalesce(rel.invitee_relation_role,'undefined') = 'undefined';
+
+  if not (undecided or (caller_relation_role = 'dominant'
+      and other_relation_role in ('sub','slave'))) then
+    raise exception 'Roulette is available to both participants while undecided, or to the assigned Top';
+  end if;
+
+  select * into chosen from public.roulette_activity_pool p
+  where p.category = target_category and p.active = true
+    and p.mode in (target_mode,'hybrid')
+  order by random() limit 1;
+  if not found then
+    raise exception 'No Roulette activities available for this category and context';
+  end if;
+
+  insert into public.roulette_sessions(
+    relationship_id,created_by,category,status,activity_id,title,description,
+    duration_minutes,intensity,mode,completion_criteria,revealed_at,resolved_at,
+    interaction_mode,display_mode,delivery_mode
+  ) values (
+    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,
+    chosen.title,chosen.description,chosen.duration_minutes,chosen.intensity,
+    chosen.mode,chosen.completion_criteria,now(),null,target_mode,'shared','local'
+  ) returning id into new_session_id;
+
+  return new_session_id;
+end;
+$$;
