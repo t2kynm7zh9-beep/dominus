@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(58);
+select extensions.plan(61);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -437,10 +437,29 @@ select extensions.ok(
  public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
  'the recipient can personally approve their own soft-boundary conflict'
 );
+select extensions.ok(
+ public.withdraw_my_roulette_soft_boundary_approval(current_setting('test.soft_consent_session')::uuid),
+ 'the recipient can withdraw their own approval before acceptance'
+);
+select extensions.is(
+ (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
+ false,
+ 'withdrawal immediately invalidates the soft-boundary approval'
+);
+select extensions.throws_ok(
+ $$select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$$,
+ 'P0001',
+ 'Each participant must personally approve their current soft-boundary conflicts before accepting',
+ 'a withdrawn approval blocks task acceptance again'
+);
+select extensions.ok(
+ public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
+ 'the recipient may explicitly approve again after withdrawing'
+);
 select extensions.is(
  (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
  true,
- 'the recipient can verify their approval is active'
+ 'the renewed approval is active for this exact task'
 );
 select extensions.is(
  public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted'),
