@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(41);
+select extensions.plan(46);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -399,6 +399,50 @@ select extensions.ok(
       and tablename='relationship_tasks'
   ),
   'relationship task changes are enabled for Realtime delivery'
+);
+
+
+-- Blocking revokes shared relationship access for both accounts. Removing the
+-- block does not restore access: a future explicit reauthorization flow is required.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+insert into public.blocks(blocker_id,blocked_id)
+values ('20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001');
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+  (select count(*)::int from public.relationship_tasks
+   where id='40000000-0000-4000-8000-000000000001'),
+  0,
+  'blocked participant cannot read shared relationship tasks'
+);
+select extensions.is(
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000001'),
+  false,
+  'block revokes the first participant shared relationship access'
+);
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+  (select count(*)::int from public.relationship_tasks
+   where id='40000000-0000-4000-8000-000000000001'),
+  0,
+  'the blocker also loses shared relationship task access'
+);
+delete from public.blocks
+where blocker_id='20000000-0000-4000-8000-000000000002'
+  and blocked_id='20000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000001'),
+  false,
+  'unblocking alone does not silently restore relationship access'
+);
+select extensions.is(
+  (select count(*)::int from public.relationship_tasks
+   where id='40000000-0000-4000-8000-000000000001'),
+  0,
+  'private task history remains unavailable after unblocking'
 );
 
 reset role;
