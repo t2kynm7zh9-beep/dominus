@@ -17,8 +17,11 @@ begin
 
   select * into session_row from public.roulette_sessions s
   where s.id = target_session_id for update;
-  if not found or not public.is_relationship_participant(session_row.relationship_id) then
-    raise exception 'Roulette session not found';
+  if not found or session_row.display_mode <> 'shared'
+     or session_row.delivery_mode <> 'chat'
+     or not public.is_relationship_participant(session_row.relationship_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
   end if;
 
   select * into relationship_row from public.relationships r
@@ -51,6 +54,7 @@ begin
     from public.roulette_activity_pool p
     where p.category = session_row.category
       and p.active = true
+      and p.mode in (session_row.interaction_mode,'hybrid')
       and public.is_roulette_activity_allowed(
         p.id, relationship_row.initiator_id, relationship_row.invitee_id
       )
@@ -99,8 +103,11 @@ begin
 
   select * into session_row from public.roulette_sessions s
   where s.id=target_session_id for update;
-  if not found or not public.is_relationship_participant(session_row.relationship_id) then
-    raise exception 'Roulette session not found';
+  if not found or session_row.display_mode <> 'shared'
+     or session_row.delivery_mode <> 'chat'
+     or not public.is_relationship_participant(session_row.relationship_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
   end if;
   if session_row.status <> 'revealed' then
     raise exception 'Roulette result is not awaiting a response';
