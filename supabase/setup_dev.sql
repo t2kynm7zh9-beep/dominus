@@ -13799,7 +13799,7 @@ begin
     raise exception 'An accessible active relationship is required';
   end if;
   next_status:=case decision when 'accept' then 'accepted' else 'declined' end;
-  update public.relationship_schedule_items set status=next_status,response_note=nullif(btrim(coalesce(chosen_response_note,'')),''),
+  update public.relationship_schedule_items set status=next_status,response_note=nullif(btrim(coalesce($3,'')),''),
     responded_by=auth.uid(),responded_at=now() where id=item.id;
   return next_status;
 end; $$;
