@@ -36,10 +36,12 @@ begin
     and r.status = 'active';
 
   if participant_a is null or participant_b is null
+     or not public.is_age_verified(participant_a)
+     or not public.is_age_verified(participant_b)
      or not public.is_roulette_activity_allowed(
        new.activity_id, participant_a, participant_b
      ) then
-    raise exception 'Roulette activity does not fit both participants current active boundary profiles';
+    raise exception 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles';
   end if;
 
   return new;
