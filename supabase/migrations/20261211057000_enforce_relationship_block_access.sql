@@ -20,8 +20,7 @@ declare
 begin
   select r.id into matched_relationship_id
   from public.relationships r
-  where r.status in ('pending','active','paused')
-    and (
+  where (
       (r.initiator_id = new.blocker_id and r.invitee_id = new.blocked_id)
       or (r.initiator_id = new.blocked_id and r.invitee_id = new.blocker_id)
     )
