@@ -397,7 +397,7 @@
     }
   }
 
-  async async function renderDominantApproval(session) {
+  async function renderDominantApproval(session) {
     resultHost.replaceChildren();
     let review=null;
     let reviewError=false;
@@ -470,7 +470,7 @@
     resultHost.append(card);
   }
 
-  async async function renderSlaveTaskResponse(session) {
+  async function renderSlaveTaskResponse(session) {
     resultHost.replaceChildren();
     const card=el("div","card result scenario-result");
     card.append(el("span","pill","OPGAVE MODTAGET"));
@@ -516,7 +516,7 @@
     resultHost.append(card);
   }
 
-  async async function approveSoftBoundary(session) {
+  async function approveSoftBoundary(session) {
     if(!session || busy) return;
     await runAction(async requestedUserId=>{
       const {error}=await client.rpc("approve_my_roulette_soft_boundary",{
@@ -529,7 +529,7 @@
     },"Din godkendelse kunne ikke registreres på grund af en forbindelsesfejl.");
   }
 
-  async async function withdrawSoftBoundary(session) {
+  async function withdrawSoftBoundary(session) {
     if(!session || busy) return;
     if(!window.confirm("Træk din godkendelse af denne konkrete aktivitet tilbage? Opgaven kan ikke accepteres, før du eventuelt godkender igen.")) return;
     await runAction(async requestedUserId=>{
