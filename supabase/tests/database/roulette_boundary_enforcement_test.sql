@@ -51,10 +51,10 @@ from public.boundary_attribute_catalog c
 where c.catalog_version=1 and c.is_active;
 
 select extensions.ok(
- not public.is_roulette_activity_allowed(
+ public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
- 'an activity above participant limits is blocked'
+ 'an empty active profile permits activities within the reviewed catalog'
 );
 
 set local role authenticated;
@@ -83,7 +83,7 @@ select extensions.is(
 reset role;
 
 select extensions.ok(
- public.is_roulette_activity_allowed(
+ not public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
  'a soft boundary is conservatively blocked until the review-confirmation UI is implemented'
