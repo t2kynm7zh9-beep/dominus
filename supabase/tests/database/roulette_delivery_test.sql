@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(44);
+select extensions.plan(46);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -341,7 +341,7 @@ set local role authenticated;
 select extensions.throws_ok(
  $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
  'P0001',
- 'Roulette activity does not fit both participants current active boundary profiles',
+ 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
  'the central database guard blocks delivery when a soft boundary is exceeded'
 );
 select extensions.is(
@@ -361,7 +361,7 @@ set local role authenticated;
 select extensions.throws_ok(
  $$select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$$,
  'P0001',
- 'Roulette activity does not fit both participants current active boundary profiles',
+ 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
  'the central database guard also blocks local approval when a soft boundary is exceeded'
 );
 select extensions.is(
@@ -371,6 +371,32 @@ select extensions.is(
 );
 select public.save_my_boundary_profile('[]'::jsonb,true);
 select public.cancel_roulette_session(current_setting('test.blocked_local_session')::uuid);
+
+-- Adult verification is rechecked centrally at the final state transition,
+-- not merely when the Roulette session is created.
+select set_config('test.unverified_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')::text,true);
+reset role;
+delete from public.age_assurance
+where user_id='86000000-0000-4000-8000-000000000004';
+select extensions.throws_ok(
+ $update public.roulette_sessions
+   set task_sent_at=clock_timestamp()
+   where id=current_setting('test.unverified_session')::uuid$,
+ 'P0001',
+ 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
+ 'the central guard blocks delivery if either participant loses verified-adult status'
+);
+select extensions.is(
+ (select task_sent_at is null from public.roulette_sessions where id=current_setting('test.unverified_session')::uuid),
+ true,
+ 'an unverified participant cannot leave a Roulette task marked as delivered'
+);
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values ('86000000-0000-4000-8000-000000000004','test-fixture','verified',now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select public.cancel_roulette_session(current_setting('test.unverified_session')::uuid);
 
 reset role;
 update public.chat_conversations
