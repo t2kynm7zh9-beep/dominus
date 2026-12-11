@@ -123,7 +123,7 @@ begin
       update public.roulette_sessions
       set status='cancelled',resolved_at=clock_timestamp()
       where id=target_session_id;
-      raise exception 'Roulette activity no longer fits both active boundary profiles';
+      return 'cancelled';
     end if;
   end if;
 
