@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(46);
+select extensions.plan(47);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -402,6 +402,18 @@ select extensions.ok(
 );
 
 
+-- A block must revoke every historical relationship between the same pair.
+reset role;
+insert into public.relationships (
+  id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role
+) values (
+  '30000000-0000-4000-8000-000000000002',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  'dominant','slave'
+);
+set local role authenticated;
+
 -- Blocking revokes shared relationship access for both accounts. Removing the
 -- block does not restore access: a future explicit reauthorization flow is required.
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
@@ -443,6 +455,12 @@ select extensions.is(
    where id='40000000-0000-4000-8000-000000000001'),
   0,
   'private task history remains unavailable after unblocking'
+);
+
+select extensions.is(
+  public.can_access_relationship_content('30000000-0000-4000-8000-000000000002'),
+  false,
+  'unblocking does not restore any other historical relationship between the same pair'
 );
 
 reset role;
