@@ -201,7 +201,10 @@ begin
     and changed_user_id in (r.initiator_id, r.invitee_id)
     and s.status in ('waiting','revealed');
 
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
 end;
 $$;
 
