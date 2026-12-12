@@ -58,9 +58,10 @@ select extensions.ok(
  public.can_read_private_gallery_object('75000000-0000-4000-8000-000000000002/77000000-0000-4000-8000-000000000001.jpg'),
  'the profile owner can still load their own image');
 
-select extensions.is(
- public.set_relationship_gallery_access('76000000-0000-4000-8000-000000000001',false),
- true,'the gallery owner can close general gallery access after choosing a relationship photo');
+select extensions.throws_ok(
+ $$select public.set_relationship_gallery_access('76000000-0000-4000-8000-000000000001',false)$$,
+ 'P0001','Only the governing or undecided participant can manage their own gallery access',
+ 'the Sub/Slave cannot close their gallery to the governing participant');
 
 select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
 select extensions.is(
@@ -89,11 +90,6 @@ select extensions.ok(
  'an unrelated account cannot load the selected private image');
 
 select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
--- Re-open gallery access only to prepare the later role-change fixture.
-select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000002',true);
-select public.set_relationship_gallery_access('76000000-0000-4000-8000-000000000001',true);
-select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
-
 select extensions.is(
  public.set_relationship_private_profile_photo('76000000-0000-4000-8000-000000000001',null),
  true,'the governing participant can reset the relationship profile photo');
