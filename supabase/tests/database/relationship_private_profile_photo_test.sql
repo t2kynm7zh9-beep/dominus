@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(15);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -96,6 +96,24 @@ select extensions.is(
 select extensions.is(
  public.get_my_relationship_private_profile_photo('76000000-0000-4000-8000-000000000001')->>'selected',
  'false','reset removes the relationship-only profile photo');
+
+select extensions.is(
+ public.set_relationship_private_profile_photo(
+  '76000000-0000-4000-8000-000000000001',
+  '77000000-0000-4000-8000-000000000001'
+ ),true,'the governing participant can select a photo again before a role change');
+
+reset role;
+alter table public.relationships disable trigger relationships_guard_state;
+update public.relationships
+ set initiator_relation_role='slave',invitee_relation_role='dominant'
+ where id='76000000-0000-4000-8000-000000000001';
+alter table public.relationships enable trigger relationships_guard_state;
+
+select extensions.is(
+ (select count(*)::int from public.relationship_private_profile_photos
+  where relationship_id='76000000-0000-4000-8000-000000000001'),
+ 0,'a role swap clears the old relationship profile photo');
 
 select * from extensions.finish();
 rollback;
