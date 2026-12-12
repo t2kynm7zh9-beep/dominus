@@ -373,6 +373,9 @@ select extensions.is(
  'accepted',
  'the recipient can choose to accept despite their own listed preference'
 );
+-- Session rows remain creator-private after chat delivery; verify the persisted
+-- state as the creator rather than weakening recipient RLS for this assertion.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.preference_delivery_session')::uuid),
  'accepted',
