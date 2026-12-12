@@ -17060,5 +17060,46 @@ revoke all on function public.can_read_private_gallery_object(text)
 grant execute on function public.can_read_private_gallery_object(text)
   to authenticated;
 
+-- A role swap changes who the relation profile represents. Clear the old
+-- selection so the newly submissive participant is not shown with the former one.
+create or replace function public.reset_relationship_private_profile_photo_on_role_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  old_subject uuid;
+  new_subject uuid;
+begin
+  old_subject := case
+    when coalesce(old.initiator_relation_role,'undefined') in ('sub','slave') then old.initiator_id
+    when coalesce(old.invitee_relation_role,'undefined') in ('sub','slave') then old.invitee_id
+    else null
+  end;
+  new_subject := case
+    when coalesce(new.initiator_relation_role,'undefined') in ('sub','slave') then new.initiator_id
+    when coalesce(new.invitee_relation_role,'undefined') in ('sub','slave') then new.invitee_id
+    else null
+  end;
+
+  if old_subject is distinct from new_subject then
+    delete from public.relationship_private_profile_photos
+    where relationship_id=new.id;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.reset_relationship_private_profile_photo_on_role_change()
+  from public,anon,authenticated;
+drop trigger if exists reset_relationship_private_profile_photo_on_role_change
+  on public.relationships;
+create trigger reset_relationship_private_profile_photo_on_role_change
+after update of initiator_relation_role,invitee_relation_role
+on public.relationships
+for each row
+execute function public.reset_relationship_private_profile_photo_on_role_change();
+
 comment on table public.relationship_private_profile_photos is
   'Relationship-only avatar selected by the governing participant from the other participant private gallery. Never modifies public profile photo.';
