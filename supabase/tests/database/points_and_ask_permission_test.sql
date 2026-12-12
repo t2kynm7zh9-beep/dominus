@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(66);
+select extensions.plan(70);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -500,6 +500,36 @@ select extensions.lives_ok(
    order by created_at desc limit 1
  ))$q$,
  'an Ubestemt participant can revoke their own exploratory punishment/action'
+);
+
+
+-- With the accepted points ruleset still enabled, declining a delivered Roulette
+-- task is only a response; it must not write an automatic point deduction.
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+select set_config('test.points_decline_session',
+ public.create_dominant_roulette_session(
+   '67000000-0000-4000-8000-000000000001','challenge','remote'
+ )::text,true);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.points_decline_session')::uuid) is not null,
+ 'an undecided participant can deliver a Roulette task under the accepted ruleset'
+);
+select set_config('test.points_before_roulette_decline',
+ (select count(*)::text from public.relationship_point_entries
+  where relationship_id='67000000-0000-4000-8000-000000000001'),true);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(
+   current_setting('test.points_decline_session')::uuid,'declined'
+ ),
+ 'declined',
+ 'the recipient can decline the Roulette task'
+);
+select extensions.is(
+ (select count(*)::text from public.relationship_point_entries
+  where relationship_id='67000000-0000-4000-8000-000000000001'),
+ current_setting('test.points_before_roulette_decline'),
+ 'declining Roulette under an accepted points ruleset does not automatically deduct points'
 );
 
 reset role;
