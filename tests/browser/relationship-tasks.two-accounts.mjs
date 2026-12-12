@@ -119,8 +119,13 @@ try {
   await pageA.locator("#tab-connect").click();
   await pageA.locator(".connect-search-details").evaluate(node => { node.open = true; });
   await pageA.locator("#connectSearch").fill(publicId);
-  await pageA.locator(".discover-card").waitFor({ state: "visible", timeout: 15000 });
-  await pageA.locator(".discover-card").getByRole("button", {
+  // Wait for the exact-ID lookup result, not a possibly stale discovery card.
+  await pageA.locator("#connectResultsCount")
+    .getByText("1 profil fundet via DOMINUS-ID.", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
+  const exactProfileCard = pageA.locator("#profiles .discover-card").filter({ hasText: "E2E bottom" });
+  await exactProfileCard.waitFor({ state: "visible", timeout: 15000 });
+  await exactProfileCard.getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
   const invitationId = await pageA.waitForFunction(async ({ topId, bottomId }) => {
