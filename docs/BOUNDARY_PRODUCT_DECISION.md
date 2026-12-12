@@ -21,12 +21,8 @@ The one-time privacy consent to store sensitive boundary information remains dis
 
 ## Implementation status and migration requirements
 
-The current branch still implements the previous design:
-- personal boundary values are used to block Roulette eligibility;
-- a per-task soft-boundary approval flow exists for some delivered tasks;
-- boundary-profile UI says the list is private and not visible to the relationship partner;
-- profile changes can cancel open Roulette sessions.
+A forward migration has now been drafted on `feature/connect-card-polish` as `20261212120000_informational_relationship_boundary_lists.sql`. It replaces the legacy boundary-dependent Roulette functions and central transition guard, retires the per-task soft-boundary approval functions/tables, adds explicit partner sharing, and removes the profile-change cancellation trigger. Historical migrations remain unchanged. The migration has not been applied to the staging database; it must pass the complete clean-database CI suite first.
 
-This decision is not yet implemented. Do not edit historical migrations in place. Before changing behavior, audit all callers, triggers, policies, setup bootstrap, tests and UI. Add a forward migration that retires personal-boundary gating and the per-task approval flow, preserves independent security checks, and adds relationship-scoped read access to activated lists. Profile withdrawal should remove partner visibility without unnecessarily cancelling unrelated Roulette sessions.
+The UI now offers private draft versus **Aktivér og del**, and the relationship room reads only the other participant's activated list through an authenticated, relationship-scoped RPC. The database migration retains active-relationship, age-assurance, reviewed-activity, block/privacy and participant authorization checks. Personal list values no longer act as task eligibility rules. The two-user browser scenario covers private draft and partner visibility; pgTAP additionally covers both sharing directions, outsider and anonymous denial, and withdrawal.
 
-Add tests for both relationship directions, draft privacy, unrelated-user denial, owner-only edits, withdrawal, every Roulette creation/delivery/acceptance path, and proof that declining/stopping does not automatically create point deductions. Keep PR #15 draft; no merge, staging deployment, production/main change, or paid resource is authorized.
+Point changes remain explicit, reasoned ledger entries under the accepted ruleset. Roulette decline is a response state only; it must not create an automatic point deduction. A regression assertion has been added for the decline path. Keep PR #15 draft; no merge, staging deployment, production/main change, or paid resource is authorized.
