@@ -57,7 +57,7 @@ select extensions.ok(public.can_view_private_gallery(
 
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $select public.set_relationship_gallery_access(
+ $$select public.set_relationship_gallery_access(
    '73000000-0000-4000-8000-000000000001',false)$$,
  'P0001',
  'Only the governing or undecided participant can manage their own gallery access',
