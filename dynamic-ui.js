@@ -572,6 +572,10 @@
     root.append(el("span","eyebrow",roles.mine==="undefined"?"FÆLLES RELATIONSOVERBLIK":"DEN STYRENDE PARTS OVERBLIK"));
     root.append(el("h3","","Kontrolrum"));
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater vises ikke her, medmindre du selv har adgang til dem."));
+    // Render task planning before awaiting optional gallery or history data.
+    const scheduleHost = el("div","control-room-activity");
+    root.append(el("h4","section","Opgaveplanlægning"),scheduleHost);
+    renderTaskPlanningPanel(relationship,scheduleHost,roles,person);
     const protocol = el("div","control-room-protocol");
     protocol.append(el("strong","","Protokoloversigt"));
     const bothUndecided=roles.mine==="undefined" && roles.other==="undefined";
@@ -735,14 +739,9 @@
       });
     }
     const permissionHost = el("div","control-room-activity");
-    const scheduleHost = el("div","control-room-activity");
     const historyHost = el("div","control-room-activity");
     root.append(el("h4","section","Tilladelsescenter"),permissionHost,
-      el("h4","section","Opgaveplanlægning"),scheduleHost,
       el("h4","section","Historik"),historyHost);
-    // Render the task composer immediately. It must not wait for independent
-    // Roulette, ruleset, permission and history reads to finish.
-    renderTaskPlanningPanel(relationship,scheduleHost,roles,person);
     const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
     if(pendingRoleChange) {
       const roleNotice=el("div","notice");
