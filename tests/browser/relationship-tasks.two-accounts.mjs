@@ -158,6 +158,19 @@ try {
   assert.equal(invitation.invitee_relation_role, "slave",
     "The invitee's complementary role must be stored on the relationship: " + JSON.stringify(invitation));
 
+  // Reporting must be reachable from the profile card and submit through the
+  // ordinary user-facing flow without requiring a chat shortcut.
+  await exactProfileCard.locator("details.discover-more summary").click();
+  await exactProfileCard.getByRole("button", { name: "Rapportér" }).click();
+  await pageA.locator("#reportDialog").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#reportCategory").selectOption("other");
+  await pageA.locator("#reportDetails").fill("Automatisk to-bruger-test af rapporteringsflowet.");
+  await pageA.locator("#reportSubmit").click();
+  await pageA.waitForFunction(
+    () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
+    null, { timeout: 15000 }
+  );
+
   // Reload the recipient context after delivery so the acceptance assertion
   // exercises the persisted invitation, not a stale pre-invitation view.
   await pageB.reload({ waitUntil: "domcontentloaded" });
@@ -637,6 +650,7 @@ try {
     checks: [
       "two separate authenticated accounts",
       "direct Connect invitation and accepted relationship",
+      "profile report submitted through the user-facing report dialog",
       "private boundary draft remains hidden from the partner",
       "activated boundary lists are visible to both participants in both directions",
       "withdrawing boundary consent immediately removes the shared list from the partner view",
