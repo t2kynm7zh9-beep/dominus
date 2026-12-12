@@ -115,7 +115,8 @@ jobs:
           ln -s "$RUNNER_TEMP/dominus-e2e/node_modules" "$GITHUB_WORKSPACE/node_modules"
 
       - name: Check browser test syntax
-        run: node --check tests/browser/private-gallery.two-accounts.mjs
+        run: |
+          node --check tests/browser/private-gallery.two-accounts.mjs
           node --check tests/browser/relationship-tasks.two-accounts.mjs
 
       - name: Install Chromium and system dependencies
