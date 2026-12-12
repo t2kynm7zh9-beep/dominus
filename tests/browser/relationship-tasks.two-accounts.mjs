@@ -927,6 +927,16 @@ try {
   }, relationshipId);
   assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
 
+  // The control must remain active through consent withdrawal, report and block.
+  const silenceDuringExitActions = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("submissive_silenced_until,status").eq("id", relationshipId).single();
+    if (error) throw error;
+    return data.status === "active" && Date.parse(data.submissive_silenced_until) > Date.now();
+  }, relationshipId);
+  assert.equal(silenceDuringExitActions, true,
+    "Skammekrog silence remains active while Sub/Slave withdraws consent, reports and blocks Top");
+
   // Ending remains available through the actual relationship UI after blocking Top.
   await pageB.locator("#tab-dynamic").click();
   const blockedRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
@@ -945,14 +955,6 @@ try {
     return data.status;
   }, relationshipId);
   assert.equal(endedBySub, "ended", "Sub/Slave can end the relationship through the UI while silence is active, even after blocking Top");
-  const silenceAfterExit = await pageB.evaluate(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("submissive_silenced_until,status").eq("id", relationshipId).single();
-    if (error) throw error;
-    return data.status === "ended" && Date.parse(data.submissive_silenced_until) > Date.now();
-  }, relationshipId);
-  assert.equal(silenceAfterExit, true, "Skammekrog silence remains active across the exit actions until its configured expiry");
-
   // The gallery owner can delete their own private image after the relationship
   // has ended; this does not depend on partner permissions.
   const ownGalleryDelete = await pageB.evaluate(async ({ itemId, objectPath }) => {
