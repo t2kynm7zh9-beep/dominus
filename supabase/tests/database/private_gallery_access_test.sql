@@ -88,35 +88,6 @@ select extensions.ok(public.can_view_private_gallery(
  'after a role swap, the new dominant receives default access to the new submissive gallery');
 reset role;
 
-insert into public.blocks(blocker_id,blocked_id)
-values ('70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002');
-set local role authenticated;
-select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
-select extensions.ok(not public.can_view_private_gallery(
- '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
- 'a block between relationship participants immediately revokes gallery access');
-reset role;
-
--- The block fixture has served its purpose. Remove it before testing the
--- independent Ubestemt permission-management path; the RPC correctly refuses
--- all permission changes while a relationship is blocked.
-delete from public.blocks
-where blocker_id='70000000-0000-4000-8000-000000000001'
-  and blocked_id='70000000-0000-4000-8000-000000000002';
-
--- Removing the block must not undo the durable relationship revocation.
-set local role authenticated;
-select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
-select extensions.ok(not public.can_view_private_gallery(
- '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
- 'unblocking does not restore automatic access to the former partner gallery');
-select extensions.throws_ok(
- $q$select public.set_relationship_gallery_access(
-   '73000000-0000-4000-8000-000000000001',true)$q$,
- 'P0001','Relationship access is unavailable',
- 'unblocking does not allow the former partner to re-enable gallery sharing');
-reset role;
-
 -- Both participants marked Ubestemt have the same authority to manage
 -- their own gallery access until roles are assigned.
 alter table public.relationships disable trigger relationships_guard_state;
@@ -152,6 +123,31 @@ select extensions.ok(not public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'unblocking alone does not restore access to the former partner gallery');
 reset role;
+-- A block immediately revokes shared gallery access and the revocation
+-- survives deletion of the block row.
+insert into public.blocks(blocker_id,blocked_id)
+values ('70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'a block between relationship participants immediately revokes gallery access');
+reset role;
+delete from public.blocks
+where blocker_id='70000000-0000-4000-8000-000000000001'
+  and blocked_id='70000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'unblocking does not restore automatic access to the former partner gallery');
+select extensions.throws_ok(
+ $q$select public.set_relationship_gallery_access(
+   '73000000-0000-4000-8000-000000000001',true)$q$,
+ 'P0001','Relationship access is unavailable',
+ 'unblocking does not allow the former partner to re-enable gallery sharing');
+reset role;
+
 delete from public.age_assurance where user_id='70000000-0000-4000-8000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
