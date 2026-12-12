@@ -264,8 +264,8 @@ try {
   ]);
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
-  await pageA.locator("#dynamic .relationship-online-setting").waitFor({ state: "visible", timeout: 15000 });
-  assert.equal(await pageB.locator("#dynamic .relationship-online-setting").count(), 0,
+  await pageA.locator('#dynamic [data-relationship-online-toggle="' + relationshipId + '"]').waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await pageB.locator('#dynamic [data-relationship-online-toggle="' + relationshipId + '"]').count(), 0,
     "Sub/Slave must not see the online visibility control in the Control Room");
 
   // Online presence is relationship-scoped and controlled only by Top.
@@ -367,7 +367,7 @@ try {
   assert.equal(slaveCanReadPrivateResult, false,
     "Sub/Slave must not be able to read a private physical Roulette result");
   pageA.once("dialog", dialog => dialog.accept());
-  await pageA.getByRole("button", { name: "Afslå" }).click();
+  await pageA.locator("#resultArea").getByRole("button", { name: "Afslå", exact: true }).click();
   await pageA.waitForFunction(async sessionId => {
     const { data, error } = await window.dominusSupabase.from("roulette_sessions")
       .select("status").eq("id", sessionId).maybeSingle();
