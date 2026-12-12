@@ -515,7 +515,9 @@
   }
 
   async function renderRelationshipPrivatePhoto(relationship, person) {
-    host.querySelector(".relationship-private-photo")?.remove();
+    const previousPanel=host.querySelector(".relationship-private-photo");
+    if(previousPanel?.dataset.objectUrl)URL.revokeObjectURL(previousPanel.dataset.objectUrl);
+    previousPanel?.remove();
     const panel=el("section","card relationship-private-photo");
     panel.append(el("h3","","Relationsprofilbillede"));
     panel.append(el("p","small muted","Dette billede vises kun for jer to i denne relation."));
@@ -547,6 +549,7 @@
     image.className="relationship-private-photo-image";
     image.alt="Privat relationsprofilbillede for "+(person?.display_name||person?.handle||"relationen");
     image.src=URL.createObjectURL(blob);
+    panel.dataset.objectUrl=image.src;
     image.style.width="112px";
     image.style.height="112px";
     image.style.objectFit="cover";
