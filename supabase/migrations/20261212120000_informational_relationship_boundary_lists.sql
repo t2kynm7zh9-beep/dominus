@@ -29,6 +29,18 @@ begin
     raise exception 'Boundary items must be a JSON array';
   end if;
 
+  -- Enforce adult assurance and the participant's separate, current consent
+  -- inside the privileged database function, never only in the browser UI.
+  if not public.is_age_verified(auth.uid())
+     or not exists (
+       select 1
+       from public.participant_boundary_consents c
+       where c.user_id = auth.uid()
+         and c.withdrawn_at is null
+     ) then
+    raise exception 'Active verified-adult boundary consent required';
+  end if;
+
   select max(c.catalog_version) into current_catalog_version
   from public.boundary_attribute_catalog c
   where c.is_active = true;
