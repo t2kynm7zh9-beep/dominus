@@ -588,7 +588,7 @@
       controls.append(el("summary","","Chatindstillinger"));
       controls.append(el("p","small muted",bothUndecided
         ? "I har samme adgang til chatindstillinger. Beskedgrænsen og skammekrogen gemmes til en eventuel Sub/Slave-rolle. Ingen af jer begrænses, mens I begge er Ubestemt."
-        : "Kun Top kan ændre beskedgrænsen og skammekrogen. Den anden part kan altid sætte relationen på pause, forlade, blokere eller rapportere."));
+        : "Kun Top kan ændre beskedgrænsen og skammekrogen. Den anden part kan altid afslutte relationen, blokere eller rapportere."));
       const limitLabel=el("label","","Beskeder i træk");
       const limitSelect=el("select","");
       for(const [value,label] of [["","Ubegrænset"],["1","1 besked"],["2","2 beskeder"],["3","3 beskeder"]]){
