@@ -307,3 +307,13 @@ hr{border:0;border-top:1px solid var(--line)}
 #boundaryProfileCard .auth-actions{display:flex;flex-wrap:wrap;gap:9px}
 #boundaryProfileCard .auth-actions button{flex:1 1 180px}
 @media(max-width:520px){#boundaryProfileCard .boundary-attribute{grid-template-columns:1fr}}
+
+
+/* Standalone Help & Safety area */
+.help-principle{border-color:var(--gold)}
+.help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.help-action{display:flex;flex-direction:column;align-items:stretch}
+.help-action h3{margin:6px 0}
+.help-action p{flex:1}
+.help-emergency{margin-top:12px;border:1px solid #9a5555}
+@media(max-width:480px){.help-grid{grid-template-columns:1fr}}
