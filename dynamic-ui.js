@@ -1420,7 +1420,7 @@
     const partnerRelationRole=assignedRoles.other;
     const bothUndecided=ownRelationRole==="undefined"&&partnerRelationRole==="undefined";
     const canManagePause=ownRelationRole==="dominant"||bothUndecided;
-    const canPauseRelationship=true;
+    const canPauseRelationship=canManagePause;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
     heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? "SAT PÅ PAUSE" : "AFSLUTTET"));
     relationship.append(heading);
