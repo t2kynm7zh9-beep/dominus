@@ -785,17 +785,13 @@ try {
   }, declinedFixture.id);
   assert.equal(declinedRow.status, "declined", "Recipient decline must persist in the database");
 
-  // Safety rights are exercised through the Sub/Slave's own DYNAMIC controls:
-  // they can pause and end the relationship without Top approval.
+  // A fixed-role Sub/Slave must not be offered pause; ending remains available.
   const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
-  await subRelationshipCard.getByRole("button", { name: "Sæt på pause" })
-    .waitFor({ state: "visible", timeout: 15000 });
-  await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).click();
-  await pageB.waitForFunction(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("status").eq("id", relationshipId).maybeSingle();
-    return !error && data?.status === "paused";
-  }, relationshipId, { timeout: 15000 });
+  await assert.doesNotReject(async () => {
+    await subRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
+  });
+  assert.equal(await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).count(), 0,
+    "The fixed-role Sub/Slave must not be offered a pause action");
   await subRelationshipCard.getByRole("button", { name: "Afslut relation" })
     .waitFor({ state: "visible", timeout: 15000 });
   pageB.once("dialog", dialog => dialog.accept());
@@ -805,6 +801,72 @@ try {
       .select("status").eq("id", relationshipId).maybeSingle();
     return !error && data?.status === "ended";
   }, relationshipId, { timeout: 15000 });
+
+  // Withdraw the Sub/Slave's own profile consent independently of the ended
+  // relationship. This action belongs to the account owner, not to Top.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#withdrawProfileConsentBtn").waitFor({ state: "visible", timeout: 15000 });
+  pageB.once("dialog", dialog => dialog.accept());
+  await pageB.locator("#withdrawProfileConsentBtn").click();
+  await pageB.waitForFunction(() =>
+    document.querySelector("#profileEditorStatus")?.textContent?.includes("trukket tilbage"),
+    null, { timeout: 15000 }
+  ).catch(async () => {
+    const state = await pageB.locator("#profileEditorStatus").textContent();
+    if (!state?.toLowerCase().includes("samtykke")) throw new Error("Profile consent withdrawal did not complete: " + state);
+  });
+
+  // Sub/Slave can report and block the former Top through CONNECT, independently
+  // of the relationship chat restrictions and without a chat shortcut.
+  await pageB.locator("#tab-connect").click();
+  const topPublicIdText = await pageA.locator("#profilePublicId").textContent();
+  const topPublicId = topPublicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
+  assert.ok(topPublicId, "Top must have a shareable DOMINUS ID for the reverse safety test");
+  await pageB.locator(".connect-search-details").evaluate(node => { node.open = true; });
+  await pageB.locator("#connectSearch").fill(topPublicId);
+  await pageB.locator("#connectResultsCount")
+    .getByText("1 profil fundet via DOMINUS-ID.", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
+  const topCard = pageB.locator("#profiles .discover-card").filter({ hasText: "E2E top" });
+  await topCard.waitFor({ state: "visible", timeout: 15000 });
+  await topCard.locator("details.discover-more").evaluate(node => { node.open = true; });
+  await topCard.getByRole("button", { name: "Rapportér" }).click();
+  await pageB.locator("#reportDialog").waitFor({ state: "visible", timeout: 10000 });
+  await pageB.locator("#reportCategory").selectOption("other");
+  await pageB.locator("#reportDetails").fill("Automatisk to-bruger-test: rapport fra Bund til Top.");
+  await pageB.locator("#reportSubmit").click();
+  await pageB.waitForFunction(
+    () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
+    null, { timeout: 15000 }
+  );
+  await topCard.getByRole("button", { name: "Bloker" }).click();
+  await pageB.waitForFunction(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("blocks")
+      .select("blocker_id,blocked_id").eq("blocker_id", bottomId).eq("blocked_id", topId).maybeSingle();
+    return !error && Boolean(data);
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 15000 });
+  const revokedAfterBlock = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("can_access_relationship_content", {
+      target_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    return data === false;
+  }, relationshipId);
+  assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
+
+  // The gallery owner can delete their own private image after the relationship
+  // has ended; this does not depend on partner permissions.
+  const ownGalleryDelete = await pageB.evaluate(async ({ itemId, objectPath }) => {
+    const client = window.dominusSupabase;
+    const storage = await client.storage.from("private-galleries").remove([objectPath]);
+    if (storage.error) throw storage.error;
+    const removed = await client.from("private_gallery_items").delete().eq("id", itemId);
+    if (removed.error) throw removed.error;
+    const remaining = await client.from("private_gallery_items").select("id").eq("id", itemId);
+    if (remaining.error) throw remaining.error;
+    return remaining.data.length === 0;
+  }, { itemId: galleryPhotoId, objectPath: galleryPhotoPath });
+  assert.equal(ownGalleryDelete, true, "Gallery owner can delete their own image metadata and Storage object");
 
   console.log(JSON.stringify({
     result: "PASS",
@@ -834,8 +896,12 @@ try {
       "Bund saves a response note",
       "Bund completes the task and Top sees completion in realtime",
       "Bund declines a separate proposal and Top sees the decline in realtime",
-      "Sub/Slave can pause the relationship without Top approval",
+      "fixed-role Sub/Slave is not offered a pause action",
       "Sub/Slave can end the relationship without Top approval",
+      "Sub/Slave can withdraw their own profile consent",
+      "Sub/Slave can report Top through CONNECT",
+      "Sub/Slave can block Top and revoke shared relationship access",
+      "gallery owner can delete their own private image and Storage object",
       "database records status, response note and system timestamps",
       "Sub/Slave uploads a private gallery photo",
       "Top selects the image from the partner gallery in the control room",
