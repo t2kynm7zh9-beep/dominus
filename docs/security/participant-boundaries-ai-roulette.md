@@ -1,62 +1,70 @@
-# DOMINUS: canonical participant boundaries for AI and Roulette
+# DOMINUS: personal boundary lists, privacy and Roulette
 
-Status: implementation design, branch-only. No database or production deployment is authorized by this document.
+Status: product direction accepted; forward migration is drafted on `feature/connect-card-polish`. It has not been applied to the staging database or production.
 
-## Why this is a separate model
+## Product behavior
 
-The free-text `answers.boundaries` and questionnaire answers in `relationship_rulesets` are human-readable agreement material, not an authorization source. Existing structured rules describe proposed relationship rules and must remain immutable historical snapshots. They must not be reinterpreted as current safety boundaries.
+A personal boundary list is an informational relationship reference, comparable to a ruleset. It helps participants understand each other's preferences and discuss activities; it is not a technical authorization engine.
 
-The current Roulette pool has no reviewed boundary attributes. The two session-creation RPCs select a random active row by category and mode. The Intelligence Edge Function accepts no relationship ID and therefore cannot resolve the two participants' current boundaries.
+- Each participant owns and edits only their own list.
+- A saved draft is private to its owner.
+- The owner explicitly chooses **Aktivér og del** before the other participant can see it.
+- An activated list is returned only to the other participant in the relevant active relationship. It is not exposed through public profiles, discovery, search, or anonymous access.
+- The owner can withdraw the list and its separate privacy consent. Withdrawal deletes the stored selections, marks the profile withdrawn, and immediately removes partner visibility.
+- Personal list entries do not automatically block Roulette or other tasks. They are context for discussion, not a substitute for the recipient's decision on a specific task.
+- There is no separate per-task soft-boundary approval flow. The normal task-level accept/decline action is the decision point.
+- Declining or stopping a task does not itself create a point deduction or other automatic negative consequence.
 
-## Canonical data model
+## Database ownership and access
 
-Introduce a participant-owned boundary profile, independent of relationship rulesets:
+The model uses:
 
-- `participant_boundary_profiles`: one current profile per auth user; monotonically increasing `version`, explicit `status` (draft/active/withdrawn), timestamps and owner. A profile is never edited by the other participant.
-- `participant_boundary_items`: rows owned through the profile, each with a stable catalog key, a constrained value, and `severity` = `hard` or `soft`. Hard means never offer. Soft means a preference/limit that may only be used by a future, explicitly consented flow; it must never be treated as permission to cross a hard boundary.
-- Profile writes must atomically advance the version. Withdrawal must remain available regardless of relationship pause/end/block, and must not require the other participant's approval.
-- The active profile is private to its owner. The other participant may receive only the minimum evaluation result needed to filter an activity, never the owner's full private boundary list unless the owner explicitly shares it.
+- `boundary_attribute_catalog`: server-maintained, versioned set of supported fields and values. Browser clients cannot add catalog entries.
+- `participant_boundary_profiles`: one versioned profile per user, with draft/active/withdrawn state and an explicit `shared_with_partner` flag.
+- `participant_boundary_items`: values owned by the profile owner. There is no hard/soft severity classifier in the informational model.
+- `participant_boundary_consents`: separate, versioned privacy consent for storing this sensitive personal information.
 
-Use a server-owned, versioned boundary catalog. Do not accept arbitrary keys, labels, tags, or severity from the browser. Unknown keys/values, duplicate keys, malformed rows, absent profiles, and unsupported catalog versions fail closed for relationship-specific generation.
+Direct client writes to profile/item tables are not the write path. The authenticated owner saves through `save_my_boundary_profile` and withdraws through their own consent/profile withdrawal path. The relationship read RPC derives the other participant from the stored relationship; it does not accept a client-supplied owner ID. It checks the signed-in user, relationship membership/state, age assurance and relationship-content access before returning the partner's activated list.
 
-## Activity representation and evaluation
+RLS remains enabled. The owner can read their own profile and items; another participant cannot query those tables directly. The relationship RPC is executable only by authenticated users and returns only the other participant's explicitly shared active list. Anonymous users, public visitors and unrelated authenticated users are denied.
 
-A free-text category such as `discipline`, `reward`, or `challenge` is not a boundary attribute.
+## Roulette and task enforcement
 
-Every fixed Roulette activity must have reviewed, server-maintained normalized attributes before it can be eligible. Do not infer these from its title or description at request time. Existing unclassified pool rows must be excluded until reviewed.
+The shared Roulette eligibility function checks that an activity is active and has a complete, reviewed server-side classification. It no longer compares activity attributes with personal list values or requires an active personal boundary profile.
 
-For AI, do not rely on model-authored tags as proof that generated prose respects boundaries. The robust route is to constrain generation to a reviewed library of atomic activity primitives, each with server-owned attributes, and let the model compose only those primitives. Validate the returned primitive IDs and reconstruct/validate the final activity server-side. If the model introduces an unrecognized action or text outside the constrained representation, reject the result. A secondary classifier can be defense in depth, not the source of truth.
+The central transition guard remains in place for delivery, local approval and acceptance. It continues to enforce:
+- an active relationship;
+- age assurance for both participants;
+- a reviewed, correctly classified Roulette activity;
+- the existing role, participant, block and relationship-content authorization rules enforced by the relevant RPCs and policies.
 
-One shared server-side evaluator must:
-1. Load both participants from the active relationship, never from client-supplied user IDs.
-2. Verify active relationship, age assurance, current consent, no block/revocation, and the correct interaction mode.
-3. Load both participants' current active boundary profiles and versions.
-4. Reject if either profile is absent, withdrawn, malformed, unsupported, or otherwise unavailable.
-5. Reject an activity if any normalized attribute intersects either participant's hard boundaries.
-6. Keep soft preferences separate; never let a Top's preference override Bund's hard boundary or vice versa.
-7. Return only eligible activity IDs plus the exact two profile versions used.
+These platform and relationship controls are independent of personal preferences and must not be removed as part of this product change. No client-side filter is trusted as an authorization control.
 
-## Stale proposal protection
+The task recipient can accept or decline a delivered task. A decline changes the task response/status only. It must not call the point ledger or create a negative point entry. The point system remains available through explicit, reasoned ledger entries when enabled in the mutually accepted ruleset; it is not an automatic punishment for declining.
 
-Store the boundary-profile versions used when a Roulette proposal/session is created. Re-check both versions and the relationship/consent state at reveal, confirmation, and acceptance. If either participant changes or withdraws their profile, invalidate any pending proposal based on the old versions. Do not rewrite accepted ruleset history; accepted rulesets remain immutable snapshots.
+## Migration and validation
 
-A new request must not silently fall back to the existing unfiltered pool or context-free AI endpoint. Relationship-specific AI generation must require a valid relationship ID and resolve the two participants server-side. Generic generation without a relationship must not claim to be boundary-screened for a pair.
+Forward migration: `20261212120000_informational_relationship_boundary_lists.sql`.
 
-## Rollout sequence
+It:
+1. adds the explicit partner-sharing flag;
+2. replaces the profile-save and withdrawal functions to remove severity and preserve owner-only writes;
+3. replaces Roulette eligibility with reviewed-activity classification only;
+4. removes the profile-change trigger that cancelled open Roulette sessions;
+5. retires the redundant per-task soft-boundary approval functions and tables;
+6. retains the central relationship/age/activity transition guard; and
+7. adds a participant-scoped read RPC for activated lists.
 
-1. Add tables, catalog constraints, RLS, owner-only writes, versioning, and database tests.
-2. Add reviewed attributes to the fixed Roulette pool; keep unclassified rows ineligible.
-3. Implement and test one shared evaluator with two-account fixtures.
-4. Wire both Roulette creation paths and all later reveal/accept transitions to version checks.
-5. Add a relationship-aware AI request, constrained primitive output, server reconstruction, and the same evaluator.
-6. Add tests for hard-boundary filtering, soft preference separation, profile updates/withdrawal, stale proposals, missing/malformed profiles, pause, block, ended relationships, and both participant directions.
-7. Only after local CI is green, consider staging. Production remains out of scope.
+Historical migrations remain unchanged. The migration is included in the generated empty-project bootstrap. It must pass the complete clean-database pgTAP, frontend, AI and two-account browser CI workflow before any staging application.
+
+Tests cover owner-only profile writes, private drafts, both relationship sharing directions, unrelated-user and anonymous denial, withdrawal, Roulette eligibility despite personal preferences, removal of approval APIs/tables, and a delivered task decline that creates no point deduction. The two-account browser scenario also verifies that a private draft is not visible and that activation makes the list visible to the partner.
 
 ## Non-negotiable invariants
 
-- Either participant controls only their own boundary data.
-- A hard boundary from either participant excludes the activity.
-- No role, relationship status, prior acceptance, or Top-side setting overrides a hard boundary.
-- Bund's ability to decline, pause, stop, leave, block, report, and withdraw consent remains intact.
-- Existing ruleset questionnaire/free text is never parsed as machine-enforceable consent.
-- No migration is applied to staging or production as part of the design phase.
+- A participant edits, shares and withdraws only their own personal list.
+- Public discovery and unrelated users never receive the list.
+- A personal preference is not a technical Roulette blocker and does not create an extra approval ceremony.
+- A task is a proposal; refusal or stopping is not itself punishable through automatic point deductions.
+- Explicit point rewards and deductions remain available only under the accepted ruleset and through the existing authorized point ledger.
+- Age assurance, active relationship, role permissions, block/report, privacy, RLS and legal/platform safety checks remain independent and enforced.
+- No migration is applied to staging or production until CI and the required review gates pass.
