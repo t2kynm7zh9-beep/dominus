@@ -264,7 +264,11 @@
     host.append(roomChooser);
     if (selectedRelationshipId) {
       const selectedRoom = active.find(r => r.id === selectedRelationshipId);
-      if (selectedRoom) renderControlRoom(selectedRoom,visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id)));
+      if (selectedRoom) {
+        const partner = visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id));
+        renderRelationshipBoundaryList(selectedRoom, partner);
+        renderControlRoom(selectedRoom, partner);
+      }
     }
     if (roleChangeLoadError) card("Rolleændringer kunne ikke indlæses. Nye rolleforslag er midlertidigt låst.");
 
@@ -447,6 +451,66 @@
       }
       sent.append(row);
     });
+  }
+
+  async function renderRelationshipBoundaryList(relationship, person) {
+    const panel = el("section","card relationship-boundary-list");
+    panel.append(el("h3","","Grænseliste · "+(person?.display_name || person?.handle || "Din relation")));
+    panel.append(el("p","small muted","En personlig oversigt til forståelse og dialog. Listen er ikke en automatisk blokering af opgaver."));
+    host.append(panel);
+
+    if (relationship.status !== "active") {
+      panel.append(el("p","small muted","Grænselisten vises kun, mens relationen er aktiv."));
+      return;
+    }
+
+    const {data,error}=await client.rpc("get_my_relationship_boundary_list",{
+      target_relationship_id:relationship.id
+    });
+    if (selectedRelationshipId !== relationship.id || !host.contains(panel)) return;
+    if (error) {
+      panel.append(el("p","small muted","Grænselisten kunne ikke indlæses lige nu."));
+      return;
+    }
+    if (!data?.active) {
+      panel.append(el("p","small muted","Din relation har ikke delt en aktiv grænseliste."));
+      return;
+    }
+
+    const labels={
+      physical_contact:"Fysisk kontakt",
+      public_setting:"Offentlige rammer",
+      body_exposure:"Kropslig eksponering",
+      pain:"Smerte",
+      restraint:"Fastholdelse",
+      humiliation:"Ydmygelse",
+      financial_commitment:"Økonomisk forpligtelse"
+    };
+    const values={
+      none:"Ingen",
+      non_intimate:"Ikke-intim",
+      intimate:"Intim",
+      private:"Privat",
+      public:"Offentlig",
+      partial:"Delvis",
+      full:"Fuld",
+      mild:"Lav",
+      high:"Høj",
+      light:"Let",
+      restrictive:"Begrænsende",
+      low:"Lav"
+    };
+    const list=el("ul","boundary-shared-items");
+    (data.items||[]).forEach(item=>{
+      const key=item.attribute_key;
+      list.append(el("li","", (labels[key]||String(key).replaceAll("_"," ")) + ": " + (values[item.value]||item.value)));
+    });
+    if (!(data.items||[]).length) {
+      panel.append(el("p","small muted","Der er ingen registrerede punkter på den delte liste."));
+    } else {
+      panel.append(list);
+    }
+    panel.append(el("p","small muted","Listen blev senest opdateret "+new Date(data.updated_at).toLocaleDateString("da-DK")+"."));
   }
 
   async function renderControlRoom(relationship, person) {
