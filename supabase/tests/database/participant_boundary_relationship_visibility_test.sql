@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(16);
+select extensions.plan(17);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -145,6 +145,17 @@ select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002'
 select extensions.is(
  (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
  true,'participant B can see participant A activated list in the same relationship'
+);
+
+-- Blocking revokes shared relationship content access, even if the relation
+-- row itself remains active.
+insert into public.blocks(blocker_id,blocked_id)
+values ('86300000-0000-4000-8000-000000000002',
+        '86300000-0000-4000-8000-000000000001');
+select extensions.throws_ok(
+ $q$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$q$,
+ 'P0001','Active relationship participant access required',
+ 'a block immediately revokes access to the partner boundary list'
 );
 
 -- The relationship RPC is not executable by anonymous/public visitors.
