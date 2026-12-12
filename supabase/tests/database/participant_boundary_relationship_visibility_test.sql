@@ -128,7 +128,7 @@ select extensions.is(
 select extensions.is(
  (select count(*)::int from public.participant_boundary_items
   where profile_user_id='86300000-0000-4000-8000-000000000002'),
- 0,'withdrawal deletes the participant saved boundary selections'
+ 0,'withdrawal deletes saved boundary selections owned by the participant'
 );
 
 -- The other participant can independently activate and share their own list.
