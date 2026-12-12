@@ -15628,6 +15628,7 @@ for each row execute function public.withdraw_boundary_profile_on_consent_withdr
 comment on table public.participant_boundary_consents is
   'Append-only explicit consent history for highly personal boundary profile data; withdrawal disables and clears the profile.';
 -- ===== supabase/migrations/20261211090000_participant_boundary_consent.sql =====
+
 -- Explicit, versioned consent for participant-owned boundary profiles.
 -- Withdrawal removes boundary items and invalidates open Roulette sessions via the
 -- existing participant_boundary_profiles change trigger.
@@ -15754,6 +15755,7 @@ comment on table public.participant_boundary_consents is
   'Append-only explicit consent history for highly personal boundary profile data; withdrawal disables and clears the profile.';
 
 -- ===== supabase/migrations/20261211100000_roulette_boundary_transition_guard.sql =====
+
 -- Central database guard for every path that turns a private Roulette result
 -- into an approved, delivered, or accepted task. This closes gaps across legacy
 -- and Dominant-led RPCs without relying on each RPC remembering the boundary check.
@@ -15820,6 +15822,7 @@ comment on function public.enforce_roulette_boundaries_on_commit() is
 
 
 -- ===== supabase/migrations/20261211110000_roulette_soft_boundary_consent.sql =====
+
 -- Explicit, participant-owned, short-lived consent for soft-boundary conflicts.
 -- Scope: delivered Dominant-led chat tasks only. Shared Roulette and local approvals
 -- remain strict until their own review UX is implemented.
@@ -16353,6 +16356,7 @@ comment on table public.participant_roulette_soft_boundary_approval_events is
   'Private append-only server-written audit trail of participant-owned soft-boundary approvals and withdrawals.';
 
 -- ===== supabase/migrations/20261212120000_informational_relationship_boundary_lists.sql =====
+
 -- Convert personal boundaries from Roulette eligibility rules into a
 -- relationship-scoped information list. Preserve platform/relationship checks.
 -- Forward migration only; historical migrations remain immutable.
@@ -17267,6 +17271,7 @@ comment on function public.set_relationship_gallery_access(uuid,boolean) is
   'Only dominant or undefined relationship participant may grant/revoke access to their own private gallery.';
 
 -- ===== supabase/migrations/20261212160000_private_physical_roulette_options.sql =====
+
 -- Keep the private physical Roulette path feature-complete: prerequisites are
 -- stored atomically before the private result is returned to its creator.
 create or replace function public.create_top_only_roulette_session_with_options(
