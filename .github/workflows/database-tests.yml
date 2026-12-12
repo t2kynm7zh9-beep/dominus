@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "scripts/**"
       - "tests/browser/**"
       - ".github/workflows/private-gallery-browser.yml"
       - "*.js"
@@ -15,6 +16,7 @@ on:
       - '**'
     paths:
       - "supabase/**"
+      - "scripts/**"
       - "tests/browser/**"
       - ".github/workflows/private-gallery-browser.yml"
       - "*.js"
