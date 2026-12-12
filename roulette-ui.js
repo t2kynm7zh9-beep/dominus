@@ -186,10 +186,16 @@
     const relationshipId = relationshipSelect.value;
     const selectedRelationship=relationships.find(r=>r.id===relationshipId);
     const myRelationshipRole = selectedRelationship ? myRoleForRelationship(selectedRelationship) : null;
+    const otherRelationshipRole = selectedRelationship
+      ? (selectedRelationship.initiator_id === user?.id
+        ? (selectedRelationship.invitee_relation_role || "undefined")
+        : (selectedRelationship.initiator_relation_role || "undefined"))
+      : null;
+    const bothUndecided = myRelationshipRole === "undefined" && otherRelationshipRole === "undefined";
+    const assignedTop = myRelationshipRole === "dominant" && ["sub","slave"].includes(otherRelationshipRole);
     const canControlRoulette = selectedRelationship ? canStartNewRound(selectedRelationship) : false;
-    if (myRelationshipRole === "dominant" && relationshipId && user) {
-      topOnlyAllowed = false;
-    }
+    const physicalContext = contextSelect?.value === "in_person";
+    topOnlyAllowed = Boolean(canControlRoulette && physicalContext && (bothUndecided || assignedTop));
     if (spinButton) {
       spinButton.disabled = !canControlRoulette;
       spinButton.title = canControlRoulette ? "" : "Kun den styrende part eller en ubestemt rolle kan starte Roulette";
@@ -200,10 +206,16 @@
         : "Roulette er kun tilgængelig for den styrende part eller i en ubestemt relation.");
     }
     option.hidden = !topOnlyAllowed;
+    const displayLabel = displaySelect.closest("label");
+    if (displayLabel) displayLabel.hidden = !topOnlyAllowed;
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
-    if (contextSelect?.value === "remote") displaySelect.value = "shared";
-    if (displaySelect) displaySelect.disabled = contextSelect?.value !== "in_person" || !topOnlyAllowed;
-    if (!activeSession) spinButton.setAttribute("aria-label", "Spin – resultatet er privat indtil du vælger levering");
+    if (!physicalContext) displaySelect.value = "shared";
+    displaySelect.disabled = !topOnlyAllowed;
+    if (!activeSession) {
+      spinButton.setAttribute("aria-label", displaySelect.value === "top_only"
+        ? "Spin privat – kun den styrende part ser resultatet"
+        : "Spin – resultatet er privat indtil du vælger levering");
+    }
   }
 
   async function loadHistory(relationshipId) {
@@ -586,10 +598,15 @@
       spinButton.disabled = true;
       try {
         if (!requestedSessionId) {
-          const {data:sessionId,error}=await client.rpc("create_dominant_roulette_session_with_options",{
-            target_relationship_id:relationshipId,target_category:selected,target_mode:context,
-            target_options:readTaskOptions()
-          });
+          const privatePhysical = context === "in_person" && displaySelect?.value === "top_only";
+          const {data:sessionId,error}=privatePhysical
+            ? await client.rpc("create_top_only_roulette_session_with_options",{
+                target_relationship_id:relationshipId,target_category:selected,target_options:readTaskOptions()
+              })
+            : await client.rpc("create_dominant_roulette_session_with_options",{
+                target_relationship_id:relationshipId,target_category:selected,target_mode:context,
+                target_options:readTaskOptions()
+              });
           if (user?.id !== requestedUserId) return;
           if(error) {
             say(error.code === "23505"
@@ -669,7 +686,7 @@
     }
     createOrReady();
   });
-  contextSelect?.addEventListener("change",()=>{if(contextSelect.value==="remote" && displaySelect)displaySelect.value="shared";if(displaySelect)displaySelect.disabled=contextSelect.value!=="in_person";if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun den styrende part ser resultatet":"Opret fælles roulette-runde");});
+  contextSelect?.addEventListener("change",async()=>{await updateDisplayAvailability();if(!activeSession)spinButton.setAttribute("aria-label",displaySelect?.value==="top_only"?"Spin privat – kun den styrende part ser resultatet":"Opret fælles roulette-runde");});
   displaySelect?.addEventListener("change",()=>{if(!activeSession)spinButton.setAttribute("aria-label",displaySelect.value==="top_only"?"Spin privat – kun den styrende part ser resultatet":"Opret fælles roulette-runde");});
   if(displaySelect)displaySelect.disabled=contextSelect?.value!=="in_person";
   async function persistVisibleTaskOptions() {
