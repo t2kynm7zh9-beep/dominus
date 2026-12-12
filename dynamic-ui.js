@@ -559,6 +559,7 @@
 
   async function renderControlRoom(relationship, person) {
     const roles = relationshipRoles(relationship);
+    const otherId=relationship.initiator_id===user.id?relationship.invitee_id:relationship.initiator_id;
     if (!["dominant","undefined"].includes(roles.mine)) return;
     const sequence = ++controlRoomSequence;
     const root = el("section","card dominus-control-room");
