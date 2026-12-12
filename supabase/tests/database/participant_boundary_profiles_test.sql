@@ -25,7 +25,7 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $$q$select public.save_my_boundary_profile('[]'::jsonb,true)$q$$,
+ $$select public.save_my_boundary_profile('[]'::jsonb,true)$$,
  'P0001','Active verified-adult boundary consent required',
  'a boundary profile cannot be created without explicit consent'
 );
@@ -150,7 +150,7 @@ where user_id='86100000-0000-4000-8000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.save_my_boundary_profile('[]'::jsonb,true)$,
+ $q$select public.save_my_boundary_profile('[]'::jsonb,true)$q$,
  'P0001','Active verified-adult boundary consent required',
  'the database rejects boundary profile saves when adult assurance is no longer active'
 );
