@@ -455,10 +455,12 @@ try {
   assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
     "The profile owner must see the same relationship photo");
 
-  // The Sub/Slave must not receive a gallery-permission control. Their
-  // governing partner always retains access to the Sub/Slave private gallery.
-  const galleryAccessToggle = pageB.locator('input[aria-label="Giv modparten adgang til mit private galleri"]');
-  await galleryAccessToggle.waitFor({ state: "detached", timeout: 15000 });
+  // The governing participant sees the control for their own gallery;
+  // the Sub/Slave does not receive a control and cannot bypass it through RPC.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#privateGallerySharing").waitFor({ state: "visible", timeout: 15000 });
+  const slaveGalleryToggle = pageB.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
+  await slaveGalleryToggle.waitFor({ state: "detached", timeout: 15000 });
   const forbiddenGalleryChange = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
       p_relationship_id: relationshipId, p_enabled: false
@@ -467,6 +469,13 @@ try {
   }, relationshipId);
   assert.ok(forbiddenGalleryChange.error,
     "The Sub/Slave must not be able to change relationship gallery access");
+
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#privateGallerySharing").waitFor({ state: "visible", timeout: 15000 });
+  const governingGalleryToggle = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
+  await governingGalleryToggle.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await governingGalleryToggle.count(), 1,
+    "The governing participant must see exactly one control for their own gallery");
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
