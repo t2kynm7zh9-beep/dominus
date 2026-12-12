@@ -16501,6 +16501,29 @@ begin
 end;
 $$;
 
+create or replace function public.withdraw_boundary_profile_on_consent_withdrawal()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.withdrawn_at is null and new.withdrawn_at is not null then
+    update public.participant_boundary_profiles
+    set status = 'withdrawn',
+        shared_with_partner = false,
+        withdrawn_at = clock_timestamp(),
+        updated_at = clock_timestamp(),
+        version = version + 1
+    where user_id = old.user_id;
+
+    delete from public.participant_boundary_items
+    where profile_user_id = old.user_id;
+  end if;
+  return new;
+end;
+$$;
+
 revoke all on function public.save_my_boundary_profile(jsonb,boolean)
   from public, anon;
 grant execute on function public.save_my_boundary_profile(jsonb,boolean)
