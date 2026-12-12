@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(37);
+select extensions.plan(39);
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='mode'),'rulesets have an explicit Remote/physical mode');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='concrete_rules'),'rulesets store concrete selected rules');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='hide_after_acceptance'),'rulesets can hide physical content after acceptance');
@@ -40,6 +40,15 @@ select extensions.ok(
 select extensions.ok(
   position('p.mode in (''in_person'',''hybrid'')' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,
   'top-only Roulette only selects physical or hybrid activities'
+);
+
+select extensions.ok(
+  position('and rs_latest.status = ''accepted''' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,
+  'top-only creation resolves the latest accepted physical ruleset, not a newer draft'
+);
+select extensions.ok(
+  position('and rs_latest.status = ''accepted''' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,
+  'top-only confirmation resolves the latest accepted physical ruleset, not a newer draft'
 );
 select extensions.ok(has_function_privilege('authenticated','public.confirm_top_only_roulette_session(uuid,text)','execute'),'Dominant can confirm a top-only result after obtaining verbal acceptance');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='top_only_confirmed_by'),'top-only verbal confirmation records the confirming Dominant');
