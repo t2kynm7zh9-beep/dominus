@@ -737,6 +737,9 @@
     root.append(el("h4","section","Tilladelsescenter"),permissionHost,
       el("h4","section","Opgaveplanlægning"),scheduleHost,
       el("h4","section","Historik"),historyHost);
+    // Render the task composer immediately. It must not wait for independent
+    // Roulette, ruleset, permission and history reads to finish.
+    renderTaskPlanningPanel(relationship,scheduleHost,roles,person);
     const pendingRoleChange=roleChangeRequests.find(item=>item.relationship_id===relationship.id);
     if(pendingRoleChange) {
       const roleNotice=el("div","notice");
@@ -845,7 +848,6 @@
       if(outstanding.length) root.insertBefore(el("p","notice",outstanding.length+" regelsæt kræver opmærksomhed."),rulesHost);
     }
     renderSchedulePanel(relationship,scheduleHost,scheduleResult.data||[],scheduleResult.error);
-    renderTaskPlanningPanel(relationship,scheduleHost,roles,person);
     if(permissionResult.error) {
       permissionHost.append(el("p","small muted","Tilladelsesforespørgsler kunne ikke indlæses lige nu."));
     } else {
