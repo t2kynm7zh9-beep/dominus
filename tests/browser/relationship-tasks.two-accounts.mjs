@@ -128,7 +128,10 @@ try {
     null, { timeout: 20000 }
   );
 
-  await pageB.locator("#tab-dynamic").click();
+  // Reload the recipient context after delivery so the acceptance assertion
+  // exercises the persisted invitation, not a stale pre-invitation view.
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
   const approveInvitation = pageB.getByRole("button", { name: "Godkend rollefordelingen" });
   await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
   await approveInvitation.click();
