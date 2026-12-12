@@ -99,7 +99,8 @@
   function start() {
     if (timer) window.clearInterval(timer);
     refresh();
-    timer = window.setInterval(refresh, 30000);
+    // Refresh relationship-scoped indicators frequently enough to reflect an opt-in change without requiring a page reload.
+    timer = window.setInterval(refresh, 10000);
   }
 
   // CONNECT cards are rendered asynchronously after auth/profile loading.
