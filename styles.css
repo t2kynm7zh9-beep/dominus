@@ -619,3 +619,10 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px - var(--safe-t
 .task-plan-form button{margin-top:8px}
 .task-sent-list{display:grid;gap:8px}
 .task-sent-list .task-inbox-card{margin:0}
+
+
+/* Private, relationship-scoped boundary list viewer */
+.boundary-shared-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;margin:12px 0}
+.boundary-shared-list dt{font-weight:650;color:var(--gold);overflow-wrap:anywhere}
+.boundary-shared-list dd{margin:0;overflow-wrap:anywhere}
+#relationshipBoundaryView select{width:100%;min-width:0;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--cream)}
