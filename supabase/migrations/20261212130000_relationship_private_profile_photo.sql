@@ -12,26 +12,48 @@ create table if not exists public.relationship_private_profile_photos (
 
 alter table public.relationship_private_profile_photos enable row level security;
 
+create or replace function public.can_read_relationship_private_profile_photo(
+  p_relationship_id uuid,
+  p_subject_user_id uuid,
+  p_selected_by uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select auth.uid() is not null
+    and exists (
+      select 1 from public.relationships r
+      where r.id=p_relationship_id
+        and r.status='active'
+        and auth.uid() in (r.initiator_id,r.invitee_id)
+        and p_subject_user_id in (r.initiator_id,r.invitee_id)
+        and p_selected_by in (r.initiator_id,r.invitee_id)
+        and public.is_age_verified(r.initiator_id)
+        and public.is_age_verified(r.invitee_id)
+        and not exists (
+          select 1 from public.blocks b
+          where (b.blocker_id=r.initiator_id and b.blocked_id=r.invitee_id)
+             or (b.blocker_id=r.invitee_id and b.blocked_id=r.initiator_id)
+        )
+    );
+$;
+
+revoke all on function public.can_read_relationship_private_profile_photo(uuid,uuid,uuid)
+  from public,anon;
+grant execute on function public.can_read_relationship_private_profile_photo(uuid,uuid,uuid)
+  to authenticated;
+
 drop policy if exists "Relationship private profile photo participants read"
   on public.relationship_private_profile_photos;
 create policy "Relationship private profile photo participants read"
 on public.relationship_private_profile_photos
 for select to authenticated
 using (
-  exists (
-    select 1 from public.relationships r
-    where r.id = relationship_private_profile_photos.relationship_id
-      and r.status = 'active'
-      and (select auth.uid()) in (r.initiator_id,r.invitee_id)
-      and relationship_private_profile_photos.subject_user_id in (r.initiator_id,r.invitee_id)
-      and relationship_private_profile_photos.selected_by in (r.initiator_id,r.invitee_id)
-      and public.is_age_verified(r.initiator_id)
-      and public.is_age_verified(r.invitee_id)
-      and not exists (
-        select 1 from public.blocks b
-        where (b.blocker_id=r.initiator_id and b.blocked_id=r.invitee_id)
-           or (b.blocker_id=r.invitee_id and b.blocked_id=r.initiator_id)
-      )
+  public.can_read_relationship_private_profile_photo(
+    relationship_id,subject_user_id,selected_by
   )
 );
 
