@@ -12,7 +12,7 @@ Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
 ## Observed migration history
 
-The connected staging project reports 124 applied migration records. The current feature branch contains 141 migration files. The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
+The connected staging project reports 124 applied migration records. The current feature branch contains 142 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
 
 | Applied migration record | Recorded version | Observation |
 |---|---:|---|
@@ -23,6 +23,19 @@ The connected staging project reports 124 applied migration records. The current
 | `slave_roulette_access_policy_hardening` | `20261209122836` | No same-named tracked migration file found. |
 
 This is a migration-source/history discrepancy, not proof that the live schema is wrong. Some effects may have been incorporated into later tracked migrations; that must be established by comparing the actual database objects and policies with the source, not by guessing from names.
+
+
+## Follow-up — relationship photo revocation
+
+A further review found that the selected relationship-only profile photo had a separate Storage access path. Its original checks handled the active relationship, age assurance and current blocks, but did not consult the durable `relationship_access_revocations` record. That could allow a previously selected image to become visible again after the block row was removed.
+
+The feature branch now includes:
+
+- `20261212190000_enforce_relationship_photo_revocation.sql`, which applies the durable `can_access_relationship_content` guard to relationship-photo selection, retrieval, the relationship-photo RLS helper, and partner Storage access.
+- `relationship_private_profile_photo_revocation_test.sql`, with 10 pgTAP assertions for pre-block access, immediate revocation, persistence after unblock, denial of reselection, and continued owner access to the owner's own object.
+- The corresponding migration in `supabase/setup_dev.sql`.
+
+The migration has not been applied to staging. CI is required to validate the fresh-database migration sequence and the regression test before any deployment decision.
 
 ## Required next steps
 
