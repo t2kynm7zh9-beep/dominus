@@ -4,21 +4,19 @@ create extension if not exists pgtap with schema extensions;
 select extensions.plan(11);
 
 select extensions.ok(
-  (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status=''active'' and new.status=''paused''%'
-    and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%Only the assigned Top or a participant in an undecided relationship may pause it%'
-    and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%auth.uid() not in (old.initiator_id, old.invitee_id)%'),
-  'only the assigned Top or either Ubestemt participant can pause an active relationship'
+  position('Only the assigned Top or a participant in an undecided relationship may pause it'
+    in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0
+  and position('initiator_relation_role' in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0
+  and position('invitee_relation_role' in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0,
+  'pause trigger checks participant roles and reserves fixed-role pause for Top'
 );
 
 select extensions.ok(
-  (select pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%old.status=''paused'' and new.status=''active''%'
-    and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%Only the assigned Top or a participant in an undecided relationship may resume it%'),
-  'only the assigned Top or either undecided participant can resume a paused relationship'
+  position('Only the assigned Top or a participant in an undecided relationship may resume it'
+    in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0
+  and position('initiator_relation_role' in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0
+  and position('invitee_relation_role' in pg_get_functiondef('public.guard_relationship_state()'::regprocedure)) > 0,
+  'resume trigger checks participant roles and reserves fixed-role resume for Top'
 );
 
 select extensions.ok(
