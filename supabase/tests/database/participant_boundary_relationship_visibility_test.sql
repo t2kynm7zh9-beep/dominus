@@ -98,8 +98,9 @@ select extensions.is(
  (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->'items'->0->>'value'),
  'none','the returned entry contains the participant selected value'
 );
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$$,
+ $select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$,
  'P0001','Active relationship participant access required',
  'an unrelated authenticated user cannot read a relationship boundary list'
 );
