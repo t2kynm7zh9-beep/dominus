@@ -15,6 +15,8 @@ const pageA = await contextA.newPage();
 const pageB = await contextB.newPage();
 let relationshipId;
 let taskId;
+let galleryPhotoId;
+let galleryPhotoPath;
 
 async function signup(page, account) {
   await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
@@ -322,6 +324,100 @@ try {
   assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
   assert.ok(finalRow.completed_at, "Completion timestamp must be recorded");
 
+
+  // A Sub/Slave uploads a private gallery image. The governing participant
+  // selects it as the relationship-only profile photo through the control room.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#privateGalleryStatus").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#privateGalleryFile").setInputFiles({
+    name: "relationship-photo-e2e.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=",
+      "base64"
+    )
+  });
+  const photoCaption = `E2E-relationsfoto-${runId}`;
+  await pageB.locator("#privateGalleryCaption").fill(photoCaption);
+  await pageB.locator("#privateGalleryUploadBtn").click();
+  await pageB.waitForFunction(() => {
+    const value = document.querySelector("#privateGalleryStatus")?.textContent || "";
+    return value.includes("billede(r) i dit private galleri") ||
+      value.includes("kunne ikke") || value.includes("mislykkedes");
+  }, null, { timeout: 20000 });
+  const photoUploadStatus = await pageB.locator("#privateGalleryStatus").textContent();
+  assert.match(photoUploadStatus || "", /billede\(r\) i dit private galleri/,
+    `Sub/Slave private gallery upload failed: ${photoUploadStatus}`);
+  const galleryPhoto = await pageB.evaluate(async caption => {
+    const { data, error } = await window.dominusSupabase.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption")
+      .eq("caption", caption).single();
+    if (error) throw new Error("Uploaded relationship photo not found: " + JSON.stringify(error));
+    return data;
+  }, photoCaption);
+  assert.equal(galleryPhoto.owner_id, ids[1], "The selected photo must belong to the Sub/Slave");
+  galleryPhotoId = galleryPhoto.id;
+  galleryPhotoPath = galleryPhoto.object_path;
+
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-photo-select").waitFor({ state: "visible", timeout: 20000 });
+  await pageA.locator(".relationship-photo-select").selectOption(galleryPhotoId);
+  await pageA.getByRole("button", { name: "Brug som relationsprofilbillede" }).click();
+  await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const selectedPhotoA = await pageA.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.equal(selectedPhotoA.gallery_item_id, galleryPhotoId,
+    "The governing participant must be able to read the selected relationship photo");
+
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const selectedPhotoB = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
+    "The profile owner must see the same relationship photo");
+
+  const galleryClosed = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
+      p_relationship_id: relationshipId,
+      p_enabled: false
+    });
+    if (error) throw new Error("Gallery withdrawal failed: " + JSON.stringify(error));
+    return data;
+  }, relationshipId);
+  assert.equal(galleryClosed, true, "The photo owner must be able to close general gallery access");
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const retainedPhoto = await pageA.evaluate(async ({ relationshipId, path }) => {
+    const client = window.dominusSupabase;
+    const { data, error } = await client.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    const download = await client.storage.from("private-galleries").download(path);
+    return { selected: data?.object_path === path, downloaded: Boolean(download.data), downloadError: download.error?.message || null };
+  }, { relationshipId, path: galleryPhotoPath });
+  assert.equal(retainedPhoto.selected, true,
+    "An explicitly selected relationship photo remains selected after general gallery sharing is withdrawn");
+  assert.equal(retainedPhoto.downloaded, true,
+    "Both participants retain access to the selected relationship photo only");
+
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+
   const declinedTitle = `E2E-afslag-${runId}`;
   await pageA.locator(".task-plan-title").fill(declinedTitle);
   await pageA.locator(".task-plan-description").fill("Frivillig testopgave. Færdigkriterium: modtageren tager stilling.");
@@ -361,17 +457,23 @@ try {
       "Bund saves a response note",
       "Bund completes the task and Top sees completion in realtime",
       "Bund declines a separate proposal and Top sees the decline in realtime",
-      "database records status, response note and system timestamps"
+      "database records status, response note and system timestamps",
+      "Sub/Slave uploads a private gallery photo",
+      "Top selects the image from the partner gallery in the control room",
+      "both relationship participants can see the relationship-only profile photo",
+      "the selected photo remains available after general gallery sharing is withdrawn"
     ]
   }, null, 2));
 } finally {
-  if (relationshipId && taskId) {
+  if (relationshipId || taskId || galleryPhotoId) {
     try {
-      await pageA.evaluate(async ({ relationshipId, taskId }) => {
+      await pageA.evaluate(async ({ relationshipId, taskId, galleryPhotoId, galleryPhotoPath }) => {
         const client = window.dominusSupabase;
-        await client.from("relationship_tasks").delete().eq("id", taskId);
-        await client.from("relationships").update({ status: "ended" }).eq("id", relationshipId);
-      }, { relationshipId, taskId });
+        if (taskId) await client.from("relationship_tasks").delete().eq("id", taskId);
+        if (relationshipId) await client.from("relationships").update({ status: "ended" }).eq("id", relationshipId);
+        if (galleryPhotoPath) await client.storage.from("private-galleries").remove([galleryPhotoPath]);
+        if (galleryPhotoId) await client.from("private_gallery_items").delete().eq("id", galleryPhotoId);
+      }, { relationshipId, taskId, galleryPhotoId, galleryPhotoPath });
     } catch (error) {
       console.error("E2E cleanup warning:", error?.message || error);
     }
