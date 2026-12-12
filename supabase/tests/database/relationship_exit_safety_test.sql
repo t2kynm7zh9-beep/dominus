@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -107,14 +107,6 @@ select extensions.is(
  'permission-to-ask remains enabled by the accepted ruleset while silence is active'
 );
 
-update public.relationships set status='ended'
-where id='69100000-0000-4000-8000-000000000001';
-select extensions.is(
- (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
- 'ended',
- 'authenticated Sub/Slave can end the relationship while Skammekrog and chat silence are active'
-);
-
 update public.profile_consents set withdrawn_at=clock_timestamp()
 where user_id='68100000-0000-4000-8000-000000000002'
   and purpose='sensitive_profile' and withdrawn_at is null;
@@ -145,6 +137,19 @@ select extensions.ok(
 select extensions.ok(
  not public.can_access_relationship_content('69100000-0000-4000-8000-000000000001'),
  'blocking Top revokes shared relationship and gallery access'
+);
+
+select extensions.ok(
+ (select status='active' and submissive_silenced_until>clock_timestamp()
+  from public.relationships where id='69100000-0000-4000-8000-000000000001'),
+ 'relationship remains active and Skammekrog silence remains active after report and block'
+);
+update public.relationships set status='ended'
+where id='69100000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
+ 'ended',
+ 'authenticated Sub/Slave can end the relationship while Skammekrog and chat silence are active'
 );
 
 reset role;
