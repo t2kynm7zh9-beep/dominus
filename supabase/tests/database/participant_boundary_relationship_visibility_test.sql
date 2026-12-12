@@ -1,0 +1,103 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(8);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('86300000-0000-4000-8000-000000000001','authenticated','authenticated','boundary-share-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86300000-0000-4000-8000-000000000002','authenticated','authenticated','boundary-share-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('86300000-0000-4000-8000-000000000003','authenticated','authenticated','boundary-share-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('86300000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('86300000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('86300000-0000-4000-8000-000000000003','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('86300000-0000-4000-8000-000000000001','sensitive_profile','boundary-share-v1'),
+ ('86300000-0000-4000-8000-000000000002','sensitive_profile','boundary-share-v1'),
+ ('86300000-0000-4000-8000-000000000003','sensitive_profile','boundary-share-v1');
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('86300000-0000-4000-8000-000000000001','boundary_share_a','A','dominant',true),
+ ('86300000-0000-4000-8000-000000000002','boundary_share_b','B','slave',true),
+ ('86300000-0000-4000-8000-000000000003','boundary_share_outsider','Outsider','dominant',true);
+
+insert into public.likes(sender_id,recipient_id)
+values
+ ('86300000-0000-4000-8000-000000000001','86300000-0000-4000-8000-000000000002'),
+ ('86300000-0000-4000-8000-000000000002','86300000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('86400000-0000-4000-8000-000000000001',
+ '86300000-0000-4000-8000-000000000001','86300000-0000-4000-8000-000000000002',
+ 'pending','dominant','slave');
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='86400000-0000-4000-8000-000000000001';
+
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values ('86300000-0000-4000-8000-000000000002','dominus-boundaries-2026-12-v1');
+
+select extensions.is(
+ public.save_my_boundary_profile(
+  '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,false
+ ),1,'participant B can save a private draft'
+);
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
+ false,'the partner cannot see a draft boundary list'
+);
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.save_my_boundary_profile(
+  '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
+ ),2,'participant B can activate the list for relationship sharing'
+);
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
+ true,'the active partner can see the activated list'
+);
+select extensions.is(
+ jsonb_array_length(public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->'items'),
+ 1,'the partner receives the selected list entries'
+);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->'items'->0->>'value'),
+ 'none','the returned entry contains the participant selected value'
+);
+select extensions.throws_ok(
+ $$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$$,
+ 'P0001','Active relationship participant access required',
+ 'an unrelated authenticated user cannot read a relationship boundary list'
+);
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002',true);
+update public.participant_boundary_consents
+set withdrawn_at=clock_timestamp()
+where user_id='86300000-0000-4000-8000-000000000002'
+  and withdrawn_at is null;
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
+ false,'withdrawing consent immediately removes partner visibility'
+);
+
+select * from extensions.finish();
+reset role;
+rollback;
