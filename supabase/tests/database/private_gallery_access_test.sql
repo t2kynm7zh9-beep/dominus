@@ -97,6 +97,13 @@ select extensions.ok(not public.can_view_private_gallery(
  'a block between relationship participants immediately revokes gallery access');
 reset role;
 
+-- The block fixture has served its purpose. Remove it before testing the
+-- independent Ubestemt permission-management path; the RPC correctly refuses
+-- all permission changes while a relationship is blocked.
+delete from public.blocks
+where blocker_id='70000000-0000-4000-8000-000000000001'
+  and blocked_id='70000000-0000-4000-8000-000000000002';
+
 -- Both participants marked Ubestemt have the same authority to manage
 -- their own gallery access until roles are assigned.
 alter table public.relationships disable trigger relationships_guard_state;
@@ -123,9 +130,6 @@ update public.relationships
  where id='73000000-0000-4000-8000-000000000001';
 alter table public.relationships enable trigger relationships_guard_state;
 
-delete from public.blocks
-where blocker_id='70000000-0000-4000-8000-000000000001'
-  and blocked_id='70000000-0000-4000-8000-000000000002';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
 select extensions.ok(not public.can_view_private_gallery(
