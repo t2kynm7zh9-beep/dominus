@@ -150,7 +150,7 @@
     const [catalogResult, profileResult, itemResult] = await Promise.all([
       client.from("boundary_attribute_catalog").select("catalog_version,attribute_key,allowed_values").eq("is_active", true).order("catalog_version").order("attribute_key"),
       client.from("participant_boundary_profiles").select("user_id,version,catalog_version,status,updated_at,withdrawn_at").eq("user_id", user.id).maybeSingle(),
-      client.from("participant_boundary_items").select("attribute_key,attribute_value,severity,catalog_version").eq("profile_user_id", user.id)
+      client.from("participant_boundary_items").select("attribute_key,attribute_value,catalog_version").eq("profile_user_id", user.id)
     ]);
     if (catalogResult.error || profileResult.error || itemResult.error) {
       withdraw.disabled = false;
@@ -161,7 +161,7 @@
     if (!catalog.length) return say("Det godkendte grænsekatalog er endnu ikke tilgængeligt. Du kan ikke aktivere en profil endnu.", "error");
     currentProfile = profileResult.data;
     const items = (itemResult.data || []).filter(x => x.catalog_version === latestVersion)
-      .map(x => ({ attribute_key: x.attribute_key, attribute_value: x.attribute_value, severity: x.severity }));
+      .map(x => ({ attribute_key: x.attribute_key, attribute_value: x.attribute_value }));
     renderCatalog(catalog, items);
     setEditor(true);
     withdraw.disabled = false;
