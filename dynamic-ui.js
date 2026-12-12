@@ -566,6 +566,10 @@
 
   function renderOwnGalleryAccess(relationship) {
     if (relationship.status !== "active") return;
+    const roles=relationshipRoles(relationship);
+    // Only the governing participant and an undecided participant control
+    // access to their own gallery. A Sub/Slave cannot change relation access.
+    if (!["dominant","undefined"].includes(roles.mine)) return;
     const panel = el("section","card relationship-own-gallery-access");
     panel.append(el("h3","","Privat galleri"));
     const setting=el("label","relationship-online-setting");
@@ -574,7 +578,7 @@
     toggle.setAttribute("aria-label","Giv modparten adgang til mit private galleri");
     setting.append(toggle,el("span","","Giv modparten adgang til mit private galleri"));
     panel.append(setting);
-    panel.append(el("p","small muted","Du bestemmer selv, om din partner må se dit private galleri i denne relation. Du kan låse adgangen igen når som helst."));
+    panel.append(el("p","small muted","Du bestemmer, om modparten må se dit private galleri i denne relation. Den styrende part har altid adgang til den undergivne parts galleri."));
     host.append(panel);
     const requestedUserId=user?.id;
     client.from("relationship_gallery_permissions")
