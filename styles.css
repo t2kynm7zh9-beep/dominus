@@ -264,7 +264,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .brand{font-size:21px;letter-spacing:3px}
   .tag{display:none}
   #appSessionStatus{font-size:10px;padding:4px 8px}
-  .tabs{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px 8px calc(7px + var(--safe-bottom));border-top:1px solid var(--line);background:#211923f5;backdrop-filter:blur(18px);box-shadow:0 -8px 30px #08060b55;z-index:20;overflow:visible}
+  .tabs{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:7px 8px calc(7px + var(--safe-bottom));border-top:1px solid var(--line);background:#211923f5;backdrop-filter:blur(18px);box-shadow:0 -8px 30px #08060b55;z-index:20;overflow:visible}
   .tabs button,.tabs button:not(.active),.tabs button.active{min-width:0;flex:initial;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px 4px;border-radius:12px;font-size:10px;line-height:1.1;white-space:nowrap}
   .tabs button:not(.active){background:transparent;color:var(--muted)}
   .tabs button.active{background:#493445;color:var(--gold)}
