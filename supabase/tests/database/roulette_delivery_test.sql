@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(64);
+select extensions.plan(65);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -221,6 +221,14 @@ update public.roulette_sessions
 set status='stopped',resolved_at=clock_timestamp()
 where id=current_setting('test.fixed_session')::uuid;
 set local role authenticated;
+
+-- Finish the prior accepted activity before opening another session
+-- for the same relationship; the one-open-session index is intentional.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.stop_roulette_session(current_setting('test.fixed_session')::uuid),
+ 'either participant can stop the previously accepted activity before another round'
+);
 
 -- The dedicated private physical mode is available to the assigned Top,
 -- stores the same prerequisites atomically, and never discloses its result to Sub.
