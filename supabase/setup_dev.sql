@@ -17579,11 +17579,10 @@ revoke all on function public.guard_relationship_state() from public,anon,authen
 
 -- ===== supabase/migrations/20261212181000_fix_latest_accepted_physical_ruleset_version.sql =====
 
--- Keep private physical Roulette available even when no optional ruleset exists.
-create or replace function public.create_top_only_roulette_session(
-  target_relationship_id uuid,
-  target_category text
-)
+-- Preserve relationship-aware private physical Roulette permissions and optional rulesets.
+-- Either the assigned Top or either participant in a genuinely undecided
+-- relationship may create/confirm the private physical result.
+create or replace function public.create_top_only_roulette_session(target_relationship_id uuid,target_category text)
 returns uuid
 language plpgsql
 security definer
@@ -17598,45 +17597,31 @@ begin
   if target_category not in ('discipline','reward','challenge','service','mental','competition','surprise') then
     raise exception 'Invalid Roulette category';
   end if;
-  select * into rel from public.relationships r
-  where r.id = target_relationship_id for update;
-  if not found or rel.status <> 'active'
-     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
-    raise exception 'An active relationship is required';
+  select * into rel from public.relationships r where r.id=target_relationship_id for update;
+  if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then
+    raise exception 'An active, eligible relationship is required';
   end if;
-  if not public.is_age_verified(rel.initiator_id)
-     or not public.is_age_verified(rel.invitee_id) then
-    raise exception 'Both participants must have current age assurance';
+  if not public.can_manage_roulette_relationship(target_relationship_id) then
+    raise exception 'Only the assigned Top or an undecided participant may start private top-only Roulette';
   end if;
-  if not exists (
-    select 1 from public.profiles p
-    where p.id = auth.uid() and p.role = 'dominant'
-  ) then
-    raise exception 'Only the Dominant may start a top-only physical round';
-  end if;
-  -- Rulesets are optional; private physical Roulette remains available without one.
   select * into chosen from public.roulette_activity_pool p
-  where p.category = target_category and p.active = true
-    and p.mode in ('in_person','hybrid')
+  where p.category=target_category and p.active=true and p.mode in ('in_person','hybrid')
   order by random() limit 1;
   if not found then raise exception 'No physical Roulette activities in this category'; end if;
   insert into public.roulette_sessions(
-    relationship_id,created_by,category,status,activity_id,title,description,
-    duration_minutes,intensity,mode,completion_criteria,revealed_at,resolved_at,
-    interaction_mode,display_mode
+    relationship_id,created_by,category,status,activity_id,title,description,duration_minutes,
+    intensity,mode,completion_criteria,revealed_at,resolved_at,interaction_mode,display_mode,delivery_mode
   ) values (
-    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,chosen.title,
-    chosen.description,chosen.duration_minutes,chosen.intensity,chosen.mode,
-    chosen.completion_criteria,now(),null,'in_person','top_only'
+    target_relationship_id,auth.uid(),target_category,'revealed',chosen.id,chosen.title,chosen.description,
+    chosen.duration_minutes,chosen.intensity,chosen.mode,chosen.completion_criteria,now(),null,
+    'in_person','top_only','local'
   ) returning id into new_session_id;
   return new_session_id;
 end;
 $$;
 
-create or replace function public.confirm_top_only_roulette_session(
-  target_session_id uuid,
-  target_decision text
-)
+create or replace function public.confirm_top_only_roulette_session(target_session_id uuid,target_decision text)
 returns text
 language plpgsql
 security definer
@@ -17647,27 +17632,20 @@ declare
   rel public.relationships%rowtype;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
-  if target_decision not in ('accepted','declined') then
-    raise exception 'Invalid decision';
-  end if;
+  if target_decision not in ('accepted','declined') then raise exception 'Invalid decision'; end if;
   select * into session_row from public.roulette_sessions s
-  where s.id = target_session_id for update;
-  if not found or session_row.created_by <> auth.uid()
-     or session_row.display_mode <> 'top_only'
-     or session_row.interaction_mode <> 'in_person'
-     or session_row.status <> 'revealed'
-     or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='dominant') then
+  where s.id=target_session_id for update;
+  if not found or session_row.created_by<>auth.uid()
+     or session_row.display_mode<>'top_only' or session_row.interaction_mode<>'in_person'
+     or session_row.status<>'revealed' then
     raise exception 'Private physical Roulette result not found';
   end if;
-  select * into rel from public.relationships r
-  where r.id=session_row.relationship_id for update;
-  if not found or rel.status <> 'active'
-     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.is_age_verified(rel.initiator_id)
-     or not public.is_age_verified(rel.invitee_id) then
-    raise exception 'An active, age-verified relationship is required';
+  select * into rel from public.relationships r where r.id=session_row.relationship_id for update;
+  if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
+     or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'An active, eligible relationship is required';
   end if;
-  -- Confirmation does not depend on an optional ruleset being present.
   update public.roulette_sessions
   set status=target_decision,
       resolved_at=case when target_decision='declined' then now() else null end,
@@ -17677,3 +17655,8 @@ begin
   return target_decision;
 end;
 $$;
+
+revoke all on function public.create_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.create_top_only_roulette_session(uuid,text) to authenticated;
+revoke all on function public.confirm_top_only_roulette_session(uuid,text) from public,anon;
+grant execute on function public.confirm_top_only_roulette_session(uuid,text) to authenticated;
