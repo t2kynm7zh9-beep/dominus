@@ -206,8 +206,9 @@
         : "Roulette er kun tilgængelig for den styrende part eller i en ubestemt relation.");
     }
     option.hidden = !topOnlyAllowed;
+    option.disabled = !topOnlyAllowed;
     const displayLabel = displaySelect.closest("label");
-    if (displayLabel) displayLabel.hidden = !topOnlyAllowed;
+    if (displayLabel) displayLabel.classList.toggle("hidden", !topOnlyAllowed);
     if (!topOnlyAllowed && displaySelect.value === "top_only") displaySelect.value = "shared";
     if (!physicalContext) displaySelect.value = "shared";
     displaySelect.disabled = !topOnlyAllowed;
