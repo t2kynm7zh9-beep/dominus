@@ -131,8 +131,9 @@
       if (partnerIds.length) {
         const people = await client.from("profiles")
           .select("id,handle,display_name").in("id", partnerIds);
-        if (people.error) throw people.error;
-        profiles = new Map((people.data || []).map(person => [person.id, person]));
+        // Profile labels are optional; the relationship-scoped RPC remains the
+        // authority for access and must still render if a display-name read fails.
+        profiles = new Map((people.error ? [] : (people.data || [])).map(person => [person.id, person]));
       } else {
         profiles = new Map();
       }
