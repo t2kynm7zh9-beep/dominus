@@ -214,14 +214,6 @@ select extensions.is(
  'the assigned Slave can accept the delivered task in chat'
 );
 
--- Close the prior accepted chat-delivered fixture so the relationship's
--- one-open-session invariant permits a distinct private physical round.
-reset role;
-update public.roulette_sessions
-set status='stopped',resolved_at=clock_timestamp()
-where id=current_setting('test.fixed_session')::uuid;
-set local role authenticated;
-
 -- Finish the prior accepted activity before opening another session
 -- for the same relationship; the one-open-session index is intentional.
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
