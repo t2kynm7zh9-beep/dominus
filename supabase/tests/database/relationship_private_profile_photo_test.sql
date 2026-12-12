@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(13);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -58,6 +58,21 @@ select extensions.ok(
  public.can_read_private_gallery_object('75000000-0000-4000-8000-000000000002/77000000-0000-4000-8000-000000000001.jpg'),
  'the profile owner can still load their own image');
 
+select extensions.is(
+ public.set_relationship_gallery_access('76000000-0000-4000-8000-000000000001',false),
+ true,'the gallery owner can close general gallery access after choosing a relationship photo');
+
+select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.get_my_relationship_private_profile_photo('76000000-0000-4000-8000-000000000001')->>'object_path',
+ '75000000-0000-4000-8000-000000000002/77000000-0000-4000-8000-000000000001.jpg',
+ 'the explicitly selected relationship photo remains visible after general gallery access is closed');
+
+select extensions.ok(
+ public.can_read_private_gallery_object('75000000-0000-4000-8000-000000000002/77000000-0000-4000-8000-000000000001.jpg'),
+ 'both relationship participants retain access to the selected photo only');
+
+select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
  $$select public.set_relationship_private_profile_photo(
    '76000000-0000-4000-8000-000000000001',
