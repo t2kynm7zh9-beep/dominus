@@ -194,5 +194,26 @@ select extensions.ok(not has_table_privilege('authenticated','public.relationshi
 select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','DELETE'),
  'authenticated members cannot directly delete gallery permission rows');
 
+-- Gallery owners retain an independent right to delete their own image.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+with removed as (
+  delete from public.private_gallery_items
+  where id='74000000-0000-4000-8000-000000000001'
+    and owner_id='70000000-0000-4000-8000-000000000002'
+  returning id
+)
+select extensions.is((select count(*)::int from removed),1,
+ 'an authenticated gallery owner can delete their own image metadata');
+with removed as (
+  delete from storage.objects
+  where bucket_id='private-galleries'
+    and name='70000000-0000-4000-8000-000000000002/74000000-0000-4000-8000-000000000001.jpg'
+  returning name
+)
+select extensions.is((select count(*)::int from removed),1,
+ 'an authenticated gallery owner can delete their own private Storage object');
+reset role;
+
 select * from extensions.finish();
 rollback;
