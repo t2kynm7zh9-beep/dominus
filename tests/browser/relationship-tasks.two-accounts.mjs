@@ -169,6 +169,47 @@ try {
   await openDynamic(pageA);
   await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
 
+  // Verify the reverse sharing direction as well: A independently owns and
+  // activates a list, which becomes visible only to B in this relationship.
+  const reverseActivation = await pageA.evaluate(async () => {
+    const client = window.dominusSupabase;
+    const userId = (await client.auth.getUser()).data.user.id;
+    const consent = await client.from("participant_boundary_consents").insert({
+      user_id: userId,
+      consent_text_version: "dominus-boundaries-2026-12-v1"
+    });
+    if (consent.error) throw new Error("Reverse boundary consent failed: " + JSON.stringify(consent.error));
+    const saved = await client.rpc("save_my_boundary_profile", {
+      p_items: [{ attribute_key: "physical_contact", value: "non_intimate" }],
+      p_activate: true
+    });
+    if (saved.error) throw new Error("Reverse boundary activation failed: " + JSON.stringify(saved.error));
+    return saved.data;
+  });
+  assert.equal(reverseActivation, 1, "Participant A should independently activate their own list");
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-boundary-list")
+    .getByText("Fysisk kontakt: Ikke-intim").waitFor({ state: "visible", timeout: 15000 });
+
+  // Withdrawal by the owner must immediately remove only that owner's shared
+  // list from the partner view; it must not expose the list elsewhere.
+  const withdrawn = await pageA.evaluate(async () => {
+    const client = window.dominusSupabase;
+    const userId = (await client.auth.getUser()).data.user.id;
+    const result = await client.from("participant_boundary_consents")
+      .update({ withdrawn_at: new Date().toISOString() })
+      .eq("user_id", userId).is("withdrawn_at", null).select("id");
+    if (result.error) throw result.error;
+    return result.data?.length || 0;
+  });
+  assert.equal(withdrawn, 1, "Participant A should be able to withdraw their own sharing consent");
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-boundary-list")
+    .getByText("Din relation har ikke delt en aktiv grænseliste.")
+    .waitFor({ state: "visible", timeout: 15000 });
+
   await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
