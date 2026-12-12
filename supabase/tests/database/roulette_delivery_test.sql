@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(50);
+select extensions.plan(53);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -439,6 +439,47 @@ select extensions.throws_ok(
  'the database blocks direct Roulette creation without an active chat'
 );
 reset role;
+
+
+-- A refusal is a valid task response, not a point event or automatic punishment.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select set_config('test.preference_decline_session',
+ public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
+reset role;
+update public.roulette_sessions
+set activity_id=:'id',title='Informational boundary refusal fixture',
+    description='The recipient may decline without an automatic point deduction.'
+where id=current_setting('test.preference_decline_session')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.preference_decline_session')::uuid) is not null,
+ 'Top can deliver a separate task for the recipient to accept or decline'
+);
+reset role;
+select set_config('test.point_entries_before_decline',
+ (select count(*)::text from public.relationship_point_entries
+  where relationship_id='87000000-0000-4000-8000-000000000002'),true);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(current_setting('test.preference_decline_session')::uuid,'declined'),
+ 'declined',
+ 'the recipient can decline the task through the normal response flow'
+);
+reset role;
+select extensions.is(
+ (select status from public.roulette_sessions
+  where id=current_setting('test.preference_decline_session')::uuid),
+ 'declined',
+ 'the task refusal is persisted as declined'
+);
+select extensions.is(
+ (select count(*)::text from public.relationship_point_entries
+  where relationship_id='87000000-0000-4000-8000-000000000002'),
+ current_setting('test.point_entries_before_decline'),
+ 'declining a Roulette task creates no automatic point deduction'
+);
 
 select * from extensions.finish();
 rollback;
