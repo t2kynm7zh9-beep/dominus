@@ -32,7 +32,7 @@
       const partner=profiles.get(partnerId);
       const partnerName=partner?.display_name||partner?.handle||("relation "+(index+1));
       const label=el("label","relationship-online-setting");
-      const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;
+      const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=enabled;toggle.setAttribute("aria-label","Del mit galleri med "+partnerName);
       label.append(toggle,el("span","","Del mit galleri med "+partnerName));
       sharingHost.append(label);
       toggle.addEventListener("change",async()=>{
