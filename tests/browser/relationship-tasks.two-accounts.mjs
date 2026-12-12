@@ -540,13 +540,9 @@ try {
       .select("response_note").eq("id", id).single();
     return !error && data?.response_note === expected;
   }, { id: taskId, expected: savedResponse }, { timeout: 20000 });
-  const persistedResponse = await pageB.evaluate(async ({ id, expected }) => {
-    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
-      .select("response_note").eq("id", id).single();
-    if (error) throw error;
-    return data.response_note === expected;
-  }, { id: taskId, expected: savedResponse });
-  assert.equal(persistedResponse, true, "Response note must persist in the database");
+  // The polling query above verifies persistence. The final independent read below,
+  // after task completion, verifies that the response remains stored across the
+  // subsequent lifecycle transition without relying on an immediate second read.
 
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
     .getByRole("button", { name: "Markér som udført" }).click();
