@@ -23,9 +23,8 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Test relationship-scoped online presence in two browsers: only an opted-in Top or Ubestemt participant appears online; a Sub/Slave cannot publish; role changes revoke old opt-ins; blocking and clearing the heartbeat hide the indicator. Automated pgTAP coverage checks the database rules, but browser-level verification remains required.
 - [ ] Complete the full two-account private-gallery lifecycle matrix, including role changes, explicit lock expiry/revocation, ended relationships and withdrawn age assurance. The focused browser test currently verifies that an unrelated authenticated account cannot read gallery metadata or download the private Storage object; pgTAP covers role-based sharing, block, age-assurance and relationship-state rules. Verify that no public or long-lived signed image URLs are created.
 - [ ] Test chat invitations, closure, message access and abuse controls.
-- [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
+- [ ] Test ruleset and Roulette acceptance/decline/stop flows from both participants' devices. The task lifecycle is covered by the two-account browser test below.
 - [x] Verify Sub/Slave pause and end actions through the DYNAMIC UI. A UI authorization mismatch was fixed in commit `d4a4c31`; both actions passed in the two-account browser test in run `49011054603`.
-- [x] Two-account task browser test passed in run `49010592401`: direct invitation, task creation, realtime inbox delivery, accept, response note, complete, decline and sender-side realtime state updates. The same browser scenario verified relationship-only profile photo selection and persistence after general gallery sharing is withdrawn.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
 - [ ] Define retention, account deletion, data export, backups, restore and incident response.
 - [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
@@ -35,7 +34,7 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 
 ## Latest repeatable CI evidence (12 December 2026)
 
-- [x] GitHub Actions run `49011054603` on commit `9db3cdc9664748c02ca1971f31d01a0201e95190`: frontend syntax, Intelligence Edge Function type-check, database tests and both two-account browser tests passed.
+- [x] GitHub Actions run `49011407186` on commit `9705ec878d043b3585fc3b753dba3b3ee6adb25d`: frontend syntax, Intelligence Edge Function type-check, database tests and both two-account browser tests passed.
 - [x] pgTAP suite: 47 files and 783 assertions passed (`Result: PASS`).
 - [x] Two independent authenticated browser contexts completed real signup and confirmed that an unrelated authenticated account cannot read private gallery metadata or download the private Storage object.
 - [x] The browser run verified the standalone Help tab and its navigation shortcuts without opening chat, including six-tab layout at 390px mobile width.
@@ -45,9 +44,8 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [x] The browser run confirmed that a relationship-only profile photo remains available after general gallery sharing is withdrawn.
 - [x] The browser run confirmed that Sub/Slave can pause and end their own relationship from DYNAMIC without Top approval.
 - [x] pgTAP verified the latest Ubestemt gallery symmetry and Roulette availability without personal boundary profiles.
-- [ ] The full product-wide two-account matrix remains open.
-- [ ] The operational/legal release gates below remain open.
-- [ ] This is not a full release sign-off: legal/DPIA, stronger age assurance, moderation operations, rate limits, backup/restore, account deletion, accessibility, independent security review and the remaining product-wide two-account matrix remain open.
+- [x] The local Supabase Auth email configuration uses the current `auth.email.enabled` key; the latest clean-stack run no longer emits the deprecated `enable_signup` warning.
+- [ ] The full product-wide two-account matrix and the operational/legal release gates below remain open.
 
 ## Two-account test matrix
 
@@ -75,6 +73,6 @@ Do not invite real users until age assurance, legal/DPIA, moderation, rate limit
 - [x] Playwright created two fresh accounts through the real signup flow in separate authenticated browser contexts. Account A uploaded a private gallery image; account B could not read Account A's gallery metadata or download the private Storage object.
 - [x] Staging verification confirmed `request_chat_help(uuid)` is absent, the point-action and gallery-access RPCs exist, the private-gallery visibility guard exists, and the gallery metadata and Storage policies are present.
 - [x] The 62 authenticated-callable SECURITY DEFINER functions passed the focused `auth.uid()` and pinned `search_path` checks.
-- [ ] The browser test above is a focused gallery-isolation test, not the complete two-account product test matrix. Online presence, role changes, blocks in both directions, chat, reports, Roulette delivery and all relationship lifecycle paths still require broader end-to-end coverage.
+- [ ] The 10 December browser run itself was a focused gallery-isolation test. The broader 12 December run above adds Help, report, boundary-list, task and pause/end flows, but online presence, full chat/Roulette/ruleset lifecycle, bidirectional blocks, role changes and remaining edge states still need additional browser coverage.
 - [ ] Enable Supabase Auth compromised-password protection in the project dashboard before public release.
 - [ ] Replace the current 18+ self-declaration with an appropriately assessed trusted age-assurance solution before public release.
