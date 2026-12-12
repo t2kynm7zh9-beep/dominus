@@ -16833,7 +16833,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select auth.uid() is not null
     and exists (
       select 1 from public.relationships r
@@ -16850,7 +16850,7 @@ as $
              or (b.blocker_id=r.invitee_id and b.blocked_id=r.initiator_id)
         )
     );
-$;
+$$;
 
 revoke all on function public.can_read_relationship_private_profile_photo(uuid,uuid,uuid)
   from public,anon;
@@ -17067,7 +17067,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   old_subject uuid;
   new_subject uuid;
@@ -17089,7 +17089,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.reset_relationship_private_profile_photo_on_role_change()
   from public,anon,authenticated;
