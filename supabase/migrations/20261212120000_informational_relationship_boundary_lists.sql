@@ -117,7 +117,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
@@ -141,7 +141,7 @@ begin
 
   return true;
 end;
-$;
+$$;
 
 revoke all on function public.save_my_boundary_profile(jsonb,boolean)
   from public, anon;
