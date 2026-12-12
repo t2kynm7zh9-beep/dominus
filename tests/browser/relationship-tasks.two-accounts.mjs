@@ -789,11 +789,18 @@ try {
   // exercising the Sub/Slave's independent exit controls.
   const exitControlsRuleset = await pageA.evaluate(async relationshipId => {
     const client = window.dominusSupabase;
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError) throw userError;
+    const { data: relationship, error: relationshipError } = await client.from("relationships")
+      .select("initiator_id,invitee_id").eq("id", relationshipId).single();
+    if (relationshipError) throw relationshipError;
+    const assignedTo = relationship.initiator_id === userData.user.id
+      ? relationship.invitee_id : relationship.initiator_id;
     const { data, error } = await client.from("relationship_rulesets").insert({
       relationship_id: relationshipId,
       version: 1,
-      created_by: (await client.auth.getUser()).data.user.id,
-      assigned_to: (await client.from("relationships").select("initiator_id,invitee_id").eq("id", relationshipId).single()).data.invitee_id,
+      created_by: userData.user.id,
+      assigned_to: assignedTo,
       title: "E2E exit-right controls",
       answers: {
         purpose: "Test independent exit rights under active chat controls",
