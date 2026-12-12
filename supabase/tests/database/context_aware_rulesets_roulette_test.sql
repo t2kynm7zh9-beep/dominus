@@ -43,12 +43,12 @@ select extensions.ok(
 );
 
 select extensions.ok(
-  position('and rs_latest.status = ''accepted''' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,
-  'top-only creation resolves the latest accepted physical ruleset, not a newer draft'
+  position('relationship_rulesets rs' in pg_get_functiondef('public.create_top_only_roulette_session(uuid,text)'::regprocedure)) = 0,
+  'top-only physical Roulette does not require an optional ruleset'
 );
 select extensions.ok(
-  position('and rs_latest.status = ''accepted''' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) > 0,
-  'top-only confirmation resolves the latest accepted physical ruleset, not a newer draft'
+  position('relationship_rulesets rs' in pg_get_functiondef('public.confirm_top_only_roulette_session(uuid,text)'::regprocedure)) = 0,
+  'confirming a top-only physical result does not require an optional ruleset'
 );
 select extensions.ok(has_function_privilege('authenticated','public.confirm_top_only_roulette_session(uuid,text)','execute'),'Dominant can confirm a top-only result after obtaining verbal acceptance');
 select extensions.ok(exists(select 1 from information_schema.columns where table_schema='public' and table_name='roulette_sessions' and column_name='top_only_confirmed_by'),'top-only verbal confirmation records the confirming Dominant');
