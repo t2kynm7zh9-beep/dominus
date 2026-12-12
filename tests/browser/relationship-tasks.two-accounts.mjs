@@ -272,8 +272,6 @@ try {
     pageA.locator("#tab-connect").click(),
     pageB.locator("#tab-connect").click()
   ]);
-  const topRelationshipCard = pageA.locator("#connectRelationshipRooms .relationship-room-card")
-    .filter({ has: pageA.locator("[data-online-user-id]") });
   const topPresenceToggle = pageA.locator(
     '#connectRelationshipRooms [data-relationship-online-toggle="' + relationshipId + '"]'
   );
