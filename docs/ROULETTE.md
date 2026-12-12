@@ -40,7 +40,7 @@ The chat message is the delivery channel for a sent task. The chat-side status R
 The curated activity pool is maintained through migrations, not browser writes. Activities must:
 - Keep the submissive/Slave as the central person performing or receiving the action.
 - Be concrete, specific and measurable, with a clear completion criterion.
-- Respect both participants' agreed boundaries and ability to stop.
+- Follow platform/legal safety requirements and the accepted relationship ruleset. Personal boundary-list entries are informational and do not automatically filter a task; the recipient decides whether to accept or decline the specific proposal.
 - Carry explicit Remote, in-person or hybrid metadata, duration and intensity.
 
 ## Validation and release gates
