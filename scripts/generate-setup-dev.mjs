@@ -45,19 +45,14 @@ const generated = header + sections
 
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8");
-  let previousIndex = -1;
-  for (const section of sections) {
-    const marker = section.split("\n", 1)[0];
-    const markerIndex = current.indexOf(marker);
-    if (markerIndex <= previousIndex) {
-      console.error(`Bootstrap is missing or out of order: ${marker}`);
-      process.exitCode = 1;
-      break;
-    }
-    previousIndex = markerIndex;
-  }
-  if (process.exitCode !== 1) {
-    console.log(`Bootstrap contains all ${names.length} migrations in order.`);
+  if (current !== generated) {
+    console.error(
+      "supabase/setup_dev.sql is not an exact rendering of the ordered migration files. " +
+      "Run: node scripts/generate-setup-dev.mjs"
+    );
+    process.exitCode = 1;
+  } else {
+    console.log(`Bootstrap exactly matches all ${names.length} ordered migrations.`);
   }
 } else {
   await writeFile(outputPath, generated, "utf8");
