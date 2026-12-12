@@ -32,6 +32,16 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Complete accessibility and mobile end-to-end review.
 - [ ] Obtain independent security review and documented release approval.
 
+## Latest repeatable staging evidence (12 December 2026)
+
+- [x] GitHub Actions run `49007605025`: frontend syntax, Intelligence Edge Function type-check and database/browser job passed.
+- [x] pgTAP suite: 47 files and 780 assertions passed on the tested commit.
+- [x] Two independent authenticated browser contexts completed real signup and confirmed private gallery metadata and Storage download isolation.
+- [x] The same browser run completed direct Connect invitation, relationship acceptance, task creation, realtime inbox delivery, acceptance, response note, completion, decline, and sender-side realtime updates.
+- [x] The browser run also confirmed the relationship-only profile photo remains available after general gallery sharing is withdrawn.
+- [ ] The latest follow-up commits add further Ubestemt gallery symmetry and no-personal-boundary-profile Roulette assertions. Their own CI run must pass before these additions are considered verified.
+- [ ] This is not a full release sign-off: legal/DPIA, stronger age assurance, moderation operations, rate limits, backup/restore, account deletion, accessibility, independent security review and the remaining product-wide two-account matrix remain open.
+
 ## Two-account test matrix
 
 Use independent accounts A and B plus an unauthenticated browser:
