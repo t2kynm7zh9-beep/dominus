@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(69);
+select extensions.plan(70);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -388,13 +388,20 @@ select extensions.is(
  'the Sub can view Top gallery again after the temporary lock is revoked'
 );
 
--- The Sub can pause even while point and ask controls are enabled.
+-- Sub retains exit rights but cannot pause a fixed-role relationship.
+select extensions.throws_ok(
+ $q$update public.relationships set status='paused'
+   where id='67000000-0000-4000-8000-000000000001'$q$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may pause it',
+ 'Sub cannot pause a fixed-role relationship even while control settings are active'
+);
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
 update public.relationships set status='paused'
 where id='67000000-0000-4000-8000-000000000001';
 select extensions.is(
  (select status from public.relationships where id='67000000-0000-4000-8000-000000000001'),
  'paused',
- 'the Sub can always pause the relationship'
+ 'Top can pause the relationship while point and ask controls are enabled'
 );
 select extensions.ok(
  (select paused_at is not null and expires_at is null
