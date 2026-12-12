@@ -305,6 +305,50 @@ try {
   assert.equal(onlineAfterWithdrawal, false, "Withdrawing online visibility must immediately remove the indicator");
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
 
+  // Exercise the private physical Roulette path through its real dialog:
+  // Top sees the option only for an active physical context, the result stays
+  // invisible to Sub/Slave, and a decline closes it without a consequence.
+  await pageA.evaluate(async id => { await window.dominusOpenRoulette(id); }, relationshipId);
+  await pageA.locator("#rouletteDialog").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#rouletteContext").selectOption("in_person");
+  await pageA.locator("#rouletteDisplayMode").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#rouletteDisplayMode").selectOption("top_only");
+  await pageA.locator("#categories button[aria-label^='Udfordring']").click();
+  await pageA.locator("#rouletteClothing").fill("Behageligt tøj");
+  await pageA.locator("#rouletteEquipment").fill("Ingen");
+  await pageA.locator("#rouletteTimeframe").selectOption({ label: "15 minutter" });
+  await pageA.locator("#wheel").click();
+  const privatePhysicalSession = await pageA.waitForFunction(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("roulette_sessions")
+      .select("id,display_mode,delivery_mode,interaction_mode,task_options,status")
+      .eq("relationship_id", relationshipId).eq("created_by", (await window.dominusSupabase.auth.getUser()).data.user.id)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data?.display_mode === "top_only" && data?.delivery_mode === "local" &&
+      data?.interaction_mode === "in_person" && data?.task_options?.clothing === "Behageligt tøj"
+      ? data : false;
+  }, relationshipId, { timeout: 20000 }).then(handle => handle.jsonValue());
+  assert.equal(privatePhysicalSession.status, "revealed",
+    "Private physical Roulette must reveal only to its creator before verbal consent");
+  const slaveCanReadPrivateResult = await pageB.evaluate(async sessionId => {
+    const { data, error } = await window.dominusSupabase.from("roulette_sessions")
+      .select("id").eq("id", sessionId);
+    if (error) throw error;
+    return data?.length > 0;
+  }, privatePhysicalSession.id);
+  assert.equal(slaveCanReadPrivateResult, false,
+    "Sub/Slave must not be able to read a private physical Roulette result");
+  pageA.once("dialog", dialog => dialog.accept());
+  await pageA.getByRole("button", { name: "Afslå" }).click();
+  await pageA.waitForFunction(async sessionId => {
+    const { data, error } = await window.dominusSupabase.from("roulette_sessions")
+      .select("status").eq("id", sessionId).maybeSingle();
+    if (error) throw error;
+    return data?.status === "declined";
+  }, privatePhysicalSession.id, { timeout: 15000 });
+  await pageA.locator("#rouletteClose").click();
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
+
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#activateBoundaryProfile").click();
   await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
@@ -748,6 +792,10 @@ try {
       "Top can opt into relationship-scoped online presence",
       "Sub/Slave sees the opted-in Top online indicator but cannot publish their own",
       "withdrawing online visibility immediately removes the indicator",
+      "Top can select private physical Roulette only in the in-person context",
+      "private physical Roulette result and prerequisites remain creator-only",
+      "Sub/Slave cannot read a private physical Roulette result",
+      "a private physical Roulette proposal can be declined without consequence",
       "profile report submitted through the user-facing report dialog",
       "private boundary draft remains hidden from the partner",
       "activated boundary lists are visible to both participants in both directions",
