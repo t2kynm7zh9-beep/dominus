@@ -9,7 +9,7 @@ select extensions.ok(
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only the assigned Top or a participant in an undecided relationship may pause it%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%auth.uid() not in (old.initiator_id,old.invitee_id)%'),
+    ilike '%auth.uid() not in (old.initiator_id, old.invitee_id)%'),
   'only the assigned Top or either Ubestemt participant can pause an active relationship'
 );
 
