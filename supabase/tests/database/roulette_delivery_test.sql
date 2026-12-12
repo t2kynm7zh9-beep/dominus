@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(68);
+select extensions.plan(50);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -307,13 +307,14 @@ select extensions.is(
  'the new Top does not inherit the other participant private result'
 );
 
--- A private result cannot bypass boundaries when the creator tries to send it.
+-- Personal boundary lists are informational. The creator and recipient
+-- may choose the task through the normal delivery and response flow.
 reset role;
 insert into public.roulette_activity_pool
  (category,title,description,duration_minutes,intensity,mode,completion_criteria,boundary_reviewed_at)
 values
- ('challenge','Boundary guard fixture','An intentionally over-limit activity for the database guard test.',10,'low','remote',
-  'The task must remain undelivered when either participant boundary blocks it.',clock_timestamp())
+ ('challenge','Informational boundary fixture','A reviewed task that touches a participant preference.',10,'low','remote',
+  'The recipient chooses whether to accept the task.',clock_timestamp())
 returning id \gset
 
 insert into public.roulette_activity_boundary_requirements
@@ -328,203 +329,75 @@ where c.catalog_version=1 and c.is_active;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select public.save_my_boundary_profile(
- '[{"attribute_key":"physical_contact","value":"none","severity":"hard"}]'::jsonb,true
+ '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
 );
-select set_config('test.blocked_session',
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select public.save_my_boundary_profile(
+ '[{"attribute_key":"physical_contact","value":"non_intimate"}]'::jsonb,true
+);
+select extensions.ok(
+ public.is_roulette_activity_allowed(
+   :'id','86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004'
+ ),
+ 'personal preferences do not automatically block a reviewed activity'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select set_config('test.preference_delivery_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 reset role;
 update public.roulette_sessions
-set activity_id=:'id',title='Boundary guard fixture',
-    description='An intentionally over-limit activity for the database guard test.'
-where id=current_setting('test.blocked_session')::uuid;
+set activity_id=:'id',title='Informational boundary fixture',
+    description='A reviewed task that touches a participant preference.'
+where id=current_setting('test.preference_delivery_session')::uuid;
 set local role authenticated;
-select extensions.throws_ok(
- $$select public.approve_roulette_and_send_task(current_setting('test.blocked_session')::uuid)$$,
- 'P0001',
- 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
- 'the central database guard blocks delivery when a hard boundary is exceeded'
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.ok(
+ public.approve_roulette_and_send_task(current_setting('test.preference_delivery_session')::uuid) is not null,
+ 'the creator can send a task despite a personal preference conflict'
 );
 select extensions.is(
- (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.blocked_session')::uuid),
- 0,
- 'a blocked Roulette task does not leave a chat message behind'
+ (select task_sent_at is not null from public.roulette_sessions where id=current_setting('test.preference_delivery_session')::uuid),
+ true,
+ 'the task is delivered through the normal chat proposal flow'
 );
-select public.cancel_roulette_session(current_setting('test.blocked_session')::uuid);
-select set_config('test.blocked_local_session',
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.preference_delivery_session')::uuid),
+ 1,
+ 'the delivered task creates exactly one chat message'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(current_setting('test.preference_delivery_session')::uuid,'accepted'),
+ 'accepted',
+ 'the recipient can choose to accept despite their own listed preference'
+);
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.preference_delivery_session')::uuid),
+ 'accepted',
+ 'normal task acceptance completes the two-party acceptance flow'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select public.stop_roulette_session(current_setting('test.preference_delivery_session')::uuid);
+select set_config('test.preference_local_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','in_person')::text,true);
 reset role;
 update public.roulette_sessions
-set activity_id=:'id',title='Boundary guard fixture',
-    description='An intentionally over-limit activity for the database guard test.'
-where id=current_setting('test.blocked_local_session')::uuid;
+set activity_id=:'id',title='Informational boundary fixture',
+    description='A reviewed private physical task that touches a participant preference.'
+where id=current_setting('test.preference_local_session')::uuid;
 set local role authenticated;
-select extensions.throws_ok(
- $$select public.approve_roulette_local_task(current_setting('test.blocked_local_session')::uuid)$$,
- 'P0001',
- 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
- 'the central database guard also blocks local approval when a hard boundary is exceeded'
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.ok(
+ public.approve_roulette_local_task(current_setting('test.preference_local_session')::uuid) is not null,
+ 'private physical approval is also available despite a personal preference conflict'
 );
 select extensions.is(
- (select local_approved_at is null from public.roulette_sessions where id=current_setting('test.blocked_local_session')::uuid),
+ (select local_approved_at is not null from public.roulette_sessions where id=current_setting('test.preference_local_session')::uuid),
  true,
- 'a blocked local approval leaves the private task unapproved'
+ 'the private physical task is approved without a separate boundary ceremony'
 );
-select public.save_my_boundary_profile('[]'::jsonb,true);
-select public.cancel_roulette_session(current_setting('test.blocked_local_session')::uuid);
-
--- A delivered chat task is a proposal: only its recipient can approve their
--- own soft-boundary conflicts, and that approval is version-bound and temporary.
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select public.save_my_boundary_profile(
- '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
-);
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select public.save_my_boundary_profile(
- '[{"attribute_key":"physical_contact","value":"non_intimate","severity":"soft"}]'::jsonb,true
-);
-select set_config('test.soft_consent_session',
- public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
+select public.cancel_roulette_session(current_setting('test.preference_local_session')::uuid);
 reset role;
-update public.roulette_sessions
-set activity_id=:'id',title='Boundary guard fixture',
-    description='A delivered proposal that needs personal soft-boundary review.'
-where id=current_setting('test.soft_consent_session')::uuid;
-set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'required')::boolean,
- true,
- 'the task creator sees their own soft-boundary review before delivery'
-);
-select extensions.is(
- public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->'conflicts'->0->>'boundary_value',
- 'non_intimate',
- 'the creator review contains only the creator own boundary value'
-);
-select extensions.ok(
- public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
- 'the creator must personally approve their own soft-boundary conflict before delivery'
-);
-reset role;
-update public.participant_roulette_soft_boundary_approvals
-set approved_at=clock_timestamp()-interval '16 minutes',
-    expires_at=clock_timestamp()-interval '2 minutes'
-where session_id=current_setting('test.soft_consent_session')::uuid
-  and user_id='86000000-0000-4000-8000-000000000003';
-set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
- false,
- 'an expired creator approval is no longer considered valid'
-);
-select extensions.throws_ok(
- $$select public.approve_roulette_and_send_task(current_setting('test.soft_consent_session')::uuid)$$,
- 'P0001',
- 'The task creator must personally approve their own soft-boundary conflicts before delivery',
- 'the database refuses delivery when the creator approval has expired'
-);
-select extensions.ok(
- public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
- 'the creator must renew an expired approval before delivery'
-);
-select extensions.ok(
- public.approve_roulette_and_send_task(current_setting('test.soft_consent_session')::uuid) is not null,
- 'a proposal with only soft conflicts may be delivered for recipient review'
-);
-select extensions.is(
- (select task_sent_at is not null from public.roulette_sessions where id=current_setting('test.soft_consent_session')::uuid),
- true,
- 'soft-boundary review begins only after the proposal is delivered'
-);
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'required')::boolean,
- true,
- 'the recipient can see that their own soft boundary requires review'
-);
-select extensions.is(
- public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->'conflicts'->0->>'attribute_key',
- 'physical_contact',
- 'the review identifies the exact soft-boundary category'
-);
-
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select extensions.throws_ok(
- $$select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$$,
- 'P0001',
- 'Each participant must personally approve their current soft-boundary conflicts before accepting',
- 'the recipient cannot accept a soft-conflicting task before personal approval'
-);
-select extensions.ok(
- public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
- 'the recipient can personally approve their own soft-boundary conflict'
-);
-select extensions.ok(
- public.withdraw_my_roulette_soft_boundary_approval(current_setting('test.soft_consent_session')::uuid),
- 'the recipient can withdraw their own approval before acceptance'
-);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
- false,
- 'withdrawal immediately invalidates the soft-boundary approval'
-);
-select extensions.throws_ok(
- $$select public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted')$$,
- 'P0001',
- 'Each participant must personally approve their current soft-boundary conflicts before accepting',
- 'a withdrawn approval blocks task acceptance again'
-);
-select extensions.ok(
- public.approve_my_roulette_soft_boundary(current_setting('test.soft_consent_session')::uuid) is not null,
- 'the recipient may explicitly approve again after withdrawing'
-);
-select extensions.is(
- (public.get_my_roulette_soft_boundary_review(current_setting('test.soft_consent_session')::uuid)->>'approved')::boolean,
- true,
- 'the renewed approval is active for this exact task'
-);
-select extensions.is(
- public.respond_to_dominant_roulette_task(current_setting('test.soft_consent_session')::uuid,'accepted'),
- 'accepted',
- 'the task is accepted after the recipient own current approval'
-);
-set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select extensions.throws_ok(
- $$select * from public.participant_roulette_soft_boundary_approvals$$,
- '42501',
- 'permission denied for table participant_roulette_soft_boundary_approvals',
- 'participants cannot directly read the private soft-boundary approval ledger'
-);
-select extensions.throws_ok(
- $$select * from public.participant_roulette_soft_boundary_approval_events$$,
- '42501',
- 'permission denied for table participant_roulette_soft_boundary_approval_events',
- 'participants cannot directly read the private approval audit trail'
-);
-select extensions.throws_ok(
- $$update public.participant_roulette_soft_boundary_approval_events
-   set event_type='withdrawn'
-   where session_id=current_setting('test.soft_consent_session')::uuid$$,
- '42501',
- 'permission denied for table participant_roulette_soft_boundary_approval_events',
- 'participants cannot alter the private approval audit trail'
-);
-reset role;
-select extensions.is(
- (select count(*)::int from public.participant_roulette_soft_boundary_approval_events
-  where session_id=current_setting('test.soft_consent_session')::uuid
-    and user_id='86000000-0000-4000-8000-000000000004'),
- 3,
- 'the private audit trail preserves approval, withdrawal and renewed approval events'
-);
-set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select public.stop_roulette_session(current_setting('test.soft_consent_session')::uuid);
-select public.save_my_boundary_profile('[]'::jsonb,true);
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select public.save_my_boundary_profile('[]'::jsonb,true);
 
 -- Adult verification is rechecked centrally at the final state transition,
 -- not merely when the Roulette session is created.
@@ -539,7 +412,7 @@ select extensions.throws_ok(
    set task_sent_at=clock_timestamp()
    where id=current_setting('test.unverified_session')::uuid$$,
  'P0001',
- 'Roulette task requires an active relationship, verified adults, and compatible boundary profiles',
+ 'Roulette task requires an active relationship, verified adults, and a reviewed activity',
  'the central guard blocks delivery if either participant loses verified-adult status'
 );
 select extensions.is(
