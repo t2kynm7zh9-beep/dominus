@@ -335,12 +335,14 @@ select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004'
 select public.save_my_boundary_profile(
  '[{"attribute_key":"physical_contact","value":"non_intimate"}]'::jsonb,true
 );
+reset role;
 select extensions.ok(
  public.is_roulette_activity_allowed(
    :'id','86000000-0000-4000-8000-000000000003','86000000-0000-4000-8000-000000000004'
  ),
  'personal preferences do not automatically block a reviewed activity'
 );
+set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select set_config('test.preference_delivery_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
