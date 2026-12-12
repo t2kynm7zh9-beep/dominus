@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(23);
+select extensions.plan(24);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -142,6 +142,19 @@ select extensions.is(
  (select count(*)::int from public.participant_boundary_items),
  0,'withdrawing consent deletes all boundary selections'
 );
+
+-- Active consent alone is insufficient if 18+ assurance is withdrawn.
+reset role;
+delete from public.age_assurance
+where user_id='86100000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.save_my_boundary_profile('[]'::jsonb,true)$,
+ 'P0001','Active verified-adult boundary consent required',
+ 'the database rejects boundary profile saves when adult assurance is no longer active'
+);
+reset role;
 select * from extensions.finish();
 reset role;
 rollback;
