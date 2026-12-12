@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(11);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -54,6 +54,12 @@ select extensions.is(
  ),1,'participant B can save a private draft'
 );
 
+select extensions.is(
+ (select shared_with_partner from public.participant_boundary_profiles
+  where user_id='86300000-0000-4000-8000-000000000002'),
+ false,'saving a draft does not share the list'
+);
+
 select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
@@ -65,6 +71,18 @@ select extensions.is(
  public.save_my_boundary_profile(
   '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
  ),2,'participant B can activate the list for relationship sharing'
+);
+
+select extensions.is(
+ (select shared_with_partner from public.participant_boundary_profiles
+  where user_id='86300000-0000-4000-8000-000000000002'),
+ true,'the explicit activation action records the sharing choice'
+);
+
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
+ false,'each participant sees only the other participant shared list, not their own'
 );
 
 select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
