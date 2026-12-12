@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#fbfaf7"><meta name="description" content="DOMINUS samler CONNECT, DYNAMIC og INTELLIGENCE i et voksent, samtykkebaseret fællesskab."><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DOMINUS"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>DOMINUS — Discover your dynamic</title>
 <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="visual-refresh.css"></head>
 <body><div class="shell">
-<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect"><span class="tab-icon" aria-hidden="true">⌕</span><span class="tab-label">Connect</span></button><button type="button" role="tab" id="tab-notifications" aria-controls="notifications" aria-selected="false" tabindex="-1" data-tab="notifications"><span class="tab-icon" aria-hidden="true">♧</span><span class="tab-label">Aktivitet</span><span id="notificationBadge" class="notification-badge hidden" aria-label="Ulæste notifikationer">0</span></button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence"><span class="tab-icon" aria-hidden="true">✧</span><span class="tab-label">Intelligence</span></button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic"><span class="tab-icon" aria-hidden="true">♛</span><span class="tab-label">Dynamic</span></button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile"><span class="tab-icon" aria-hidden="true">○</span><span class="tab-label">Profil</span></button></nav></header>
+<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect"><span class="tab-icon" aria-hidden="true">⌕</span><span class="tab-label">Connect</span></button><button type="button" role="tab" id="tab-notifications" aria-controls="notifications" aria-selected="false" tabindex="-1" data-tab="notifications"><span class="tab-icon" aria-hidden="true">♧</span><span class="tab-label">Aktivitet</span><span id="notificationBadge" class="notification-badge hidden" aria-label="Ulæste notifikationer">0</span></button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence"><span class="tab-icon" aria-hidden="true">✧</span><span class="tab-label">Intelligence</span></button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic"><span class="tab-icon" aria-hidden="true">♛</span><span class="tab-label">Dynamic</span></button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile"><span class="tab-icon" aria-hidden="true">○</span><span class="tab-label">Profil</span></button><button type="button" role="tab" id="tab-help" aria-controls="help" aria-selected="false" tabindex="-1" data-tab="help"><span class="tab-icon" aria-hidden="true">?</span><span class="tab-label">Hjælp</span></button></nav></header>
 <main>
 <section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
 <div class="intro connect-hero connect-hero-minimal"><span class="eyebrow">DOMINUS</span><h1>Connect</h1><div class="muted">Find forbindelsen. Se hvem der passer til dig.</div></div>
@@ -235,5 +235,36 @@
 <div id="moderatorReports" aria-live="polite"></div>
 </section>
 <div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer juridisk gennemgang, moderation og fuld sikkerhedstest.</div></section>
+<section id="help" class="view hidden" role="tabpanel" aria-labelledby="tab-help" tabindex="0">
+<div class="intro"><span class="eyebrow">DOMINUS · HJÆLP</span><h1>Hjælp og sikkerhed</h1><div class="muted">Dine sikkerhedsvalg er altid tilgængelige – også uden at åbne en chat.</div></div>
+<div class="card help-principle">
+<h3>Du bestemmer altid selv</h3>
+<p>Du kan sætte en relation på pause eller afslutte den, blokere eller rapportere en profil og trække dine samtykker tilbage. Det kræver ikke partnerens tilladelse, og du behøver ikke forklare dit valg.</p>
+<p class="small muted">En opgave, et regelsæt eller en rollefordeling tilsidesætter aldrig din ret til at sige nej, stoppe eller forlade relationen.</p>
+</div>
+<div class="help-grid">
+<article class="card help-action">
+<span class="eyebrow">RELATION</span><h3>Pause eller afslut</h3>
+<p class="muted small">Find dine relationer i DYNAMIC. Du kan altid sætte en aktiv relation på pause eller afslutte den. Genoptagelse af en afklaret relation følger rolle-rettighederne.</p>
+<button type="button" id="helpOpenDynamic" class="full">Åbn relationer</button>
+</article>
+<article class="card help-action">
+<span class="eyebrow">TRYGHED</span><h3>Blokér eller rapportér</h3>
+<p class="muted small">Åbn Connect, find profilen og vælg Bloker eller Rapportér under Flere muligheder. En blokering afskærer relationens delte adgang.</p>
+<button type="button" id="helpOpenConnect" class="secondary full">Åbn Connect</button>
+</article>
+<article class="card help-action">
+<span class="eyebrow">SAMTYKKE</span><h3>Træk samtykke tilbage</h3>
+<p class="muted small">I Profil kan du skjule din profil, slette private præferencer eller trække samtykket til grænselisten tilbage. Tilbagetrækning af grænselistesamtykke sletter dine registrerede valg.</p>
+<button type="button" id="helpOpenProfile" class="secondary full">Åbn profil</button>
+</article>
+<article class="card help-action">
+<span class="eyebrow">AI</span><h3>AI-behandling</h3>
+<p class="muted small">AI-samtykke er separat fra øvrige samtykker. Du kan trække det tilbage i Intelligence. Uden aktivt samtykke kan scenariegenerering ikke bruges.</p>
+<button type="button" id="helpOpenIntelligence" class="secondary full">Åbn Intelligence</button>
+</article>
+</div>
+<div class="notice help-emergency"><strong>Akut hjælp</strong><p>DOMINUS er ikke en nødtjeneste. Hvis du eller en anden er i akut fare, skal du kontakte alarmcentralen på 112.</p><p class="small">Rapportering i appen erstatter ikke kontakt til myndighederne.</p></div>
+</section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="boundary-profile.js" defer></script><script src="relationship-boundary-view.js" defer></script><script src="private-gallery.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
