@@ -911,6 +911,7 @@ try {
     () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
     null, { timeout: 15000 }
   );
+  pageB.once("dialog", dialog => dialog.accept());
   await topCard.getByRole("button", { name: "Bloker" }).click();
   await pageB.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("blocks")
