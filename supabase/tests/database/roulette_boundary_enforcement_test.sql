@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -96,7 +96,14 @@ select extensions.ok(
  not public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
- 'a soft boundary is conservatively blocked until the review-confirmation UI is implemented'
+ 'a soft boundary remains blocked from automatic eligibility until each participant independently approves'
+);
+
+select extensions.ok(
+ public.is_roulette_activity_hard_allowed(
+   :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
+ ),
+ 'a soft conflict may be revealed for independent review, while hard conflicts remain blocked'
 );
 
 select extensions.ok(
