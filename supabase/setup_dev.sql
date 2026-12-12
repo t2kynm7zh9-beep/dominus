@@ -17159,6 +17159,7 @@ begin
        where pa.relationship_id=rel.id
          and pa.subject_id=viewer
          and pa.action_code='lock_gallery'
+         and pa.revoked_at is null
          and pa.expires_at>now()
      ) then
     return false;
