@@ -123,10 +123,16 @@ try {
   await pageA.locator(".discover-card").getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
-  await pageA.waitForFunction(
-    () => document.querySelector("#connectStatus")?.textContent?.includes("Du har foreslået at være styrende part"),
-    null, { timeout: 20000 }
-  );
+  const invitation = await pageA.waitForFunction(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("id,status,initiator_relation_role,invitee_relation_role")
+      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .maybeSingle();
+    if (error) throw error;
+    return data || false;
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
+  assert.equal(invitation.initiator_relation_role, "dominant");
+  assert.equal(invitation.invitee_relation_role, "slave");
 
   // Reload the recipient context after delivery so the acceptance assertion
   // exercises the persisted invitation, not a stale pre-invitation view.
