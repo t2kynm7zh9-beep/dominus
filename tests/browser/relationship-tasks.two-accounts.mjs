@@ -123,18 +123,25 @@ try {
   await pageA.locator(".discover-card").getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
-  const invitation = await pageA.waitForFunction(async ({ topId, bottomId }) => {
+  await pageA.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("id,status,initiator_relation_role,invitee_relation_role")
-      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .select("id").eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
       .maybeSingle();
     if (error) throw error;
-    return data || false;
-  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
+    return data?.id || false;
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 });
+  const invitation = await pageA.evaluate(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("*").eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }, { topId: ids[0], bottomId: ids[1] });
+  assert.ok(invitation?.id, "The Connect invitation must persist and be readable by its initiator");
   assert.equal(invitation.initiator_relation_role, "dominant",
-    "The inviter's selected role must be stored on the relationship");
+    "The inviter's selected role must be stored on the relationship: " + JSON.stringify(invitation));
   assert.equal(invitation.invitee_relation_role, "slave",
-    "The invitee's complementary role must be stored on the relationship");
+    "The invitee's complementary role must be stored on the relationship: " + JSON.stringify(invitation));
 
   // Reload the recipient context after delivery so the acceptance assertion
   // exercises the persisted invitation, not a stale pre-invitation view.
