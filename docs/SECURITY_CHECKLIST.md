@@ -47,6 +47,18 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [x] The local Supabase Auth email configuration uses the current `auth.email.enabled` key; the latest clean-stack run no longer emits the deprecated `enable_signup` warning.
 - [ ] The full product-wide two-account matrix and the operational/legal release gates below remain open.
 
+## Expanded two-account checks added (12 December 2026)
+
+The latest browser workflow now additionally attempts to verify the following using two independent authenticated accounts. These checks are **pending CI execution** and must not be treated as passed until the workflow run completes successfully:
+
+- Top-only online visibility control is present in the Control Room; Sub/Slave cannot see or change it.
+- Top opt-in makes the relationship-scoped online indicator visible to Sub/Slave; withdrawal removes it.
+- Both accounts open the accepted relationship chat and a message sent by one account arrives in the other account's browser through Realtime.
+- Roulette is opened through the other participant's profile from the active chat, not through a standalone route.
+- The private physical Roulette path stores the chosen prerequisites, keeps the result creator-only, denies the other participant read access, and permits decline without consequence.
+
+The database suite also includes a dedicated private physical Roulette RPC test for creator-only RLS, no chat message on creation, and explicit confirmation/decline. The new migration is included in `supabase/setup_dev.sql`; the current CI run must verify migration replay and pgTAP before these checks can be considered complete.
+
 ## Two-account test matrix
 
 Use independent accounts A and B plus an unauthenticated browser:
@@ -55,7 +67,7 @@ Use independent accounts A and B plus an unauthenticated browser:
 - B sees A only when A is visible, eligible and not blocked in either direction.
 - A cannot read B's private consent, age-assurance or report records.
 - A cannot alter moderation outcomes or another user's state.
-- A match does not grant chat access until a chat invitation is accepted.
+- A Connect invitation does not create a relationship; recipient acceptance creates exactly one active relationship and its private chat. Verify no second chat-acceptance step exists.
 - Either participant can close chat, pause/end a relationship or stop an accepted Roulette activity.
 - A task or ruleset proposal is not active until the assigned recipient explicitly accepts it.
 - Online presence is relationship-scoped and opt-in; a block in either direction or a cleared/expired heartbeat hides the indicator, and no last-active history is exposed.
