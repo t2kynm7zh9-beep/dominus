@@ -2,7 +2,7 @@
   const destinations = [
     ["helpOpenDynamic", "dynamic", "#dynamicContent"],
     ["helpOpenConnect", "connect", "#connect"],
-    ["helpOpenProfile", "profile", "#boundaryProfileCard"],
+    ["helpOpenProfile", "profile", "#profileEditorCard"],
     ["helpOpenIntelligence", "intelligence", "#intelligenceConsentStatus"]
   ];
 
