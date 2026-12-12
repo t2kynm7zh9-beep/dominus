@@ -9,7 +9,7 @@ select extensions.ok(
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
     ilike '%Only the assigned Top or a participant in an undecided relationship may pause it%'
     and pg_get_functiondef('public.guard_relationship_state()'::regprocedure)
-    ilike '%auth.uid() not in (old.initiator_id, old.invitee_id)%'),
+    ilike '%auth.uid() not in (old.initiator_id,old.invitee_id)%'),
   'only the assigned Top or either Ubestemt participant can pause an active relationship'
 );
 
@@ -107,13 +107,12 @@ update public.relationships set status='active'
 where id='87100000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000002',true);
-with changed as (
-  update public.relationships set status='paused'
-  where id='87100000-0000-4000-8000-000000000001'
-  returning status
-)
-select extensions.is((select count(*)::integer from changed),0,
- 'the assigned Sub/Slave update is denied by row-level security');
+select extensions.throws_ok(
+ $update public.relationships set status='paused'
+   where id='87100000-0000-4000-8000-000000000001'$,
+ 'P0001',
+ 'Only the assigned Top or a participant in an undecided relationship may pause it',
+ 'the assigned Sub/Slave cannot pause an active relationship');
 select extensions.is(
  (select status from public.relationships where id='87100000-0000-4000-8000-000000000001'),
  'active',
