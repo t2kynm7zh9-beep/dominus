@@ -128,19 +128,13 @@ try {
   await exactProfileCard.getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
-  const invitationId = await pageA.waitForFunction(async ({ topId, bottomId }) => {
+  const invitation = await pageA.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("id").eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .select("*").eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
       .maybeSingle();
     if (error) throw error;
-    return data?.id || false;
+    return data || false;
   }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  const invitation = await pageA.evaluate(async id => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("*").eq("id", id).single();
-    if (error) throw error;
-    return data;
-  }, invitationId);
   assert.ok(invitation?.id, "The Connect invitation must persist and be readable by its initiator");
   assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
   assert.equal(invitation.initiator_relation_role, "dominant",
