@@ -151,21 +151,16 @@ try {
 
   // Participant B's draft must remain private. Once activated, the same list
   // becomes visible to A only through the active relationship-scoped read path.
-  const boundaryDraft = await pageB.evaluate(async () => {
-    const client = window.dominusSupabase;
-    const consent = await client.from("participant_boundary_consents").insert({
-      user_id: (await client.auth.getUser()).data.user.id,
-      consent_text_version: "dominus-boundaries-2026-12-v1"
-    });
-    if (consent.error) throw new Error("Boundary privacy consent failed: " + JSON.stringify(consent.error));
-    const saved = await client.rpc("save_my_boundary_profile", {
-      p_items: [{ attribute_key: "physical_contact", value: "none" }],
-      p_activate: false
-    });
-    if (saved.error) throw new Error("Boundary draft save failed: " + JSON.stringify(saved.error));
-    return saved.data;
-  });
-  assert.equal(boundaryDraft, 1, "Participant B should create a private draft");
+  // Consent and private draft are created through the participant-facing UI.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
+  await pageB.locator("#boundaryConsentCheck").check();
+  await pageB.locator("#grantBoundaryConsent").click();
+  await pageB.locator("#boundaryProfileStatus").getByText("Dit særskilte samtykke er registreret.").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("none");
+  await pageB.locator("#saveBoundaryDraft").click();
+  await pageB.locator("#boundaryProfileStatus").getByText("Grænselisten er gemt som privat kladde.").waitFor({ state: "visible", timeout: 15000 });
 
   // Reload after creating the test relationship so the task scenario starts
   // from a deterministic, fully loaded relationship context on both accounts.
@@ -176,37 +171,24 @@ try {
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
 
-  const boundaryActivated = await pageB.evaluate(async () => {
-    const { data, error } = await window.dominusSupabase.rpc("save_my_boundary_profile", {
-      p_items: [{ attribute_key: "physical_contact", value: "none" }],
-      p_activate: true
-    });
-    if (error) throw new Error("Boundary activation failed: " + JSON.stringify(error));
-    return data;
-  });
-  assert.equal(boundaryActivated, 2, "Activating the list should increment its version");
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#activateBoundaryProfile").click();
+  await pageB.locator("#boundaryProfileStatus").getByText("Grænselisten er aktiveret og delt med din partner").waitFor({ state: "visible", timeout: 15000 });
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
 
   // Verify the reverse sharing direction as well: A independently owns and
   // activates a list, which becomes visible only to B in this relationship.
-  const reverseActivation = await pageA.evaluate(async () => {
-    const client = window.dominusSupabase;
-    const userId = (await client.auth.getUser()).data.user.id;
-    const consent = await client.from("participant_boundary_consents").insert({
-      user_id: userId,
-      consent_text_version: "dominus-boundaries-2026-12-v1"
-    });
-    if (consent.error) throw new Error("Reverse boundary consent failed: " + JSON.stringify(consent.error));
-    const saved = await client.rpc("save_my_boundary_profile", {
-      p_items: [{ attribute_key: "physical_contact", value: "non_intimate" }],
-      p_activate: true
-    });
-    if (saved.error) throw new Error("Reverse boundary activation failed: " + JSON.stringify(saved.error));
-    return saved.data;
-  });
-  assert.equal(reverseActivation, 1, "Participant A should independently activate their own list");
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
+  await pageA.locator("#boundaryConsentCheck").check();
+  await pageA.locator("#grantBoundaryConsent").click();
+  await pageA.locator("#boundaryProfileStatus").getByText("Dit særskilte samtykke er registreret.").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("non_intimate");
+  await pageA.locator("#activateBoundaryProfile").click();
+  await pageA.locator("#boundaryProfileStatus").getByText("Grænselisten er aktiveret og delt med din partner").waitFor({ state: "visible", timeout: 15000 });
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
@@ -214,16 +196,9 @@ try {
 
   // Withdrawal by the owner must immediately remove only that owner's shared
   // list from the partner view; it must not expose the list elsewhere.
-  const withdrawn = await pageA.evaluate(async () => {
-    const client = window.dominusSupabase;
-    const userId = (await client.auth.getUser()).data.user.id;
-    const result = await client.from("participant_boundary_consents")
-      .update({ withdrawn_at: new Date().toISOString() })
-      .eq("user_id", userId).is("withdrawn_at", null).select("id");
-    if (result.error) throw result.error;
-    return result.data?.length || 0;
-  });
-  assert.equal(withdrawn, 1, "Participant A should be able to withdraw their own sharing consent");
+  pageA.once("dialog", dialog => dialog.accept());
+  await pageA.locator("#withdrawBoundaryConsent").click();
+  await pageA.locator("#boundaryProfileStatus").getByText("Samtykket er trukket tilbage. Profilen er deaktiveret").waitFor({ state: "visible", timeout: 15000 });
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
