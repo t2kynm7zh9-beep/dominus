@@ -149,9 +149,12 @@ select extensions.is(
 
 -- Blocking revokes shared relationship content access, even if the relation
 -- row itself remains active.
+reset role;
 insert into public.blocks(blocker_id,blocked_id)
 values ('86300000-0000-4000-8000-000000000002',
         '86300000-0000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $q$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$q$,
  'P0001','Active relationship participant access required',
