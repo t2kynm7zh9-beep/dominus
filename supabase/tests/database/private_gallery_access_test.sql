@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(27);
+select extensions.plan(28);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -120,6 +120,9 @@ select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002'
 select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'the other Ubestemt participant can view the gallery when explicitly granted');
+select extensions.is(public.set_relationship_gallery_access(
+ '73000000-0000-4000-8000-000000000001',true),true,
+ 'the second Ubestemt participant can independently manage access to their own gallery');
 reset role;
 
 -- Return to the original dominant/Sub pairing; the role-change trigger must
