@@ -785,6 +785,82 @@ try {
   }, declinedFixture.id);
   assert.equal(declinedRow.status, "declined", "Recipient decline must persist in the database");
 
+  // Activate both chat restrictions through a real accepted ruleset before
+  // exercising the Sub/Slave's independent exit controls.
+  const exitControlsRuleset = await pageA.evaluate(async relationshipId => {
+    const client = window.dominusSupabase;
+    const { data, error } = await client.from("relationship_rulesets").insert({
+      relationship_id: relationshipId,
+      version: 1,
+      created_by: (await client.auth.getUser()).data.user.id,
+      assigned_to: (await client.from("relationships").select("initiator_id,invitee_id").eq("id", relationshipId).single()).data.invitee_id,
+      title: "E2E exit-right controls",
+      answers: {
+        purpose: "Test independent exit rights under active chat controls",
+        communication: "Both participants retain independent exit options",
+        expectations: "No assumed obligations",
+        boundaries: "Either participant can stop and withdraw consent",
+        routines: "No mandatory routine",
+        responsibilities: "Each participant controls their own account",
+        privacy: "Private information stays private",
+        checkins: "No required check-ins",
+        review: "Review only by mutual agreement",
+        stop_signal: "Either participant may end the relationship"
+      },
+      document: "DOMINUS browser test ruleset document. This fixture enables Skammekrog and permission-to-ask mode to test the Sub/Slave's exit rights.",
+      status: "draft",
+      mode: "remote",
+      concrete_rules: {},
+      hide_after_acceptance: false,
+      questionnaire_answers: { remote_first_message: "Aftalt hilsen" },
+      structured_rules: [{ id: "remote_first_message", category: "Første hilsen", label: "Første hilsen", value: "Aftalt hilsen", scope: "remote" }],
+      control_settings: {
+        points: { enabled: true, reset_period: "never", timezone: "Europe/Copenhagen", punishment_threshold: -10, reward_threshold: 100,
+          punishments: ["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],
+          rewards: ["extra_messages","gallery_access_offer","special_task"] },
+        ask_permission: { enabled: true, request_expiry_hours: 24, cooldown_minutes: 60 }
+      }
+    }).select("id").single();
+    if (error) throw error;
+    const proposed = await client.from("relationship_rulesets").update({ status: "proposed" }).eq("id", data.id);
+    if (proposed.error) throw proposed.error;
+    return data.id;
+  }, relationshipId);
+  const acceptedExitControls = await pageB.evaluate(async rulesetId => {
+    const { data, error } = await window.dominusSupabase.rpc("respond_relationship_ruleset", {
+      target_ruleset_id: rulesetId, target_response: "accepted"
+    });
+    if (error) throw error;
+    return data;
+  }, exitControlsRuleset);
+  assert.equal(acceptedExitControls, "accepted", "Sub/Slave must explicitly accept the ruleset that enables chat controls");
+  const skammekrog = await pageA.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("apply_relationship_point_action", {
+      target_relationship_id: relationshipId,
+      target_action_type: "punishment",
+      target_action_code: "skammekrog",
+      target_reason: "Automatisk to-bruger-test af exit-rettigheder",
+      target_duration_minutes: 10,
+      target_action_config: {}
+    });
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.ok(skammekrog, "Top can activate Skammekrog through the accepted control catalogue");
+  const activeExitControls = await pageB.evaluate(async relationshipId => {
+    const client = window.dominusSupabase;
+    const { data: rel, error: relError } = await client.from("relationships")
+      .select("submissive_silenced_until").eq("id", relationshipId).single();
+    if (relError) throw relError;
+    const { data: settings, error: settingsError } = await client.rpc("current_relationship_control_settings", {
+      target_relationship_id: relationshipId
+    });
+    if (settingsError) throw settingsError;
+    return { silenceActive: Date.parse(rel.submissive_silenced_until) > Date.now(), askEnabled: settings?.ask_permission?.enabled === true };
+  }, relationshipId);
+  assert.equal(activeExitControls.silenceActive, true, "Skammekrog silence must be active before Sub exit actions");
+  assert.equal(activeExitControls.askEnabled, true, "Permission-to-ask mode must be enabled by the accepted ruleset");
+
   // A fixed-role Sub/Slave must not be offered pause; ending remains available.
   const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
   await assert.doesNotReject(async () => {
@@ -896,6 +972,7 @@ try {
       "Bund saves a response note",
       "Bund completes the task and Top sees completion in realtime",
       "Bund declines a separate proposal and Top sees the decline in realtime",
+      "accepted ruleset enabled permission-to-ask mode and active Skammekrog silence",
       "fixed-role Sub/Slave is not offered a pause action",
       "Sub/Slave can end the relationship without Top approval",
       "Sub/Slave can withdraw their own profile consent",
