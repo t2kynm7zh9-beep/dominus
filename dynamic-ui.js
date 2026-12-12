@@ -566,6 +566,9 @@
     if (!["dominant","undefined"].includes(roles.mine)) return;
     const sequence = ++controlRoomSequence;
     const root = el("section","card dominus-control-room");
+    // Mount the control room before any optional remote reads. Core controls
+    // (especially task planning) must not wait for private-gallery requests.
+    host.insertBefore(root,host.children[1] || null);
     root.append(el("span","eyebrow",roles.mine==="undefined"?"FÆLLES RELATIONSOVERBLIK":"DEN STYRENDE PARTS OVERBLIK"));
     root.append(el("h3","","Kontrolrum"));
     root.append(el("p","small muted","Et samlet overblik over opgaver og aftaler i relationen med "+(person?.display_name || person?.handle || "din relation")+". Private Roulette-resultater vises ikke her, medmindre du selv har adgang til dem."));
@@ -753,7 +756,6 @@
     const taskHost = el("div","control-room-activity");
     const rulesHost = el("div","control-room-activity");
     root.append(stats,el("h4","section","Seneste Roulette-aktivitet"),taskHost,el("h4","section","Regelsæt"),rulesHost);
-    host.insertBefore(root,host.children[1] || null);
     if (relationship.status !== "active") {
       root.append(el("p","small muted","Kontrolrummet er skrivebeskyttet, fordi relationen ikke er aktiv."));
     }
