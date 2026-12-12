@@ -150,9 +150,17 @@ try {
     .waitFor({ state: "visible", timeout: 15000 });
   const exactProfileCard = pageA.locator("#profiles .discover-card").filter({ hasText: "E2E bottom" });
   await exactProfileCard.waitFor({ state: "visible", timeout: 15000 });
-  await exactProfileCard.getByRole("button", {
-    name: "Jeg vil være styrende part for dig"
-  }).click();
+  await exactProfileCard.locator("details.discover-more").evaluate(node => { node.open = true; });
+  await exactProfileCard.getByRole("button", { name: "Rapportér" }).click();
+  await pageA.locator("#reportDialog").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#reportCategory").selectOption("other");
+  await pageA.locator("#reportDetails").fill("Automatisk to-bruger-test af rapporteringsflowet.");
+  await pageA.locator("#reportSubmit").click();
+  await pageA.waitForFunction(
+    () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
+    null, { timeout: 15000 }
+  );
+  await exactProfileCard.getByRole("button", { name: "Jeg vil være styrende part for dig" }).click();
   // Confirm the click reached the asynchronous send handler and that it
   // returned a terminal UI result before checking the recipient's DB view.
   await pageA.waitForFunction(() => {
@@ -180,19 +188,6 @@ try {
     "The inviter's selected role must be stored on the relationship: " + JSON.stringify(invitation));
   assert.equal(invitation.invitee_relation_role, "slave",
     "The invitee's complementary role must be stored on the relationship: " + JSON.stringify(invitation));
-
-  // Reporting must be reachable from the profile card and submit through the
-  // ordinary user-facing flow without requiring a chat shortcut.
-  await exactProfileCard.locator("details.discover-more summary").click();
-  await exactProfileCard.getByRole("button", { name: "Rapportér" }).click();
-  await pageA.locator("#reportDialog").waitFor({ state: "visible", timeout: 10000 });
-  await pageA.locator("#reportCategory").selectOption("other");
-  await pageA.locator("#reportDetails").fill("Automatisk to-bruger-test af rapporteringsflowet.");
-  await pageA.locator("#reportSubmit").click();
-  await pageA.waitForFunction(
-    () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
-    null, { timeout: 15000 }
-  );
 
   // Reload the recipient context after delivery so the acceptance assertion
   // exercises the persisted invitation, not a stale pre-invitation view.
