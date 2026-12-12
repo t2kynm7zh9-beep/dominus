@@ -323,6 +323,16 @@ try {
     await window.dominusOpenChatConversation(conversationId, id);
   }, { conversationId: activeChatId, id: relationshipId });
   await pageA.locator("#chatThread .chat-thread").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#tab-connect").click();
+  await pageB.evaluate(async ({ conversationId, id }) => {
+    await window.dominusOpenChatConversation(conversationId, id);
+  }, { conversationId: activeChatId, id: relationshipId });
+  await pageB.locator("#chatThread .chat-thread").waitFor({ state: "visible", timeout: 15000 });
+  const chatSmokeMessage = "E2E-chat-" + runId;
+  await pageA.locator('#chatThread textarea[aria-label="Skriv en besked"]').fill(chatSmokeMessage);
+  await pageA.locator("#chatThread").getByRole("button", { name: "Send besked" }).click();
+  await pageB.locator("#chatThread").getByText(chatSmokeMessage, { exact: true })
+    .waitFor({ state: "visible", timeout: 20000 });
   await pageA.locator("#chatThread").getByRole("button", { name: "Relationsprofil" }).click();
   await pageA.locator("#relationshipRoomDialog").waitFor({ state: "visible", timeout: 10000 });
   await pageA.locator("#roomOpenRoulette").waitFor({ state: "visible", timeout: 10000 });
@@ -807,6 +817,8 @@ try {
       "standalone Help tab and shortcuts work without opening chat",
       "six-tab navigation fits a 390px mobile viewport without overlap",
       "direct Connect invitation and accepted relationship",
+      "active relationship chat opens automatically for both participants",
+      "a message sent by Top is delivered to Sub/Slave in realtime",
       "Top sees the online visibility control in the Control Room",
       "Sub/Slave sees no online visibility control in the Control Room",
       "Top can opt into relationship-scoped online presence",
