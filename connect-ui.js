@@ -839,7 +839,8 @@
   }
 
   async function sendConnectInvitation(id, suggestedRole = "undefined") {
-    if (!user || busy) return;
+    if (!user) { say("Log ind for at sende en Connect-anmodning.", "error"); return; }
+    if (busy) { say("En anden handling er stadig i gang. Prøv igen om et øjeblik.", "error"); return; }
     const requestedUserId = user.id;
     // Role intent is selected on the individual profile action, not during Connect.
     const initiatorRole=suggestedRole;
@@ -849,7 +850,7 @@
     say("Sender Connect-anmodning…");
     try {
       let error=null;
-      if(exactIdSearch && exactPublicId && profiles.some(profile=>profile.id===id)) {
+      if (exactIdSearch && exactPublicId) {
         const {error:rpcError}=await client.rpc("create_connect_invitation_by_public_id",{
           target_public_id:exactPublicId,
           target_initiator_role:initiatorRole
