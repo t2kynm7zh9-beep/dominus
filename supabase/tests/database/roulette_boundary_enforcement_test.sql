@@ -114,7 +114,7 @@ select extensions.ok(
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001',true);
 select extensions.is(public.withdraw_my_boundary_profile(),true,
- 'the second participant can also withdraw their own personal list independently');
+ 'the first participant can also withdraw their own personal list independently');
 reset role;
 select extensions.ok(
  public.is_roulette_activity_allowed(
