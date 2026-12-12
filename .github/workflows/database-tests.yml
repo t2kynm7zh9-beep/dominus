@@ -45,7 +45,7 @@ jobs:
           node --check connect-ui.js
           node --check profile-preferences.js
           node --check boundary-profile.js
-  node --check help-ui.js
+          node --check help-ui.js
           node --check relationship-boundary-view.js
           node --check private-gallery.js
           node --check chat-ui.js
