@@ -310,8 +310,8 @@ try {
   await recipientCard.getByRole("button", { name: "Acceptér opgave" }).click();
   await recipientCard.getByText("Accepteret · i gang").waitFor({ timeout: 20000 });
 
-  const connectSenderStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
-  await connectSenderStatus.waitFor({ timeout: 20000 });
+  const taskAcceptedStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
+  await taskAcceptedStatus.waitFor({ timeout: 20000 });
 
   const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
   await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
