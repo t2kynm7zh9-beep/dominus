@@ -2,7 +2,7 @@
 
 ## Relationships
 
-A relationship invitation can be sent from a mutual CONNECT match or directly from a visible profile. Direct requests do not require mutual likes. The invitee alone can accept or decline; the initiator can cancel a pending request. Either participant can pause, resume or end an active relationship.
+A relationship invitation can be sent from a mutual CONNECT match or directly from a visible profile. Direct requests do not require mutual likes. The invitee alone can accept or decline; the initiator can cancel a pending request. Either participant can end an active or paused relationship. In a fixed role pairing, only the assigned Top can pause or resume; while both participants are Ubestemt, either participant can pause or resume.
 
 An active relationship is not blanket consent to tasks, rulesets or Roulette activities.
 
@@ -41,7 +41,7 @@ The current task lifecycle is not considered complete until the following separa
 
 The intended lifecycle is `proposed → accepted → submitted → approved`, with `revision_requested` returning a submission to the assignee. Only the governing Top may approve a submitted task. The assignee cannot approve their own submission. A revision request must include a reason. Approval authority and state transitions must be enforced by database constraints/triggers or narrowly scoped RPCs, not only by the UI. Evidence is optional and task-dependent; any evidence must use private, relationship-scoped access and must not be exposed through public URLs.
 
-Stage 1 must include a two-account safety regression test: while the relationship has active skammekrog and silence restrictions, Bund must still be able to end the relationship, block Top, and report Top. The test must verify successful database effects and must prove that chat restrictions cannot suppress or bypass these safety actions.
+Stage 1 must include a two-account safety regression test: while the relationship has active skammekrog, silence restrictions and permission-to-ask mode, Bund must still be able to end the relationship, block Top, report Top and withdraw their own consent. Bund is not promised a pause action in a fixed role pairing. The test must verify successful database effects and must prove that chat restrictions cannot suppress or bypass these safety actions.
 
 ### Stage 2 — Daily questions
 
