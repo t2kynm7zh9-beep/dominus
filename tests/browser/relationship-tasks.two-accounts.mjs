@@ -227,6 +227,7 @@ try {
   await openDynamic(pageA);
   await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
   await pageA.locator("#tab-profile").click();
+  await pageA.waitForFunction(id => [...document.querySelector("#relationshipBoundarySelect").options].some(option => option.value === id), relationshipId, { timeout: 15000 });
   await pageA.locator("#relationshipBoundarySelect").selectOption(relationshipId);
   await pageA.locator("#relationshipBoundaryViewItems").getByText("Ingen", { exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
@@ -246,6 +247,7 @@ try {
   await pageB.locator(".relationship-boundary-list")
     .getByText("Fysisk kontakt: Ikke-intim").waitFor({ state: "visible", timeout: 15000 });
   await pageB.locator("#tab-profile").click();
+  await pageB.waitForFunction(id => [...document.querySelector("#relationshipBoundarySelect").options].some(option => option.value === id), relationshipId, { timeout: 15000 });
   await pageB.locator("#relationshipBoundarySelect").selectOption(relationshipId);
   await pageB.locator("#relationshipBoundaryViewItems").getByText("Ikke-intim", { exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
@@ -265,6 +267,7 @@ try {
     .getByText("Din relation har ikke delt en aktiv grænseliste.")
     .waitFor({ state: "visible", timeout: 15000 });
   await pageB.locator("#tab-profile").click();
+  await pageB.waitForFunction(id => [...document.querySelector("#relationshipBoundarySelect").options].some(option => option.value === id), relationshipId, { timeout: 15000 });
   await pageB.locator("#relationshipBoundarySelect").selectOption(relationshipId);
   await pageB.locator("#relationshipBoundaryViewStatus")
     .getByText("har ikke delt en aktiv grænseliste", { exact: false })
