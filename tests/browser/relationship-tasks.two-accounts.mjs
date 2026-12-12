@@ -17,6 +17,8 @@ let relationshipId;
 let taskId;
 let galleryPhotoId;
 let galleryPhotoPath;
+let topGalleryPhotoId;
+let topGalleryPhotoPath;
 
 async function signup(page, account) {
   await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
@@ -483,13 +485,15 @@ try {
     return data;
   }, topPhotoCaption);
   assert.equal(topGalleryItem.owner_id, ids[0]);
+  topGalleryPhotoId = topGalleryItem.id;
+  topGalleryPhotoPath = topGalleryItem.object_path;
 
   const governingGalleryToggle = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
   await governingGalleryToggle.waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await governingGalleryToggle.isChecked(), false,
     "Top's own gallery must be private until explicitly shared");
   await governingGalleryToggle.check();
-  await pageA.locator("#privateGalleryStatus").getByText("Galleriet deles i denne relation.").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.waitForFunction(() => document.querySelector("#privateGalleryStatus")?.textContent?.includes("Galleriet deles i denne relation."), null, { timeout: 15000 });
 
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await pageB.locator("#tab-profile").click();
@@ -508,11 +512,11 @@ try {
   const topToggleAfterReload = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
   await topToggleAfterReload.waitFor({ state: "visible", timeout: 15000 });
   await topToggleAfterReload.uncheck();
-  await pageA.locator("#privateGalleryStatus").getByText("Deling er trukket tilbage i denne relation.").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.waitForFunction(() => document.querySelector("#privateGalleryStatus")?.textContent?.includes("Deling er trukket tilbage i denne relation."), null, { timeout: 15000 });
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#privateGalleryRelationship").selectOption(relationshipId);
-  await pageB.locator("#privateGalleryStatus").getByText("Der er ingen billeder tilgængelige i dette galleri.").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.waitForFunction(() => document.querySelector("#privateGalleryStatus")?.textContent?.includes("Der er ingen billeder tilgængelige i dette galleri."), null, { timeout: 15000 });
 
   // The Top-owned gallery being closed must not affect Top's automatic access
   // to the Sub/Slave's gallery.
@@ -644,6 +648,13 @@ try {
           await client.storage.from("private-galleries").remove([galleryPhotoPath]);
           await client.from("private_gallery_items").delete().eq("id", galleryPhotoId);
         }, { galleryPhotoId, galleryPhotoPath });
+      }
+      if (topGalleryPhotoId && topGalleryPhotoPath) {
+        await pageA.evaluate(async ({ topGalleryPhotoId, topGalleryPhotoPath }) => {
+          const client = window.dominusSupabase;
+          await client.storage.from("private-galleries").remove([topGalleryPhotoPath]);
+          await client.from("private_gallery_items").delete().eq("id", topGalleryPhotoId);
+        }, { topGalleryPhotoId, topGalleryPhotoPath });
       }
     } catch (error) {
       console.error("E2E cleanup warning:", error?.message || error);
