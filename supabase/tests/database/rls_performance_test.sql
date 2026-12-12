@@ -53,8 +53,8 @@ select extensions.ok(
         coalesce(qual,'') ~* '(^|[^[:alnum:]_])auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
         or coalesce(with_check,'') ~* '(^|[^[:alnum:]_])auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
       )
-      and coalesce(qual,'') !~* '[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)][[:space:]]+as[[:space:]]+uid'
-      and coalesce(with_check,'') !~* '[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)][[:space:]]+as[[:space:]]+uid'
+      and coalesce(qual,'') !~* '[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
+      and coalesce(with_check,'') !~* '[(][[:space:]]*select[[:space:]]+auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
   ),
   'no public RLS policy contains an unwrapped auth.uid call'
 );

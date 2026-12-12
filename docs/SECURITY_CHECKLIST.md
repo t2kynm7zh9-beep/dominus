@@ -1,56 +1,63 @@
 # DOMINUS — security and release checklist
 
-This checklist is a release gate, not evidence that the checks have already passed.
+This is a release gate. A checked box must be supported by a repeatable test or operational evidence; source code alone is not proof of safe operation.
 
-## Database migration review
+## Current staging controls observed
 
-- [ ] Review all SQL migrations with a PostgreSQL/Supabase security specialist.
-- [ ] Apply migrations to a disposable EU-region development project, never production first.
-- [ ] Confirm RLS is enabled on every table containing user or moderation data.
-- [ ] Confirm no anonymous role can read profiles, consent, verification, blocks, likes, or reports.
-- [ ] Confirm age-assurance rows cannot be inserted or edited from the browser client.
-- [ ] Confirm helper functions have fixed search paths and only intended EXECUTE grants.
-- [ ] Confirm a profile cannot be created or made visible before server-verified age assurance and active explicit consent.
-- [ ] Confirm withdrawing consent hides the profile and removes it from discovery immediately.
-- [ ] Confirm either direction of a block prevents discovery and likes.
-- [ ] Confirm users cannot read another user's private consent, age-assurance, block, or report records.
-- [ ] Confirm report status and moderation fields cannot be changed by the reporting user.
-- [ ] Confirm handles and profile text are length-limited and safely rendered as text, never trusted HTML.
+- RLS is enabled on the core profile, consent, relationship, ruleset, request and Roulette tables inspected in staging.
+- The browser uses a publishable Supabase key; privileged AI credentials are held server-side.
+- The Intelligence Edge Function requires JWT verification and checks age assurance, separate AI consent and a server-side daily quota.
+- Relationship, task, chat, ruleset and Roulette state transitions use database policies/triggers/RPCs.
+- The database schema includes blocks, reports and moderation lifecycle tables.
+- These observations are not an independent security audit and do not prove every policy or edge case is correct.
+- The staging Security Advisor currently reports seven RLS-enabled tables without direct policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses` and `user_presence`. Current table grants show no privileges for `anon` or `authenticated`; these are internal-only tables, not client-readable. Keep them policy-free unless a specific client use case is approved.
+- The advisor reports 62 callable `SECURITY DEFINER` functions for authenticated users. A focused staging audit found all 62 reference `auth.uid()` and pin `search_path`; none failed either check. This does not replace per-function authorization review. Do not blanket-revoke or convert them: review each function's caller requirements, body, grants and authorization checks individually, especially moderator-only operations and participant-bound Roulette/task/ruleset transitions. No `SECURITY DEFINER` function in this audit was executable by `anon`.
 
-## Required two-account access tests
+## Required before public launch
 
-Use separate test accounts A and B, plus an unauthenticated browser.
+- [ ] Document and approve the proportionality of the current 18+ self-declaration for DOMINUS's adult-only service. If the legal/risk assessment requires stronger assurance, integrate a trusted provider with signed callbacks, expiry and replay protection; retain only the minimum age-threshold result.
+- [ ] Review all SQL migrations and SECURITY DEFINER functions with a PostgreSQL/Supabase security specialist.
+- [ ] Verify RLS is enabled on every sensitive table and no anonymous role can read user data.
+- [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
+- [ ] Test withdrawn consent, expired age assurance, both directions of blocking, paused/ended relationships and stale sessions.
+- [ ] Test relationship-scoped online presence in two browsers: only an opted-in Top or Ubestemt participant appears online; a Sub/Slave cannot publish; role changes revoke old opt-ins; blocking and clearing the heartbeat hide the indicator. Automated pgTAP coverage checks the database rules, but browser-level verification remains required.
+- [ ] Test private galleries with two independent accounts: owners always retain access to their own gallery; role-based default sharing is correct; explicit lock/unlock is relationship-scoped; role changes reset prior decisions; ended relationships, blocks and withdrawn age assurance revoke partner access; storage downloads are denied immediately after revocation. Verify that no public or long-lived signed image URLs are created.
+- [ ] Test chat invitations, closure, message access and abuse controls.
+- [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
+- [ ] Complete the new two-account task browser test: direct invitation, task creation, realtime inbox delivery, accept, feedback, complete, decline and sender-side state updates. Test runs exposed stale DYNAMIC refresh after age declaration and newly inserted relationships; both refresh paths have been corrected. The expanded rerun is pending.
+- [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
+- [ ] Define retention, account deletion, data export, backups, restore and incident response.
+- [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
+- [ ] Review AI provider data controls, retention/logging and processor terms.
+- [ ] Complete accessibility and mobile end-to-end review.
+- [ ] Obtain independent security review and documented release approval.
 
-| Test | Expected result |
-|---|---|
-| Anonymous reads profiles | Denied |
-| A creates profile without verified age | Denied |
-| A creates profile without explicit consent | Denied |
-| Verified + consenting A creates hidden profile | Allowed |
-| A makes own profile visible | Allowed only while age verification and consent remain valid |
-| B views visible eligible A | Allowed |
-| B views hidden A | Denied |
-| A blocks B | B cannot discover A or send a like to A |
-| B blocks A | A cannot discover B or send a like to B |
-| B reads A's consent or verification record | Denied |
-| A reads B's report | Denied |
-| A submits report about B | Allowed |
-| A changes report moderation status | Denied |
-| Consent withdrawn | A profile becomes unavailable in discovery |
-| Expired age assurance | A profile cannot remain discoverable |
+## Two-account test matrix
 
-## Server-side work required before any public beta
+Use independent accounts A and B plus an unauthenticated browser:
+- Anonymous access to private profile, consent, chat, task and relationship records is denied.
+- A cannot create/publish a profile without an active server-recorded 18+ declaration and active profile consent. Confirm the selected assurance level is appropriate for the service before public launch.
+- B sees A only when A is visible, eligible and not blocked in either direction.
+- A cannot read B's private consent, age-assurance or report records.
+- A cannot alter moderation outcomes or another user's state.
+- A match does not grant chat access until a chat invitation is accepted.
+- Either participant can close chat, pause/end a relationship or stop an accepted Roulette activity.
+- A task or ruleset proposal is not active until the assigned recipient explicitly accepts it.
+- Online presence is relationship-scoped and opt-in; a block in either direction or a cleared/expired heartbeat hides the indicator, and no last-active history is exposed.
+- Decline, withdrawal or stop does not trigger a penalty or consequence.
+- Withdrawn AI consent blocks further generation immediately.
 
-- [ ] Choose and contract an age-assurance provider. Verify callback signatures server-side.
-- [ ] Implement signup, login, account recovery, email verification, and session revocation.
-- [ ] Add rate limits and abuse detection to signup, profile edits, likes, and reports.
-- [ ] Build a restricted moderation console with audited staff access.
-- [ ] Define retention, account deletion, backups, restore tests, and incident response.
-- [ ] Add monitoring for credential stuffing, scraping, spam, harassment, and suspected underage accounts.
-- [ ] Add privacy notices, consent text/versioning, data export and deletion workflows.
-- [ ] Complete DPIA and legal review before processing special-category data.
-- [ ] Review app-store, hosting, payment, and content-provider terms before selecting integrations.
+## Operational release gates
 
-## Explicit non-goals for this release
+Do not invite real users until age assurance, legal/DPIA, moderation, rate limiting, retention/deletion, incident response, backups/restore, monitoring, accessibility, two-account E2E and independent security review are complete.
 
-No chat, image/video upload, intimate media, AI preference inference, remote tasks, Findom, or payments. These need separate designs and reviews. Never place service-role credentials or provider secrets in frontend files.
+
+## Latest repeatable staging evidence (10 December 2026)
+
+- [x] GitHub Actions run `48633081171`: frontend syntax, Intelligence Edge Function type-check, generated development bootstrap and full pgTAP database suite passed.
+- [x] Playwright created two fresh accounts through the real signup flow in separate authenticated browser contexts. Account A uploaded a private gallery image; account B could not read Account A's gallery metadata or download the private Storage object.
+- [x] Staging verification confirmed `request_chat_help(uuid)` is absent, the point-action and gallery-access RPCs exist, the private-gallery visibility guard exists, and the gallery metadata and Storage policies are present.
+- [x] The 62 authenticated-callable SECURITY DEFINER functions passed the focused `auth.uid()` and pinned `search_path` checks.
+- [ ] The browser test above is a focused gallery-isolation test, not the complete two-account product test matrix. Online presence, role changes, blocks in both directions, chat, reports, Roulette delivery and all relationship lifecycle paths still require broader end-to-end coverage.
+- [ ] Enable Supabase Auth compromised-password protection in the project dashboard before public release.
+- [ ] Replace the current 18+ self-declaration with an appropriately assessed trusted age-assurance solution before public release.

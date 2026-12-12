@@ -31,11 +31,12 @@ select extensions.ok(
   'participants cannot inspect the other participant decision row'
 );
 select extensions.ok(
-  has_function_privilege('authenticated','public.create_roulette_session(uuid,text,text)','execute'),
-  'authenticated users can create a session through the guarded RPC'
+  has_function_privilege('authenticated','public.create_dominant_roulette_session(uuid,text,text)','execute')
+  and not has_function_privilege('authenticated','public.create_roulette_session(uuid,text,text)','execute'),
+  'authenticated users can use the private-by-default creator; the legacy shared creator is disabled'
 );
 select extensions.ok(
-  not has_function_privilege('anon','public.create_roulette_session(uuid,text,text)','execute'),
+  not has_function_privilege('anon','public.create_dominant_roulette_session(uuid,text,text)','execute'),
   'anonymous users cannot create Roulette sessions'
 );
 select extensions.ok(

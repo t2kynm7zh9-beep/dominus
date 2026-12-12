@@ -1,0 +1,148 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(25);
+
+insert into auth.users (
+ id,aud,role,email,encrypted_password,email_confirmed_at,
+ raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('70000000-0000-4000-8000-000000000001','authenticated','authenticated','gallery-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('70000000-0000-4000-8000-000000000002','authenticated','authenticated','gallery-sub@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('70000000-0000-4000-8000-000000000003','authenticated','authenticated','gallery-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at) values
+ ('70000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('70000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('70000000-0000-4000-8000-000000000003','test-fixture','verified',now());
+
+alter table public.relationships disable trigger relationships_guard_state;
+insert into public.relationships(id,initiator_id,invitee_id,status,accepted_at,initiator_relation_role,invitee_relation_role)
+values ('73000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000002','active',now(),'dominant','sub');
+alter table public.relationships enable trigger relationships_guard_state;
+
+insert into public.private_gallery_items(id,owner_id,object_path,caption,content_type,byte_size)
+values ('74000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000002',
+ '70000000-0000-4000-8000-000000000002/74000000-0000-4000-8000-000000000001.jpg',
+ 'Private test image','image/jpeg',1024);
+insert into storage.objects(bucket_id,name)
+values ('private-galleries','70000000-0000-4000-8000-000000000002/74000000-0000-4000-8000-000000000001.jpg');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(public.can_upload_private_gallery(),
+ 'a signed-in adult can pass the private gallery upload age gate');
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'the assigned dominant can view the submissive member gallery by default');
+select extensions.is(
+ (select count(*)::int from storage.objects where bucket_id='private-galleries'),1,
+ 'the dominant can download the submissive gallery object through authenticated Storage');
+
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'the submissive cannot view the dominant gallery unless explicitly granted access');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.is(public.set_relationship_gallery_access(
+ '73000000-0000-4000-8000-000000000001',true),true,
+ 'the dominant can explicitly grant access to their own gallery');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'the submissive can view the dominant gallery after explicit permission');
+
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.is(public.set_relationship_gallery_access(
+ '73000000-0000-4000-8000-000000000001',false),true,
+ 'the gallery owner can withdraw automatic sharing');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'withdrawal immediately revokes the dominant access');
+select extensions.is(
+ (select count(*)::int from storage.objects where bucket_id='private-galleries'),0,
+ 'withdrawal immediately blocks authenticated Storage downloads');
+
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000003',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'a non-participant cannot view a private gallery');
+
+reset role;
+alter table public.relationships disable trigger relationships_guard_state;
+update public.relationships
+ set initiator_relation_role='sub',invitee_relation_role='dominant'
+ where id='73000000-0000-4000-8000-000000000001';
+alter table public.relationships enable trigger relationships_guard_state;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'after a role swap, the new dominant receives default access to the new submissive gallery');
+reset role;
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'a block between relationship participants immediately revokes gallery access');
+reset role;
+delete from public.blocks
+where blocker_id='70000000-0000-4000-8000-000000000001'
+  and blocked_id='70000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'unblocking alone does not restore access to the former partner gallery');
+reset role;
+delete from public.age_assurance where user_id='70000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(not public.can_upload_private_gallery(),
+ 'the upload age gate rejects an account after its 18+ assurance is withdrawn');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'withdrawn or missing 18+ assurance immediately revokes gallery access');
+reset role;
+
+alter table public.relationships disable trigger relationships_guard_state;
+update public.relationships set status='ended',ended_at=now()
+ where id='73000000-0000-4000-8000-000000000001';
+alter table public.relationships enable trigger relationships_guard_state;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'ending the relationship revokes the partner gallery access immediately');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'the gallery owner retains access to their own images after relationship end');
+reset role;
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','SELECT'),
+ 'authenticated members can read gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','INSERT'),
+ 'authenticated members can upload their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','UPDATE'),
+ 'authenticated members can update their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.private_gallery_items','DELETE'),
+ 'authenticated members can delete their own gallery metadata subject to RLS');
+select extensions.ok(has_table_privilege('authenticated','public.relationship_gallery_permissions','SELECT'),
+ 'authenticated members can read only their own gallery permission rows subject to RLS');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','INSERT'),
+ 'authenticated members cannot directly create gallery permission rows');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','UPDATE'),
+ 'authenticated members cannot directly update gallery permission rows');
+select extensions.ok(not has_table_privilege('authenticated','public.relationship_gallery_permissions','DELETE'),
+ 'authenticated members cannot directly delete gallery permission rows');
+
+select * from extensions.finish();
+rollback;

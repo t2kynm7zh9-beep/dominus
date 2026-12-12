@@ -8,6 +8,7 @@
   const form = document.getElementById("scenarioForm");
   const resultHost = document.getElementById("scenarioResult");
   const participants = document.getElementById("scenarioParticipants");
+  const scenarioMode = document.getElementById("scenarioMode");
   const rolesHost = document.getElementById("scenarioRoles");
   const generateButton = document.getElementById("generateScenario");
   if (!status || !form || !rolesHost) return;
@@ -37,6 +38,8 @@
     });
   }
 
+  const roleLabel = role => ({Dominant:"Hersker/herskerinde",Sub:"Sub",Slave:"Slave",Switch:"Switch",Andet:"Andet"}[role] || role);
+
   function renderScenario(scenario) {
     resultHost.replaceChildren();
     const card = node("article", "card scenario-result");
@@ -49,12 +52,12 @@
       values.forEach(value => list.append(node("li", "", value)));
       card.append(list);
     };
-    listSection("Roller", scenario.roles);
+    listSection("Roller", scenario.roles.map(roleLabel));
     listSection("Forberedelse", scenario.preparation);
     listSection("Forløb", scenario.steps);
     card.append(node("h4", "section", "Afslutningskriterium"));
     card.append(node("p", "", scenario.completion_criteria || "Afslut aktiviteten, når det aftalte forløb er gennemført. Stop eller pause er altid gyldigt."));
-    card.append(node("p", "small muted", "Varighed: " + scenario.duration + " · Intensitet: " + scenario.intensity));
+    card.append(node("p", "small muted", "Ramme: " + ({remote:"Remote",in_person:"Fysisk",hybrid:"Hybrid"}[scenario.mode] || "Hybrid") + " · Varighed: " + scenario.duration + " · Intensitet: " + scenario.intensity));
     card.append(node("h4", "section", "Samtykke og grænser"));
     card.append(node("p", "", scenario.consent_check));
     card.append(node("h4", "section", "Stopregel"));
@@ -109,12 +112,12 @@
       grantButton.disabled = true;
       if (activeConsent) {
         withdrawButton.classList.remove("hidden");
-        setStatus(status, "Aldersverifikation er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
+        setStatus(status, "Din 18+-erklæring er ikke længere aktiv. AI er låst, men du kan stadig trække dit samtykke tilbage.");
       } else {
         withdrawButton.classList.add("hidden");
-        setStatus(status, "AI kræver uafhængig aldersverifikation. En 18+-erklæring er ikke tilstrækkelig.");
+        setStatus(status, "AI kræver 18+-bekræftelse. Bekræft din 18+-erklæring for at fortsætte.");
       }
-      setStatus(formStatus, "Scenario Creator er låst, indtil aldersverifikation er gennemført.");
+      setStatus(formStatus, "Scenario Creator er låst, indtil du har bekræftet, at du er fyldt 18 år.");
       return;
     }
 
@@ -123,7 +126,7 @@
       consentCheck.disabled = true;
       grantButton.disabled = true;
       withdrawButton.classList.remove("hidden");
-      setStatus(status, "Aldersverifikation er aktiv, og AI-samtykke er registreret (" + activeConsent.policy_version + ").");
+      setStatus(status, "18+-bekræftelsen er aktiv, og AI-samtykke er registreret (" + activeConsent.policy_version + ").");
       setStatus(formStatus, "Du kan generere et scenarie. Dine indtastninger sendes til AI-tjenesten og gemmes ikke i DOMINUS-databasen.");
       generateButton.disabled = false;
     } else {
@@ -131,7 +134,7 @@
       consentCheck.disabled = false;
       grantButton.disabled = false;
       withdrawButton.classList.add("hidden");
-      setStatus(status, "Du er aldersverificeret, men har endnu ikke givet særskilt AI-samtykke.");
+      setStatus(status, "Din 18+-erklæring er aktiv, men du har endnu ikke givet særskilt AI-samtykke.");
       setStatus(formStatus, "Giv AI-samtykke ovenfor for at låse Scenario Creator op.");
     }
   }
@@ -187,6 +190,7 @@
     const roles = roleLabels.map(label => label.querySelector("select").value);
     const payload = {
       topic: document.getElementById("scenarioTopic").value.trim(),
+      mode: scenarioMode.value,
       participants: Number(participants.value),
       roles,
       duration: document.getElementById("scenarioDuration").value,

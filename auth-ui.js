@@ -14,6 +14,7 @@
   const emailInput = document.getElementById("authEmail");
   const passwordInput = document.getElementById("authPassword");
   const ageCheck = document.getElementById("ageDeclaration");
+  const declareAgeBtn = document.getElementById("declareAgeBtn");
   const signupBtn = document.getElementById("signupBtn");
   const loginBtn = document.getElementById("loginBtn");
   const logoutBtn = document.getElementById("logoutBtn");
@@ -23,8 +24,7 @@
   const newPassword = document.getElementById("newPassword");
   const confirmNewPassword = document.getElementById("confirmNewPassword");
   const saveNewPasswordBtn = document.getElementById("saveNewPasswordBtn");
-
-  if (!form || !emailInput || !passwordInput || !ageCheck || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
+  if (!form || !emailInput || !passwordInput || !ageCheck || !declareAgeBtn || !signupBtn || !loginBtn || !logoutBtn || !resetBtn || !recoveryPanel || !recoveryForm || !newPassword || !confirmNewPassword || !saveNewPasswordBtn) {
     setStatus("Loginformularen kunne ikke indlæses korrekt. Genindlæs siden.", "error");
     return;
   }
@@ -47,6 +47,7 @@
     signupBtn.disabled = value;
     resetBtn.disabled = value;
     logoutBtn.disabled = value;
+    declareAgeBtn.disabled = value;
     saveNewPasswordBtn.disabled = value;
   };
 
@@ -73,12 +74,14 @@
 
   const showSession = session => {
     const signedIn = Boolean(session?.user);
+    queueMicrotask(() => window.dispatchEvent(new CustomEvent("dominus:auth-state-changed", { detail: { userId: session?.user?.id || null } })));
+    document.getElementById("accountAccessCard")?.classList.toggle("is-signed-in",signedIn);
     if (sessionBadge) sessionBadge.textContent = signedIn ? "Logget ind" : "Ikke logget ind";
     logoutBtn.classList.toggle("hidden", !signedIn);
     loginBtn.disabled = signedIn || busy;
     signupBtn.disabled = signedIn || busy;
     if (signedIn) {
-      setStatus("Du er logget ind. Profilpublicering og kontakt mellem brugere kræver fortsat uafhængig aldersverifikation og særskilte samtykker.", "success");
+      setStatus("Du er logget ind. Hvis du endnu ikke har bekræftet 18+, kan du gøre det her. Profiloplysninger kræver desuden særskilt samtykke.", "success");
       passwordInput.value = "";
     } else {
       setStatus("Forbindelse til Supabase oprettet. Du er ikke logget ind.");
@@ -138,12 +141,45 @@
       if (error) {
         setStatus("Kontoen kunne ikke oprettes. Kontrollér oplysningerne, og prøv igen.", "error");
       } else if (data.session) {
+        const { error: declarationError } = await client.rpc("declare_adult");
         showSession(data.session);
+        if (declarationError) {
+          setStatus("Kontoen er oprettet, men din 18+-erklæring kunne ikke registreres. Log ind, markér 18+-bekræftelsen, og prøv igen.", "error");
+        } else {
+          setStatus("Kontoen er oprettet, og din 18+-erklæring er registreret.", "success");
+          window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
+        }
       } else {
-        setStatus("Konto oprettet. Tjek din e-mail og bekræft adressen, før du logger ind.", "success");
+        setStatus("Konto oprettet. Bekræft din e-mail, log ind, og registrér derefter din 18+-erklæring her.", "success");
       }
     } catch {
       setStatus("Kontoen kunne ikke oprettes på grund af en forbindelsesfejl. Prøv igen.", "error");
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  declareAgeBtn.addEventListener("click", async () => {
+    if (busy) return;
+    if (!ageCheck.checked) return setStatus("Markér bekræftelsen af, at du er fyldt 18 år.", "error");
+    setBusy(true);
+    setStatus("Kontrollerer din konto…");
+    try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError || !sessionData.session?.user) {
+        setStatus("Log ind på din konto først.", "error");
+        return;
+      }
+      setStatus("Registrerer din 18+-erklæring…");
+      const { data, error } = await client.rpc("declare_adult");
+      if (error || data !== true) {
+        setStatus("Din 18+-erklæring kunne ikke gemmes. Prøv igen.", "error");
+      } else {
+        setStatus("Din 18+-erklæring er registreret.", "success");
+        window.dispatchEvent(new CustomEvent("dominus:age-declaration-updated"));
+      }
+    } catch {
+      setStatus("Din 18+-erklæring kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
     } finally {
       setBusy(false);
     }

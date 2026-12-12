@@ -48,6 +48,8 @@ If the dashboard only shows a service-role/secret key, stop and ask before copyi
 
 The SQL in this repository is a proposal and must be reviewed and tested in a disposable development project before it is treated as production-ready. It is not yet a deployed backend.
 
+The `supabase/setup_dev.sql` bootstrap now also includes the relationship-specific role guards, DYNAMIC ruleset-request lifecycle, top-only Roulette authorization and structured questionnaire schema from migrations `20261206100000`–`20261206120000`. Keep the bootstrap and migration files in sync when adding future schema changes. The bootstrap is still only for a new empty development database; existing projects must use ordered migrations.
+
 
 ## Authentication development branch
 

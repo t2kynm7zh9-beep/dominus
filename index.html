@@ -1,16 +1,18 @@
 <!doctype html>
 <html lang="da">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#17131b"><meta name="description" content="DOMINUS samler CONNECT, DYNAMIC og INTELLIGENCE i et voksent, samtykkebaseret fællesskab."><meta name="color-scheme" content="dark"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DOMINUS"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>DOMINUS — Discover your dynamic</title>
-<link rel="stylesheet" href="styles.css"></head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbfaf7"><meta name="description" content="DOMINUS samler CONNECT, DYNAMIC og INTELLIGENCE i et voksent, samtykkebaseret fællesskab."><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="DOMINUS"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>DOMINUS — Discover your dynamic</title>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="visual-refresh.css"></head>
 <body><div class="shell">
-<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect">Connect</button><button type="button" role="tab" id="tab-roulette" aria-controls="roulette" aria-selected="false" tabindex="-1" data-tab="roulette">Roulette</button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence">AI</button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic">Dynamic</button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile">Profil</button></nav></header>
+<header><div class="topline"><div><div class="brand">DOMINUS</div><div class="tag">DISCOVER YOUR DYNAMIC</div></div><div class="pill" id="appSessionStatus" role="status" aria-live="polite">Ikke logget ind</div></div><nav class="tabs" id="tabs" role="tablist" aria-label="DOMINUS hovednavigation"><button type="button" role="tab" id="tab-connect" aria-controls="connect" aria-selected="true" tabindex="0" class="active" data-tab="connect"><span class="tab-icon" aria-hidden="true">⌕</span><span class="tab-label">Connect</span></button><button type="button" role="tab" id="tab-notifications" aria-controls="notifications" aria-selected="false" tabindex="-1" data-tab="notifications"><span class="tab-icon" aria-hidden="true">♧</span><span class="tab-label">Aktivitet</span><span id="notificationBadge" class="notification-badge hidden" aria-label="Ulæste notifikationer">0</span></button><button type="button" role="tab" id="tab-intelligence" aria-controls="intelligence" aria-selected="false" tabindex="-1" data-tab="intelligence"><span class="tab-icon" aria-hidden="true">✧</span><span class="tab-label">Intelligence</span></button><button type="button" role="tab" id="tab-dynamic" aria-controls="dynamic" aria-selected="false" tabindex="-1" data-tab="dynamic"><span class="tab-icon" aria-hidden="true">♛</span><span class="tab-label">Dynamic</span></button><button type="button" role="tab" id="tab-profile" aria-controls="profile" aria-selected="false" tabindex="-1" data-tab="profile"><span class="tab-icon" aria-hidden="true">○</span><span class="tab-label">Profil</span></button></nav></header>
 <main>
 <section id="connect" class="view" role="tabpanel" aria-labelledby="tab-connect" tabindex="0">
-<div class="intro"><h1>Start med det, du søger.</h1><div class="muted">Udforsk DOMINUS' værktøjer. Opret en konto for at bruge de personlige funktioner – du bestemmer selv, om du vil være synlig for andre.</div></div>
-<div class="card">
-<h3>Ny som Top? Start her.</h3>
+<div class="intro connect-hero connect-hero-minimal"><span class="eyebrow">DOMINUS</span><h1>Connect</h1><div class="muted">Find forbindelsen. Se hvem der passer til dig.</div></div>
+<details class="card guide-card">
+<summary><span class="guide-title">Start med tryghed</span><span class="guide-subtitle">Kort guide til gode aftaler og samtykke</span></summary>
+<div class="guide-content">
+<h3>En god dynamik begynder med tillid.</h3>
 <p class="muted small">En god dynamik begynder ikke med kontrol, men med tydelige aftaler, tillid og ansvar. Denne korte guide kan læses uden konto.</p>
 <details class="guide-details"><summary>1. Lær personen at kende før rollen</summary><p>Tal om forventninger, motivation, erfaring og hvad I hver især ønsker at få ud af dynamikken. En rolle er ikke en tilladelse til at antage noget om den anden.</p></details>
 <details class="guide-details"><summary>2. Aftal grænser og stopmuligheder</summary><p>Tal konkret om ja, nej og måske. Aftal et stopord og et pausesignal, hvis det er relevant. Et stop skal altid respekteres med det samme – uden diskussion eller straf.</p></details>
@@ -19,6 +21,7 @@
 <details class="guide-details"><summary>5. Afslut med omsorg og refleksion</summary><p>Tal om, hvad der fungerede, hvad der ikke gjorde, og hvad I har brug for bagefter. Aftal opfølgning, og brug erfaringerne til at justere jeres fælles rammer.</p></details>
 <p class="muted small">Guiden er generel inspiration – ikke en erstatning for dialog, relevant oplæring eller professionel rådgivning ved særlige risici.</p>
 </div>
+</details>
 <div class="card auth-card" id="accountAccessCard">
 <h3>DOMINUS-konto</h3>
 <p class="muted small">Opret en konto eller log ind. Brug en e-mailadresse, du selv har adgang til.</p>
@@ -26,27 +29,32 @@
 <form id="authForm">
 <label>E-mail<input id="authEmail" type="email" autocomplete="email" required placeholder="navn@eksempel.dk"></label>
 <label>Adgangskode<input id="authPassword" type="password" autocomplete="current-password" minlength="12" required placeholder="Mindst 12 tegn"></label>
-<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Ved oprettelse bekræfter jeg, at jeg er fyldt 18 år.</label>
-<p class="muted small">Dette er en egen-erklæring – ikke en uafhængig aldersverifikation. Profilpublicering og kontakt mellem brugere er fortsat låst, indtil alderskontrol og sikkerhedsfunktioner er implementeret.</p>
+<label class="auth-age"><input id="ageDeclaration" type="checkbox"> Jeg bekræfter, at jeg er fyldt 18 år eller ældre.</label>
+<p class="muted small">DOMINUS bruger en enkel 18+-erklæring. Vi beder ikke om fødselsdato, MitID eller ID-upload.</p>
 <div class="auth-actions"><button type="submit" id="loginBtn">Log ind</button><button type="button" class="secondary" id="signupBtn">Opret konto</button></div>
 </form>
 <div class="auth-actions"><button type="button" class="text-button" id="resetPasswordBtn">Glemt adgangskode?</button><button type="button" class="secondary hidden" id="logoutBtn">Log ud</button></div>
+<div class="auth-actions"><button type="button" class="secondary" id="declareAgeBtn">Bekræft 18+ på eksisterende konto</button></div>
 <div id="passwordRecoveryPanel" class="notice hidden"><h4>Nyt password</h4><p class="small muted">Vælg en ny adgangskode på mindst 12 tegn.</p><form id="passwordRecoveryForm"><label>Ny adgangskode<input id="newPassword" type="password" minlength="12" autocomplete="new-password" required></label><label>Gentag adgangskode<input id="confirmNewPassword" type="password" minlength="12" autocomplete="new-password" required></label><button type="submit" id="saveNewPasswordBtn" class="full">Gem ny adgangskode</button></form></div>
 </div>
-<div class="card">
-<label>Søg efter profil<input id="connectSearch" type="search" placeholder="Alias, rolle, by eller profiltekst"></label>
-<div class="connect-filters">
-<label>Rolle<select id="connectRoleFilter"><option value="">Alle roller</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
-<label>By<input id="connectCityFilter" type="search" placeholder="Filtrér på by"></label>
-<label>Sortering<select id="connectSort"><option value="newest">Nyeste profiler</option><option value="name">Alias A–Å</option></select></label>
-<label class="connect-checkbox"><input id="connectHideLiked" type="checkbox"> Skjul profiler, jeg allerede har vist interesse</label>
-</div>
-<div id="connectResultsCount" class="muted small" aria-live="polite"></div>
-<div id="connectStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at se profiler.</div>
-</div>
-<div class="section">Profiler til dig</div><div id="profiles"></div>
+<div class="connect-status-line" id="connectStatus" role="status" aria-live="polite">Log ind for at opdage profiler.</div>
+<div id="discoveryPanel" class="discovery-panel tinder-discovery"><div class="discovery-topline"><span class="eyebrow">OPDAG</span><span class="small muted" id="discoveryCount" aria-live="polite"></span></div><div id="discoveryProfiles"></div></div>
+<details class="card connect-search-details"><summary>Find en bestemt person med DOMINUS-ID</summary><div class="connect-search-content"><label>DOMINUS-ID<input id="connectSearch" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="36" placeholder="DOM-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"></label><p class="muted small">Brug et ID, som personen har delt direkte med dig.</p><div id="connectResultsCount" class="muted small" aria-live="polite"></div><div id="profiles"></div></div></details>
 <div class="section">Dine matches</div><div id="matches"></div>
-<div class="section">Beskeder</div><div id="chatStatus" class="notice" role="status" aria-live="polite">Chat kræver gensidigt match og særskilt accept.</div><div class="section">Invitér et match</div><div id="chatMatchInvites"></div><div class="section">Invitationer og samtaler</div><div id="chatConversations"></div><div id="chatThread"></div>
+<div class="section">Dine relationer</div><div id="connectRelationshipRooms"></div>
+<dialog id="relationshipRoomDialog" class="relationship-room-dialog" aria-labelledby="relationshipRoomTitle">
+  <div class="relationship-room-dialog-head"><div><span class="eyebrow">DOMINUS · RELATION</span><h2 id="relationshipRoomTitle">Relationsrum</h2><p id="relationshipRoomRoles" class="small muted"></p></div><button type="button" class="secondary" id="closeRelationshipRoom" aria-label="Luk relationsrum">Luk</button></div>
+  <div id="relationshipRoomAvatar" class="relationship-room-avatar" aria-hidden="true"></div>
+  <div id="relationshipRoomBio" class="relationship-room-bio"></div>
+  <div id="relationshipRoomPermissions" class="relationship-room-permissions" role="note"></div>
+  <div class="relationship-room-module-grid">
+    <button type="button" class="relationship-room-module" id="roomOpenDynamic"><span class="room-module-icon">♛</span><strong>DYNAMIC</strong><span>Faste regler, rammer og opgaver</span></button>
+    <button type="button" class="relationship-room-module" id="roomOpenRoulette" hidden><span class="room-module-icon">◉</span><strong>ROULETTE</strong><span>Spontane aktiviteter</span></button>
+    <button type="button" class="relationship-room-module" id="roomOpenChat"><span class="room-module-icon">✉</span><strong>CHAT</strong><span>Privat samtale</span></button>
+  </div>
+  <p class="muted small">Dette relationsrum er privat og adskilt fra dine øvrige relationer. Begge parters grænser og mulighed for at stoppe gælder altid.</p>
+</dialog>
+<details class="card connect-accordion chat-accordion"><summary><span class="guide-title">Beskeder</span><span class="guide-subtitle">Private samtaler i accepterede relationer</span></summary><div class="connect-accordion-content"><div id="chatStatus" class="notice" role="status" aria-live="polite">Chat åbnes automatisk, når begge har accepteret relationen.</div><div class="section">Din relation</div><div id="chatMatchInvites"></div><div class="section">Dine samtaler</div><div id="chatConversations"></div><div id="chatThread"></div></div></details>
 <div class="notice">Likes er kun interesse. Et match er ikke samtykke til chat eller aktiviteter. Du kan blokere og rapportere profiler. Moderation og håndtering af rapporter skal være bemandet og testet før offentlig lancering.</div>
 <dialog id="reportDialog" class="report-dialog">
 <form id="reportForm" method="dialog">
@@ -57,18 +65,35 @@
 <div class="auth-actions"><button type="submit" id="reportSubmit">Send rapport</button><button type="button" class="secondary" id="reportCancel">Annuller</button></div>
 </form>
 </dialog></section>
-<section id="roulette" class="view hidden" role="tabpanel" aria-labelledby="tab-roulette" tabindex="0"><div class="intro"><h1>The Roulette</h1><div class="muted">En fælles overraskelse – først når begge er klar, afsløres aktiviteten.</div></div><div class="section">Vælg kategori</div><div class="grid" id="categories"></div><div class="card roulette-panel"><div class="section">Vælg relation</div><select id="rouletteRelationship" aria-label="Vælg aktiv relation"><option value="">Indlæser relationer…</option></select><div class="row"><button class="secondary" id="rouletteRefresh" type="button">Opdatér status</button><span id="selectedCategory" class="pill">DISCIPLIN</span></div><div class="wheel-wrap"><div class="wheel" id="wheel"><strong>SPIN</strong></div></div><div class="roulette-context-controls"><label>Kontekst<select id="rouletteContext"><option value="remote">Remote · På afstand</option><option value="in_person">Fysisk · Samme sted</option></select></label><label>Visning<select id="rouletteDisplayMode"><option value="shared">Fælles visning</option><option value="top_only">Kun toppen ser resultatet</option></select></label></div><p class="muted small">Remote og fysisk bruger hver deres accepterede regelsæt. Fælles visning kræver, at begge markerer Klar og accepterer resultatet. Privat fysisk visning kræver et på forhånd accepteret fysisk regelsæt med top-only visning.</p><button class="full" id="spin" type="button">Opret fælles runde</button><div id="rouletteStatus" class="notice" role="status" aria-live="polite">Log ind og vælg en aktiv relation for at bruge rouletten.</div><div id="resultArea"></div></div><div class="section">Seneste runder</div><div id="rouletteHistory"></div><div class="notice">Begge kan afslå eller stoppe. Et ja til at spinne er ikke et ja til den aktivitet, der kommer frem. Ingen aktivitet gennemføres uden to separate ja'er.</div></section>
+<dialog id="rouletteDialog" class="relationship-room-dialog roulette-dialog" aria-labelledby="rouletteDialogTitle">
+  <div class="relationship-room-dialog-head"><div><span class="eyebrow">DOMINUS · RELATION</span><h2 id="rouletteDialogTitle">Roulette</h2><p class="small muted">Spontane aktiviteter i den valgte relation.</p></div><button type="button" class="secondary" id="rouletteClose" aria-label="Luk Roulette">Luk</button></div>
+  <section id="roulette" class="roulette-view"><div class="section">Vælg kategori</div><div class="grid" id="categories"></div><div class="card roulette-panel"><select id="rouletteRelationship" aria-label="Aktiv relation" hidden><option value="">Indlæser relationer…</option></select><div class="row"><button class="secondary" id="rouletteRefresh" type="button">Opdatér status</button><span id="selectedCategory" class="pill">DISCIPLIN</span></div><div class="wheel-wrap"><button class="wheel" id="wheel" type="button" aria-label="Spin Roulette"><strong>SPIN</strong><span>Tryk på hjulet</span></button></div><div class="roulette-context-controls"><label>Kontekst<select id="rouletteContext"><option value="remote">Remote · På afstand</option><option value="in_person">Fysisk · Samme sted</option></select></label><label hidden>Resultatvisning<select id="rouletteDisplayMode"><option value="shared">Fælles resultat</option><option value="top_only">Privat fysisk</option></select></label></div><p class="muted small">Den, der spinner, ser først selv resultatet og vælger derefter, om det skal sendes til chatten eller forblive privat. I en afklaret relation har kun den styrende part adgang til Roulette; i en ubestemt relation har begge samme rettigheder.</p>
+<div class="roulette-options card" id="rouletteTaskOptions">
+  <div class="section">Tilpas opgaven</div>
+  <label>Påklædning<input id="rouletteClothing" maxlength="200" placeholder="Fx sort skjorte eller valgfrit"></label>
+  <label>Remedier<input id="rouletteEquipment" maxlength="200" placeholder="Fx ingen eller aftalte remedier"></label>
+  <label>Tidshorisont<select id="rouletteTimeframe"><option value="">Aktivitetens foreslåede tid</option><option>5 minutter</option><option>10 minutter</option><option>15 minutter</option><option>30 minutter</option><option>45 minutter</option><option>60 minutter</option><option>Senere i dag</option><option>Inden for 24 timer</option><option>Efter nærmere aftale</option></select></label>
+  <p class="small muted">Valgene kan justeres både før spin og efter resultatet – indtil afsenderen sender opgaven.</p>
+</div><div id="rouletteStatus" class="notice" role="status" aria-live="polite">Log ind og vælg en aktiv relation for at bruge rouletten.</div><div id="resultArea"></div></div><div class="section">Seneste runder</div><div id="rouletteHistory"></div><div class="notice">Begge kan afslå eller stoppe. Et ja til at spinne er ikke et ja til den aktivitet, der kommer frem. Ingen aktivitet gennemføres uden to separate ja'er.</div></section>
+</dialog>
+
 <section id="dynamic" class="view hidden" role="tabpanel" aria-labelledby="tab-dynamic" tabindex="0">
-<div class="intro"><h1>Your Dynamic</h1><div class="muted">Relationer, aftaler og opgaver – med tydeligt samtykke fra begge parter.</div></div>
+<div class="intro"><span class="eyebrow">DOMINUS · DYNAMIC</span><h1>Dine relationer</h1><div class="muted">Aftaler og opgaver samlet ét sted. Begge bestemmer altid selv.</div></div>
 <div id="dynamicStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
 <div class="card"><p class="muted small">En relation bliver først aktiv, når begge har sagt ja. Opgaver skal accepteres af modtageren, før de kan gennemføres. Begge kan afslå eller afslutte uden straf.</p></div>
 <div id="dynamicContent"></div>
 </section>
+<section id="notifications" class="view hidden" role="tabpanel" aria-labelledby="tab-notifications" tabindex="0">
+<div class="intro"><span class="eyebrow">DOMINUS · AKTIVITET</span><h1>Aktivitet</h1><div class="muted">Vigtige hændelser og handlinger i dine relationer.</div></div>
+<div class="notification-toolbar"><div id="notificationStatus" class="notice" role="status" aria-live="polite">Kontrollerer notifikationer…</div><button type="button" class="secondary" id="markAllNotificationsRead">Markér alle som læst</button></div>
+<div class="notification-filters" role="group" aria-label="Filtrér notifikationer"><button type="button" class="secondary active" data-notification-filter="all">Alle</button><button type="button" class="secondary" data-notification-filter="unread">Ulæste</button></div>
+<div id="notificationList" aria-live="polite"></div>
+</section>
 <section id="intelligence" class="view hidden" role="tabpanel" aria-labelledby="tab-intelligence" tabindex="0">
-<div class="intro"><h1>DOMINUS Intelligence</h1><div class="muted">Kreative scenarier og refleksion – bygget omkring frivillighed og tydelige grænser.</div></div>
+<div class="intro"><span class="eyebrow">DOMINUS · INTELLIGENCE</span><h1>Scenario Creator</h1><div class="muted">Skab konkrete forslag, som alle deltagere kan gennemgå og acceptere.</div></div>
 <div class="card">
 <h3>AI-behandling og samtykke</h3>
-<p class="muted small">Før du bruger AI, skal du være aldersverificeret og særskilt acceptere, at dine indtastninger sendes til en ekstern AI-tjeneste for at generere et svar. Indtast ikke navne, kontaktoplysninger eller andre identificerende oplysninger.</p>
+<p class="muted small">Før du bruger AI, skal du have bekræftet, at du er 18+, og særskilt acceptere, at dine indtastninger sendes til en ekstern AI-tjeneste for at generere et svar. Indtast ikke navne, kontaktoplysninger eller andre identificerende oplysninger.</p>
 <div id="intelligenceConsentStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
 <label class="auth-age"><input id="intelligenceConsentCheck" type="checkbox"> Jeg accepterer den beskrevne AI-behandling og forstår, at samtykket kan trækkes tilbage.</label>
 <button id="grantIntelligenceConsent" class="full">Giv AI-samtykke</button>
@@ -78,15 +103,16 @@
 <div class="card">
 <h3>Scenario Creator</h3>
 <p class="muted small">Lav et konkret forslag til 2–4 voksne deltagere. Et scenarie er kun inspiration – hver deltager skal selv acceptere netop dette forslag.</p>
-<div id="intelligenceFormStatus" class="notice">Log ind, gennemfør aldersverifikation og giv AI-samtykke for at fortsætte.</div>
+<div id="intelligenceFormStatus" class="notice">Log ind, bekræft 18+ og giv særskilt AI-samtykke for at fortsætte.</div>
 <form id="scenarioForm">
 <label>Tema eller idé<textarea id="scenarioTopic" rows="3" minlength="8" maxlength="700" required placeholder="Fx et strategisk spil med roller, små missioner og en fælles afslutning"></textarea></label>
+<label>Ramme<select id="scenarioMode" required><option value="remote">Remote – online fra hinanden</option><option value="in_person">Fysisk – sammen samme sted</option><option value="hybrid">Hybrid – både fysisk og Remote</option></select></label>
 <label>Antal deltagere<select id="scenarioParticipants"><option value="2">2 deltagere</option><option value="3">3 deltagere</option><option value="4">4 deltagere</option></select></label>
 <div id="scenarioRoles">
-<label>Deltager 1<select class="scenario-role"><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
-<label>Deltager 2<select class="scenario-role"><option>Sub</option><option>Dominant</option><option>Slave</option><option>Switch</option><option>Andet</option></select></label>
-<label class="hidden">Deltager 3<select class="scenario-role"><option>Switch</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Andet</option></select></label>
-<label class="hidden">Deltager 4<select class="scenario-role"><option>Andet</option><option>Dominant</option><option>Sub</option><option>Slave</option><option>Switch</option></select></label>
+<label>Deltager 1<select class="scenario-role"><option value="Dominant">Styrende part (Hersker/Herskerinde)</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Switch">Switch</option><option value="Andet">Andet</option></select></label>
+<label>Deltager 2<select class="scenario-role"><option value="Sub">Sub</option><option value="Dominant">Styrende part (Hersker/Herskerinde)</option><option value="Slave">Slave</option><option value="Switch">Switch</option><option value="Andet">Andet</option></select></label>
+<label class="hidden">Deltager 3<select class="scenario-role"><option value="Switch">Switch</option><option value="Dominant">Styrende part (Hersker/Herskerinde)</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Andet">Andet</option></select></label>
+<label class="hidden">Deltager 4<select class="scenario-role"><option value="Andet">Andet</option><option value="Dominant">Styrende part (Hersker/Herskerinde)</option><option value="Sub">Sub</option><option value="Slave">Slave</option><option value="Switch">Switch</option></select></label>
 </div>
 <label>Varighed<select id="scenarioDuration"><option>15 minutter</option><option selected>30 minutter</option><option>45 minutter</option><option>60 minutter</option></select></label>
 <label>Intensitet<select id="scenarioIntensity"><option>Lav</option><option>Moderat</option></select></label>
@@ -95,17 +121,25 @@
 </form>
 <div id="scenarioResult" aria-live="polite"></div>
 </div>
-<div class="card"><span class="pill">PREMIUM · 29 KR./MD. · DEMO</span><p class="muted small">Pris og abonnement er ikke aktiveret. Ingen betaling opkræves i denne prototype.</p></div>
 </section>
 <section id="profile" class="view hidden" role="tabpanel" aria-labelledby="tab-profile" tabindex="0"><div class="intro"><h1>Din DOMINUS</h1><div class="muted">Dine private indstillinger og præferencer.</div></div>
 <div class="card" id="profileEditorCard">
 <h3>Opret eller redigér profil</h3>
-<p class="muted small">Du kan oprette en privat profil efter aldersverifikation. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
-<div id="profileEditorStatus" class="notice">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<p class="muted small">Du kan oprette en privat profil efter 18+-bekræftelse. Offentlig synlighed kræver særskilt aktivt samtykke. Brug et alias – ikke dit fulde navn.</p>
+<div id="profileEditorStatus" class="notice">Log ind og bekræft, at du er 18 år eller ældre, for at fortsætte.</div>
+<div class="own-profile-preview" id="profilePhotoPreview" aria-live="polite"></div>
+<div id="profilePublicIdPanel" class="notice hidden" aria-live="polite">
+<strong>Dit unikke DOMINUS-ID</strong>
+<p id="profilePublicId" class="small">Oprettes automatisk, når du gemmer din profil.</p>
+<div class="row"><button type="button" class="secondary" id="copyProfilePublicId">Kopiér ID</button><button type="button" class="secondary" id="shareProfilePublicId">Del ID</button></div>
+<p class="small muted">Del kun dit ID med personer, du selv ønsker skal kunne finde dig på CONNECT.</p>
+</div>
 <form id="profileEditorForm">
+<label class="photo-picker">Vælg profilbillede<input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<p class="muted small">Billedet gemmes privat og vises kun til dig og andre godkendte voksne, når din profil er synlig. Du kan til enhver tid fjerne det.</p>
+<button type="button" class="secondary full" id="removeProfilePhoto" disabled>Fjern profilbillede</button>
 <label>Alias<input id="profileHandle" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autocomplete="nickname" placeholder="DitAlias"></label>
 <label>Visningsnavn<input id="profileDisplayName" minlength="1" maxlength="50" required placeholder="Navnet andre ser"></label>
-<label>Rolle<select id="profileRole" required><option value="">Vælg rolle</option><option value="dominant">Dominant</option><option value="sub">Sub</option><option value="slave">Slave</option><option value="switch">Switch</option><option value="other">Andet</option></select></label>
 <label>By (valgfrit)<input id="profileCity" maxlength="100" placeholder="By – aldrig præcis adresse"></label>
 <label>Profiltekst (valgfrit)<textarea id="profileBio" maxlength="500" rows="4" placeholder="Fortæl kort om dig selv – del ikke kontaktoplysninger eller følsomme detaljer."></textarea></label>
 <label class="auth-age"><input id="profileConsent" type="checkbox" required> Jeg giver udtrykkeligt samtykke til, at DOMINUS behandler de profiloplysninger, jeg indsender, med henblik på at oprette og vise min profil. Jeg kan trække samtykket tilbage.</label>
@@ -114,10 +148,22 @@
 <button type="submit" id="saveProfileBtn" class="full">Gem profil</button>
 </form>
 </div>
+<div class="card private-gallery-card" id="privateGalleryCard">
+<h3>Privat galleri</h3>
+<p class="muted small">Dine billeder er private som udgangspunkt. Adgang gives kun i den enkelte aktive relation og kan tilbagekaldes. Billeder kan ikke trækkes tilbage fra enheder, hvor de allerede er gemt.</p>
+<div id="privateGalleryStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
+<label>Vis galleri for relation<select id="privateGalleryRelationship"><option value="">Mit eget galleri</option></select></label>
+<div id="privateGalleryUpload">
+<label class="photo-picker">Tilføj billede<input id="privateGalleryFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Billedtekst (valgfri)<input id="privateGalleryCaption" maxlength="300" placeholder="Tilføj en kort billedtekst"></label>
+<button type="button" class="full" id="privateGalleryUploadBtn" disabled>Upload til mit private galleri</button>
+</div>
+<div id="privateGallerySharing" class="control-room-activity"></div><div id="privateGalleryItems" class="private-gallery-grid" aria-live="polite"></div>
+</div>
 <div class="card" id="privatePreferencesCard">
 <h3>Private præferencer</h3>
 <p class="muted small">Dette er dine egne indstillinger – ikke en offentlig del af profilen. De bruges ikke til matching eller AI i denne version. Du bestemmer selv, om du vil registrere dem.</p>
-<div id="privatePreferencesStatus" class="notice" role="status" aria-live="polite">Log ind og gennemfør aldersverifikation for at fortsætte.</div>
+<div id="privatePreferencesStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at fortsætte.</div>
 <div id="privatePreferencesConsentPanel">
 <label class="auth-age"><input id="privatePreferencesConsentCheck" type="checkbox"> Jeg giver særskilt samtykke til, at DOMINUS gemmer mine private præferencer til senere brug i min egen konto. Jeg kan trække samtykket tilbage, hvorefter oplysningerne slettes.</label>
 <button type="button" id="grantPrivatePreferencesConsent" class="full">Giv samtykke til private præferencer</button>
@@ -158,6 +204,22 @@
 </form>
 <p class="muted small">Del ikke navne, kontaktoplysninger eller detaljer, der kan identificere dig eller andre. Dette modul er adskilt fra den offentlige profil.</p>
 </div>
+<div class="card" id="boundaryProfileCard">
+<h3>Min grænseliste</h3>
+<p class="muted small">Registrér dine personlige præferencer og grænser. Kladder er private. Når du aktiverer listen, kan den ses af din partner i en aktiv relation – som information og udgangspunkt for dialog, ikke som automatisk blokering af opgaver.</p>
+<div id="boundaryProfileStatus" class="notice" role="status" aria-live="polite">Log ind og bekræft, at du er fyldt 18 år, for at fortsætte.</div>
+<div id="boundaryConsentPanel">
+<label class="auth-age"><input id="boundaryConsentCheck" type="checkbox"> Jeg giver særskilt samtykke til, at DOMINUS gemmer min personlige grænseliste. Når jeg vælger Aktivér og del, bliver listen synlig for min partner i en aktiv relation. Jeg kan til enhver tid trække samtykket tilbage og få mine valg slettet.</label>
+<button type="button" id="grantBoundaryConsent" class="full" disabled>Giv samtykke til grænseliste</button>
+</div>
+<div id="boundaryProfileFields" hidden></div>
+<div class="auth-actions">
+<button type="button" id="saveBoundaryDraft" class="secondary" hidden>Gem som kladde</button>
+<button type="button" id="activateBoundaryProfile" hidden>Aktivér og del grænselisten</button>
+</div>
+<button type="button" id="withdrawBoundaryConsent" class="secondary full" disabled>Træk samtykke tilbage og slet grænseprofil</button>
+<p class="muted small">Listen er personlig og informativ. Den kan bruges til at forstå hinandens præferencer, men den erstatter ikke jeres egne valg i den enkelte situation. Du bestemmer selv, om du vil tage imod en opgave, og du kan altid afslå eller stoppe.</p>
+</div>
 <section class="card hidden" id="moderatorPanel" aria-labelledby="moderatorPanelTitle">
 <h3 id="moderatorPanelTitle">Moderation · rapporter</h3>
 <p class="muted small">Kun autoriserede moderatorer kan se sager. Alle statusændringer registreres i revisionssporet.</p>
@@ -165,6 +227,6 @@
 <div id="moderatorStatus" class="notice" role="status" aria-live="polite">Kontrollerer moderatoradgang…</div>
 <div id="moderatorReports" aria-live="polite"></div>
 </section>
-<div class="card"><h3>Giv Premium i gave</h3><p class="muted">En fremtidig gavefunktion. Ingen betaling eller abonnement er aktiveret.</p><div class="pill">DEMO · IKKE AKTIV</div><button class="full" id="giftBtn">Se gaveflow</button><div id="giftArea"></div></div><div class="notice">Login og kontooprettelse bruger DOMINUS’ Supabase-udviklingsprojekt. Øvrige profil-, match-, AI- og betalingsfunktioner er endnu ikke live. Brug kun en testkonto, indtil løsningen er gennemgået og lanceret.</div></section>
+<div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer juridisk gennemgang, moderation og fuld sikkerhedstest.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="boundary-profile.js" defer></script><script src="private-gallery.js" defer></script><script src="moderation-ui.js" defer></script></body></html>

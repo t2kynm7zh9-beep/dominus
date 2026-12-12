@@ -274,6 +274,7 @@ begin
         select max(rs_latest.version) from public.relationship_rulesets rs_latest
         where rs_latest.relationship_id = rs.relationship_id
           and rs_latest.mode = 'in_person'
+          and rs_latest.status = 'accepted'
       )
   ) then
     raise exception 'An accepted physical ruleset with top-only display must be in place';
@@ -343,6 +344,7 @@ begin
         select max(rs_latest.version) from public.relationship_rulesets rs_latest
         where rs_latest.relationship_id = rs.relationship_id
           and rs_latest.mode = 'in_person'
+          and rs_latest.status = 'accepted'
       )
   ) then
     raise exception 'The accepted physical ruleset no longer permits top-only display';

@@ -1,43 +1,48 @@
-# Shared Roulette
+# Roulette
 
-Migrations: `202612040012_shared_roulette.sql`, `202612050015_roulette_activity_quality.sql`, `202612050016_roulette_cancelled_snapshot.sql`, `202612050017_roulette_stop_after_accept.sql`, `202612050018_roulette_stopped_snapshot.sql`, `202612050019_roulette_active_round_guard.sql`.
+Roulette is available only from the other participant's relationship profile after that profile is opened from the active chat. It is not a standalone tab, page, or general relationship-room module. The profile button is shown to the assigned Top, or to both participants while both roles are undecided; database permissions enforce the same rule.
 
-## User flow
-1. A participant chooses an active DYNAMIC relationship and one of seven activity categories.
-2. The first participant creates a round and is immediately marked ready.
-3. The second participant opens Roulette, refreshes the status and independently marks ready.
-4. Only after both readiness records exist does the database select one active curated activity and reveal it to both participants.
-5. Each participant submits their own accept/decline decision. The activity becomes accepted only after both accept. A single decline ends the round.
-6. Either participant can cancel an open round or stop an accepted activity at any time. A stopped activity remains in history with a neutral status. A new round can be started after the previous round is declined, cancelled or stopped. An accepted activity remains the active round until it is stopped.
+## Current flow
 
-The word “spin” is a shared reveal, not consent to perform the result. Consent is collected separately for every revealed activity. A revealed result includes a concrete completion criterion; choosing to decline or stop (including after acceptance) never counts as failure and never triggers a consequence.
+1. A participant opens the other person's profile from the active chat. Eligible users see the Roulette button on that profile.
+2. They choose a category, Remote or physical context, and optional clothing, equipment and timeframe preferences.
+3. The participant spins. The result is immediately available only to the person who created it.
+4. The creator reviews the concrete task and chooses one explicit delivery action:
+   - **Send to chat:** the task is sent as a message from the creator. The recipient can accept or decline in chat.
+   - **Only for me / physical:** available for in-person activities; the task remains visible only to the creator. No chat message or notification is created.
+5. A locally approved task can later be sent with a separate, explicit **Send now** action. Sending is idempotent: a task can create only one chat message.
+6. Rejecting a result ends that round without sending anything. Both participants can always stop an accepted activity.
 
-## Categories and activity pool
-Seven categories are seeded with 35 reviewed, low-intensity starter activities: discipline, reward, challenge, service, mental, competition and surprise. Migration 015 adds a concrete completion criterion to every activity and revises the descriptions so the Sub/Slave is the central actor or recipient. Activities have a description, duration, intensity, delivery mode and measurable end condition. Additions should be reviewed and introduced through migrations; the browser cannot write to the pool.
+Spinning is not consent to perform the result. A task is a proposal, not an instruction that must be obeyed. The recipient can decline, and either participant can stop an accepted activity without penalty.
 
-## Security and privacy
-- Only members of an active relationship with current age assurance can create or reveal a round.
-- Each participant can read sessions belonging to their relationship.
-- Readiness and response tables are not directly readable by browser clients. The `get_my_roulette_state` RPC returns only the caller's own readiness and decision.
-- The activity pool is not directly readable or writable by browser clients.
-- Database functions enforce participant identity, active relationship state and mutual acceptance.
-- A pause/end or expired age assurance prevents new readiness and acceptance.
-- Both clients subscribe to realtime session changes. A manual refresh remains available if a client disconnects.
+## Relationship roles
 
-## Development setup
-The Roulette Roulette migrations are appended to `supabase/setup_dev.sql` for a new empty development database. For the existing Supabase project, apply migrations 012 and 015–019 incrementally, after migrations 010, 011, 013 and 014 are installed. Report moderation is migration 020; direct Connect requests are migration 021. Never rerun the full bootstrap against an existing project.
+- While both relationship roles are **undefined**, both participants have equal Top-level Roulette permissions. Either can spin, change their own task options, approve a private physical task, or explicitly send their own task to chat.
+- Once a role pair is mutually accepted, only the assigned Top retains Roulette controls. The assigned Sub/Slave cannot access Roulette tables or management RPCs; they receive an explicitly sent task in chat and can accept or decline it there.
+- A role preference on a public profile never grants relationship permissions. Only the roles stored on that specific, mutually accepted relationship are authoritative.
+- The private physical Roulette option is restricted to the creator's device and does not notify the other participant. A verbal yes is still required before an in-person activity begins.
 
-## Remaining work
-Realtime session updates and the accepted-round guard are implemented on this branch. A report-moderation panel and audited moderator workflow are now implemented on this branch. Before public use, add stale-round expiry/cleanup, define the operational moderation and escalation process, complete activity-pool governance, two-account end-to-end testing, and independent security review. Trusted age assurance is not yet integrated in the live product. Do not use real member data until that work is complete.
+## Privacy and database enforcement
 
+Migrations `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` and `20261209230000_roulette_chat_only_entry_and_privacy.sql` enforce private-by-default delivery, chat-only entry, and `local_approved_at`.
 
-## Context-specific and top-only physical Roulette
+- All new Roulette spins are creator-private by default, whether the relationship is undecided or roles are fixed.
+- RLS permits a creator to read their own local result, and permits eligible Top/undecided participants to read only chat-delivered, non-top-only sessions.
+- Assigned Sub/Slave users cannot read Roulette session rows, including local sessions created before role finalization.
+- The legacy pre-approval pending-result RPC is revoked. A task appears in chat only after the send RPC inserts the message; local rounds are inaccessible to the other participant through RLS, RPCs, and realtime.
+- The send RPC locks the session row, validates relationship roles and age assurance, inserts the linked chat message, and marks the task sent in the same transaction.
+- Task options, local approval, chat approval, readiness and task response functions enforce the relationship-specific role pair. Stop functions remain available to either participant.
 
-Migration 023 adds a context selector. Shared Remote rounds only draw from Remote or hybrid activities; shared physical rounds only draw from physical or hybrid activities. Both participants still mark ready and separately accept the revealed activity. Shared Roulette remains available without a ruleset.
+The chat message is the delivery channel for a sent task. The chat-side status RPC returns status only for Roulette tasks already linked to a message in that conversation.
 
-A Dominant may also choose a top-only physical result. This private session is visible only to its creator and can be created only when an accepted physical ruleset explicitly included the top-only visibility choice before it was submitted. The result is a suggestion, not automatic consent: the Dominant must describe it and obtain a clear verbal yes before confirming it in the app. A no ends the round without consequence. Any stop signal must be respected immediately. Top-only sessions remain in the creator's history.
+## Activity quality
 
+The curated activity pool is maintained through migrations, not browser writes. Activities must:
+- Keep the submissive/Slave as the central person performing or receiving the action.
+- Be concrete, specific and measurable, with a clear completion criterion.
+- Follow platform/legal safety requirements and the accepted relationship ruleset. Personal boundary-list entries are informational and do not automatically filter a task; the recipient decides whether to accept or decline the specific proposal.
+- Carry explicit Remote, in-person or hybrid metadata, duration and intensity.
 
-## Context and privacy modes
+## Validation and release gates
 
-Roulette distinguishes Remote from in-person activities. Physical top-only rounds require a previously accepted physical ruleset that explicitly permits private display. The Dominant must obtain clear verbal acceptance of each revealed activity and can register a spoken stop from their own device; stopping is immediate and never causes a penalty.
+The branch includes pgTAP coverage for private delivery, one-message-only sending, fixed-role restrictions, and symmetric undecided permissions. CI must pass before any staging deployment. Two-account browser testing, independent security review, trusted age assurance, privacy/legal review and operational moderation remain required before public launch.

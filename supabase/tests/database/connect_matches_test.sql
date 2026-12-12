@@ -24,6 +24,8 @@ select extensions.ok(
   'matches view runs with invoker security'
 );
 
+
+
 select extensions.ok(
   has_table_privilege('authenticated', 'public.matches', 'select'),
   'authenticated users can read their policy-filtered matches'

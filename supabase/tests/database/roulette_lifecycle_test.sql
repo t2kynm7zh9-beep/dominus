@@ -1,232 +1,196 @@
 begin;
-
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-
-select extensions.plan(26);
+select extensions.plan(23);
 
 insert into auth.users (
-  id, aud, role, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
 ) values
-  ('81000000-0000-4000-8000-000000000001','authenticated','authenticated','roulette-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  ('81000000-0000-4000-8000-000000000002','authenticated','authenticated','roulette-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  ('81000000-0000-4000-8000-000000000003','authenticated','authenticated','roulette-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+ ('81000000-0000-4000-8000-000000000001','authenticated','authenticated','roulette-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('81000000-0000-4000-8000-000000000002','authenticated','authenticated','roulette-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('81000000-0000-4000-8000-000000000003','authenticated','authenticated','roulette-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('81000000-0000-4000-8000-000000000004','authenticated','authenticated','roulette-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
  ('81000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
- ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+ ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('81000000-0000-4000-8000-000000000003','test-fixture','verified',now()),
+ ('81000000-0000-4000-8000-000000000004','test-fixture','verified',now());
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values
+ ('81000000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000002','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000003','dominus-boundaries-2026-12-v1'),
+ ('81000000-0000-4000-8000-000000000004','dominus-boundaries-2026-12-v1');
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
- ('81000000-0000-4000-8000-000000000001','sensitive_profile','roulette-lifecycle-v1'),
- ('81000000-0000-4000-8000-000000000002','sensitive_profile','roulette-lifecycle-v1');
-
+ ('81000000-0000-4000-8000-000000000001','sensitive_profile','roulette-lifecycle-v2'),
+ ('81000000-0000-4000-8000-000000000002','sensitive_profile','roulette-lifecycle-v2'),
+ ('81000000-0000-4000-8000-000000000003','sensitive_profile','roulette-lifecycle-v2'),
+ ('81000000-0000-4000-8000-000000000004','sensitive_profile','roulette-lifecycle-v2');
 insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
- ('81000000-0000-4000-8000-000000000001','roulette_dom_test','Roulette Dominant','dominant','Aalborg',true),
- ('81000000-0000-4000-8000-000000000002','roulette_sub_test','Roulette Sub','sub','Aarhus',true);
-
+ ('81000000-0000-4000-8000-000000000001','roulette_a_v2','Roulette A','dominant','Aalborg',true),
+ ('81000000-0000-4000-8000-000000000002','roulette_b_v2','Roulette B','slave','Aarhus',true),
+ ('81000000-0000-4000-8000-000000000003','roulette_c_v2','Roulette C','other','Odense',true),
+ ('81000000-0000-4000-8000-000000000004','roulette_d_v2','Roulette D','other','Aalborg',true);
 insert into public.likes(sender_id,recipient_id)
 values
  ('81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002'),
- ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001');
+ ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001'),
+ ('81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000003'),
+ ('81000000-0000-4000-8000-000000000003','81000000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000004',true);
+select public.save_my_boundary_profile('[]'::jsonb,true);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 
-insert into public.relationships(id,initiator_id,invitee_id)
+insert into public.relationships(id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role)
 values ('82000000-0000-4000-8000-000000000001',
-        '81000000-0000-4000-8000-000000000001',
-        '81000000-0000-4000-8000-000000000002');
-
+ '81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002','dominant','slave');
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
 where id='82000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-select extensions.ok(
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote') is not null,
- 'either verified participant can create a shared remote round'
-);
-select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
- 'waiting',
- 'shared round starts in waiting state'
-);
-select extensions.is(
- (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'))),
- 'waiting',
- 'first participant readiness does not reveal the activity'
-);
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select extensions.is(
- (select session_status from public.mark_roulette_ready((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'))),
- 'revealed',
- 'second participant readiness reveals the shared activity'
-);
-select extensions.ok(
- (select completion_criteria is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
- 'revealed shared activity has a concrete completion criterion'
-);
-select extensions.is(
- public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),'accepted'),
- 'awaiting_other',
- 'first acceptance does not start the activity alone'
-);
-select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
- 'revealed',
- 'activity remains pending until both participants accept'
-);
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-select extensions.is(
- public.respond_roulette((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),'accepted'),
- 'accepted',
- 'second acceptance activates the shared activity'
-);
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select extensions.ok(
- public.stop_roulette_session((select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared')),
- 'either participant can stop an accepted shared activity'
-);
-select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
- 'stopped',
- 'stopped shared activity receives a terminal status'
-);
-select extensions.ok(
- (select completion_criteria is not null and title is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='shared'),
- 'stopped shared activity retains its result snapshot'
-);
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-insert into public.relationship_rulesets(
- id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
- proposed_at,mode,concrete_rules,hide_after_acceptance
-) values (
- '83000000-0000-4000-8000-000000000001',
- '82000000-0000-4000-8000-000000000001',
- 1,
- '81000000-0000-4000-8000-000000000001',
- '81000000-0000-4000-8000-000000000002',
- 'Physical ruleset for Roulette lifecycle test',
- '{"purpose":"A mutually agreed test purpose","communication":"Clear and respectful communication","expectations":"No assumed obligations","boundaries":"No activity beyond explicit agreement","routines":"A mutually agreed routine","responsibilities":"Each person owns their own choices","privacy":"Do not share private details","checkins":"Check in before and after","review":"Review together regularly","stop_signal":"Either person can stop immediately"}'::jsonb,
- 'Automated test fixture for a concrete physical ruleset. This text satisfies the document length constraint and is not a real agreement.',
- 'draft',
- null,
- 'in_person',
- '{"greeting":"A greeting chosen together","form_of_address":"An agreed title","posture":"No required posture","checkin":"A verbal check-in","task_scope":"Only individually accepted activities"}'::jsonb,
- true
-);
-update public.relationship_rulesets set status='proposed'
-where id='83000000-0000-4000-8000-000000000001';
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select extensions.is(
- public.respond_relationship_ruleset('83000000-0000-4000-8000-000000000001','accepted'),
- 'accepted',
- 'recipient accepts the physical ruleset before private Roulette'
-);
-
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-select extensions.ok(
- public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge') is not null,
- 'Dominant can create private physical Roulette under the accepted ruleset'
-);
-select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
- 'revealed',
- 'private physical result starts revealed only to its creator'
-);
-select extensions.is(
- public.confirm_top_only_roulette_session(
-   (select id from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
-   'accepted'
- ),
- 'accepted',
- 'Dominant records explicit verbal acceptance before starting the private activity'
-);
-
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('82000000-0000-4000-8000-000000000002',
+ '81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000003','pending','undefined','undefined');
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+update public.relationships set status='active'
+where id='82000000-0000-4000-8000-000000000002';
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select status from public.relationships where id='82000000-0000-4000-8000-000000000001'),
+ 'active','assigned Top/Sub relationship is active'
+);
+select extensions.is(
+ (select status from public.relationships where id='82000000-0000-4000-8000-000000000002'),
+ 'active','undecided relationship is active'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $$select public.stop_active_top_only_roulette_session('82000000-0000-4000-8000-000000000001')$$,
+ $$select public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')$$,
  'P0001',
- 'Active relationship not found',
- 'unrelated account cannot stop another relationship private activity'
+ 'Roulette is available to both participants while undecided, or to the assigned Top',
+ 'assigned Slave cannot start Roulette'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select set_config('test.top_local_session',
+ public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')::text,true);
+select extensions.ok(current_setting('test.top_local_session')<>'','assigned Top can create a private-by-default Roulette result');
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.top_local_session')::uuid),
+ 'revealed','Top result is revealed to its creator'
+);
+select extensions.is(
+ (select delivery_mode from public.roulette_sessions where id=current_setting('test.top_local_session')::uuid),
+ 'local','new result remains private until explicitly sent'
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select extensions.is(
- (select count(*)::int from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
- 0,
- 'recipient cannot read the private physical session row'
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.top_local_session')::uuid),
+ 0,'assigned Slave cannot read a local Roulette result'
+);
+select extensions.is(
+ (select count(*)::int from public.notifications where event_type='roulette_task'
+  and source_id=current_setting('test.top_local_session')::uuid),
+ 0,'a local Roulette result creates no task notification'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.cancel_roulette_session(current_setting('test.top_local_session')::uuid);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select set_config('test.top_only_session',
+ public.create_top_only_roulette_session('82000000-0000-4000-8000-000000000001','challenge')::text,true);
+select extensions.ok(current_setting('test.top_only_session')<>'','assigned Top can create a private physical Roulette result');
+select extensions.is(
+ public.confirm_top_only_roulette_session(current_setting('test.top_only_session')::uuid,'accepted'),
+ 'accepted','Top-only activity starts only after explicit verbal confirmation'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 0,'assigned Slave cannot read a Top-only physical session'
 );
 select extensions.ok(
  public.stop_active_top_only_roulette_session('82000000-0000-4000-8000-000000000001'),
- 'recipient can stop the private physical activity without seeing its session id'
+ 'either participant can stop a private physical activity without seeing its content'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
- (select status from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
- 'stopped',
- 'private activity stop is stored in the shared audit history'
-);
-select extensions.ok(
- (select completion_criteria is not null and title is not null from public.roulette_sessions where relationship_id='82000000-0000-4000-8000-000000000001' and display_mode='top_only'),
- 'stopped private activity retains its result snapshot'
-);
-
-
-select extensions.throws_ok(
- $fn$select public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','invalid')$fn$,
- 'P0001',
- 'Invalid Roulette category or context',
- 'shared Roulette rejects unsupported interaction contexts'
+ (select status from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'stopped','private physical activity records the participant stop'
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
-select extensions.ok(
- public.create_roulette_session('82000000-0000-4000-8000-000000000001','challenge','in_person') is not null,
- 'participant can create a shared in-person round'
-);
+select set_config('test.undecided_a_session',
+ public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
+select extensions.ok(current_setting('test.undecided_a_session')<>'','first undecided participant can spin Roulette');
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
- (select interaction_mode from public.roulette_sessions
-  where relationship_id='82000000-0000-4000-8000-000000000001'
-    and display_mode='shared' and status='waiting'
-  order by created_at desc limit 1),
- 'in_person',
- 'shared round stores the selected in-person context'
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_session')::uuid),
+ 0,'second undecided participant cannot read the first participant local result'
 );
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.cancel_roulette_session(current_setting('test.undecided_a_session')::uuid);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select set_config('test.undecided_c_session',
+ public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
+select extensions.ok(current_setting('test.undecided_c_session')<>'','second undecided participant has the same Roulette rights');
 select extensions.is(
- (select session_status from public.mark_roulette_ready(
-  (select id from public.roulette_sessions
-   where relationship_id='82000000-0000-4000-8000-000000000001'
-     and display_mode='shared' and status='waiting'
-   order by created_at desc limit 1))),
- 'waiting',
- 'in-person round remains hidden after the first readiness response'
-);
-select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
-select extensions.is(
- (select session_status from public.mark_roulette_ready(
-  (select id from public.roulette_sessions
-   where relationship_id='82000000-0000-4000-8000-000000000001'
-     and display_mode='shared' and status='waiting'
-   order by created_at desc limit 1))),
- 'revealed',
- 'in-person round reveals only after both participants are ready'
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_c_session')::uuid),
+ 1,'creator can read their own private result'
 );
 select extensions.ok(
- (select mode in ('in_person','hybrid') from public.roulette_sessions
-  where relationship_id='82000000-0000-4000-8000-000000000001'
-    and display_mode='shared' and status='revealed'
-  order by created_at desc limit 1),
- 'in-person shared round only selects a physical or hybrid activity'
+ public.approve_roulette_and_send_task(current_setting('test.undecided_c_session')::uuid) is not null,
+ 'creator can explicitly deliver their local result to the active chat'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_c_session')::uuid),
+ 1,'other undecided participant can read the result only after explicit chat delivery'
+);
+select extensions.is(
+ (select count(*)::int from public.notifications where recipient_id=auth.uid()
+  and event_type='roulette_task' and source_id=current_setting('test.undecided_c_session')::uuid),
+ 1,'explicit Roulette delivery creates one recipient notification'
+);
+select extensions.is(
+ public.respond_to_dominant_roulette_task(current_setting('test.undecided_c_session')::uuid,'accepted'),
+ 'accepted','recipient can accept a delivered Roulette task in chat'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.notifications where recipient_id=auth.uid()
+  and event_type='roulette_task_response' and source_id=current_setting('test.undecided_c_session')::uuid),
+ 1,'task creator receives the recipient response notification'
 );
 
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select set_config('test.pause_session',
+ public.create_dominant_roulette_session('82000000-0000-4000-8000-000000000001','challenge','remote')::text,true);
+update public.relationships set status='paused'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.pause_session')::uuid),
+ 'cancelled','pausing the relationship cancels its in-flight private Roulette round'
+);
 
 reset role;
 select * from extensions.finish();

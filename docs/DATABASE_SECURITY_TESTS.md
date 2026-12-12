@@ -24,4 +24,6 @@ supabase start
 supabase test db
 ```
 
-The test file has been authored but has **not** been executed in this environment. A passing grant/structure test is not a full RLS behavior test or security audit. Before release, add two-user behavioral tests for profile visibility, blocks, likes, consent withdrawal and report isolation, and run application-level tests through Supabase Auth clients.
+The pgTAP suite is executed by the GitHub Actions workflow `.github/workflows/database-tests.yml` using a fresh local Supabase stack and `supabase test db`. The staging development branch's latest verified workflow run completed successfully on 2026-12-07 (frontend syntax, Intelligence type/tests and database tests all green).
+
+This is repeatable automated evidence against an ephemeral local database, not a direct test of the hosted staging project and not a full security audit. The repository now includes behavioral database coverage for CONNECT matches and blocks, chat invitations/messages/relationship lifecycle, task and ruleset behavior, Roulette lifecycle, consent/age/eligibility and moderation access. Continue extending the matrix for any uncovered transitions and verify the hosted staging configuration separately. Application-level end-to-end tests through independent Supabase Auth clients and an independent security review remain release requirements.

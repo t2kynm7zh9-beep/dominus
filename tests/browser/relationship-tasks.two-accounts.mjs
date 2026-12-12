@@ -1,0 +1,507 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const baseURL = process.env.DOMINUS_E2E_BASE_URL || "http://127.0.0.1:4173";
+const runId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const password = `Dominus-E2E-${runId}-SafePassword!`;
+const accountA = { email: `tasks-top-${runId}@example.test`, password };
+const accountB = { email: `tasks-bottom-${runId}@example.test`, password };
+const title = `E2E-opgave-${runId}`;
+const description = "Gennemfør den aftalte, ufarlige testaktivitet og skriv en kort tilbagemelding. Færdigkriterium: tilbagemeldingen er gemt.";
+const browser = await chromium.launch({ headless: true });
+const contextA = await browser.newContext();
+const contextB = await browser.newContext();
+const pageA = await contextA.newPage();
+const pageB = await contextB.newPage();
+let relationshipId;
+let taskId;
+let galleryPhotoId;
+let galleryPhotoPath;
+
+async function signup(page, account) {
+  await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("Forbindelse til Supabase oprettet."),
+    null, { timeout: 20000 }
+  );
+  await page.locator("#authEmail").fill(account.email);
+  await page.locator("#authPassword").fill(account.password);
+  await page.locator("#ageDeclaration").check();
+  await page.locator("#signupBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("18+-erklæring er registreret"),
+    null, { timeout: 30000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#appSessionStatus")?.textContent?.trim() === "Logget ind",
+    null, { timeout: 20000 }
+  );
+  const assurance = await page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.rpc("can_submit_profile_consent");
+    if (error) throw error;
+    return data === true;
+  });
+  assert.equal(assurance, true, "Each account must have current 18+ assurance");
+}
+
+async function publishProfile(page, suffix) {
+  await page.locator("#tab-profile").click();
+  await page.locator("#profileHandle").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#profileHandle").fill(`e2e_${suffix}_${runId.replace(/[^a-z0-9]/gi, "").slice(-12)}`);
+  await page.locator("#profileDisplayName").fill(`E2E ${suffix}`);
+  await page.locator("#profileConsent").check();
+  await page.locator("#profilePublish").check();
+  await page.locator("#saveProfileBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#profileEditorStatus")?.textContent?.includes("Profilen er gemt og synlig"),
+    null, { timeout: 20000 }
+  );
+}
+
+async function openDynamic(page) {
+  await page.locator("#tab-dynamic").click();
+  await page.locator("#dynamic").waitFor({ state: "visible", timeout: 10000 });
+  await page.waitForFunction(
+    () => {
+      const status = document.querySelector("#dynamicStatus")?.textContent || "";
+      return status.includes("DYNAMIC er klar") || status.includes("kunne ikke") ||
+        status.includes("kræver") || status.includes("Log ind") || status.includes("låst");
+    },
+    null, { timeout: 20000 }
+  ).catch(() => null);
+  const status = await page.locator("#dynamicStatus").textContent();
+  if (!status?.includes("DYNAMIC er klar")) {
+    const diagnostic = await page.evaluate(async () => {
+      const client = window.dominusSupabase;
+      const session = await client?.auth.getSession();
+      const assurance = await client?.rpc("can_submit_profile_consent");
+      return {
+        email: session?.data?.session?.user?.email || null,
+        userId: session?.data?.session?.user?.id || null,
+        assurance: assurance?.data ?? null,
+        assuranceError: assurance?.error?.message || null
+      };
+    });
+    throw new Error("DYNAMIC did not become ready: " + JSON.stringify({ status, diagnostic }));
+  }
+  await page.waitForFunction(async () => {
+    const client = window.dominusSupabase;
+    const { data } = await client.auth.getSession();
+    const userId = data.session?.user?.id;
+    const topics = new Set(client.realtime.channels
+      .filter(channel => channel.state === "joined")
+      .map(channel => channel.topic));
+    return Boolean(userId &&
+      topics.has(`realtime:dynamic-role-changes-${userId}`) &&
+      topics.has(`realtime:dynamic-task-updates-${userId}`)
+    );
+  }, null, { timeout: 15000 });
+}
+
+try {
+  await signup(pageA, accountA);
+  await signup(pageB, accountB);
+  await Promise.all([publishProfile(pageA, "top"), publishProfile(pageB, "bottom")]);
+
+  const ids = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.auth.getUser();
+    if (error) throw error;
+    return data.user?.id;
+  })));
+  assert.ok(ids[0] && ids[1] && ids[0] !== ids[1], "Two separate authenticated users are required");
+
+  // Create and accept the relationship through the actual CONNECT and
+  // DYNAMIC interfaces. No direct relationship-table writes are used here.
+  const publicIdText = await pageB.locator("#profilePublicId").textContent();
+  const publicId = publicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
+  assert.ok(publicId, "The invitee must have a shareable DOMINUS ID");
+
+  await pageA.locator("#tab-connect").click();
+  await pageA.locator(".connect-search-details").evaluate(node => { node.open = true; });
+  await pageA.locator("#connectSearch").fill(publicId);
+  // Wait for the exact-ID lookup result, not a possibly stale discovery card.
+  await pageA.locator("#connectResultsCount")
+    .getByText("1 profil fundet via DOMINUS-ID.", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
+  const exactProfileCard = pageA.locator("#profiles .discover-card").filter({ hasText: "E2E bottom" });
+  await exactProfileCard.waitFor({ state: "visible", timeout: 15000 });
+  await exactProfileCard.getByRole("button", {
+    name: "Jeg vil være styrende part for dig"
+  }).click();
+  // Private-ID invitations may intentionally be hidden from the sender's
+  // relationship listing. Verify delivery through the recipient's authorized
+  // view, which is the participant who must act on the invitation.
+  const invitation = await pageB.waitForFunction(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("id,status,initiator_relation_role,invitee_relation_role")
+      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .maybeSingle();
+    if (error) throw error;
+    return data || false;
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
+  assert.ok(invitation?.id, "The Connect invitation must persist and be visible to its recipient");
+  assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
+  assert.equal(invitation.initiator_relation_role, "dominant",
+    "The inviter's selected role must be stored on the relationship: " + JSON.stringify(invitation));
+  assert.equal(invitation.invitee_relation_role, "slave",
+    "The invitee's complementary role must be stored on the relationship: " + JSON.stringify(invitation));
+
+  // Reload the recipient context after delivery so the acceptance assertion
+  // exercises the persisted invitation, not a stale pre-invitation view.
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  const approveInvitation = pageB.getByRole("button", { name: "Godkend rollefordelingen" });
+  await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
+  await approveInvitation.click();
+
+  const accepted = await pageB.waitForFunction(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("id,status,initiator_relation_role,invitee_relation_role")
+      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "active")
+      .maybeSingle();
+    if (error) throw error;
+    return data || false;
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
+  assert.equal(accepted.status, "active", "Invitee must accept the relationship through DYNAMIC");
+  assert.equal(accepted.initiator_relation_role, "dominant",
+    "The accepted relationship must retain the inviter's governing role");
+  assert.equal(accepted.invitee_relation_role, "slave",
+    "The accepted relationship must retain the invitee's subordinate role");
+  relationshipId = accepted.id;
+
+  // Participant B's draft must remain private. Once activated, the same list
+  // becomes visible to A only through the active relationship-scoped read path.
+  // Consent and private draft are created through the participant-facing UI.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
+  await pageB.locator("#boundaryConsentCheck").check();
+  await pageB.locator("#grantBoundaryConsent").click();
+  await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("none");
+  await pageB.locator("#saveBoundaryDraft").click();
+  await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: draft"), null, { timeout: 15000 });
+
+  // Reload after creating the test relationship so the task scenario starts
+  // from a deterministic, fully loaded relationship context on both accounts.
+  await Promise.all([
+    pageA.reload({ waitUntil: "domcontentloaded" }),
+    pageB.reload({ waitUntil: "domcontentloaded" })
+  ]);
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
+  await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
+
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#activateBoundaryProfile").click();
+  await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
+
+  // Verify the reverse sharing direction as well: A independently owns and
+  // activates a list, which becomes visible only to B in this relationship.
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
+  await pageA.locator("#boundaryConsentCheck").check();
+  await pageA.locator("#grantBoundaryConsent").click();
+  await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("non_intimate");
+  await pageA.locator("#activateBoundaryProfile").click();
+  await pageA.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-boundary-list")
+    .getByText("Fysisk kontakt: Ikke-intim").waitFor({ state: "visible", timeout: 15000 });
+
+  // Withdrawal by the owner must immediately remove only that owner's shared
+  // list from the partner view; it must not expose the list elsewhere.
+  pageA.once("dialog", dialog => dialog.accept());
+  await pageA.locator("#withdrawBoundaryConsent").click();
+  await pageA.locator("#grantBoundaryConsent").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.waitForFunction(() => {
+    const consent = document.querySelector("#boundaryConsentCheck");
+    return Boolean(consent && !consent.disabled && !consent.checked);
+  }, null, { timeout: 15000 });
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-boundary-list")
+    .getByText("Din relation har ikke delt en aktiv grænseliste.")
+    .waitFor({ state: "visible", timeout: 15000 });
+
+  // Participant A is still on the profile screen after withdrawing consent.
+  // Return to DYNAMIC before asserting the relationship task modules.
+  await openDynamic(pageA);
+  await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
+  await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
+
+  // Independent observer separates Realtime delivery from the app inbox renderer.
+  await pageB.evaluate(async relationshipId => {
+    const client = window.dominusSupabase;
+    window.__taskRealtimeObserverEvents = [];
+    const channel = client.channel("e2e-task-observer-" + relationshipId)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "relationship_tasks",
+        filter: "relationship_id=eq." + relationshipId
+      }, payload => window.__taskRealtimeObserverEvents.push(payload.new));
+    window.__taskRealtimeObserverChannel = channel;
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Independent task observer did not join")), 10000);
+      channel.subscribe(status => {
+        if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timeout); reject(new Error("Independent task observer status: " + status));
+        }
+      });
+    });
+  }, relationshipId);
+
+  await pageA.locator(".task-plan-title").fill(title);
+  await pageA.locator(".task-plan-description").fill(description);
+  await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  // The UI handler inserts asynchronously and then reloads the sent-task list.
+  // Wait for that persisted UI state before querying the row independently.
+  await pageA.locator(".task-sent-list").getByText(title).waitFor({ state: "visible", timeout: 20000 });
+
+  const taskFixture = await pageA.evaluate(async titleValue => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status,created_by,assigned_to")
+      .eq("title", titleValue).single();
+    if (error) throw new Error("Task row was not readable after UI confirmation: " + JSON.stringify(error));
+    return data;
+  }, title);
+  taskId = taskFixture.id;
+  assert.equal(taskFixture.status, "proposed");
+  assert.equal(taskFixture.created_by, ids[0]);
+  assert.equal(taskFixture.assigned_to, ids[1]);
+
+  const recipientRead = await pageB.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status,created_by,assigned_to").eq("id", id).maybeSingle();
+    return { data, error: error ? { code: error.code, message: error.message } : null };
+  }, taskId);
+  const realtimeObserved = await pageB.waitForFunction(
+    () => (window.__taskRealtimeObserverEvents || []).length > 0,
+    null, { timeout: 8000 }
+  ).then(() => true).catch(() => false);
+  if (!recipientRead.data || !realtimeObserved) {
+    const diagnostics = await pageB.evaluate(() => ({
+      observerEvents: window.__taskRealtimeObserverEvents || [],
+      channelState: window.__taskRealtimeObserverChannel?.state || null,
+      channels: window.dominusSupabase.realtime.channels.map(channel => ({
+        topic: channel.topic, state: channel.state
+      }))
+    }));
+    throw new Error("Recipient task delivery diagnostics: " + JSON.stringify({
+      recipientRead, realtimeObserved, diagnostics
+    }));
+  }
+
+  const recipientCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
+  await recipientCard.waitFor({ state: "visible", timeout: 20000 });
+  await recipientCard.getByRole("button", { name: "Acceptér opgave" }).click();
+  await recipientCard.getByText("Accepteret · i gang").waitFor({ timeout: 20000 });
+
+  const senderStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
+  await senderStatus.waitFor({ timeout: 20000 });
+
+  const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
+  await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByRole("button", { name: "Gem tilbagemelding" }).click();
+  const savedResponse = "Testen er gennemført, og færdigkriteriet er opfyldt.";
+  // The response editor intentionally remains in the task card after save.
+  // Verify persistence against the database instead of waiting for the textarea
+  // to disappear; its continued presence is part of the normal UI.
+  await pageB.waitForFunction(async ({ id, expected }) => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("response_note").eq("id", id).single();
+    return !error && data?.response_note === expected;
+  }, { id: taskId, expected: savedResponse }, { timeout: 20000 });
+  const persistedResponse = await pageB.evaluate(async ({ id, expected }) => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("response_note").eq("id", id).single();
+    if (error) throw error;
+    return data.response_note === expected;
+  }, { id: taskId, expected: savedResponse });
+  assert.equal(persistedResponse, true, "Response note must persist in the database");
+
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByRole("button", { name: "Markér som udført" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
+    .getByText(title).waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Færdigmeldt", { exact: true }).waitFor({ timeout: 20000 });
+
+  const finalRow = await pageA.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("status,response_note,accepted_at,completed_at")
+      .eq("id", id).single();
+    if (error) throw error;
+    return data;
+  }, taskId);
+  assert.equal(finalRow.status, "completed");
+  assert.equal(finalRow.response_note, "Testen er gennemført, og færdigkriteriet er opfyldt.");
+  assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
+  assert.ok(finalRow.completed_at, "Completion timestamp must be recorded");
+
+
+  // A Sub/Slave uploads a private gallery image. The governing participant
+  // selects it as the relationship-only profile photo through the control room.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#privateGalleryStatus").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#privateGalleryFile").setInputFiles({
+    name: "relationship-photo-e2e.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=",
+      "base64"
+    )
+  });
+  const photoCaption = `E2E-relationsfoto-${runId}`;
+  await pageB.locator("#privateGalleryCaption").fill(photoCaption);
+  await pageB.locator("#privateGalleryUploadBtn").click();
+  await pageB.waitForFunction(() => {
+    const value = document.querySelector("#privateGalleryStatus")?.textContent || "";
+    return value.includes("billede(r) i dit private galleri") ||
+      value.includes("kunne ikke") || value.includes("mislykkedes");
+  }, null, { timeout: 20000 });
+  const photoUploadStatus = await pageB.locator("#privateGalleryStatus").textContent();
+  assert.match(photoUploadStatus || "", /billede\(r\) i dit private galleri/,
+    `Sub/Slave private gallery upload failed: ${photoUploadStatus}`);
+  const galleryPhoto = await pageB.evaluate(async caption => {
+    const { data, error } = await window.dominusSupabase.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption")
+      .eq("caption", caption).single();
+    if (error) throw new Error("Uploaded relationship photo not found: " + JSON.stringify(error));
+    return data;
+  }, photoCaption);
+  assert.equal(galleryPhoto.owner_id, ids[1], "The selected photo must belong to the Sub/Slave");
+  galleryPhotoId = galleryPhoto.id;
+  galleryPhotoPath = galleryPhoto.object_path;
+
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-photo-select").waitFor({ state: "visible", timeout: 20000 });
+  await pageA.locator(".relationship-photo-select").selectOption(galleryPhotoId);
+  await pageA.getByRole("button", { name: "Brug som relationsprofilbillede" }).click();
+  await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const selectedPhotoA = await pageA.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.equal(selectedPhotoA.gallery_item_id, galleryPhotoId,
+    "The governing participant must be able to read the selected relationship photo");
+
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const selectedPhotoB = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    return data;
+  }, relationshipId);
+  assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
+    "The profile owner must see the same relationship photo");
+
+  const galleryAccessToggle = pageB.locator('input[aria-label="Giv modparten adgang til mit private galleri"]');
+  await galleryAccessToggle.waitFor({ state: "visible", timeout: 15000 });
+  if (await galleryAccessToggle.isChecked()) {
+    await galleryAccessToggle.uncheck();
+  }
+  await pageB.waitForFunction(
+    () => document.querySelector("#dynamicStatus")?.textContent?.includes("Galleriadgangen er låst i denne relation."),
+    null, { timeout: 15000 }
+  );
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+  const retainedPhoto = await pageA.evaluate(async ({ relationshipId, path }) => {
+    const client = window.dominusSupabase;
+    const { data, error } = await client.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    if (error) throw error;
+    const download = await client.storage.from("private-galleries").download(path);
+    return { selected: data?.object_path === path, downloaded: Boolean(download.data), downloadError: download.error?.message || null };
+  }, { relationshipId, path: galleryPhotoPath });
+  assert.equal(retainedPhoto.selected, true,
+    "An explicitly selected relationship photo remains selected after general gallery sharing is withdrawn");
+  assert.equal(retainedPhoto.downloaded, true,
+    "Both participants retain access to the selected relationship photo only");
+
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageB);
+  await pageB.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
+
+  const declinedTitle = `E2E-afslag-${runId}`;
+  await pageA.locator(".task-plan-title").fill(declinedTitle);
+  await pageA.locator(".task-plan-description").fill("Frivillig testopgave. Færdigkriterium: modtageren tager stilling.");
+  await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  // Wait for the sender UI to confirm the asynchronous insert before querying
+  // the row; an immediate read can race the task creation request.
+  await pageA.locator(".task-sent-list").getByText(declinedTitle, { exact: true })
+    .waitFor({ state: "visible", timeout: 20000 });
+  const declinedFixture = await pageA.evaluate(async titleValue => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("id,status").eq("title", titleValue).single();
+    if (error) throw error;
+    return data;
+  }, declinedTitle);
+  const declinedCard = pageB.locator(".task-inbox-card").filter({ hasText: declinedTitle });
+  await declinedCard.waitFor({ state: "visible", timeout: 20000 });
+  await declinedCard.getByRole("button", { name: "Afslå" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
+    .getByText(declinedTitle).waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Afslået").waitFor({ timeout: 20000 });
+  const declinedRow = await pageA.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
+      .select("status").eq("id", id).single();
+    if (error) throw error;
+    return data;
+  }, declinedFixture.id);
+  assert.equal(declinedRow.status, "declined", "Recipient decline must persist in the database");
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    checks: [
+      "two separate authenticated accounts",
+      "direct Connect invitation and accepted relationship",
+      "Top creates task through the control-room UI",
+      "Bund receives task through the inbox in realtime",
+      "Bund accepts and Top sees the state change in realtime",
+      "Bund saves a response note",
+      "Bund completes the task and Top sees completion in realtime",
+      "Bund declines a separate proposal and Top sees the decline in realtime",
+      "database records status, response note and system timestamps",
+      "Sub/Slave uploads a private gallery photo",
+      "Top selects the image from the partner gallery in the control room",
+      "both relationship participants can see the relationship-only profile photo",
+      "the selected photo remains available after general gallery sharing is withdrawn"
+    ]
+  }, null, 2));
+} finally {
+  if (relationshipId || taskId || galleryPhotoId) {
+    try {
+      await pageA.evaluate(async ({ relationshipId, taskId, galleryPhotoId, galleryPhotoPath }) => {
+        const client = window.dominusSupabase;
+        if (taskId) await client.from("relationship_tasks").delete().eq("id", taskId);
+        if (relationshipId) await client.from("relationships").update({ status: "ended" }).eq("id", relationshipId);
+      }, { relationshipId, taskId });
+      if (galleryPhotoId && galleryPhotoPath) {
+        await pageB.evaluate(async ({ galleryPhotoId, galleryPhotoPath }) => {
+          const client = window.dominusSupabase;
+          await client.storage.from("private-galleries").remove([galleryPhotoPath]);
+          await client.from("private_gallery_items").delete().eq("id", galleryPhotoId);
+        }, { galleryPhotoId, galleryPhotoPath });
+      }
+    } catch (error) {
+      console.error("E2E cleanup warning:", error?.message || error);
+    }
+  }
+  await contextA.close();
+  await contextB.close();
+  await browser.close();
+}

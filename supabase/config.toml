@@ -22,3 +22,12 @@ enabled = false
 
 [functions.intelligence-scenario]
 verify_jwt = true
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:4173"
+additional_redirect_urls = ["http://127.0.0.1:4173"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
