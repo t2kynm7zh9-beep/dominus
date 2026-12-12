@@ -24,7 +24,8 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Complete the full two-account private-gallery lifecycle matrix, including role changes, explicit lock expiry/revocation, ended relationships and withdrawn age assurance. The focused browser test currently verifies that an unrelated authenticated account cannot read gallery metadata or download the private Storage object; pgTAP covers role-based sharing, block, age-assurance and relationship-state rules. Verify that no public or long-lived signed image URLs are created.
 - [ ] Test chat invitations, closure, message access and abuse controls.
 - [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
-- [x] Two-account task browser test passed in run `49009132286`: direct invitation, task creation, realtime inbox delivery, accept, response note, complete, decline and sender-side realtime state updates. The same browser scenario verified relationship-only profile photo selection and persistence after general gallery sharing is withdrawn.
+- [ ] Verify Sub/Slave pause and end actions through the DYNAMIC UI. A UI authorization mismatch was fixed in commit `d4a4c31`; the expanded two-account browser assertion is awaiting CI run `49011054603`.
+- [x] Two-account task browser test passed in run `49010592401`: direct invitation, task creation, realtime inbox delivery, accept, response note, complete, decline and sender-side realtime state updates. The same browser scenario verified relationship-only profile photo selection and persistence after general gallery sharing is withdrawn.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
 - [ ] Define retention, account deletion, data export, backups, restore and incident response.
 - [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
@@ -34,13 +35,17 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 
 ## Latest repeatable CI evidence (12 December 2026)
 
-- [x] GitHub Actions run `49009132286` on commit `1c6ebf6e639326da2ff1fc904c80118179e30dda`: frontend syntax, Intelligence Edge Function type-check, database tests and both two-account browser tests passed.
+- [x] GitHub Actions run `49010592401` on commit `b670aae7886e7059665790482d889c7d98b38ff7`: frontend syntax, Intelligence Edge Function type-check, database tests and both two-account browser tests passed.
 - [x] pgTAP suite: 47 files and 783 assertions passed (`Result: PASS`).
 - [x] Two independent authenticated browser contexts completed real signup and confirmed that an unrelated authenticated account cannot read private gallery metadata or download the private Storage object.
+- [x] The browser run verified the standalone Help tab and its navigation shortcuts without opening chat, including six-tab layout at 390px mobile width.
+- [x] The browser run submitted a profile report through the ordinary user-facing report dialog.
+- [x] The browser run verified private boundary drafts, both directions of activated partner sharing, and immediate partner-view removal after consent withdrawal.
 - [x] The same browser run completed direct Connect invitation, relationship acceptance, task creation, realtime inbox delivery, acceptance, response note, completion, decline and sender-side realtime updates.
-- [x] The browser run also confirmed that a relationship-only profile photo remains available after general gallery sharing is withdrawn.
-- [x] The same CI run verified the latest Ubestemt gallery symmetry and no-personal-boundary-profile Roulette assertions through pgTAP.
-- [ ] The full product-wide two-account matrix and the operational/legal release gates below remain open.
+- [x] The browser run confirmed that a relationship-only profile photo remains available after general gallery sharing is withdrawn.
+- [x] pgTAP verified the latest Ubestemt gallery symmetry and Roulette availability without personal boundary profiles.
+- [ ] The expanded Sub/Slave DYNAMIC pause/end UI test and the full product-wide two-account matrix remain open until the latest CI run completes.
+- [ ] The operational/legal release gates below remain open.
 - [ ] This is not a full release sign-off: legal/DPIA, stronger age assurance, moderation operations, rate limits, backup/restore, account deletion, accessibility, independent security review and the remaining product-wide two-account matrix remain open.
 
 ## Two-account test matrix
