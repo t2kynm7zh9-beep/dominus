@@ -16355,7 +16355,6 @@ comment on table public.participant_roulette_soft_boundary_approval_events is
   'Private append-only server-written audit trail of participant-owned soft-boundary approvals and withdrawals.';
 
 -- ===== supabase/migrations/20261212120000_informational_relationship_boundary_lists.sql =====
-
 -- Convert personal boundaries from Roulette eligibility rules into a
 -- relationship-scoped information list. Preserve platform/relationship checks.
 -- Forward migration only; historical migrations remain immutable.
@@ -16385,6 +16384,18 @@ begin
   end if;
   if p_activate is null or jsonb_typeof(p_items) is distinct from 'array' then
     raise exception 'Boundary items must be a JSON array';
+  end if;
+
+  -- Enforce adult assurance and the participant's separate, current consent
+  -- inside the privileged database function, never only in the browser UI.
+  if not public.is_age_verified(auth.uid())
+     or not exists (
+       select 1
+       from public.participant_boundary_consents c
+       where c.user_id = auth.uid()
+         and c.withdrawn_at is null
+     ) then
+    raise exception 'Active verified-adult boundary consent required';
   end if;
 
   select max(c.catalog_version) into current_catalog_version
