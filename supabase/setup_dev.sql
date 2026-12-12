@@ -17149,6 +17149,21 @@ begin
     then coalesce(rel.initiator_relation_role,'undefined')
     else coalesce(rel.invitee_relation_role,'undefined') end;
 
+  -- A time-limited lock_gallery action restricts only the Sub/Slave participant's
+  -- access to the governing participant's own gallery. It never blocks the
+  -- governing participant from viewing the Sub/Slave gallery.
+  if owner_role in ('dominant','undefined')
+     and viewer_role in ('sub','slave')
+     and exists (
+       select 1 from public.relationship_point_actions pa
+       where pa.relationship_id=rel.id
+         and pa.subject_id=viewer
+         and pa.action_code='lock_gallery'
+         and pa.expires_at>now()
+     ) then
+    return false;
+  end if;
+
   -- Governing/undecided partner always has access to a Sub/Slave gallery.
   if owner_role in ('sub','slave') and viewer_role in ('dominant','undefined') then
     return true;
