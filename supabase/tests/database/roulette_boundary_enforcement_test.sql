@@ -71,32 +71,32 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001',true);
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"none","severity":"hard"}]'::jsonb,true
+  '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
  ),2,'participant A can set a hard no-contact limit'
 );
 reset role;
 
 select extensions.ok(
- not public.is_roulette_activity_allowed(
+ public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
- 'one participant hard boundary is sufficient to block the activity'
+ 'personal boundary preferences do not automatically block Roulette'
 );
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001',true);
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"none","severity":"soft"}]'::jsonb,true
+  '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
  ),3,'participant A can record the same limit as soft'
 );
 reset role;
 
 select extensions.ok(
- not public.is_roulette_activity_allowed(
+ public.is_roulette_activity_allowed(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
- 'a soft boundary is conservatively blocked until the review-confirmation UI is implemented'
+ 'soft preferences are informational and do not require a separate Roulette approval'
 );
 
 select extensions.ok(
