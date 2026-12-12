@@ -135,7 +135,7 @@ try {
     return Boolean(message && !message.includes("Sender Connect-anmodning") &&
       !message.includes("ID'et matcher en profil"));
   }, null, { timeout: 15000 });
-  const senderStatus = await pageA.locator("#connectStatus").textContent();
+  const connectSenderStatus = await pageA.locator("#connectStatus").textContent();
   // Private-ID invitations may intentionally be hidden from the sender's
   // relationship listing. Verify delivery through the recipient's authorized
   // view, which is the participant who must act on the invitation.
@@ -147,7 +147,7 @@ try {
     if (error) throw error;
     return data || false;
   }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  const connectStatusText = senderStatus || "Connect-status ikke tilgængelig";
+  const connectStatusText = connectSenderStatus || "Connect-status ikke tilgængelig";
   assert.ok(invitation?.id,
     "The Connect invitation must persist and be visible to its recipient. Sender UI status: " + (connectStatusText || "(tom)"));
   assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
@@ -310,8 +310,8 @@ try {
   await recipientCard.getByRole("button", { name: "Acceptér opgave" }).click();
   await recipientCard.getByText("Accepteret · i gang").waitFor({ timeout: 20000 });
 
-  const senderStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
-  await senderStatus.waitFor({ timeout: 20000 });
+  const connectSenderStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
+  await connectSenderStatus.waitFor({ timeout: 20000 });
 
   const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
   await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
