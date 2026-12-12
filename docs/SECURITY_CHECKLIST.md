@@ -21,10 +21,10 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Test grants, RLS and state transitions with two independent authenticated accounts and an unauthenticated client.
 - [ ] Test withdrawn consent, expired age assurance, both directions of blocking, paused/ended relationships and stale sessions.
 - [ ] Test relationship-scoped online presence in two browsers: only an opted-in Top or Ubestemt participant appears online; a Sub/Slave cannot publish; role changes revoke old opt-ins; blocking and clearing the heartbeat hide the indicator. Automated pgTAP coverage checks the database rules, but browser-level verification remains required.
-- [ ] Test private galleries with two independent accounts: owners always retain access to their own gallery; role-based default sharing is correct; explicit lock/unlock is relationship-scoped; role changes reset prior decisions; ended relationships, blocks and withdrawn age assurance revoke partner access; storage downloads are denied immediately after revocation. Verify that no public or long-lived signed image URLs are created.
+- [ ] Complete the full two-account private-gallery lifecycle matrix, including role changes, explicit lock expiry/revocation, ended relationships and withdrawn age assurance. The focused browser test currently verifies that an unrelated authenticated account cannot read gallery metadata or download the private Storage object; pgTAP covers role-based sharing, block, age-assurance and relationship-state rules. Verify that no public or long-lived signed image URLs are created.
 - [ ] Test chat invitations, closure, message access and abuse controls.
 - [ ] Test task, ruleset and Roulette acceptance/decline/stop flows from both participants' devices.
-- [x] Two-account task browser test passed in run `49007605025`: direct invitation, task creation, realtime inbox delivery, accept, response note, complete, decline and sender-side realtime state updates. The same browser scenario also verified relationship-only profile photo selection and persistence after general gallery sharing is withdrawn.
+- [x] Two-account task browser test passed in run `49009132286`: direct invitation, task creation, realtime inbox delivery, accept, response note, complete, decline and sender-side realtime state updates. The same browser scenario verified relationship-only profile photo selection and persistence after general gallery sharing is withdrawn.
 - [ ] Add message/report rate limits, abuse monitoring and operational moderator staffing.
 - [ ] Define retention, account deletion, data export, backups, restore and incident response.
 - [ ] Complete GDPR Article 9/legal basis review, privacy notices, consent versioning and DPIA.
@@ -32,14 +32,15 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [ ] Complete accessibility and mobile end-to-end review.
 - [ ] Obtain independent security review and documented release approval.
 
-## Latest repeatable staging evidence (12 December 2026)
+## Latest repeatable CI evidence (12 December 2026)
 
-- [x] GitHub Actions run `49007605025`: frontend syntax, Intelligence Edge Function type-check and database/browser job passed.
-- [x] pgTAP suite: 47 files and 780 assertions passed on the tested commit.
-- [x] Two independent authenticated browser contexts completed real signup and confirmed private gallery metadata and Storage download isolation.
-- [x] The same browser run completed direct Connect invitation, relationship acceptance, task creation, realtime inbox delivery, acceptance, response note, completion, decline, and sender-side realtime updates.
-- [x] The browser run also confirmed the relationship-only profile photo remains available after general gallery sharing is withdrawn.
-- [ ] The latest follow-up commits add further Ubestemt gallery symmetry and no-personal-boundary-profile Roulette assertions. Their own CI run must pass before these additions are considered verified.
+- [x] GitHub Actions run `49009132286` on commit `1c6ebf6e639326da2ff1fc904c80118179e30dda`: frontend syntax, Intelligence Edge Function type-check, database tests and both two-account browser tests passed.
+- [x] pgTAP suite: 47 files and 783 assertions passed (`Result: PASS`).
+- [x] Two independent authenticated browser contexts completed real signup and confirmed that an unrelated authenticated account cannot read private gallery metadata or download the private Storage object.
+- [x] The same browser run completed direct Connect invitation, relationship acceptance, task creation, realtime inbox delivery, acceptance, response note, completion, decline and sender-side realtime updates.
+- [x] The browser run also confirmed that a relationship-only profile photo remains available after general gallery sharing is withdrawn.
+- [x] The same CI run verified the latest Ubestemt gallery symmetry and no-personal-boundary-profile Roulette assertions through pgTAP.
+- [ ] The full product-wide two-account matrix and the operational/legal release gates below remain open.
 - [ ] This is not a full release sign-off: legal/DPIA, stronger age assurance, moderation operations, rate limits, backup/restore, account deletion, accessibility, independent security review and the remaining product-wide two-account matrix remain open.
 
 ## Two-account test matrix
