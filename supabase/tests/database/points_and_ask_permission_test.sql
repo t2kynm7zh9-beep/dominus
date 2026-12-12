@@ -355,14 +355,18 @@ select extensions.is(
  'Top online visibility returns after the hide-online consequence is revoked'
 );
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000001',true);
+-- Top shares their own gallery, then applies a temporary restriction
+-- specifically to the Sub's access to Top's gallery.
+select public.set_relationship_gallery_access('67000000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','lock_gallery','Midlertidig gallerilås efter aftale',60,'{}'::jsonb) is not null,
- 'Top can apply a time-limited gallery lock'
+ 'Top can apply a time-limited gallery lock to the Sub access to Top gallery'
 );
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
 select extensions.is(
- public.can_view_private_gallery('66000000-0000-4000-8000-000000000002','67000000-0000-4000-8000-000000000001'),
+ public.can_view_private_gallery('66000000-0000-4000-8000-000000000001','67000000-0000-4000-8000-000000000001'),
  false,
- 'the gallery lock prevents Top from viewing the Sub gallery'
+ 'the temporary gallery lock restricts the Sub from viewing Top gallery'
 );
 select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
 select extensions.is(
@@ -377,10 +381,11 @@ select extensions.ok(
   order by created_at desc limit 1)),
  'Top can revoke a gallery lock'
 );
+select set_config('request.jwt.claim.sub','66000000-0000-4000-8000-000000000002',true);
 select extensions.is(
- public.can_view_private_gallery('66000000-0000-4000-8000-000000000002','67000000-0000-4000-8000-000000000001'),
+ public.can_view_private_gallery('66000000-0000-4000-8000-000000000001','67000000-0000-4000-8000-000000000001'),
  true,
- 'gallery access returns after the gallery lock is revoked'
+ 'the Sub can view Top gallery again after the temporary lock is revoked'
 );
 
 -- The Sub can pause even while point and ask controls are enabled.
