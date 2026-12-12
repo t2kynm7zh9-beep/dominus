@@ -63,9 +63,9 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
-update public.relationships
-set status='active', invitee_relation_role='sub'
-where id='30000000-0000-4000-8000-000000000001';
+select public.respond_to_relationship_invitation(
+  '30000000-0000-4000-8000-000000000001','accept'
+);
 
 select extensions.is(
   (select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),
@@ -80,8 +80,8 @@ select extensions.is(
 );
 select extensions.is(
   (select invitee_relation_role from public.relationships where id='30000000-0000-4000-8000-000000000001'),
-  'sub',
-  'invitee can choose their complementary role while accepting'
+  'slave',
+  'invitee acceptance preserves the explicitly proposed complementary role'
 );
 select extensions.throws_ok(
   $fn$update public.relationships set initiator_relation_role='slave' where id='30000000-0000-4000-8000-000000000001'$fn$,
