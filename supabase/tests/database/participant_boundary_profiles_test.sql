@@ -34,7 +34,7 @@ values ('86100000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1');
 
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"intimate","severity":"hard"},{"attribute_key":"public_setting","value":"public","severity":"soft"}]'::jsonb,
+  '[{"attribute_key":"physical_contact","value":"intimate"},{"attribute_key":"public_setting","value":"public"}]'::jsonb,
   true
  ),1,'participant A creates and activates version one'
 );
@@ -71,12 +71,12 @@ select extensions.throws_ok(
  'SQL null payloads cannot be mistaken for an empty boundary profile'
 );
 select extensions.throws_ok(
- $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"avoid","severity":"override"}]'::jsonb,true)$$,
+ $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"none","extra":"not-allowed"}]'::jsonb,true)$$,
  'P0001','Invalid boundary item',
- 'unsupported severity is rejected'
+ 'unsupported boundary fields are rejected'
 );
 select extensions.throws_ok(
- $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"avoid","severity":"hard"},{"attribute_key":"physical_contact","value":"limited","severity":"soft"}]'::jsonb,true)$$,
+ $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"none"},{"attribute_key":"physical_contact","value":"non_intimate"}]'::jsonb,true)$$,
  'P0001','Duplicate boundary attribute',
  'duplicate attribute keys are rejected'
 );
@@ -88,7 +88,7 @@ select extensions.throws_ok(
 
 select extensions.is(
  public.save_my_boundary_profile(
-  '[{"attribute_key":"physical_contact","value":"non_intimate","severity":"hard"}]'::jsonb,
+  '[{"attribute_key":"physical_contact","value":"non_intimate"}]'::jsonb,
   false
  ),2,'replacing a profile increments its version'
 );
