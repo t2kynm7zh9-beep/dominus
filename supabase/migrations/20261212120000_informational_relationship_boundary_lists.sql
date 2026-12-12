@@ -148,7 +148,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if old.withdrawn_at is null and new.withdrawn_at is not null then
     update public.participant_boundary_profiles
@@ -164,7 +164,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.save_my_boundary_profile(jsonb,boolean)
   from public, anon;
