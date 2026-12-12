@@ -129,6 +129,24 @@ try {
   }, relationshipId);
   assert.equal(accepted.status, "active", "Invitee must accept the relationship");
 
+  // Participant B's draft must remain private. Once activated, the same list
+  // becomes visible to A only through the active relationship-scoped read path.
+  const boundaryDraft = await pageB.evaluate(async () => {
+    const client = window.dominusSupabase;
+    const consent = await client.from("participant_boundary_consents").insert({
+      user_id: (await client.auth.getUser()).data.user.id,
+      consent_text_version: "dominus-boundaries-2026-12-v1"
+    });
+    if (consent.error) throw new Error("Boundary privacy consent failed: " + JSON.stringify(consent.error));
+    const saved = await client.rpc("save_my_boundary_profile", {
+      p_items: [{ attribute_key: "physical_contact", value: "none" }],
+      p_activate: false
+    });
+    if (saved.error) throw new Error("Boundary draft save failed: " + JSON.stringify(saved.error));
+    return saved.data;
+  });
+  assert.equal(boundaryDraft, 1, "Participant B should create a private draft");
+
   // Reload after creating the test relationship so the task scenario starts
   // from a deterministic, fully loaded relationship context on both accounts.
   await Promise.all([
@@ -136,6 +154,21 @@ try {
     pageB.reload({ waitUntil: "domcontentloaded" })
   ]);
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
+  await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
+
+  const boundaryActivated = await pageB.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.rpc("save_my_boundary_profile", {
+      p_items: [{ attribute_key: "physical_contact", value: "none" }],
+      p_activate: true
+    });
+    if (error) throw new Error("Boundary activation failed: " + JSON.stringify(error));
+    return data;
+  });
+  assert.equal(boundaryActivated, 2, "Activating the list should increment its version");
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await openDynamic(pageA);
+  await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
+
   await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
