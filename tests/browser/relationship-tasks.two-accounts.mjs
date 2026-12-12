@@ -637,6 +637,9 @@ try {
     checks: [
       "two separate authenticated accounts",
       "direct Connect invitation and accepted relationship",
+      "private boundary draft remains hidden from the partner",
+      "activated boundary lists are visible to both participants in both directions",
+      "withdrawing boundary consent immediately removes the shared list from the partner view",
       "Top creates task through the control-room UI",
       "Bund receives task through the inbox in realtime",
       "Bund accepts and Top sees the state change in realtime",
