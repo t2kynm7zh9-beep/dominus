@@ -265,6 +265,48 @@ try {
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
 
+  // Online presence is relationship-scoped and controlled only by Top.
+  // Verify the actual rendered indicator from the other authenticated account,
+  // then withdraw the preference and ensure the indicator disappears.
+  await Promise.all([
+    pageA.locator("#tab-connect").click(),
+    pageB.locator("#tab-connect").click()
+  ]);
+  const topRelationshipCard = pageA.locator("#connectRelationshipRooms .relationship-room-card")
+    .filter({ has: pageA.locator("[data-online-user-id]") });
+  const topPresenceToggle = pageA.locator(
+    '#connectRelationshipRooms [data-relationship-online-toggle="' + relationshipId + '"]'
+  );
+  const slaveRelationshipCard = pageB.locator("#connectRelationshipRooms .relationship-room-card")
+    .filter({ hasText: "E2E top" });
+  await topPresenceToggle.waitFor({ state: "visible", timeout: 15000 });
+  await slaveRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await slaveRelationshipCard.locator("[data-relationship-online-toggle]").count(), 0,
+    "Sub/Slave must not receive a control for publishing their own online presence");
+  await topPresenceToggle.check();
+  const topUserId = ids[0];
+  const slaveViewOfTop = slaveRelationshipCard.locator(".online-presence");
+  await slaveViewOfTop.waitFor({ state: "visible", timeout: 15000 });
+  const onlineLookup = await pageB.evaluate(async targetUserId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_online_status", {
+      p_user_ids: [targetUserId]
+    });
+    if (error) throw error;
+    return (data || []).some(row => row.user_id === targetUserId);
+  }, topUserId);
+  assert.equal(onlineLookup, true, "The assigned Sub/Slave must receive the opted-in Top online indicator");
+  await topPresenceToggle.uncheck();
+  await slaveViewOfTop.waitFor({ state: "hidden", timeout: 15000 });
+  const onlineAfterWithdrawal = await pageB.evaluate(async targetUserId => {
+    const { data, error } = await window.dominusSupabase.rpc("get_online_status", {
+      p_user_ids: [targetUserId]
+    });
+    if (error) throw error;
+    return (data || []).some(row => row.user_id === targetUserId);
+  }, topUserId);
+  assert.equal(onlineAfterWithdrawal, false, "Withdrawing online visibility must immediately remove the indicator");
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
+
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#activateBoundaryProfile").click();
   await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
@@ -705,6 +747,9 @@ try {
       "standalone Help tab and shortcuts work without opening chat",
       "six-tab navigation fits a 390px mobile viewport without overlap",
       "direct Connect invitation and accepted relationship",
+      "Top can opt into relationship-scoped online presence",
+      "Sub/Slave sees the opted-in Top online indicator but cannot publish their own",
+      "withdrawing online visibility immediately removes the indicator",
       "profile report submitted through the user-facing report dialog",
       "private boundary draft remains hidden from the partner",
       "activated boundary lists are visible to both participants in both directions",
