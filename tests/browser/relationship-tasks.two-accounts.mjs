@@ -574,11 +574,11 @@ try {
 
   await pageA.locator("#tab-profile").click();
   await pageA.locator("#privateGallerySharing").waitFor({ state: "visible", timeout: 15000 });
-  const governingGalleryToggle = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
-  await governingGalleryToggle.waitFor({ state: "visible", timeout: 15000 });
-  assert.equal(await governingGalleryToggle.count(), 1,
+  const governingGalleryToggleAfterReload = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
+  await governingGalleryToggleAfterReload.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await governingGalleryToggleAfterReload.count(), 1,
     "The governing participant must see exactly one control for their own gallery");
-  assert.equal(await governingGalleryToggle.isChecked(), false,
+  assert.equal(await governingGalleryToggleAfterReload.isChecked(), false,
     "The governing participant's own gallery remains unshared after revocation");
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
