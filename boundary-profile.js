@@ -80,7 +80,7 @@
       value.required = true;
       const empty = document.createElement("option");
       empty.value = "";
-      empty.textContent = "Vælg niveau";
+      empty.textContent = "Vælg præference";
       value.append(empty);
       attribute.allowed_values.forEach(optionValue => {
         const option = document.createElement("option");
