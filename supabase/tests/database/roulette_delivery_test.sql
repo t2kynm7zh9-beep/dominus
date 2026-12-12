@@ -428,21 +428,6 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select public.cancel_roulette_session(current_setting('test.unverified_session')::uuid);
 
-reset role;
-update public.chat_conversations
-set status='closed'
-where relationship_id='87000000-0000-4000-8000-000000000002' and status='active';
-set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select extensions.throws_ok(
- $fn$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$fn$,
- 'P0001',
- 'Open the active relationship chat before using Roulette',
- 'the database blocks direct Roulette creation without an active chat'
-);
-reset role;
-
-
 -- A refusal is a valid task response, not a point event or automatic punishment.
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select set_config('test.preference_decline_session',
@@ -482,6 +467,21 @@ select extensions.is(
  current_setting('test.point_entries_before_decline'),
  'declining a Roulette task creates no automatic point deduction'
 );
+
+-- Closing the chat must block any new Roulette session.
+reset role;
+update public.chat_conversations
+set status='closed'
+where relationship_id='87000000-0000-4000-8000-000000000002' and status='active';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $fn$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$fn$,
+ 'P0001',
+ 'Open the active relationship chat before using Roulette',
+ 'the database blocks direct Roulette creation without an active chat'
+);
+reset role;
 
 select * from extensions.finish();
 rollback;
