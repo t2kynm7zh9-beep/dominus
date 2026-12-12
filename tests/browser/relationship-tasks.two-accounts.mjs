@@ -471,9 +471,14 @@ try {
         const client = window.dominusSupabase;
         if (taskId) await client.from("relationship_tasks").delete().eq("id", taskId);
         if (relationshipId) await client.from("relationships").update({ status: "ended" }).eq("id", relationshipId);
-        if (galleryPhotoPath) await client.storage.from("private-galleries").remove([galleryPhotoPath]);
-        if (galleryPhotoId) await client.from("private_gallery_items").delete().eq("id", galleryPhotoId);
-      }, { relationshipId, taskId, galleryPhotoId, galleryPhotoPath });
+      }, { relationshipId, taskId });
+      if (galleryPhotoId && galleryPhotoPath) {
+        await pageB.evaluate(async ({ galleryPhotoId, galleryPhotoPath }) => {
+          const client = window.dominusSupabase;
+          await client.storage.from("private-galleries").remove([galleryPhotoPath]);
+          await client.from("private_gallery_items").delete().eq("id", galleryPhotoId);
+        }, { galleryPhotoId, galleryPhotoPath });
+      }
     } catch (error) {
       console.error("E2E cleanup warning:", error?.message || error);
     }
