@@ -1,0 +1,152 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+
+select extensions.plan(9);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('68100000-0000-4000-8000-000000000001','authenticated','authenticated','exit-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('68100000-0000-4000-8000-000000000002','authenticated','authenticated','exit-sub@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('68100000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('68100000-0000-4000-8000-000000000002','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('68100000-0000-4000-8000-000000000001','sensitive_profile','exit-safety-v1'),
+ ('68100000-0000-4000-8000-000000000002','sensitive_profile','exit-safety-v1');
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('68100000-0000-4000-8000-000000000001','exit_safety_top','Exit Top','dominant',true),
+ ('68100000-0000-4000-8000-000000000002','exit_safety_sub','Exit Sub','slave',true);
+
+insert into public.likes(sender_id,recipient_id)
+values
+ ('68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000002'),
+ ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values ('69100000-0000-4000-8000-000000000001',
+ '68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000002',
+ 'pending','dominant','slave');
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='69100000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,
+ control_settings
+) values (
+ '6a100000-0000-4000-8000-000000000001',
+ '69100000-0000-4000-8000-000000000001',1,
+ '68100000-0000-4000-8000-000000000001',
+ '68100000-0000-4000-8000-000000000002',
+ 'Exit safety fixture',
+ '{
+   "purpose":"Test the independent exit rights under active chat controls",
+   "communication":"Both participants retain independent exit options",
+   "expectations":"No assumed obligations",
+   "boundaries":"Either participant can stop and withdraw consent",
+   "routines":"No mandatory routine",
+   "responsibilities":"Each participant controls their own account",
+   "privacy":"Private information stays private",
+   "checkins":"No required check-ins",
+   "review":"Review only by mutual agreement",
+   "stop_signal":"Either participant may end the relationship"
+ }'::jsonb,
+ 'DOMINUS exit safety test ruleset document. This is a test fixture for authenticated two-party exit rights while relationship controls are enabled.',
+ 'draft',null,'remote','{}'::jsonb,false,
+ '{"remote_first_message":"Aftalt hilsen"}'::jsonb,
+ '[{"id":"remote_first_message","category":"Første hilsen","label":"Første hilsen","value":"Aftalt hilsen","scope":"remote"}]'::jsonb,
+ '{
+   "points":{"enabled":true,"reset_period":"never","timezone":"Europe/Copenhagen","punishment_threshold":-10,"reward_threshold":100,"punishments":["skammekrog","write_list","extra_roulette","lower_message_limit","hide_online","lock_gallery","apology_letter","recovery_task"],"rewards":["extra_messages","gallery_access_offer","special_task"]},
+   "ask_permission":{"enabled":true,"request_expiry_hours":24,"cooldown_minutes":60}
+ }'::jsonb
+);
+
+update public.relationship_rulesets set status='proposed'
+where id='6a100000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_ruleset('6a100000-0000-4000-8000-000000000001','accepted'),
+ 'accepted',
+ 'the Sub/Slave accepts the ruleset that enables Skammekrog and permission-to-ask mode'
+);
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ public.apply_relationship_point_action(
+  '69100000-0000-4000-8000-000000000001','punishment','skammekrog',
+  'Authenticated exit-right regression test',10,'{}'::jsonb
+ ) is not null,
+ 'Top activates Skammekrog through the accepted control catalogue'
+);
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select extensions.ok(
+ (select submissive_silenced_until>clock_timestamp() from public.relationships
+  where id='69100000-0000-4000-8000-000000000001'),
+ 'Skammekrog and the chat silence timer are active during the Sub/Slave exit actions'
+);
+select extensions.is(
+ public.current_relationship_control_settings('69100000-0000-4000-8000-000000000001')
+   #>> '{ask_permission,enabled}',
+ 'true',
+ 'permission-to-ask remains enabled by the accepted ruleset while silence is active'
+);
+
+update public.profile_consents set withdrawn_at=clock_timestamp()
+where user_id='68100000-0000-4000-8000-000000000002'
+  and purpose='sensitive_profile' and withdrawn_at is null;
+select extensions.ok(
+ exists(select 1 from public.profile_consents
+  where user_id='68100000-0000-4000-8000-000000000002' and withdrawn_at is not null),
+ 'authenticated Sub/Slave can withdraw their own profile consent while Skammekrog is active'
+);
+
+insert into public.reports(reporter_id,reported_user_id,category,details)
+values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001',
+ 'other','Authenticated exit-right regression test: report from Sub to Top.');
+select extensions.ok(
+ exists(select 1 from public.reports
+  where reporter_id='68100000-0000-4000-8000-000000000002'
+    and reported_user_id='68100000-0000-4000-8000-000000000001'),
+ 'authenticated Sub/Slave can report Top while Skammekrog is active'
+);
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
+select extensions.ok(
+ exists(select 1 from public.blocks
+  where blocker_id='68100000-0000-4000-8000-000000000002'
+    and blocked_id='68100000-0000-4000-8000-000000000001'),
+ 'authenticated Sub/Slave can block Top while Skammekrog is active'
+);
+select extensions.ok(
+ not public.can_access_relationship_content('69100000-0000-4000-8000-000000000001'),
+ 'blocking Top revokes shared relationship and gallery access'
+);
+
+update public.relationships set status='ended'
+where id='69100000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
+ 'ended',
+ 'authenticated Sub/Slave can end the relationship while Skammekrog and chat silence are active'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
