@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(30);
+select extensions.plan(32);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -111,8 +111,8 @@ select extensions.ok(not public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'unblocking does not restore automatic access to the former partner gallery');
 select extensions.throws_ok(
- $select public.set_relationship_gallery_access(
-   '73000000-0000-4000-8000-000000000001',true)$,
+ $q$select public.set_relationship_gallery_access(
+   '73000000-0000-4000-8000-000000000001',true)$q$,
  'P0001','Relationship access is unavailable',
  'unblocking does not allow the former partner to re-enable gallery sharing');
 reset role;
