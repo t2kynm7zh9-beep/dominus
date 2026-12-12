@@ -267,7 +267,7 @@ select extensions.is(
  'the assigned Slave cannot read the private physical result'
 );
 select extensions.throws_ok(
- $select public.confirm_top_only_roulette_session(current_setting('test.top_only_session')::uuid,'accepted')$,
+ $$select public.confirm_top_only_roulette_session(current_setting('test.top_only_session')::uuid,'accepted')$$,
  'P0001',
  'Private physical Roulette result not found',
  'the assigned Slave cannot confirm the Top-only physical result'
