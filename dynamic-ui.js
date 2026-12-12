@@ -267,6 +267,7 @@
       if (selectedRoom) {
         const partner = visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id));
         renderRelationshipBoundaryList(selectedRoom, partner);
+        renderRelationshipPrivatePhoto(selectedRoom, partner);
         renderControlRoom(selectedRoom, partner);
       }
     }
@@ -513,6 +514,49 @@
     panel.append(el("p","small muted","Listen blev senest opdateret "+new Date(data.updated_at).toLocaleDateString("da-DK")+"."));
   }
 
+  async function renderRelationshipPrivatePhoto(relationship, person) {
+    host.querySelector(".relationship-private-photo")?.remove();
+    const panel=el("section","card relationship-private-photo");
+    panel.append(el("h3","","Relationsprofilbillede"));
+    panel.append(el("p","small muted","Dette billede vises kun for jer to i denne relation."));
+    host.append(panel);
+    if(relationship.status!=="active") {
+      panel.append(el("p","small muted","Relationsprofilbilledet vises kun i en aktiv relation."));
+      return;
+    }
+    const requestedUserId=user?.id;
+    const {data,error}=await client.rpc("get_my_relationship_private_profile_photo",{
+      p_relationship_id:relationship.id
+    });
+    if(!panel.isConnected||user?.id!==requestedUserId||selectedRelationshipId!==relationship.id)return;
+    if(error) {
+      panel.append(el("p","small muted","Relationsprofilbilledet kunne ikke indlæses lige nu."));
+      return;
+    }
+    if(!data?.object_path) {
+      panel.append(el("p","small muted","Der er endnu ikke valgt et særligt relationsprofilbillede."));
+      return;
+    }
+    const {data:blob,error:downloadError}=await client.storage.from("private-galleries").download(data.object_path);
+    if(!panel.isConnected||user?.id!==requestedUserId||selectedRelationshipId!==relationship.id)return;
+    if(downloadError||!blob) {
+      panel.append(el("p","small muted","Billedet er ikke længere tilgængeligt i privatgalleriet."));
+      return;
+    }
+    const image=document.createElement("img");
+    image.className="relationship-private-photo-image";
+    image.alt="Privat relationsprofilbillede for "+(person?.display_name||person?.handle||"relationen");
+    image.src=URL.createObjectURL(blob);
+    image.style.width="112px";
+    image.style.height="112px";
+    image.style.objectFit="cover";
+    image.style.borderRadius="50%";
+    image.style.display="block";
+    image.style.margin="8px 0";
+    panel.append(image);
+    if(data.caption)panel.append(el("p","small muted",data.caption));
+  }
+
   async function renderControlRoom(relationship, person) {
     const roles = relationshipRoles(relationship);
     if (!["dominant","undefined"].includes(roles.mine)) return;
@@ -576,6 +620,75 @@
           onlineToggle.disabled=false;
         }
       });
+    }
+    if (relationship.status === "active" && ["sub","slave"].includes(roles.other)) {
+      const photoHost=el("div","control-room-activity");
+      root.append(el("h4","section","Relationsprofilbillede"),photoHost);
+      const photoUserId=user?.id;
+      photoHost.append(el("p","small muted","Vælg et billede fra slavens private galleri. Valget ændrer ikke den almindelige Connect-profil."));
+      const photoSelect=el("select","relationship-photo-select");
+      photoSelect.setAttribute("aria-label","Vælg slavens relationsprofilbillede");
+      photoSelect.add(new Option("Indlæser privatgalleri…",""));
+      photoHost.append(photoSelect);
+      const photoActions=el("div","control-room-activity");
+      const savePhoto=btn("Brug som relationsprofilbillede","",async()=>{
+        if(!photoSelect.value)return;
+        savePhoto.disabled=true;
+        const {data,error}=await client.rpc("set_relationship_private_profile_photo",{
+          p_relationship_id:relationship.id,p_gallery_item_id:photoSelect.value
+        });
+        if(user?.id!==photoUserId)return;
+        if(error||data!==true) {
+          say("Relationsprofilbilledet kunne ikke ændres. Kontrollér, at billedet stadig findes i privatgalleriet.","error");
+          savePhoto.disabled=false;
+          return;
+        }
+        say("Relationsprofilbilledet er opdateret. Det er kun synligt for jer to.","success");
+        renderRelationshipPrivatePhoto(relationship,person);
+        savePhoto.disabled=false;
+      });
+      const resetPhoto=btn("Nulstil relationsprofilbillede","secondary",async()=>{
+        resetPhoto.disabled=true;
+        const {data,error}=await client.rpc("set_relationship_private_profile_photo",{
+          p_relationship_id:relationship.id,p_gallery_item_id:null
+        });
+        if(user?.id!==photoUserId)return;
+        if(error||data!==true) {
+          say("Relationsprofilbilledet kunne ikke nulstilles.","error");
+          resetPhoto.disabled=false;
+          return;
+        }
+        say("Relationsprofilbilledet er nulstillet.","success");
+        renderRelationshipPrivatePhoto(relationship,person);
+        resetPhoto.disabled=false;
+      });
+      photoActions.append(savePhoto,resetPhoto);
+      photoHost.append(photoActions);
+      const [galleryResult,currentPhotoResult]=await Promise.all([
+        client.from("private_gallery_items").select("id,caption,created_at")
+          .eq("owner_id",otherId).order("created_at",{ascending:false}).limit(100),
+        client.rpc("get_my_relationship_private_profile_photo",{p_relationship_id:relationship.id})
+      ]);
+      if(sequence!==controlRoomSequence||!root.isConnected||user?.id!==photoUserId)return;
+      photoSelect.replaceChildren();
+      if(galleryResult.error) {
+        photoHost.append(el("p","small muted","Slavens privatgalleri kunne ikke indlæses. Kontrollér galleriets delingsadgang."));
+        photoSelect.add(new Option("Galleri ikke tilgængeligt",""));
+        savePhoto.disabled=true;
+      } else {
+        const items=galleryResult.data||[];
+        photoSelect.add(new Option(items.length?"Vælg et billede…":"Privatgalleriet er tomt",""));
+        items.forEach(item=>{
+          const label=item.caption?.trim()||("Billede · "+new Date(item.created_at).toLocaleDateString("da-DK"));
+          photoSelect.add(new Option(label,item.id));
+        });
+        const currentId=currentPhotoResult.data?.gallery_item_id;
+        if(currentId)photoSelect.value=currentId;
+        if(!items.length)savePhoto.disabled=true;
+      }
+      if(currentPhotoResult.error) {
+        photoHost.append(el("p","small muted","Det nuværende relationsprofilbillede kunne ikke kontrolleres."));
+      }
     }
     if (relationship.status === "active") {
       root.append(el("h4","section","Privat galleri"));
