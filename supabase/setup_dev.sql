@@ -17001,8 +17001,7 @@ begin
   where p.relationship_id=p_relationship_id
     and p.subject_user_id in (rel.initiator_id,rel.invitee_id)
     and p.selected_by in (rel.initiator_id,rel.invitee_id)
-    and i.owner_id=p.subject_user_id
-    and public.can_view_private_gallery(i.owner_id,p_relationship_id);
+    and i.owner_id=p.subject_user_id;
 
   return coalesce(photo,jsonb_build_object('selected',false));
 end;
