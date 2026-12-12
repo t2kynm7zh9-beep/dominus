@@ -74,7 +74,7 @@
       row.append(legend);
 
       const valueLabel = document.createElement("label");
-      valueLabel.textContent = "Højeste tilladte niveau";
+      valueLabel.textContent = "Din præference";
       const value = document.createElement("select");
       value.dataset.attribute = attribute.attribute_key;
       value.required = true;
@@ -122,7 +122,7 @@
     if (!client) return say("Supabase-forbindelsen mangler. Grænseprofilen er lukket.", "error");
     let user;
     try { user = await userNow(); } catch { return say("Loginstatus kunne ikke kontrolleres.", "error"); }
-    if (!user) return say("Log ind for at administrere din private grænseprofil.");
+    if (!user) return say("Log ind for at administrere din grænseliste.");
 
     const { data: consents, error: consentError } = await client.from("participant_boundary_consents")
       .select("id,consent_text_version,granted_at")
