@@ -641,7 +641,7 @@
     const protocolModes=el("div","control-room-activity");
     protocol.append(protocolModes);
     root.append(protocol);
-    if (relationship.status === "active") {
+    if (relationship.status === "active" && ["dominant","undefined"].includes(roles.mine || "undefined")) {
       const onlineSetting = el("label","relationship-online-setting");
       const onlineToggle = document.createElement("input");
       onlineToggle.type = "checkbox";
@@ -682,6 +682,8 @@
           onlineToggle.disabled=false;
         }
       });
+    } else if (relationship.status === "active" && ["sub","slave"].includes(roles.mine)) {
+      root.append(el("p","small muted","Online-synlighed for denne relation styres af den styrende part."));
     }
     if (relationship.status === "active" && ["sub","slave"].includes(roles.other)) {
       const photoHost=el("div","control-room-activity");
