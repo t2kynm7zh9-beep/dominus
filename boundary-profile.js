@@ -92,21 +92,7 @@
       if (previous) value.value = previous.attribute_value;
       valueLabel.append(value);
 
-      const severityLabel = document.createElement("label");
-      severityLabel.textContent = "Betydning";
-      const severity = document.createElement("select");
-      severity.dataset.severity = attribute.attribute_key;
-      severity.required = true;
-      [["hard","Hård grænse – må ikke overskrides"],["soft","Blød grænse – kræver særskilt afklaring"]].forEach(([v,t]) => {
-        const option = document.createElement("option");
-        option.value = v;
-        option.textContent = t;
-        severity.append(option);
-      });
-      if (previous) severity.value = previous.severity;
-      else severity.value = "hard";
-      severityLabel.append(severity);
-      row.append(valueLabel, severityLabel);
+      row.append(valueLabel);
       fields.append(row);
     });
   };
@@ -114,9 +100,8 @@
     const result = [];
     for (const attribute of catalog) {
       const value = fields.querySelector('[data-attribute="' + attribute.attribute_key + '"]')?.value;
-      const severity = fields.querySelector('[data-severity="' + attribute.attribute_key + '"]')?.value;
-      if (!value || !severity) throw new Error("Vælg et niveau for alle grænsekategorier.");
-      result.push({ attribute_key: attribute.attribute_key, value, severity });
+      if (!value) throw new Error("Vælg et niveau for alle grænsekategorier.");
+      result.push({ attribute_key: attribute.attribute_key, value });
     }
     return result;
   };
@@ -181,7 +166,7 @@
     setEditor(true);
     withdraw.disabled = false;
     const profileState = currentProfile ? "Status: " + currentProfile.status + " · version " + currentProfile.version + "." : "Du har endnu ikke gemt en grænseprofil.";
-    say(profileState + " Grænsevalgene er private og vises ikke til din relation. Bløde grænser er også blokerende i Roulette, indtil særskilt afklaringsflow er implementeret.");
+    say(profileState + " Grænselisten er kun synlig for dig, indtil du aktiverer den. Derefter kan den ses af din partner i en aktiv relation. Listen er til information og dialog og blokerer ikke automatisk Roulette-opgaver.");
     saveDraft.disabled = false;
     activate.disabled = false;
   }
@@ -225,7 +210,7 @@
 
   withdraw.addEventListener("click", async () => {
     if (busy || !activeConsent) return;
-    if (!window.confirm("Træk samtykket til grænseprofilen tilbage? Profilen deaktiveres, dine grænsevalg slettes, og åbne Roulette-sessioner annulleres.")) return;
+    if (!window.confirm("Træk samtykket til grænselisten tilbage? Profilen deaktiveres, og dine grænsevalg slettes. Din partner mister adgangen til listen.")) return;
     let user;
     try { user = await userNow(); } catch { return say("Loginstatus kunne ikke kontrolleres.", "error"); }
     if (!user) return say("Log ind igen for at fortsætte.", "error");
