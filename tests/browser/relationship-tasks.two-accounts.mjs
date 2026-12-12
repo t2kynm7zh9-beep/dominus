@@ -275,7 +275,7 @@ try {
 
   // Participant A is still on the profile screen after withdrawing consent.
   // Return to DYNAMIC before asserting the relationship task modules.
-  await openDynamic(pageA);
+  await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".dominus-control-room").waitFor({ state: "visible", timeout: 20000 }).catch(() => null);
   const controlRoomDiagnostic = await pageA.evaluate(async () => {
     const client = window.dominusSupabase;
