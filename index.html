@@ -220,6 +220,13 @@
 <button type="button" id="withdrawBoundaryConsent" class="secondary full" disabled>Træk samtykke tilbage og slet grænseprofil</button>
 <p class="muted small">Listen er personlig og informativ. Den kan bruges til at forstå hinandens præferencer, men den erstatter ikke jeres egne valg i den enkelte situation. Du bestemmer selv, om du vil tage imod en opgave, og du kan altid afslå eller stoppe.</p>
 </div>
+<div class="card" id="relationshipBoundaryView">
+<h3>Din partners delte grænseliste</h3>
+<p class="muted small">Her vises kun en aktiv grænseliste, som din partner udtrykkeligt har valgt at dele med dig. Listen er privat for relationens deltagere og er ikke synlig på offentlige profiler.</p>
+<label>Vælg relation<select id="relationshipBoundarySelect"><option value="">Indlæser relationer…</option></select></label>
+<div id="relationshipBoundaryViewStatus" class="notice" role="status" aria-live="polite">Kontrollerer adgang…</div>
+<div id="relationshipBoundaryViewItems" aria-live="polite"></div>
+</div>
 <section class="card hidden" id="moderatorPanel" aria-labelledby="moderatorPanelTitle">
 <h3 id="moderatorPanelTitle">Moderation · rapporter</h3>
 <p class="muted small">Kun autoriserede moderatorer kan se sager. Alle statusændringer registreres i revisionssporet.</p>
@@ -229,4 +236,4 @@
 </section>
 <div class="notice">DOMINUS er i lukket udvikling. Brug kun testkonto og testdata. Offentlig lancering afventer juridisk gennemgang, moderation og fuld sikkerhedstest.</div></section>
 </main><div class="footer">DOMINUS · UDVIKLINGSMILJØ · IKKE OFFENTLIGT LANCERET</div></div><div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="boundary-profile.js" defer></script><script src="private-gallery.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script><script src="supabase-config.js"></script><script src="auth-ui.js" defer></script><script src="app.js" defer></script><script src="connect-ui.js" defer></script><script src="dynamic-ui.js" defer></script><script src="roulette-ui.js" defer></script><script src="intelligence-ui.js" defer></script><script src="chat-ui.js" defer></script><script src="online-status.js" defer></script><script src="notifications-ui.js" defer></script><script src="profile-preferences.js" defer></script><script src="boundary-profile.js" defer></script><script src="relationship-boundary-view.js" defer></script><script src="private-gallery.js" defer></script><script src="moderation-ui.js" defer></script></body></html>
