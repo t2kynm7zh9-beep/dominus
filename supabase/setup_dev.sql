@@ -17577,7 +17577,7 @@ end;
 $$;
 revoke all on function public.guard_relationship_state() from public,anon,authenticated;
 
--- ===== supabase/migrations/20261212181000_fix_latest_accepted_physical_ruleset_version.sql =====
+-- ===== supabase/migrations/20261212181000_restore_private_roulette_role_permissions.sql =====
 
 -- Preserve relationship-aware private physical Roulette permissions and optional rulesets.
 -- Either the assigned Top or either participant in a genuinely undecided
