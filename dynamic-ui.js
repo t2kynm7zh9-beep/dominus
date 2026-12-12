@@ -268,6 +268,7 @@
         const partner = visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id));
         renderRelationshipBoundaryList(selectedRoom, partner);
         renderRelationshipPrivatePhoto(selectedRoom, partner);
+        renderOwnGalleryAccess(selectedRoom);
         renderControlRoom(selectedRoom, partner).catch(error => {
           console.error("DOMINUS control room render failed", error);
           say("Kontrolrummet kunne ikke indlæses. Prøv at genåbne DYNAMIC.","error");
@@ -563,6 +564,49 @@
     if(data.caption)panel.append(el("p","small muted",data.caption));
   }
 
+  function renderOwnGalleryAccess(relationship) {
+    if (relationship.status !== "active") return;
+    const panel = el("section","card relationship-own-gallery-access");
+    panel.append(el("h3","","Privat galleri"));
+    const setting=el("label","relationship-online-setting");
+    const toggle=document.createElement("input");
+    toggle.type="checkbox";
+    toggle.setAttribute("aria-label","Giv modparten adgang til mit private galleri");
+    setting.append(toggle,el("span","","Giv modparten adgang til mit private galleri"));
+    panel.append(setting);
+    panel.append(el("p","small muted","Du bestemmer selv, om din partner må se dit private galleri i denne relation. Du kan låse adgangen igen når som helst."));
+    host.append(panel);
+    const requestedUserId=user?.id;
+    client.from("relationship_gallery_permissions")
+      .select("enabled")
+      .eq("relationship_id",relationship.id).eq("owner_id",requestedUserId)
+      .maybeSingle().then(({data,error})=>{
+        if(error || !panel.isConnected || user?.id!==requestedUserId)return;
+        toggle.checked=data?.enabled===true;
+      });
+    toggle.addEventListener("change",async()=>{
+      const currentUserId=user?.id,enabled=toggle.checked;
+      toggle.disabled=true;
+      try {
+        const {data,error}=await client.rpc("set_relationship_gallery_access",{
+          p_relationship_id:relationship.id,p_enabled:enabled
+        });
+        if(user?.id!==currentUserId)return;
+        if(error || data!==true) {
+          toggle.checked=!enabled;
+          say("Galleriadgangen kunne ikke ændres. Dit tidligere valg er bevaret.","error");
+          return;
+        }
+        say(enabled?"Modparten har nu adgang til dit galleri i denne relation.":"Galleriadgangen er låst i denne relation.","success");
+      } catch {
+        if(user?.id===currentUserId) {
+          toggle.checked=!enabled;
+          say("Galleriadgangen kunne ikke ændres på grund af en forbindelsesfejl.","error");
+        }
+      } finally { toggle.disabled=false; }
+    });
+  }
+
   async function renderControlRoom(relationship, person) {
     const roles = relationshipRoles(relationship);
     const otherId=relationship.initiator_id===user.id?relationship.invitee_id:relationship.initiator_id;
@@ -704,43 +748,7 @@
         photoHost.append(el("p","small muted","Det nuværende relationsprofilbillede kunne ikke kontrolleres."));
       }
     }
-    if (relationship.status === "active") {
-      root.append(el("h4","section","Privat galleri"));
-      const gallerySetting=el("label","relationship-online-setting");
-      const galleryToggle=document.createElement("input");
-      galleryToggle.type="checkbox";
-      galleryToggle.setAttribute("aria-label","Giv modparten adgang til mit private galleri");
-      const galleryLabel=el("span","","Giv modparten adgang til mit private galleri");
-      gallerySetting.append(galleryToggle,galleryLabel);
-      root.append(gallerySetting);
-      root.append(el("p","small muted","Adgangen gælder kun denne relation. Du kan låse galleriet igen her; adgang til allerede gemte kopier kan ikke tilbagekaldes."));
-      const galleryUserId=user?.id;
-      client.from("relationship_gallery_permissions")
-        .select("enabled")
-        .eq("relationship_id",relationship.id).eq("owner_id",galleryUserId)
-        .maybeSingle().then(({data,error})=>{
-          if(error || !root.isConnected || user?.id!==galleryUserId)return;
-          galleryToggle.checked=data?.enabled===true;
-        });
-      galleryToggle.addEventListener("change",async()=>{
-        const requestedUserId=user?.id,enabled=galleryToggle.checked;
-        galleryToggle.disabled=true;
-        try {
-          const {data,error}=await client.rpc("set_relationship_gallery_access",{
-            p_relationship_id:relationship.id,p_enabled:enabled
-          });
-          if(user?.id!==requestedUserId)return;
-          if(error || data!==true) {
-            galleryToggle.checked=!enabled;
-            say("Galleriadgangen kunne ikke ændres. Dit tidligere valg er bevaret.","error");
-            return;
-          }
-          say(enabled?"Modparten har nu adgang til dit galleri i denne relation.":"Galleriadgangen er låst i denne relation.","success");
-        } catch {
-          if(user?.id===requestedUserId) { galleryToggle.checked=!enabled; say("Galleriadgangen kunne ikke ændres på grund af en forbindelsesfejl.","error"); }
-        } finally { galleryToggle.disabled=false; }
-      });
-    }
+
     const permissionHost = el("div","control-room-activity");
     const historyHost = el("div","control-room-activity");
     root.append(el("h4","section","Tilladelsescenter"),permissionHost,
