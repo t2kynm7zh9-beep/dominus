@@ -2,6 +2,9 @@
 -- relationship-scoped information list. Preserve platform/relationship checks.
 -- Forward migration only; historical migrations remain immutable.
 
+alter table public.participant_boundary_profiles
+  add column if not exists shared_with_partner boolean not null default false;
+
 create or replace function public.save_my_boundary_profile(
   p_items jsonb,
   p_activate boolean default false
@@ -77,16 +80,19 @@ begin
   profile_status := case when p_activate then 'active' else 'draft' end;
 
   insert into public.participant_boundary_profiles(
-    user_id, version, catalog_version, status, updated_at, withdrawn_at
+    user_id, version, catalog_version, status, updated_at, withdrawn_at,
+    shared_with_partner
   ) values (
-    auth.uid(), 1, current_catalog_version, profile_status, clock_timestamp(), null
+    auth.uid(), 1, current_catalog_version, profile_status, clock_timestamp(), null,
+    p_activate
   )
   on conflict (user_id) do update
     set version = public.participant_boundary_profiles.version + 1,
         catalog_version = excluded.catalog_version,
         status = excluded.status,
         updated_at = clock_timestamp(),
-        withdrawn_at = null
+        withdrawn_at = null,
+        shared_with_partner = excluded.shared_with_partner
   returning version into next_version;
 
   delete from public.participant_boundary_items
@@ -105,6 +111,37 @@ begin
   return next_version;
 end;
 $$;
+
+create or replace function public.withdraw_my_boundary_profile()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  insert into public.participant_boundary_profiles(
+    user_id, version, catalog_version, status, updated_at, withdrawn_at,
+    shared_with_partner
+  ) values (
+    auth.uid(), 1, null, 'withdrawn', clock_timestamp(), clock_timestamp(), false
+  )
+  on conflict (user_id) do update
+    set version = public.participant_boundary_profiles.version + 1,
+        status = 'withdrawn',
+        updated_at = clock_timestamp(),
+        withdrawn_at = clock_timestamp(),
+        shared_with_partner = false;
+
+  delete from public.participant_boundary_items
+  where profile_user_id = auth.uid();
+
+  return true;
+end;
+$;
 
 revoke all on function public.save_my_boundary_profile(jsonb,boolean)
   from public, anon;
@@ -346,6 +383,7 @@ begin
   from public.participant_boundary_profiles p
   where p.user_id = partner_id
     and p.status = 'active'
+    and p.shared_with_partner = true
     and exists (
       select 1 from public.participant_boundary_consents c
       where c.user_id = p.user_id and c.withdrawn_at is null
@@ -380,10 +418,10 @@ grant execute on function public.get_my_relationship_boundary_list(uuid)
   to authenticated;
 
 comment on table public.participant_boundary_profiles is
-  'Participant-owned versioned boundary list. Drafts are owner-only; activated lists are visible only to the partner in an active relationship.';
+  'Participant-owned versioned boundary list. Drafts and active-but-unshared lists are owner-only; the participant explicitly activates sharing with the partner in an active relationship.';
 comment on table public.participant_boundary_items is
   'Participant-owned preference entries. Entries are informational and do not gate Roulette eligibility.';
 comment on function public.is_roulette_activity_allowed(uuid,uuid,uuid) is
   'Checks reviewed activity classification only. Personal boundary lists are informational and are not Roulette blockers.';
 comment on function public.get_my_relationship_boundary_list(uuid) is
-  'Returns only the active partner own activated boundary list to a verified participant in the active relationship. Drafts and withdrawn lists are never returned.';
+  'Returns only the partner own explicitly shared active boundary list to a verified participant in the active relationship. Drafts, unshared and withdrawn lists are never returned.';
