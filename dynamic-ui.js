@@ -2160,7 +2160,7 @@
       const roles=relationshipRoles(current);
       const bothUndecided=roles.mine==="undefined"&&roles.other==="undefined";
       if (roles.mine!=="dominant"&&!bothUndecided) {
-        say("Pause og genoptagelse styres af den tildelte styrende part.","error");
+        say("Genoptagelse styres af den tildelte styrende part.","error");
         return;
       }
     }
