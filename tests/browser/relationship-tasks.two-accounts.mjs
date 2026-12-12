@@ -926,14 +926,24 @@ try {
   }, relationshipId);
   assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
 
-  // Ending is still available to the authenticated Sub/Slave after their block.
+  // Ending remains available through the actual relationship UI after blocking Top.
+  await pageB.locator("#tab-dynamic").click();
+  const blockedRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
+  await blockedRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
+  pageB.once("dialog", dialog => dialog.accept());
+  await blockedRelationshipCard.getByRole("button", { name: "Afslut relation" }).click();
+  await pageB.waitForFunction(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status").eq("id", id).single();
+    return !error && data?.status === "ended";
+  }, relationshipId, { timeout: 15000 });
   const endedBySub = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .update({ status: "ended" }).eq("id", relationshipId).select("status").single();
+      .select("status").eq("id", relationshipId).single();
     if (error) throw error;
     return data.status;
   }, relationshipId);
-  assert.equal(endedBySub, "ended", "Sub/Slave can end the relationship while the silence timer is active, even after blocking Top");
+  assert.equal(endedBySub, "ended", "Sub/Slave can end the relationship through the UI while silence is active, even after blocking Top");
   const silenceAfterExit = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
       .select("submissive_silenced_until,status").eq("id", relationshipId).single();
