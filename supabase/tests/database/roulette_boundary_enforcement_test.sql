@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(16);
+select extensions.plan(18);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -110,6 +110,17 @@ select extensions.ok(
    :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
  ),
  'Roulette does not require an active personal boundary list'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001',true);
+select extensions.is(public.withdraw_my_boundary_profile(),true,
+ 'the second participant can also withdraw their own personal list independently');
+reset role;
+select extensions.ok(
+ public.is_roulette_activity_allowed(
+   :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000002'
+ ),
+ 'Roulette remains available when neither participant has an active personal boundary list'
 );
 select extensions.ok(
  to_regprocedure('public.approve_my_roulette_soft_boundary(uuid)') is null
