@@ -77,10 +77,9 @@
       valueLabel.textContent = "Din præference";
       const value = document.createElement("select");
       value.dataset.attribute = attribute.attribute_key;
-      value.required = true;
       const empty = document.createElement("option");
       empty.value = "";
-      empty.textContent = "Vælg præference";
+      empty.textContent = "Ikke angivet";
       value.append(empty);
       attribute.allowed_values.forEach(optionValue => {
         const option = document.createElement("option");
@@ -100,8 +99,7 @@
     const result = [];
     for (const attribute of catalog) {
       const value = fields.querySelector('[data-attribute="' + attribute.attribute_key + '"]')?.value;
-      if (!value) throw new Error("Vælg et niveau for alle grænsekategorier.");
-      result.push({ attribute_key: attribute.attribute_key, value });
+      if (value) result.push({ attribute_key: attribute.attribute_key, value });
     }
     return result;
   };
@@ -166,7 +164,7 @@
     setEditor(true);
     withdraw.disabled = false;
     const profileState = currentProfile ? "Status: " + currentProfile.status + " · version " + currentProfile.version + ". " + (currentProfile.shared_with_partner ? "Listen er delt med din partner i aktive relationer." : "Listen er ikke delt endnu. Vælg Aktivér og del, hvis du vil vise den til din partner.") : "Du har endnu ikke gemt en grænseliste.";
-    say(profileState + " Grænselisten er kun synlig for dig, indtil du aktiverer den. Derefter kan den ses af din partner i en aktiv relation. Listen er til information og dialog og blokerer ikke automatisk Roulette-opgaver.");
+    say(profileState + " Grænselisten er kun synlig for dig, indtil du aktiverer den. Derefter kan den ses af din partner i en aktiv relation. Vælg kun de punkter, du ønsker at dele. Listen er til information og dialog og blokerer ikke automatisk Roulette-opgaver.");
     saveDraft.disabled = false;
     activate.disabled = false;
   }
