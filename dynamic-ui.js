@@ -268,7 +268,10 @@
         const partner = visibleProfiles.find(p => p.id === (selectedRoom.initiator_id === user.id ? selectedRoom.invitee_id : selectedRoom.initiator_id));
         renderRelationshipBoundaryList(selectedRoom, partner);
         renderRelationshipPrivatePhoto(selectedRoom, partner);
-        renderControlRoom(selectedRoom, partner);
+        renderControlRoom(selectedRoom, partner).catch(error => {
+          console.error("DOMINUS control room render failed", error);
+          say("Kontrolrummet kunne ikke indlæses. Prøv at genåbne DYNAMIC.","error");
+        });
       }
     }
     if (roleChangeLoadError) card("Rolleændringer kunne ikke indlæses. Nye rolleforslag er midlertidigt låst.");
