@@ -149,7 +149,7 @@
     consentCheck.disabled = true;
     const [catalogResult, profileResult, itemResult] = await Promise.all([
       client.from("boundary_attribute_catalog").select("catalog_version,attribute_key,allowed_values").eq("is_active", true).order("catalog_version").order("attribute_key"),
-      client.from("participant_boundary_profiles").select("user_id,version,catalog_version,status,updated_at,withdrawn_at").eq("user_id", user.id).maybeSingle(),
+      client.from("participant_boundary_profiles").select("user_id,version,catalog_version,status,updated_at,withdrawn_at,shared_with_partner").eq("user_id", user.id).maybeSingle(),
       client.from("participant_boundary_items").select("attribute_key,attribute_value,catalog_version").eq("profile_user_id", user.id)
     ]);
     if (catalogResult.error || profileResult.error || itemResult.error) {
@@ -165,7 +165,7 @@
     renderCatalog(catalog, items);
     setEditor(true);
     withdraw.disabled = false;
-    const profileState = currentProfile ? "Status: " + currentProfile.status + " · version " + currentProfile.version + "." : "Du har endnu ikke gemt en grænseprofil.";
+    const profileState = currentProfile ? "Status: " + currentProfile.status + " · version " + currentProfile.version + ". " + (currentProfile.shared_with_partner ? "Listen er delt med din partner i aktive relationer." : "Listen er ikke delt endnu. Vælg Aktivér og del, hvis du vil vise den til din partner.") : "Du har endnu ikke gemt en grænseliste.";
     say(profileState + " Grænselisten er kun synlig for dig, indtil du aktiverer den. Derefter kan den ses af din partner i en aktiv relation. Listen er til information og dialog og blokerer ikke automatisk Roulette-opgaver.");
     saveDraft.disabled = false;
     activate.disabled = false;
@@ -200,7 +200,7 @@
         p_items: items, p_activate: activateProfile
       });
       if (error) throw error;
-      say((activateProfile ? "Grænseprofilen er aktiveret." : "Grænseprofilen er gemt som kladde.") + " Version " + data + ".", "success");
+      say((activateProfile ? "Grænselisten er aktiveret og delt med din partner i aktive relationer." : "Grænselisten er gemt som privat kladde.") + " Version " + data + ".", "success");
     } catch {
       say("Grænseprofilen kunne ikke gemmes. Kontrollér dine valg, samtykke og 18+-status.", "error");
     } finally { setBusy(false); await refresh(); }
