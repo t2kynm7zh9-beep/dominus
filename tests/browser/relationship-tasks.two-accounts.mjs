@@ -677,6 +677,27 @@ try {
   }, declinedFixture.id);
   assert.equal(declinedRow.status, "declined", "Recipient decline must persist in the database");
 
+  // Safety rights are exercised through the Sub/Slave's own DYNAMIC controls:
+  // they can pause and end the relationship without Top approval.
+  const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
+  await subRelationshipCard.getByRole("button", { name: "Sæt på pause" })
+    .waitFor({ state: "visible", timeout: 15000 });
+  await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).click();
+  await pageB.waitForFunction(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status").eq("id", relationshipId).maybeSingle();
+    return !error && data?.status === "paused";
+  }, relationshipId, { timeout: 15000 });
+  await subRelationshipCard.getByRole("button", { name: "Afslut relation" })
+    .waitFor({ state: "visible", timeout: 15000 });
+  pageB.once("dialog", dialog => dialog.accept());
+  await subRelationshipCard.getByRole("button", { name: "Afslut relation" }).click();
+  await pageB.waitForFunction(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status").eq("id", relationshipId).maybeSingle();
+    return !error && data?.status === "ended";
+  }, relationshipId, { timeout: 15000 });
+
   console.log(JSON.stringify({
     result: "PASS",
     checks: [
@@ -694,6 +715,8 @@ try {
       "Bund saves a response note",
       "Bund completes the task and Top sees completion in realtime",
       "Bund declines a separate proposal and Top sees the decline in realtime",
+      "Sub/Slave can pause the relationship without Top approval",
+      "Sub/Slave can end the relationship without Top approval",
       "database records status, response note and system timestamps",
       "Sub/Slave uploads a private gallery photo",
       "Top selects the image from the partner gallery in the control room",
