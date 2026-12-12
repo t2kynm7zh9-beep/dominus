@@ -455,15 +455,18 @@ try {
   assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
     "The profile owner must see the same relationship photo");
 
+  // The Sub/Slave must not receive a gallery-permission control. Their
+  // governing partner always retains access to the Sub/Slave private gallery.
   const galleryAccessToggle = pageB.locator('input[aria-label="Giv modparten adgang til mit private galleri"]');
-  await galleryAccessToggle.waitFor({ state: "visible", timeout: 15000 });
-  if (await galleryAccessToggle.isChecked()) {
-    await galleryAccessToggle.uncheck();
-  }
-  await pageB.waitForFunction(
-    () => document.querySelector("#dynamicStatus")?.textContent?.includes("Galleriadgangen er låst i denne relation."),
-    null, { timeout: 15000 }
-  );
+  await galleryAccessToggle.waitFor({ state: "detached", timeout: 15000 });
+  const forbiddenGalleryChange = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
+      p_relationship_id: relationshipId, p_enabled: false
+    });
+    return { data, error: error ? { code:error.code, message:error.message } : null };
+  }, relationshipId);
+  assert.ok(forbiddenGalleryChange.error,
+    "The Sub/Slave must not be able to change relationship gallery access");
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
