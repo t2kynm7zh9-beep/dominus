@@ -1429,7 +1429,7 @@
     if (r.status === "active" && canPauseRelationship) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
     if (r.status === "paused" && canManagePause) actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
     if (r.status === "active" && ["sub","slave"].includes(ownRelationRole)) {
-      actions.append(el("p","small muted","Du kan altid sætte relationen på pause eller afslutte den. Genoptagelse kræver Top."));
+      actions.append(el("p","small muted","Du kan altid afslutte relationen. Pause og genoptagelse styres af Top."));
     }
     if (r.status !== "ended") actions.append(btn("Afslut relation","secondary",() => updateRelationship(r.id,"ended")));
     if (r.status === "ended") body.append(el("p","small muted","Denne relation er afsluttet. Du kan se tidligere opgaver og regelsæt, men ikke oprette eller ændre aftaler."));
