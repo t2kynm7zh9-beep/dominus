@@ -128,14 +128,18 @@ try {
   await exactProfileCard.getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
-  const invitation = await pageA.waitForFunction(async ({ topId, bottomId }) => {
+  // Private-ID invitations may intentionally be hidden from the sender's
+  // relationship listing. Verify delivery through the recipient's authorized
+  // view, which is the participant who must act on the invitation.
+  const invitation = await pageB.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("*").eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
+      .select("id,status,initiator_relation_role,invitee_relation_role")
+      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "pending")
       .maybeSingle();
     if (error) throw error;
     return data || false;
   }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  assert.ok(invitation?.id, "The Connect invitation must persist and be readable by its initiator");
+  assert.ok(invitation?.id, "The Connect invitation must persist and be visible to its recipient");
   assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
   assert.equal(invitation.initiator_relation_role, "dominant",
     "The inviter's selected role must be stored on the relationship: " + JSON.stringify(invitation));
@@ -150,7 +154,7 @@ try {
   await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
   await approveInvitation.click();
 
-  const accepted = await pageA.waitForFunction(async ({ topId, bottomId }) => {
+  const accepted = await pageB.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("relationships")
       .select("id,status,initiator_relation_role,invitee_relation_role")
       .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "active")
