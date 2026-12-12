@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/**"
       - "scripts/**"
+      - "docs/**"
       - "tests/browser/**"
       - ".github/workflows/private-gallery-browser.yml"
       - "*.js"
@@ -17,6 +18,7 @@ on:
     paths:
       - "supabase/**"
       - "scripts/**"
+      - "docs/**"
       - "tests/browser/**"
       - ".github/workflows/private-gallery-browser.yml"
       - "*.js"
