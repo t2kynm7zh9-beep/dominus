@@ -207,6 +207,9 @@ try {
     .getByText("Din relation har ikke delt en aktiv grænseliste.")
     .waitFor({ state: "visible", timeout: 15000 });
 
+  // Participant A is still on the profile screen after withdrawing consent.
+  // Return to DYNAMIC before asserting the relationship task modules.
+  await openDynamic(pageA);
   await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
