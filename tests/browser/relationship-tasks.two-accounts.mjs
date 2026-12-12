@@ -311,7 +311,22 @@ try {
   // Exercise the private physical Roulette path through its real dialog:
   // Top sees the option only for an active physical context, the result stays
   // invisible to Sub/Slave, and a decline closes it without a consequence.
-  await pageA.evaluate(async id => { await window.dominusOpenRoulette(id); }, relationshipId);
+  await pageA.locator("#tab-connect").click();
+  const activeChatId = await pageA.evaluate(async id => {
+    const { data, error } = await window.dominusSupabase.from("chat_conversations")
+      .select("id,status").eq("relationship_id", id).eq("status", "active").maybeSingle();
+    if (error) throw error;
+    return data?.id || null;
+  }, relationshipId);
+  assert.ok(activeChatId, "Connect acceptance must automatically open the relationship chat");
+  await pageA.evaluate(async ({ conversationId, id }) => {
+    await window.dominusOpenChatConversation(conversationId, id);
+  }, { conversationId: activeChatId, id: relationshipId });
+  await pageA.locator("#chatThread .chat-thread").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator("#chatThread").getByRole("button", { name: "Relationsprofil" }).click();
+  await pageA.locator("#relationshipRoomDialog").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#roomOpenRoulette").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#roomOpenRoulette").click();
   await pageA.locator("#rouletteDialog").waitFor({ state: "visible", timeout: 10000 });
   await pageA.locator("#rouletteContext").selectOption("in_person");
   await pageA.locator("#rouletteDisplayMode").waitFor({ state: "visible", timeout: 10000 });
