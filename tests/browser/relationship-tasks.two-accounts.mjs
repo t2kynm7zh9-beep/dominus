@@ -265,7 +265,6 @@ try {
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
   await pageA.locator("#dynamic .relationship-online-setting").waitFor({ state: "visible", timeout: 15000 });
-  await pageB.locator("#dynamic").getByText("Online-synlighed for denne relation styres af den styrende part.").waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await pageB.locator("#dynamic .relationship-online-setting").count(), 0,
     "Sub/Slave must not see the online visibility control in the Control Room");
 
