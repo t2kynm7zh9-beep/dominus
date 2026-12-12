@@ -115,6 +115,14 @@ select extensions.ok(public.can_view_private_gallery(
  'the other Ubestemt participant can view the gallery when explicitly granted');
 reset role;
 
+-- Return to the original dominant/Sub pairing; the role-change trigger must
+-- clear the temporary Ubestemt permission decision.
+alter table public.relationships disable trigger relationships_guard_state;
+update public.relationships
+ set initiator_relation_role='dominant',invitee_relation_role='sub'
+ where id='73000000-0000-4000-8000-000000000001';
+alter table public.relationships enable trigger relationships_guard_state;
+
 delete from public.blocks
 where blocker_id='70000000-0000-4000-8000-000000000001'
   and blocked_id='70000000-0000-4000-8000-000000000002';
