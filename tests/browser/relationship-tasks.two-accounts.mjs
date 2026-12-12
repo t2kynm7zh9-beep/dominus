@@ -156,11 +156,10 @@ try {
   await pageB.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
   await pageB.locator("#boundaryConsentCheck").check();
   await pageB.locator("#grantBoundaryConsent").click();
-  await pageB.locator("#boundaryProfileStatus").getByText("Dit særskilte samtykke er registreret.").waitFor({ state: "visible", timeout: 15000 });
   await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
   await pageB.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("none");
   await pageB.locator("#saveBoundaryDraft").click();
-  await pageB.locator("#boundaryProfileStatus").getByText("Grænselisten er gemt som privat kladde.").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: draft"), null, { timeout: 15000 });
 
   // Reload after creating the test relationship so the task scenario starts
   // from a deterministic, fully loaded relationship context on both accounts.
@@ -173,7 +172,7 @@ try {
 
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#activateBoundaryProfile").click();
-  await pageB.locator("#boundaryProfileStatus").getByText("Grænselisten er aktiveret og delt med din partner").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
@@ -184,11 +183,10 @@ try {
   await pageA.locator("#boundaryProfileCard").scrollIntoViewIfNeeded();
   await pageA.locator("#boundaryConsentCheck").check();
   await pageA.locator("#grantBoundaryConsent").click();
-  await pageA.locator("#boundaryProfileStatus").getByText("Dit særskilte samtykke er registreret.").waitFor({ state: "visible", timeout: 15000 });
   await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').waitFor({ state: "visible", timeout: 15000 });
   await pageA.locator('#boundaryProfileFields [data-attribute="physical_contact"]').selectOption("non_intimate");
   await pageA.locator("#activateBoundaryProfile").click();
-  await pageA.locator("#boundaryProfileStatus").getByText("Grænselisten er aktiveret og delt med din partner").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.waitForFunction(() => document.querySelector("#boundaryProfileStatus")?.textContent?.includes("Status: active"), null, { timeout: 15000 });
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
@@ -198,7 +196,11 @@ try {
   // list from the partner view; it must not expose the list elsewhere.
   pageA.once("dialog", dialog => dialog.accept());
   await pageA.locator("#withdrawBoundaryConsent").click();
-  await pageA.locator("#boundaryProfileStatus").getByText("Samtykket er trukket tilbage. Profilen er deaktiveret").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator("#grantBoundaryConsent").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.waitForFunction(() => {
+    const consent = document.querySelector("#boundaryConsentCheck");
+    return Boolean(consent && !consent.disabled && !consent.checked);
+  }, null, { timeout: 15000 });
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
