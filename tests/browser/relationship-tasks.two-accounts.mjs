@@ -383,15 +383,15 @@ try {
   assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
     "The profile owner must see the same relationship photo");
 
-  const galleryClosed = await pageB.evaluate(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
-      p_relationship_id: relationshipId,
-      p_enabled: false
-    });
-    if (error) throw new Error("Gallery withdrawal failed: " + JSON.stringify(error));
-    return data;
-  }, relationshipId);
-  assert.equal(galleryClosed, true, "The photo owner must be able to close general gallery access");
+  const galleryAccessToggle = pageB.locator('input[aria-label="Giv modparten adgang til mit private galleri"]');
+  await galleryAccessToggle.waitFor({ state: "visible", timeout: 15000 });
+  if (await galleryAccessToggle.isChecked()) {
+    await galleryAccessToggle.uncheck();
+  }
+  await pageB.waitForFunction(
+    () => document.querySelector("#dynamicStatus")?.textContent?.includes("Galleriadgangen er låst i denne relation."),
+    null, { timeout: 15000 }
+  );
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
