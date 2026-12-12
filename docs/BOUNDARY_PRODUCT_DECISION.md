@@ -7,7 +7,7 @@ Status: accepted product direction; implementation audit in progress.
 
 - The boundary list is a visible relationship reference, comparable to a ruleset.
 - Each participant edits only their own list.
-- An activated list is visible only to the other participant in the active relationship. Drafts remain owner-only; unrelated users and public discovery never see it.
+- The participant must explicitly choose **Aktivér og del**. Only then is the list visible to the other participant in the active relationship. Drafts and legacy active profiles default to unshared; unrelated users and public discovery never see it.
 - The list informs understanding and discussion. Personal entries do not automatically block Roulette or other tasks.
 - The normal task accept/decline action is the task-level choice. There is no separate per-soft-boundary approval step, approval token, or repeated consent dialog.
 - A participant can decline, pause, or stop. Declining or stopping must not itself trigger a point deduction or other automatic negative consequence.
