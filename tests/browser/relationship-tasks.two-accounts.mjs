@@ -139,7 +139,9 @@ try {
     if (error) throw error;
     return data || false;
   }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  assert.ok(invitation?.id, "The Connect invitation must persist and be visible to its recipient");
+  const connectStatusText = await pageA.locator("#connectStatus").textContent().catch(() => "Connect-status ikke tilgængelig");
+  assert.ok(invitation?.id,
+    "The Connect invitation must persist and be visible to its recipient. Sender UI status: " + (connectStatusText || "(tom)"));
   assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
   assert.equal(invitation.initiator_relation_role, "dominant",
     "The inviter's selected role must be stored on the relationship: " + JSON.stringify(invitation));
