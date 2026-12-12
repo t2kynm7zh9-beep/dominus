@@ -56,12 +56,12 @@ select extensions.is(
 );
 
 select extensions.throws_ok(
- $$select public.save_my_boundary_profile('[{"attribute_key":"not_reviewed","value":"avoid","severity":"hard"}]'::jsonb,true)$$,
+ $$select public.save_my_boundary_profile('[{"attribute_key":"not_reviewed","value":"avoid"}]'::jsonb,true)$$,
  'P0001','Unknown or unsupported boundary attribute value',
  'unknown catalog keys fail closed'
 );
 select extensions.throws_ok(
- $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"unknown_level","severity":"hard"}]'::jsonb,true)$$,
+ $$select public.save_my_boundary_profile('[{"attribute_key":"physical_contact","value":"unknown_level"}]'::jsonb,true)$$,
  'P0001','Unknown or unsupported boundary attribute value',
  'values outside the reviewed catalog fail closed'
 );
