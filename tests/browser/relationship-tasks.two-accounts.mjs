@@ -103,6 +103,29 @@ async function openDynamic(page) {
 try {
   await signup(pageA, accountA);
   await signup(pageB, accountB);
+
+  // The safety center must be available from the main navigation without
+  // opening a relationship room or chat, and its shortcuts must land on the
+  // relevant independent app areas.
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#help").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await pageA.locator("#relationshipRoomDialog").isVisible(), false,
+    "Help must not require an open relationship room or chat");
+  await pageA.locator("#helpOpenDynamic").click();
+  await pageA.locator("#dynamic").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#helpOpenConnect").click();
+  await pageA.locator("#connect").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await pageA.locator(".connect-search-details").evaluate(node => node.open), true,
+    "Help must expose the private-ID profile area for block/report actions");
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#helpOpenProfile").click();
+  await pageA.locator("#profile").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#helpOpenIntelligence").click();
+  await pageA.locator("#intelligence").waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#tab-connect").click();
+
   await Promise.all([publishProfile(pageA, "top"), publishProfile(pageB, "bottom")]);
 
   const ids = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
@@ -649,6 +672,7 @@ try {
     result: "PASS",
     checks: [
       "two separate authenticated accounts",
+      "standalone Help tab and shortcuts work without opening chat",
       "direct Connect invitation and accepted relationship",
       "profile report submitted through the user-facing report dialog",
       "private boundary draft remains hidden from the partner",
