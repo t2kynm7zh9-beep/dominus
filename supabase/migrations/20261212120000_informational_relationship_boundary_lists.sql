@@ -2,11 +2,6 @@
 -- relationship-scoped information list. Preserve platform/relationship checks.
 -- Forward migration only; historical migrations remain immutable.
 
--- Personal boundary entries no longer have a technical hard/soft severity.
--- The participant's selected values remain intact.
-alter table public.participant_boundary_items
-  drop column if exists severity;
-
 create or replace function public.save_my_boundary_profile(
   p_items jsonb,
   p_activate boolean default false
@@ -299,6 +294,12 @@ $$;
 
 revoke all on function public.enforce_roulette_boundaries_on_commit()
   from public, anon, authenticated;
+
+-- Remove the legacy hard/soft implementation only after all dependent
+-- server functions have been replaced or retired. Existing preference values
+-- are preserved; only the obsolete severity classifier is removed.
+alter table public.participant_boundary_items
+  drop column if exists severity;
 
 -- Return only the active partner's activated list to a member of that active,
 -- age-verified relationship. Drafts and withdrawn lists remain invisible.
