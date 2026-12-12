@@ -846,6 +846,7 @@
     if (!["dominant","slave","undefined"].includes(initiatorRole) || user?.id !== requestedUserId) return;
     const inviteeRole=initiatorRole==="dominant"?"slave":initiatorRole==="slave"?"dominant":"undefined";
     busy = true;
+    say("Sender Connect-anmodning…");
     try {
       let error=null;
       if(exactIdSearch && exactPublicId && profiles.some(profile=>profile.id===id)) {
