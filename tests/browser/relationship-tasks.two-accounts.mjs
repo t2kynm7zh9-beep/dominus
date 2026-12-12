@@ -868,25 +868,16 @@ try {
   assert.equal(activeExitControls.silenceActive, true, "Skammekrog silence must be active before Sub exit actions");
   assert.equal(activeExitControls.askEnabled, true, "Permission-to-ask mode must be enabled by the accepted ruleset");
 
-  // A fixed-role Sub/Slave must not be offered pause; ending remains available.
+  // A fixed-role Sub/Slave must not be offered pause; the end action is available.
   const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
-  await assert.doesNotReject(async () => {
-    await subRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
-  });
+  await subRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).count(), 0,
     "The fixed-role Sub/Slave must not be offered a pause action");
   await subRelationshipCard.getByRole("button", { name: "Afslut relation" })
     .waitFor({ state: "visible", timeout: 15000 });
-  pageB.once("dialog", dialog => dialog.accept());
-  await subRelationshipCard.getByRole("button", { name: "Afslut relation" }).click();
-  await pageB.waitForFunction(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("status").eq("id", relationshipId).maybeSingle();
-    return !error && data?.status === "ended";
-  }, relationshipId, { timeout: 15000 });
 
-  // Withdraw the Sub/Slave's own profile consent independently of the ended
-  // relationship. This action belongs to the account owner, not to Top.
+  // Withdraw own consent, report and block Top while the relationship is still
+  // active and Skammekrog silence plus permission-to-ask are enabled.
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#withdrawProfileConsentBtn").waitFor({ state: "visible", timeout: 15000 });
   pageB.once("dialog", dialog => dialog.accept());
@@ -899,8 +890,6 @@ try {
     if (!state?.toLowerCase().includes("samtykke")) throw new Error("Profile consent withdrawal did not complete: " + state);
   });
 
-  // Sub/Slave can report and block the former Top through CONNECT, independently
-  // of the relationship chat restrictions and without a chat shortcut.
   await pageB.locator("#tab-connect").click();
   const topPublicIdText = await pageA.locator("#profilePublicId").textContent();
   const topPublicId = topPublicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
@@ -916,7 +905,7 @@ try {
   await topCard.getByRole("button", { name: "Rapportér" }).click();
   await pageB.locator("#reportDialog").waitFor({ state: "visible", timeout: 10000 });
   await pageB.locator("#reportCategory").selectOption("other");
-  await pageB.locator("#reportDetails").fill("Automatisk to-bruger-test: rapport fra Bund til Top.");
+  await pageB.locator("#reportDetails").fill("Automatisk to-bruger-test: rapport fra Bund til Top under aktive begrænsninger.");
   await pageB.locator("#reportSubmit").click();
   await pageB.waitForFunction(
     () => document.querySelector("#connectStatus")?.textContent?.includes("Din rapport er sendt til gennemgang."),
@@ -936,6 +925,22 @@ try {
     return data === false;
   }, relationshipId);
   assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
+
+  // Ending is still available to the authenticated Sub/Slave after their block.
+  const endedBySub = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .update({ status: "ended" }).eq("id", relationshipId).select("status").single();
+    if (error) throw error;
+    return data.status;
+  }, relationshipId);
+  assert.equal(endedBySub, "ended", "Sub/Slave can end the relationship while the silence timer is active, even after blocking Top");
+  const silenceAfterExit = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("submissive_silenced_until,status").eq("id", relationshipId).single();
+    if (error) throw error;
+    return data.status === "ended" && Date.parse(data.submissive_silenced_until) > Date.now();
+  }, relationshipId);
+  assert.equal(silenceAfterExit, true, "Skammekrog silence remains active across the exit actions until its configured expiry");
 
   // The gallery owner can delete their own private image after the relationship
   // has ended; this does not depend on partner permissions.
@@ -981,10 +986,8 @@ try {
       "Bund declines a separate proposal and Top sees the decline in realtime",
       "accepted ruleset enabled permission-to-ask mode and active Skammekrog silence",
       "fixed-role Sub/Slave is not offered a pause action",
-      "Sub/Slave can end the relationship without Top approval",
-      "Sub/Slave can withdraw their own profile consent",
-      "Sub/Slave can report Top through CONNECT",
-      "Sub/Slave can block Top and revoke shared relationship access",
+      "Sub/Slave can withdraw consent, report Top, block Top and end the active relationship under Skammekrog",
+      "blocking revokes shared relationship content while the silence timer remains active",
       "gallery owner can delete their own private image and Storage object",
       "database records status, response note and system timestamps",
       "Sub/Slave uploads a private gallery photo",
