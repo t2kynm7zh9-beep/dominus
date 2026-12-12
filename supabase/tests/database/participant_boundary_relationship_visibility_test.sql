@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(16);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -116,6 +116,45 @@ select extensions.is(
  (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
  false,'withdrawing consent immediately removes partner visibility'
 );
+
+
+-- Withdrawal deletes the owner's selections and permanently disables sharing.
+reset role;
+select extensions.is(
+ (select status from public.participant_boundary_profiles
+  where user_id='86300000-0000-4000-8000-000000000002'),
+ 'withdrawn','withdrawal leaves an explicit withdrawn profile state'
+);
+select extensions.is(
+ (select count(*)::int from public.participant_boundary_items
+  where profile_user_id='86300000-0000-4000-8000-000000000002'),
+ 0,'withdrawal deletes the owner's saved boundary selections'
+);
+
+-- The other participant can independently activate and share their own list.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000001',true);
+insert into public.participant_boundary_consents(user_id,consent_text_version)
+values ('86300000-0000-4000-8000-000000000001','dominus-boundaries-2026-12-v1');
+select extensions.is(
+ public.save_my_boundary_profile(
+  '[{"attribute_key":"physical_contact","value":"non_intimate"}]'::jsonb,true
+ ),1,'participant A can independently activate their own list'
+);
+select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')->>'active')::boolean,
+ true,'participant B can see participant A activated list in the same relationship'
+);
+
+-- The relationship RPC is not executable by anonymous/public visitors.
+set local role anon;
+select extensions.throws_ok(
+ $q$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$q$,
+ '42501','permission denied for function get_my_relationship_boundary_list',
+ 'anonymous users cannot access relationship boundary lists'
+);
+reset role;
 
 select * from extensions.finish();
 reset role;
