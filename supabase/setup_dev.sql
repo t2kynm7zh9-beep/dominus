@@ -17579,8 +17579,7 @@ revoke all on function public.guard_relationship_state() from public,anon,authen
 
 -- ===== supabase/migrations/20261212181000_fix_latest_accepted_physical_ruleset_version.sql =====
 
--- Keep top-only physical Roulette bound to the latest accepted ruleset,
--- not merely the latest draft or proposed version.
+-- Keep private physical Roulette available even when no optional ruleset exists.
 create or replace function public.create_top_only_roulette_session(
   target_relationship_id uuid,
   target_category text
@@ -17615,22 +17614,7 @@ begin
   ) then
     raise exception 'Only the Dominant may start a top-only physical round';
   end if;
-  if not exists (
-    select 1 from public.relationship_rulesets rs
-    where rs.relationship_id = target_relationship_id
-      and rs.mode = 'in_person' and rs.status = 'accepted'
-      and rs.hide_after_acceptance = true
-      and rs.concrete_rules <> '{}'::jsonb
-      and rs.created_by = auth.uid()
-      and rs.version = (
-        select max(rs_latest.version) from public.relationship_rulesets rs_latest
-        where rs_latest.relationship_id = rs.relationship_id
-          and rs_latest.mode = 'in_person'
-          and rs_latest.status = 'accepted'
-      )
-  ) then
-    raise exception 'An accepted physical ruleset with top-only display must be in place';
-  end if;
+  -- Rulesets are optional; private physical Roulette remains available without one.
   select * into chosen from public.roulette_activity_pool p
   where p.category = target_category and p.active = true
     and p.mode in ('in_person','hybrid')
@@ -17683,20 +17667,7 @@ begin
      or not public.is_age_verified(rel.invitee_id) then
     raise exception 'An active, age-verified relationship is required';
   end if;
-  if not exists (
-    select 1 from public.relationship_rulesets rs
-    where rs.relationship_id=session_row.relationship_id
-      and rs.mode='in_person' and rs.status='accepted'
-      and rs.hide_after_acceptance=true and rs.concrete_rules <> '{}'::jsonb and rs.created_by=auth.uid()
-      and rs.version = (
-        select max(rs_latest.version) from public.relationship_rulesets rs_latest
-        where rs_latest.relationship_id = rs.relationship_id
-          and rs_latest.mode = 'in_person'
-          and rs_latest.status = 'accepted'
-      )
-  ) then
-    raise exception 'The accepted physical ruleset no longer permits top-only display';
-  end if;
+  -- Confirmation does not depend on an optional ruleset being present.
   update public.roulette_sessions
   set status=target_decision,
       resolved_at=case when target_decision='declined' then now() else null end,
