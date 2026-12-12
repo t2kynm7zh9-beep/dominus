@@ -107,8 +107,21 @@ try {
   // The safety center must be available from the main navigation without
   // opening a relationship room or chat, and its shortcuts must land on the
   // relevant independent app areas.
+  await pageA.setViewportSize({ width: 390, height: 844 });
   await pageA.locator("#tab-help").click();
   await pageA.locator("#help").waitFor({ state: "visible", timeout: 10000 });
+  const mobileTabs = await pageA.locator("#tabs [role='tab']").evaluateAll(nodes =>
+    nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return { label: node.textContent.trim(), left: rect.left, right: rect.right, width: rect.width };
+    })
+  );
+  assert.equal(mobileTabs.length, 6, "All six main navigation tabs must remain available on mobile");
+  assert.ok(mobileTabs.every(tab => tab.width > 0 && tab.left >= 0 && tab.right <= 390),
+    "The six-tab navigation must fit within a 390px mobile viewport: " + JSON.stringify(mobileTabs));
+  assert.ok(mobileTabs.every((tab, index) => index === 0 || tab.left >= mobileTabs[index - 1].right - 1),
+    "Mobile navigation tabs must not overlap: " + JSON.stringify(mobileTabs));
+  await pageA.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await pageA.locator("#relationshipRoomDialog").isVisible(), false,
     "Help must not require an open relationship room or chat");
   await pageA.locator("#helpOpenDynamic").click();
@@ -668,6 +681,7 @@ try {
     checks: [
       "two separate authenticated accounts",
       "standalone Help tab and shortcuts work without opening chat",
+      "six-tab navigation fits a 390px mobile viewport without overlap",
       "direct Connect invitation and accepted relationship",
       "profile report submitted through the user-facing report dialog",
       "private boundary draft remains hidden from the partner",
