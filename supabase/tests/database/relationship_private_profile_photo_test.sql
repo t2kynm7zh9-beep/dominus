@@ -89,6 +89,11 @@ select extensions.ok(
  'an unrelated account cannot load the selected private image');
 
 select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
+-- Re-open gallery access only to prepare the later role-change fixture.
+select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000002',true);
+select public.set_relationship_gallery_access('76000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.sub','75000000-0000-4000-8000-000000000001',true);
+
 select extensions.is(
  public.set_relationship_private_profile_photo('76000000-0000-4000-8000-000000000001',null),
  true,'the governing participant can reset the relationship profile photo');
