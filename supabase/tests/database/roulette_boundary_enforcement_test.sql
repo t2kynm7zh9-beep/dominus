@@ -72,7 +72,7 @@ select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001'
 select extensions.is(
  public.save_my_boundary_profile(
   '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
- ),2,'participant A can set a hard no-contact limit'
+ ),2,'participant A records a no-contact preference'
 );
 reset role;
 
@@ -88,7 +88,7 @@ select set_config('request.jwt.claim.sub','86200000-0000-4000-8000-000000000001'
 select extensions.is(
  public.save_my_boundary_profile(
   '[{"attribute_key":"physical_contact","value":"none"}]'::jsonb,true
- ),3,'participant A can record the same limit as soft'
+ ),3,'participant A can update the preference without a hard/soft classification'
 );
 reset role;
 
@@ -108,9 +108,9 @@ select extensions.ok(
 
 select extensions.ok(
  not public.is_roulette_activity_allowed(
-   :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000099'
+   :'id','86200000-0000-4000-8000-000000000001','86200000-0000-4000-8000-000000000001'
  ),
- 'missing participant profiles fail closed'
+ 'the same account cannot be passed as both relationship participants'
 );
 
 select extensions.ok(
