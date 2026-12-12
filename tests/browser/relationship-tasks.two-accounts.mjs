@@ -210,16 +210,17 @@ try {
   await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
   await approveInvitation.click();
 
-  // Wait for the UI handler to report a terminal result, then inspect the
-  // exact invitation row. This preserves the RPC/UI error context instead of
-  // turning a missing active row into an opaque undefined.status assertion.
-  await pageB.waitForFunction(() => {
+  // Wait on the persisted relationship state, while also allowing known UI
+  // errors to terminate the wait so the assertion can report the real cause.
+  await pageB.waitForFunction(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status").eq("id", relationshipId).maybeSingle();
     const message = document.getElementById("dynamicStatus")?.textContent || "";
-    return message.includes("Rollefordelingen er godkendt") ||
+    return data?.status === "active" || Boolean(error) ||
       message.includes("Relationens status kunne ikke ændres") ||
       message.includes("Handlingen kunne ikke gennemføres") ||
       message.includes("Kun modtageren kan acceptere");
-  }, null, { timeout: 20000 });
+  }, invitation.id, { timeout: 20000 });
   const acceptanceUiStatus = await pageB.locator("#dynamicStatus").textContent();
   const acceptanceRead = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
