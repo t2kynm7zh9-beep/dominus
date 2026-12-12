@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(54);
+select extensions.plan(64);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -212,6 +212,68 @@ select extensions.is(
  public.respond_to_dominant_roulette_task(current_setting('test.fixed_session')::uuid,'accepted'),
  'accepted',
  'the assigned Slave can accept the delivered task in chat'
+);
+
+-- The dedicated private physical mode is available to the assigned Top,
+-- stores the same prerequisites atomically, and never discloses its result to Sub.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select set_config('test.top_only_session',
+ public.create_top_only_roulette_session_with_options(
+   '87000000-0000-4000-8000-000000000001','challenge',
+   '{"clothing":"Behageligt tøj","equipment":"Ingen","timeframe":"15 minutter"}'::jsonb
+ )::text,true);
+select extensions.is(
+ (select display_mode from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'top_only',
+ 'the dedicated private physical path creates a Top-only result'
+);
+select extensions.is(
+ (select delivery_mode from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'local',
+ 'private physical results are not delivered to chat by default'
+);
+select extensions.is(
+ (select interaction_mode from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'in_person',
+ 'private physical results cannot be created for remote use'
+);
+select extensions.is(
+ (select task_options->>'clothing' from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'Behageligt tøj',
+ 'private physical prerequisites are stored atomically with the spin'
+);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 1,
+ 'the Top can read their own private physical result'
+);
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.top_only_session')::uuid),
+ 0,
+ 'creating a private physical result sends no chat message or notification'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 0,
+ 'the assigned Slave cannot read the private physical result'
+);
+select extensions.throws_ok(
+ $select public.confirm_top_only_roulette_session(current_setting('test.top_only_session')::uuid,'accepted')$,
+ 'P0001',
+ 'Private physical Roulette result not found',
+ 'the assigned Slave cannot confirm the Top-only physical result'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.confirm_top_only_roulette_session(current_setting('test.top_only_session')::uuid,'accepted'),
+ 'accepted',
+ 'the Top can confirm the separate, explicit verbal acceptance'
+);
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.top_only_session')::uuid),
+ 'accepted',
+ 'the private physical activity becomes active only after explicit confirmation'
 );
 
 -- Undefined roles are symmetric: both parties can create, edit, locally approve,
