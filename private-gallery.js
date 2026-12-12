@@ -22,7 +22,7 @@
     for(const [index,rel] of sharingRelationships.entries()) {
       const mine=(rel.initiator_id===user.id?rel.initiator_relation_role:rel.invitee_relation_role)||"undefined";
       const other=(rel.initiator_id===user.id?rel.invitee_relation_role:rel.initiator_relation_role)||"undefined";
-      if(!["sub","slave","undefined"].includes(mine))continue;
+      if(!["dominant","undefined"].includes(mine))continue;
       const {data,error}=await client.from("relationship_gallery_permissions").select("enabled")
         .eq("relationship_id",rel.id).eq("owner_id",sharingUserId).maybeSingle();
       if(expectedRefresh!==refreshSequence||user?.id!==sharingUserId||!sharingHost.isConnected)return;
