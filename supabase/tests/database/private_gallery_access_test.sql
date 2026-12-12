@@ -56,16 +56,19 @@ select extensions.ok(public.can_view_private_gallery(
  'the submissive can view the dominant gallery after explicit permission');
 
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
-select extensions.is(public.set_relationship_gallery_access(
- '73000000-0000-4000-8000-000000000001',false),true,
- 'the gallery owner can withdraw automatic sharing');
+select extensions.throws_ok(
+ $select public.set_relationship_gallery_access(
+   '73000000-0000-4000-8000-000000000001',false)$,
+ 'P0001',
+ 'Only the governing or undecided participant can manage their own gallery access',
+ 'the Sub/Slave cannot revoke the governing participant access to their gallery');
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
-select extensions.ok(not public.can_view_private_gallery(
+select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
- 'withdrawal immediately revokes the dominant access');
+ 'the governing participant always retains access to the Sub/Slave gallery');
 select extensions.is(
- (select count(*)::int from storage.objects where bucket_id='private-galleries'),0,
- 'withdrawal immediately blocks authenticated Storage downloads');
+ (select count(*)::int from storage.objects where bucket_id='private-galleries'),1,
+ 'the governing participant retains authenticated Storage download access');
 
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000003',true);
 select extensions.ok(not public.can_view_private_gallery(
