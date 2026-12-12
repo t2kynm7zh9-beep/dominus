@@ -436,7 +436,7 @@ try {
   const governingCanReadSlaveGallery = await pageA.evaluate(async ({ ownerId, caption }) => {
     const client = window.dominusSupabase;
     const { data, error } = await client.from("private_gallery_items")
-      .select("id,owner_id,caption").eq("owner_id", ownerId).eq("caption", caption).single();
+      .select("id,owner_id,object_path,caption").eq("owner_id", ownerId).eq("caption", caption).single();
     if (error) throw error;
     const { data: blob, error: downloadError } = await client.storage.from("private-galleries")
       .download(data.object_path);
