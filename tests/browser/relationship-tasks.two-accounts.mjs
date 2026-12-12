@@ -258,7 +258,28 @@ try {
   // Participant A is still on the profile screen after withdrawing consent.
   // Return to DYNAMIC before asserting the relationship task modules.
   await openDynamic(pageA);
-  await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 20000 });
+  await pageA.locator(".dominus-control-room").waitFor({ state: "visible", timeout: 20000 }).catch(() => null);
+  const controlRoomDiagnostic = await pageA.evaluate(async () => {
+    const client = window.dominusSupabase;
+    const { data: session } = await client.auth.getSession();
+    const { data: rows, error } = await client.from("relationships")
+      .select("id,status,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role")
+      .in("status", ["active","paused","ended"]);
+    return {
+      userId: session.session?.user?.id || null,
+      activeRelationshipId: window.dominusActiveRelationshipId || null,
+      relationships: rows || [],
+      relationshipReadError: error ? { code:error.code, message:error.message } : null,
+      roomChooser: document.querySelector(".relationship-room-chooser")?.innerText || null,
+      controlRoomText: document.querySelector(".dominus-control-room")?.innerText || null,
+      taskPanelCount: document.querySelectorAll(".task-planning-panel").length,
+      dynamicStatus: document.querySelector("#dynamicStatus")?.textContent || null
+    };
+  });
+  assert.ok(controlRoomDiagnostic.taskPanelCount > 0,
+    "The governing participant must receive the task-planning panel. " +
+    JSON.stringify(controlRoomDiagnostic));
+  await pageA.locator(".task-planning-panel").waitFor({ state: "visible", timeout: 5000 });
   await pageB.locator(".slave-task-module").waitFor({ state: "visible", timeout: 20000 });
 
   // Independent observer separates Realtime delivery from the app inbox renderer.
