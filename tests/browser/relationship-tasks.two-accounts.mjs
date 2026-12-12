@@ -226,6 +226,10 @@ try {
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-boundary-list").getByText("Fysisk kontakt: Ingen").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#relationshipBoundarySelect").selectOption(relationshipId);
+  await pageA.locator("#relationshipBoundaryViewItems").getByText("Ingen", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
 
   // Verify the reverse sharing direction as well: A independently owns and
   // activates a list, which becomes visible only to B in this relationship.
@@ -241,6 +245,10 @@ try {
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
     .getByText("Fysisk kontakt: Ikke-intim").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#relationshipBoundarySelect").selectOption(relationshipId);
+  await pageB.locator("#relationshipBoundaryViewItems").getByText("Ikke-intim", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
 
   // Withdrawal by the owner must immediately remove only that owner's shared
   // list from the partner view; it must not expose the list elsewhere.
@@ -255,6 +263,11 @@ try {
   await openDynamic(pageB);
   await pageB.locator(".relationship-boundary-list")
     .getByText("Din relation har ikke delt en aktiv grænseliste.")
+    .waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#relationshipBoundarySelect").selectOption(relationshipId);
+  await pageB.locator("#relationshipBoundaryViewStatus")
+    .getByText("har ikke delt en aktiv grænseliste", { exact: false })
     .waitFor({ state: "visible", timeout: 15000 });
 
   // Participant A is still on the profile screen after withdrawing consent.
