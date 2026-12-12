@@ -426,6 +426,99 @@ try {
   galleryPhotoId = galleryPhoto.id;
   galleryPhotoPath = galleryPhoto.object_path;
 
+  // The governing participant must always see the Sub/Slave's own gallery,
+  // even though the Sub/Slave has no control over that relationship access.
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#privateGalleryRelationship").selectOption(relationshipId);
+  await pageA.locator("#privateGalleryItems").getByText(photoCaption).waitFor({ state: "visible", timeout: 15000 });
+  const governingCanReadSlaveGallery = await pageA.evaluate(async ({ ownerId, caption }) => {
+    const client = window.dominusSupabase;
+    const { data, error } = await client.from("private_gallery_items")
+      .select("id,owner_id,caption").eq("owner_id", ownerId).eq("caption", caption).single();
+    if (error) throw error;
+    const { data: blob, error: downloadError } = await client.storage.from("private-galleries")
+      .download(data.object_path);
+    return { ownerMatches: data.owner_id === ownerId, downloaded: Boolean(blob), downloadError: downloadError?.message || null };
+  }, { ownerId: ids[1], caption: photoCaption });
+  assert.equal(governingCanReadSlaveGallery.ownerMatches, true);
+  assert.equal(governingCanReadSlaveGallery.downloaded, true,
+    "The governing participant must always be able to download the Sub/Slave's gallery image");
+
+  // A Sub/Slave cannot revoke the governing participant's default access.
+  const forbiddenGalleryChange = await pageB.evaluate(async relationshipId => {
+    const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
+      p_relationship_id: relationshipId, p_enabled: false
+    });
+    return { data, error: error ? { code:error.code, message:error.message } : null };
+  }, relationshipId);
+  assert.ok(forbiddenGalleryChange.error,
+    "The Sub/Slave must not be able to change relationship gallery access");
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await pageA.locator("#tab-profile").click();
+  await pageA.locator("#privateGalleryRelationship").selectOption(relationshipId);
+  await pageA.locator("#privateGalleryItems").getByText(photoCaption).waitFor({ state: "visible", timeout: 15000 });
+
+  // Upload a separate Top-owned image. Only the governing participant may
+  // grant or revoke the Sub/Slave's access to this gallery.
+  const topPhotoCaption = `E2E-top-gallery-${runId}`;
+  await pageA.locator("#privateGalleryRelationship").selectOption("");
+  await pageA.locator("#privateGalleryFile").setInputFiles({
+    name: "top-private-gallery-e2e.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=",
+      "base64"
+    )
+  });
+  await pageA.locator("#privateGalleryCaption").fill(topPhotoCaption);
+  await pageA.locator("#privateGalleryUploadBtn").click();
+  await pageA.waitForFunction(() => {
+    const value = document.querySelector("#privateGalleryStatus")?.textContent || "";
+    return value.includes("billede(r) i dit private galleri") || value.includes("Billedet er gemt");
+  }, null, { timeout: 20000 });
+  const topGalleryItem = await pageA.evaluate(async caption => {
+    const { data, error } = await window.dominusSupabase.from("private_gallery_items")
+      .select("id,owner_id,object_path,caption").eq("caption", caption).single();
+    if (error) throw error;
+    return data;
+  }, topPhotoCaption);
+  assert.equal(topGalleryItem.owner_id, ids[0]);
+
+  const governingGalleryToggle = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
+  await governingGalleryToggle.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await governingGalleryToggle.isChecked(), false,
+    "Top's own gallery must be private until explicitly shared");
+  await governingGalleryToggle.check();
+  await pageA.locator("#privateGalleryStatus").getByText("Galleriet deles i denne relation.").waitFor({ state: "visible", timeout: 15000 });
+
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#privateGalleryRelationship").selectOption(relationshipId);
+  await pageB.locator("#privateGalleryItems").getByText(topPhotoCaption).waitFor({ state: "visible", timeout: 15000 });
+  const subCanReadGrantedTopGallery = await pageB.evaluate(async ({ ownerId, caption }) => {
+    const { data, error } = await window.dominusSupabase.from("private_gallery_items")
+      .select("id,owner_id,caption").eq("owner_id", ownerId).eq("caption", caption).single();
+    if (error) throw error;
+    return data.owner_id === ownerId;
+  }, { ownerId: ids[0], caption: topPhotoCaption });
+  assert.equal(subCanReadGrantedTopGallery, true, "Sub/Slave can see Top's gallery only after Top grants access");
+
+  await pageA.reload({ waitUntil: "domcontentloaded" });
+  await pageA.locator("#tab-profile").click();
+  const topToggleAfterReload = pageA.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
+  await topToggleAfterReload.waitFor({ state: "visible", timeout: 15000 });
+  await topToggleAfterReload.uncheck();
+  await pageA.locator("#privateGalleryStatus").getByText("Deling er trukket tilbage i denne relation.").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.reload({ waitUntil: "domcontentloaded" });
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#privateGalleryRelationship").selectOption(relationshipId);
+  await pageB.locator("#privateGalleryStatus").getByText("Der er ingen billeder tilgængelige i dette galleri.").waitFor({ state: "visible", timeout: 15000 });
+
+  // The Top-owned gallery being closed must not affect Top's automatic access
+  // to the Sub/Slave's gallery.
+  await pageA.locator("#privateGalleryRelationship").selectOption(relationshipId);
+  await pageA.locator("#privateGalleryItems").getByText(photoCaption).waitFor({ state: "visible", timeout: 15000 });
+
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-photo-select").waitFor({ state: "visible", timeout: 20000 });
@@ -455,20 +548,12 @@ try {
   assert.equal(selectedPhotoB.gallery_item_id, galleryPhotoId,
     "The profile owner must see the same relationship photo");
 
-  // The governing participant sees the control for their own gallery;
-  // the Sub/Slave does not receive a control and cannot bypass it through RPC.
+  // The governing participant has a control for their own gallery; the
+  // Sub/Slave has no corresponding control.
   await pageB.locator("#tab-profile").click();
   await pageB.locator("#privateGallerySharing").waitFor({ state: "visible", timeout: 15000 });
   const slaveGalleryToggle = pageB.locator('#privateGallerySharing input[aria-label^="Del mit galleri med"]');
   await slaveGalleryToggle.waitFor({ state: "detached", timeout: 15000 });
-  const forbiddenGalleryChange = await pageB.evaluate(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.rpc("set_relationship_gallery_access", {
-      p_relationship_id: relationshipId, p_enabled: false
-    });
-    return { data, error: error ? { code:error.code, message:error.message } : null };
-  }, relationshipId);
-  assert.ok(forbiddenGalleryChange.error,
-    "The Sub/Slave must not be able to change relationship gallery access");
 
   await pageA.locator("#tab-profile").click();
   await pageA.locator("#privateGallerySharing").waitFor({ state: "visible", timeout: 15000 });
@@ -476,6 +561,8 @@ try {
   await governingGalleryToggle.waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await governingGalleryToggle.count(), 1,
     "The governing participant must see exactly one control for their own gallery");
+  assert.equal(await governingGalleryToggle.isChecked(), false,
+    "The governing participant's own gallery remains unshared after revocation");
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageA);
   await pageA.locator(".relationship-private-photo-image").waitFor({ state: "visible", timeout: 20000 });
