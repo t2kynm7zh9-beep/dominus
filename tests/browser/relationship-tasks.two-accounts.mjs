@@ -110,26 +110,41 @@ try {
   })));
   assert.ok(ids[0] && ids[1] && ids[0] !== ids[1], "Two separate authenticated users are required");
 
-  relationshipId = await pageA.evaluate(async ({ topId, bottomId }) => {
-    const client = window.dominusSupabase;
-    const created = await client.from("relationships").insert({
-      initiator_id: topId,
-      invitee_id: bottomId,
-      initiator_relation_role: "dominant",
-      invitee_relation_role: "slave"
-    }).select("id").single();
-    if (created.error) throw new Error("Relationship invitation setup failed: " + JSON.stringify(created.error));
-    return created.data.id;
-  }, { topId: ids[0], bottomId: ids[1] });
+  // Create and accept the relationship through the actual CONNECT and
+  // DYNAMIC interfaces. No direct relationship-table writes are used here.
+  const publicIdText = await pageB.locator("#profilePublicId").textContent();
+  const publicId = publicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
+  assert.ok(publicId, "The invitee must have a shareable DOMINUS ID");
 
-  const accepted = await pageB.evaluate(async id => {
+  await pageA.locator("#tab-connect").click();
+  await pageA.locator(".connect-search-details").evaluate(node => { node.open = true; });
+  await pageA.locator("#connectSearch").fill(publicId);
+  await pageA.locator(".discover-card").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator(".discover-card").getByRole("button", {
+    name: "Jeg vil være styrende part for dig"
+  }).click();
+  await pageA.waitForFunction(
+    () => document.querySelector("#connectStatus")?.textContent?.includes("Du har foreslået at være styrende part"),
+    null, { timeout: 20000 }
+  );
+
+  await pageB.locator("#tab-dynamic").click();
+  const approveInvitation = pageB.getByRole("button", { name: "Godkend rollefordelingen" });
+  await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
+  await approveInvitation.click();
+
+  const accepted = await pageA.waitForFunction(async ({ topId, bottomId }) => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .update({ status: "active", invitee_relation_role: "slave" })
-      .eq("id", id).select("id,status").single();
+      .select("id,status,initiator_relation_role,invitee_relation_role")
+      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "active")
+      .maybeSingle();
     if (error) throw error;
-    return data;
-  }, relationshipId);
-  assert.equal(accepted.status, "active", "Invitee must accept the relationship");
+    return data || false;
+  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
+  assert.equal(accepted.status, "active", "Invitee must accept the relationship through DYNAMIC");
+  assert.equal(accepted.initiator_relation_role, "dominant");
+  assert.equal(accepted.invitee_relation_role, "slave");
+  relationshipId = accepted.id;
 
   // Participant B's draft must remain private. Once activated, the same list
   // becomes visible to A only through the active relationship-scoped read path.
