@@ -264,6 +264,10 @@ try {
   ]);
   await Promise.all([openDynamic(pageA), openDynamic(pageB)]);
   await pageA.locator(".relationship-boundary-list").getByText("Din relation har ikke delt en aktiv grænseliste.").waitFor({ state: "visible", timeout: 15000 });
+  await pageA.locator("#dynamic .relationship-online-setting").waitFor({ state: "visible", timeout: 15000 });
+  await pageB.locator("#dynamic").getByText("Online-synlighed for denne relation styres af den styrende part.").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await pageB.locator("#dynamic .relationship-online-setting").count(), 0,
+    "Sub/Slave must not see the online visibility control in the Control Room");
 
   // Online presence is relationship-scoped and controlled only by Top.
   // Verify the actual rendered indicator from the other authenticated account,
@@ -789,6 +793,8 @@ try {
       "standalone Help tab and shortcuts work without opening chat",
       "six-tab navigation fits a 390px mobile viewport without overlap",
       "direct Connect invitation and accepted relationship",
+      "Top sees the online visibility control in the Control Room",
+      "Sub/Slave sees no online visibility control in the Control Room",
       "Top can opt into relationship-scoped online presence",
       "Sub/Slave sees the opted-in Top online indicator but cannot publish their own",
       "withdrawing online visibility immediately removes the indicator",
