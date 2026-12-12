@@ -17268,6 +17268,7 @@ comment on function public.can_view_private_gallery(uuid,uuid) is
 comment on function public.set_relationship_gallery_access(uuid,boolean) is
   'Only dominant or undefined relationship participant may grant/revoke access to their own private gallery.';
 
+-- ===== supabase/migrations/20261212160000_private_physical_roulette_options.sql =====
 -- Keep the private physical Roulette path feature-complete: prerequisites are
 -- stored atomically before the private result is returned to its creator.
 create or replace function public.create_top_only_roulette_session_with_options(
