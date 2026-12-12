@@ -128,6 +128,14 @@ try {
   await exactProfileCard.getByRole("button", {
     name: "Jeg vil være styrende part for dig"
   }).click();
+  // Confirm the click reached the asynchronous send handler and that it
+  // returned a terminal UI result before checking the recipient's DB view.
+  await pageA.waitForFunction(() => {
+    const message = document.getElementById("connectStatus")?.textContent || "";
+    return Boolean(message && !message.includes("Sender Connect-anmodning") &&
+      !message.includes("ID'et matcher en profil"));
+  }, null, { timeout: 15000 });
+  const senderStatus = await pageA.locator("#connectStatus").textContent();
   // Private-ID invitations may intentionally be hidden from the sender's
   // relationship listing. Verify delivery through the recipient's authorized
   // view, which is the participant who must act on the invitation.
@@ -139,7 +147,7 @@ try {
     if (error) throw error;
     return data || false;
   }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  const connectStatusText = await pageA.locator("#connectStatus").textContent().catch(() => "Connect-status ikke tilgængelig");
+  const connectStatusText = senderStatus || "Connect-status ikke tilgængelig";
   assert.ok(invitation?.id,
     "The Connect invitation must persist and be visible to its recipient. Sender UI status: " + (connectStatusText || "(tom)"));
   assert.equal(invitation.status, "pending", "The invitation must remain pending until the invitee accepts");
