@@ -450,33 +450,6 @@
     resultHost.append(card);
   }
 
-  async function readTaskOptions(session) {
-    if(!session || busy) return;
-    await runAction(async requestedUserId=>{
-      const {error}=await client.rpc("approve_my_roulette_soft_boundary",{
-        target_session_id:session.id
-      });
-      if(user?.id!==requestedUserId) return;
-      if(error) return say("Din godkendelse kunne ikke registreres. Opgaven forbliver blokeret.","error");
-      say("Din godkendelse gælder kun denne aktivitet og udløber efter højst 15 minutter.","success");
-      await refresh();
-    },"Din godkendelse kunne ikke registreres på grund af en forbindelsesfejl.");
-  }
-
-  async function withdrawSoftBoundary(session) {
-    if(!session || busy) return;
-    if(!window.confirm("Træk din godkendelse af denne konkrete aktivitet tilbage? Opgaven kan ikke accepteres, før du eventuelt godkender igen.")) return;
-    await runAction(async requestedUserId=>{
-      const {error}=await client.rpc("withdraw_my_roulette_soft_boundary_approval",{
-        target_session_id:session.id
-      });
-      if(user?.id!==requestedUserId) return;
-      if(error) return say("Din godkendelse kunne ikke trækkes tilbage.","error");
-      say("Din godkendelse er trukket tilbage. Opgaven er igen blokeret for accept.","success");
-      await refresh();
-    },"Din godkendelse kunne ikke trækkes tilbage på grund af en forbindelsesfejl.");
-  }
-
   function readTaskOptions() {
     return {
       clothing: (clothingInput?.value || "").trim(),
