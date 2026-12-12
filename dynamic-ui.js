@@ -2156,7 +2156,7 @@
     const requestedUserId=user.id;
     const current = relationships.find(r=>r.id===id);
     if (!current) return;
-    if (state==="paused" || (state==="active" && current.status==="paused")) {
+    if (state==="active" && current.status==="paused") {
       const roles=relationshipRoles(current);
       const bothUndecided=roles.mine==="undefined"&&roles.other==="undefined";
       if (roles.mine!=="dominant"&&!bothUndecided) {
