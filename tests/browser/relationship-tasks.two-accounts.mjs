@@ -164,15 +164,33 @@ try {
   await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
   await approveInvitation.click();
 
-  const accepted = await pageB.waitForFunction(async ({ topId, bottomId }) => {
+  // Wait for the UI handler to report a terminal result, then inspect the
+  // exact invitation row. This preserves the RPC/UI error context instead of
+  // turning a missing active row into an opaque undefined.status assertion.
+  await pageB.waitForFunction(() => {
+    const message = document.getElementById("dynamicStatus")?.textContent || "";
+    return message.includes("Rollefordelingen er godkendt") ||
+      message.includes("Relationens status kunne ikke ændres") ||
+      message.includes("Handlingen kunne ikke gennemføres") ||
+      message.includes("Kun modtageren kan acceptere");
+  }, null, { timeout: 20000 });
+  const acceptanceUiStatus = await pageB.locator("#dynamicStatus").textContent();
+  const acceptanceRead = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("id,status,initiator_relation_role,invitee_relation_role")
-      .eq("initiator_id", topId).eq("invitee_id", bottomId).eq("status", "active")
-      .maybeSingle();
-    if (error) throw error;
-    return data || false;
-  }, { topId: ids[0], bottomId: ids[1] }, { timeout: 20000 }).then(handle => handle.jsonValue());
-  assert.equal(accepted.status, "active", "Invitee must accept the relationship through DYNAMIC");
+      .select("id,status,accepted_at,initiator_relation_role,invitee_relation_role")
+      .eq("id", relationshipId).maybeSingle();
+    return {
+      data,
+      error: error ? { code: error.code, message: error.message, details: error.details, hint: error.hint } : null
+    };
+  }, invitation.id);
+  const accepted = acceptanceRead.data;
+  assert.equal(accepted?.status, "active",
+    "Invitee must accept the relationship through DYNAMIC. " +
+    JSON.stringify({ acceptanceUiStatus, acceptanceRead }));
+  assert.ok(accepted?.accepted_at,
+    "Accepted relationship must have a server-managed acceptance timestamp. " +
+    JSON.stringify({ acceptanceUiStatus, acceptanceRead }));
   assert.equal(accepted.initiator_relation_role, "dominant",
     "The accepted relationship must retain the inviter's governing role");
   assert.equal(accepted.invitee_relation_role, "slave",
