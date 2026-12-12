@@ -682,8 +682,6 @@
           onlineToggle.disabled=false;
         }
       });
-    } else if (relationship.status === "active" && ["sub","slave"].includes(roles.mine)) {
-      root.append(el("p","small muted","Online-synlighed for denne relation styres af den styrende part."));
     }
     if (relationship.status === "active" && ["sub","slave"].includes(roles.other)) {
       const photoHost=el("div","control-room-activity");
