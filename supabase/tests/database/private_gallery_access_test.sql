@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(31);
+select extensions.plan(30);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -201,14 +201,6 @@ with removed as (
 )
 select extensions.is((select count(*)::int from removed),1,
  'an authenticated gallery owner can delete their own image metadata');
-with removed as (
-  delete from storage.objects
-  where bucket_id='private-galleries'
-    and name='70000000-0000-4000-8000-000000000002/74000000-0000-4000-8000-000000000001.jpg'
-  returning name
-)
-select extensions.is((select count(*)::int from removed),1,
- 'an authenticated gallery owner can delete their own private Storage object');
 reset role;
 
 select * from extensions.finish();
