@@ -100,7 +100,7 @@ select extensions.is(
 );
 select set_config('request.jwt.claim.sub','86300000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$,
+ $q$select public.get_my_relationship_boundary_list('86400000-0000-4000-8000-000000000001')$q$,
  'P0001','Active relationship participant access required',
  'an unrelated authenticated user cannot read a relationship boundary list'
 );
