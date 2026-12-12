@@ -391,7 +391,7 @@
         spinButton.disabled = true;
       } else {
         say("Resultatet er afsløret. Du skal selv acceptere eller afslå – den anden deltagers svar er privat.");
-        renderRevealed(activeSession,state?.my_decision || null);
+        await renderRevealed(activeSession,state?.my_decision || null);
         setWheelLabel("OPDATÉR", "Tryk for at hente rundens status");
       }
     }
@@ -616,7 +616,7 @@
     },"Dit svar kunne ikke gemmes på grund af en forbindelsesfejl.");
   }
 
-  function renderRevealed(session,myDecision) {
+  async function renderRevealed(session,myDecision) {
     resultHost.replaceChildren();
     const card = el("div","card result scenario-result");
     card.append(el("span","pill","RESULTAT · " + categoryLabel(session.category).toUpperCase()));
@@ -625,6 +625,43 @@
     if (session.completion_criteria) card.append(el("div","notice","Afslutningskriterium: " + personalizeActivityText(session.completion_criteria,session)));
     card.append(el("p","small muted","◷ " + session.duration_minutes + " min · " + (session.mode === "remote" ? "På afstand" : session.mode === "in_person" ? "Fysisk møde" : "Begge dele") + " · Intensitet: " + (session.intensity === "low" ? "Lav" : "Moderat")));
     card.append(el("div","notice","Et ja til at spinne er ikke et ja til aktiviteten. Begge skal acceptere separat, og begge kan altid stoppe."));
+
+    let boundaryReview = null;
+    let boundaryReviewError = false;
+    if (session.display_mode === "shared") {
+      const reviewResult = await client.rpc("get_my_shared_roulette_soft_boundary_review", {
+        target_session_id: session.id
+      });
+      if (activeSession?.id !== session.id) return;
+      boundaryReviewError = !!reviewResult.error;
+      boundaryReview = reviewResult.data;
+      if (boundaryReviewError) {
+        card.append(el("div","notice error","Dine grænser kunne ikke kontrolleres. Aktiviteten er låst, indtil kontrollen lykkes."));
+      } else if (boundaryReview?.required) {
+        const reviewCard = el("div","notice");
+        reviewCard.append(el("strong","","Aktiviteten berører en eller flere af dine bløde grænser."));
+        reviewCard.append(el("p","small","Du skal selv tage stilling til dine egne grænser. Den anden deltager kan ikke godkende på dine vegne."));
+        const list = el("ul","");
+        for (const conflict of (boundaryReview.conflicts || [])) {
+          list.append(el("li","small",
+            conflict.attribute_key.replaceAll("_"," ") + ": din grænse er " + conflict.boundary_value +
+            ", mens aktiviteten er klassificeret som " + conflict.required_value + "."));
+        }
+        reviewCard.append(list);
+        if (boundaryReview.approved) {
+          reviewCard.append(el("p","small success","Din godkendelse gælder kun denne aktivitet og udløber " + new Date(boundaryReview.expires_at).toLocaleTimeString("da-DK") + "."));
+          reviewCard.append(button("Træk min godkendelse tilbage","secondary",()=>withdrawSharedSoftBoundary(session)));
+        } else {
+          reviewCard.append(el("p","small","Et ja gælder kun denne konkrete aktivitet i højst 15 minutter. Det ændrer ikke din grænseprofil. Du kan trække godkendelsen tilbage før accept og altid afslå eller stoppe."));
+          reviewCard.append(button("Jeg godkender kun min egen grænse","",()=>approveSharedSoftBoundary(session)));
+        }
+        card.append(reviewCard);
+      } else {
+        card.append(el("p","small muted","Din grænseprofil er kontrolleret. Ingen af dine bløde grænser kræver særskilt godkendelse for denne aktivitet."));
+      }
+    }
+
+    const canAccept = !boundaryReviewError && (!boundaryReview?.required || boundaryReview.approved);
     if (session.display_mode === "top_only") {
       card.append(el("div","notice","Dette er et forslag – ikke et automatisk ja. Beskriv aktiviteten præcist, og få et tydeligt mundtligt ja, før du bekræfter. Et nej afslutter runden uden konsekvens."));
       const actions=el("div","row");
@@ -636,12 +673,38 @@
       card.append(button("Opdatér status","secondary",refresh));
     } else {
       const actions = el("div","row");
-      actions.append(button("Acceptér","",() => respond("accepted")));
+      if (canAccept) actions.append(button("Acceptér","",() => respond("accepted")));
       actions.append(button("Afslå","secondary",() => respond("declined")));
       card.append(actions);
     }
     card.append(button("Annullér runden","secondary",cancelSession));
     resultHost.append(card);
+  }
+
+  async function approveSharedSoftBoundary(session) {
+    if (!session || busy) return;
+    await runAction(async requestedUserId => {
+      const {error} = await client.rpc("approve_my_shared_roulette_soft_boundary", {
+        target_session_id: session.id
+      });
+      if (user?.id !== requestedUserId) return;
+      if (error) return say("Din personlige grænsegodkendelse kunne ikke registreres. Aktiviteten forbliver blokeret.", "error");
+      say("Din godkendelse er registreret for denne aktivitet alene. Den udløber efter højst 15 minutter.", "success");
+      await refresh();
+    }, "Din personlige grænsegodkendelse kunne ikke registreres på grund af en forbindelsesfejl.");
+  }
+
+  async function withdrawSharedSoftBoundary(session) {
+    if (!session || busy || !window.confirm("Træk din personlige godkendelse tilbage? Aktiviteten kan ikke accepteres, før du eventuelt godkender igen.")) return;
+    await runAction(async requestedUserId => {
+      const {error} = await client.rpc("withdraw_my_roulette_soft_boundary_approval", {
+        target_session_id: session.id
+      });
+      if (user?.id !== requestedUserId) return;
+      if (error) return say("Din godkendelse kunne ikke trækkes tilbage.", "error");
+      say("Din personlige godkendelse er trukket tilbage.", "success");
+      await refresh();
+    }, "Din godkendelse kunne ikke trækkes tilbage på grund af en forbindelsesfejl.");
   }
 
   function renderAccepted(session) {
