@@ -654,7 +654,7 @@ try {
       .eq("task_id", id).eq("event_type", "approved").single();
     if (approvalError) throw approvalError;
     const approvalActor = approvalEvent.actor_id;
-    return { ...data, submissions };
+    return { ...data, submissions, approvalActor };
   }, taskId);
   assert.equal(finalRow.status, "approved");
   assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
