@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(13);
+select extensions.plan(14);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -134,6 +134,15 @@ select extensions.lives_ok(
    current_setting('test.visible_target_public_id'),'dominant'
  )$sql$,
  'a visible, consenting, age-verified sender can invite a visible profile by exact DOMINUS ID'
+);
+
+select extensions.throws_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.visible_target_public_id'),null
+ )$sql$,
+ 'P0001',
+ 'Invalid relationship role proposal',
+ 'a missing relationship role proposal is rejected instead of silently defaulting'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000004',true);
