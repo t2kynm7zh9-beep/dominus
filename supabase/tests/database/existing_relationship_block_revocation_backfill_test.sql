@@ -12,26 +12,30 @@ insert into auth.users (
   ('92000000-0000-4000-8000-000000000001','authenticated','authenticated','block-backfill-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('92000000-0000-4000-8000-000000000002','authenticated','authenticated','block-backfill-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 insert into public.relationships (
   id, initiator_id, invitee_id, status
 ) values (
   '92000000-0000-4000-8000-000000000010',
   '92000000-0000-4000-8000-000000000001',
   '92000000-0000-4000-8000-000000000002',
-  'active'
+  'pending'
 );
 
--- Simulate an existing block row that predates installation of the trigger.
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='active'
+where id='92000000-0000-4000-8000-000000000010';
+
+-- Model a historical block inserted before the durable-revocation trigger
+-- existed. Fixture setup runs as the database owner, then the test applies
+-- the exact backfill statement from the migration.
+reset role;
 insert into public.blocks(blocker_id, blocked_id)
 values (
   '92000000-0000-4000-8000-000000000001',
   '92000000-0000-4000-8000-000000000002'
 );
-
--- Remove the trigger-created row to model the historical state immediately
--- before the new backfill migration runs.
-delete from public.relationship_access_revocations
-where relationship_id='92000000-0000-4000-8000-000000000010';
 
 -- Execute the same idempotent backfill statement as the migration.
 insert into public.relationship_access_revocations (
