@@ -1390,7 +1390,8 @@
     }
     const items=tasks||[];
     const pending=items.filter(task=>task.status==="proposed");
-    const active=items.filter(task=>["accepted","submitted","revision_requested"].includes(task.status));
+    const submitted=items.filter(task=>task.status==="submitted");
+    const active=items.filter(task=>["accepted","revision_requested"].includes(task.status));
     const history=items.filter(task=>["approved","completed","declined","cancelled"].includes(task.status));
     const statusLabels={proposed:"Afventer dit svar",accepted:"Accepteret · afventer indsendelse",submitted:"Indsendt · afventer godkendelse",revision_requested:"Ændringer ønskes",approved:"Godkendt",completed:"Afsluttet",declined:"Afslået",cancelled:"Stoppet"};
     const modeLabels={remote:"Remote",in_person:"Fysisk",hybrid:"Remote eller fysisk"};
