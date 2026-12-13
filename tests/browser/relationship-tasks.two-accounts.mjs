@@ -636,8 +636,8 @@ try {
   await pageA.locator(".task-sent-list").getByText("Indsendt · afventer godkendelse").waitFor({ timeout: 20000 });
   const reviewCard = pageA.locator(".task-sent-list .task-inbox-card").filter({ hasText: title });
   await reviewCard.getByRole("button", { name: "Godkend opgave" }).click();
-  const recipientApprovedCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
-  await recipientApprovedCard.getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
+  const recipientTaskHistory = pageB.locator(".task-inbox-group").filter({ hasText: "Historik" });
+  await recipientTaskHistory.getByText(title, { exact: true }).waitFor({ timeout: 20000 });
   await reviewCard.getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
 
   const finalRow = await pageA.evaluate(async id => {
