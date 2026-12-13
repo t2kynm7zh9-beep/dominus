@@ -18558,6 +18558,7 @@ begin
   if not found or v_task.status <> 'submitted' then
     raise exception 'Only a submitted task can be returned for revision';
   end if;
+  perform 1 from public.relationships where id=v_task.relationship_id for update;
   if not public.can_review_relationship_task(v_task.id) then
     raise exception 'Only the assigned Top can request a revision';
   end if;
@@ -18584,6 +18585,7 @@ begin
   if not found or v_task.status <> 'submitted' then
     raise exception 'Only a submitted task can be approved';
   end if;
+  perform 1 from public.relationships where id=v_task.relationship_id for update;
   if not public.can_review_relationship_task(v_task.id) then
     raise exception 'Only the assigned Top can approve this task';
   end if;
@@ -18995,6 +18997,7 @@ set search_path = ''
 as $$
 declare
   v_task public.relationship_tasks%rowtype;
+  v_relationship public.relationships%rowtype;
   v_submission_id uuid;
   v_prefix text;
 begin
@@ -19006,6 +19009,11 @@ begin
   if not v_task.approval_required then raise exception 'This task does not use approval workflow'; end if;
   if v_task.status not in ('accepted','revision_requested') then
     raise exception 'Only accepted tasks or tasks requiring revision can be submitted';
+  end if;
+  select * into v_relationship from public.relationships
+  where id=v_task.relationship_id for update;
+  if not found or v_relationship.status <> 'active' then
+    raise exception 'Task submission is unavailable for this relationship';
   end if;
   if not public.can_submit_relationship_task(v_task.id) then
     raise exception 'The current relationship roles or permissions no longer allow submission';
