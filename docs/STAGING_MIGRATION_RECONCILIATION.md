@@ -8,8 +8,8 @@ Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
 This section supersedes earlier candidate-count and CI snapshots below where the numbers differ. It does **not** resolve live staging schema parity or authorize a deployment.
 
-- Current PR: #22, draft, branch `release-candidate/staging-clean-2026-12-13`, head `3f7f119f0d999d7b073bcdef078fcf1a96ba1e73`.
-- Current PR workflow: `49152042259`; `database-tests`, `frontend-syntax`, and `intelligence-function-check` all completed successfully.
+- Current PR: #22, draft, branch `release-candidate/staging-clean-2026-12-13`. The application-code snapshot validated by CI is `0fc542af67d90267dffb11b6c9aecd282dc3da50`; the latest documentation-only head is `22bde1584c20b2e57214956bcc4b1523be51e38a`.
+- Application-code PR workflow `49152832032`: `database-tests`, `frontend-syntax`, and `intelligence-function-check` all completed successfully. The follow-up documentation-only push workflow `49152935464` has its two non-database jobs green and its database job still running at the time of this note.
 - The database job confirmed that `supabase/setup_dev.sql` exactly matches all **150 ordered migration files**. The migration immutability check found **119 new forward-only migrations** and no edits/deletions to the 31 migration files already on the staging base.
 - The clean-database run executed **49 pgTAP SQL test files**. Both two-account browser scenarios passed: private gallery metadata/Storage isolation, and relationship/task lifecycle (including Help, Connect, chat/realtime, online visibility, Roulette, boundary sharing/withdrawal, task responses, consent withdrawal, report, block, exit, and photo access).
 - A fresh read-only staging migration-ledger query returned **124 records**, **122 distinct names**, and **124 distinct versions**. There are no duplicate version numbers. The two duplicate names remain `refine_chat_history_rls` (versions `20261207111632`, `20261207112554`) and `remove_chat_help_bypass` (versions `20261210194130`, `20261210194700`).
