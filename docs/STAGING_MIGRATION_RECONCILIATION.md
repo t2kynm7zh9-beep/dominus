@@ -446,3 +446,12 @@ A fresh read-only inspection of live staging's `lookup_profile_by_public_id(text
 - Neither correction has been applied to staging.
 
 Do not “fix” this by requiring public visibility for exact-ID lookup. The correct private lookup contract is: the user supplies the exact shared DOMINUS ID; both users must be age-verified, actively consenting, and not blocked in either direction; public visibility is irrelevant to this private lookup.
+
+
+### Direct invitation RPC — invalid null-role handling in live staging
+
+A further read-only inspection of `create_connect_invitation_by_public_id(text,text)` found that live staging validates the proposed role with `target_initiator_role not in (...)` but does not explicitly reject `NULL`. In PL/pgSQL, that comparison evaluates to NULL rather than TRUE, so a NULL role can pass this particular validation branch and fall through the role mapping's `else` case as `undefined`.
+
+The release-candidate migration explicitly checks `target_initiator_role is null OR target_initiator_role not in (...)` and raises an error, closing that validation gap. The same candidate function retains the exact-ID-only lookup and bilateral consent/age/block checks. This candidate fix is not deployed to staging.
+
+This is another reason not to treat the current staging Connect RPC as beta-ready. Add a regression assertion that a NULL role proposal is rejected, alongside valid `dominant`, `slave`, and `undefined` proposals, before any approved staging rollout.
