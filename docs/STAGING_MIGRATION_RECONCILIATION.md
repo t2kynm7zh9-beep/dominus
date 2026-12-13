@@ -599,3 +599,13 @@ The candidate's final migration `20261209230000_roulette_chat_only_entry_and_pri
 - The candidate migration `20261209230000_roulette_chat_only_entry_and_privacy.sql` revokes execution from `PUBLIC`, `anon`, and `authenticated`. The candidate pgTAP test asserts that an assigned Sub/Slave receives permission denied when calling the legacy RPC.
 - Therefore the candidate correction is CI-validated, while the live staging vulnerability remains open until an approved forward-only migration is applied after migration-history and native schema-only reconciliation.
 - No staging DDL, migration ledger, grants, Auth setting, data, `main`, or production resource was changed during this follow-up. PR #22 remains draft and unmerged.
+
+
+## Follow-up — exact release-candidate head CI confirmation — 13 December 2026
+
+- Release-candidate head: `8b314e1f4965b88ded7cae6a3622c0c8b1f8c333` (PR #22, draft, base `staging`).
+- Push workflow `49154783865` and pull-request workflow `49154788725` both completed successfully on this head. All three jobs passed in both runs: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The PR database job passed the applied-staging-migration immutability guard, generated development-bootstrap parity, local Supabase startup, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship/task lifecycle browser scenario.
+- This is a candidate/ephemeral-CI result only. It does not resolve the staging migration-ledger provenance differences, does not establish native schema-only parity, and does not change the live staging Roulette RPC, Connect, gallery, revocation, or chat authorization gaps.
+- The connected Supabase project actions available for this review expose catalog queries, migration ledger records, and SQL execution, but do not provide a native `supabase db dump --schema-only` or a CLI session against both databases. Do not label a catalog inventory as a schema dump or claim parity from it. The exact native dump and normalized comparison remain a blocked deliverable pending an authorized CLI/CI environment with access to the staging database connection string and a clean candidate database.
+- No staging DDL, migration ledger, grants, Auth configuration, data, `main`, or production resource was changed. PR #22 remains draft/unmerged.
