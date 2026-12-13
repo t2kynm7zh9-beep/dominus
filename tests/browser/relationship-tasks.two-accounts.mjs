@@ -686,8 +686,7 @@ try {
     dialog.accept(declineReason);
   });
   await declineCard.getByRole("button", { name: "Afslå" }).click();
-  await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
-    .getByText("Afslået", { exact: true }).waitFor({ timeout: 20000 });
+  await declineCard.getByText("Afslået", { exact: true }).waitFor({ timeout: 20000 });
   const declinedRow = await pageA.evaluate(async titleValue => {
     const client = window.dominusSupabase;
     const { data: task, error } = await client.from("relationship_tasks")
