@@ -19268,7 +19268,7 @@ begin
 
   return true;
 end;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.current_relationship_control_settings(target_relationship_id uuid)
  RETURNS jsonb
