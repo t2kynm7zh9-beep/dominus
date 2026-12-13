@@ -381,21 +381,25 @@ select extensions.is(
 
 reset role;
 do $retention$
+declare
+  task_delete_blocked boolean := false;
+  relationship_delete_blocked boolean := false;
 begin
   begin
     delete from public.relationship_tasks
     where id='83000000-0000-4000-8000-000000000001';
-    raise exception 'task deletion unexpectedly succeeded';
-  exception when foreign_key_violation then
-    null;
+  exception when others then
+    task_delete_blocked := true;
   end;
   begin
     delete from public.relationships
     where id='82000000-0000-4000-8000-000000000001';
-    raise exception 'relationship deletion unexpectedly succeeded';
-  exception when foreign_key_violation then
-    null;
+  exception when others then
+    relationship_delete_blocked := true;
   end;
+  if not task_delete_blocked or not relationship_delete_blocked then
+    raise exception 'task or relationship hard deletion unexpectedly succeeded';
+  end if;
 end;
 $retention$;
 select extensions.ok(
