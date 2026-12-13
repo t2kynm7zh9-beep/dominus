@@ -664,6 +664,44 @@ try {
   assert.deepEqual(finalRow.submissions.map(item=>item.submission_number),[1,2],
     "Both immutable submissions must remain in history");
 
+  // A separate approval task must be declined with a reason through the RPC.
+  const declineTitle = `E2E-begrundet-afslag-${runId}`;
+  const declineReason = "Opgaven passer ikke til de aftalte rammer.";
+  await pageA.locator(".task-plan-title").fill(declineTitle);
+  await pageA.locator(".task-plan-description").fill("En separat opgave til kontrol af begrundet afslag.");
+  await pageA.getByRole("button", { name: "Send opgave til accept" }).click();
+  await pageA.locator(".task-sent-list").getByText(declineTitle).waitFor({ state: "visible", timeout: 20000 });
+  const declineCard = pageB.locator(".task-inbox-card").filter({ hasText: declineTitle });
+  await declineCard.waitFor({ state: "visible", timeout: 20000 });
+  pageB.once("dialog", dialog => {
+    assert.equal(dialog.type(), "prompt", "Declining an approval task must request a reason");
+    dialog.accept("");
+  });
+  await declineCard.getByRole("button", { name: "Afslå" }).click();
+  await pageB.waitForFunction(() => document.querySelector("#dynamicStatus")?.textContent?.includes("En begrundelse er nødvendig"),
+    null, { timeout: 10000 });
+  await declineCard.getByRole("button", { name: "Afslå" }).waitFor({ state: "visible", timeout: 10000 });
+  pageB.once("dialog", dialog => {
+    assert.equal(dialog.type(), "prompt", "Decline must collect the reason from the assignee");
+    dialog.accept(declineReason);
+  });
+  await declineCard.getByRole("button", { name: "Afslå" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
+    .getByText("Afslået", { exact: true }).waitFor({ timeout: 20000 });
+  const declinedRow = await pageA.evaluate(async titleValue => {
+    const client = window.dominusSupabase;
+    const { data: task, error } = await client.from("relationship_tasks")
+      .select("id,status,decline_reason").eq("title", titleValue).single();
+    if (error) throw error;
+    const { data: event, error: eventError } = await client.from("relationship_task_events")
+      .select("actor_id,reason").eq("task_id", task.id).eq("event_type", "declined").single();
+    if (eventError) throw eventError;
+    return { ...task, actorId: event.actor_id, eventReason: event.reason };
+  }, declineTitle);
+  assert.equal(declinedRow.status, "declined", "The assignee can decline the task");
+  assert.equal(declinedRow.decline_reason, declineReason, "Decline reason is stored on the task");
+  assert.equal(declinedRow.eventReason, declineReason, "Decline reason is preserved in append-only history");
+  assert.equal(declinedRow.actorId, ids[1], "Only the assigned participant can decline the task");
 
   // A Sub/Slave uploads a private gallery image. The governing participant
   // selects it as the relationship-only profile photo through the control room.
