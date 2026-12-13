@@ -313,6 +313,49 @@ begin
 end;
 $function$;
 
+-- Relationship proposals and role-change history are shared relationship content.
+-- Hide them after a durable block revocation, even if the block is later removed.
+drop policy if exists "participants read visible relationship rulesets" on public.relationship_rulesets;
+create policy "participants read visible relationship rulesets"
+on public.relationship_rulesets for select to authenticated
+using (
+  public.can_access_relationship_content(relationship_id)
+  and public.is_relationship_participant(relationship_id)
+  and ((status <> 'accepted') or (not hide_after_acceptance) or (created_by = (select auth.uid())))
+);
+
+drop policy if exists "participants create ruleset drafts" on public.relationship_rulesets;
+create policy "participants create ruleset drafts"
+on public.relationship_rulesets for insert to authenticated
+with check (
+  public.can_access_relationship_content(relationship_id)
+  and public.is_relationship_participant(relationship_id)
+  and created_by = (select auth.uid())
+  and assigned_to <> (select auth.uid())
+);
+
+drop policy if exists "ruleset participants update proposal state" on public.relationship_rulesets;
+create policy "ruleset participants update proposal state"
+on public.relationship_rulesets for update to authenticated
+using (
+  public.can_access_relationship_content(relationship_id)
+  and public.is_relationship_participant(relationship_id)
+  and ((created_by = (select auth.uid())) or (assigned_to = (select auth.uid())))
+)
+with check (
+  public.can_access_relationship_content(relationship_id)
+  and public.is_relationship_participant(relationship_id)
+  and ((created_by = (select auth.uid())) or (assigned_to = (select auth.uid())))
+);
+
+drop policy if exists relationship_role_change_participant_read on public.relationship_role_change_requests;
+create policy relationship_role_change_participant_read
+on public.relationship_role_change_requests for select to authenticated
+using (
+  public.can_access_relationship_content(relationship_id)
+  and public.is_relationship_participant(relationship_id)
+);
+
 revoke all on function public.set_relationship_gallery_access(uuid,boolean) from public,anon;
 grant execute on function public.set_relationship_gallery_access(uuid,boolean) to authenticated;
 revoke all on function public.set_relationship_online_visibility(uuid,boolean) from public,anon;
