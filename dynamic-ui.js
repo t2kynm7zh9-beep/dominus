@@ -381,7 +381,7 @@
     const panel=el("section","task-planning-panel");
     panel.append(el("strong","","Opret og administrér opgaver"));
     const bothUndecided=roles.mine==="undefined" && roles.other==="undefined";
-    const canAssign=roles.mine==="dominant" || bothUndecided;
+    const canAssign=roles.mine==="dominant" || (roles.mine==="undefined" && ["sub","slave"].includes(roles.other)) || bothUndecided;
     panel.append(el("p","small muted",bothUndecided
       ?"I er begge Ubestemt. I kan derfor begge foreslå opgaver til hinanden, indtil I har aftalt roller."
       :"Opgaver foreslås af den styrende part og sendes til modpartens frivillige accept."));
