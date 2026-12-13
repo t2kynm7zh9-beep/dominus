@@ -14,7 +14,8 @@ Status: prepared for a closed, invite-only beta. This document does not authoriz
 
 ### Engineering and security
 
-- [x] Candidate-head CI fully green: database tests, frontend syntax, Intelligence type-check, migration immutability, generated-bootstrap parity, and both two-account browser workflows.
+- [x] Application/security baseline fully green in workflow 49163887243: database tests, frontend syntax, Intelligence type-check, migration immutability, generated-bootstrap parity, and both two-account browser workflows.
+- [ ] Revalidate the latest 907-assertion test/error-contract follow-up and docs on the current PR head in workflow 49164654953.
 - [x] pgTAP suite passed: 906 assertions on workflow 49163887243.
 - [x] Two independent authenticated browser sessions verified private-gallery isolation and relationship/task lifecycle.
 - [ ] Reconcile the live staging migration ledger, including the duplicate `refine_chat_history_rls` and `remove_chat_help_bypass` entries, against their original migration provenance.
