@@ -5,6 +5,7 @@
 alter table public.relationship_tasks
   add column if not exists approval_required boolean not null default false,
   add column if not exists evidence_required boolean not null default false,
+  add column if not exists submission_count integer not null default 0,
   add column if not exists approved_at timestamptz,
   add column if not exists revision_reason text,
   add column if not exists decline_reason text;
