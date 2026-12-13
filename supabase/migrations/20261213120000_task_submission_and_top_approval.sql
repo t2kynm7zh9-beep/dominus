@@ -972,3 +972,114 @@ $$;
 
 revoke all on function public.submit_relationship_task(uuid,text,text) from public, anon;
 grant execute on function public.submit_relationship_task(uuid,text,text) to authenticated;
+
+
+-- Preserve audit history if a task or relationship is deleted. This intentionally
+-- blocks hard deletion until a dedicated retention/anonymization workflow exists.
+alter table public.relationship_task_submissions
+  drop constraint if exists relationship_task_submissions_task_id_fkey,
+  drop constraint if exists relationship_task_submissions_relationship_id_fkey;
+alter table public.relationship_task_submissions
+  add constraint relationship_task_submissions_task_id_fkey
+    foreign key (task_id) references public.relationship_tasks(id) on delete restrict,
+  add constraint relationship_task_submissions_relationship_id_fkey
+    foreign key (relationship_id) references public.relationships(id) on delete restrict;
+
+alter table public.relationship_task_events
+  drop constraint if exists relationship_task_events_task_id_fkey,
+  drop constraint if exists relationship_task_events_relationship_id_fkey;
+alter table public.relationship_task_events
+  add constraint relationship_task_events_task_id_fkey
+    foreign key (task_id) references public.relationship_tasks(id) on delete restrict,
+  add constraint relationship_task_events_relationship_id_fkey
+    foreign key (relationship_id) references public.relationships(id) on delete restrict;
+
+-- submission_count and decline_reason are server-managed. Direct table writes
+-- cannot forge a submission sequence or alter the reason attached to a decline.
+create or replace function public.guard_relationship_task_approval_options()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  creator_role text;
+  assignee_role text;
+begin
+  if tg_op = 'INSERT' then
+    if not new.approval_required
+       and current_setting('dominus.legacy_task_fixture',true) is distinct from 'on' then
+      raise exception 'New tasks must use the approval workflow';
+    end if;
+    if new.evidence_required and not new.approval_required then
+      raise exception 'Evidence requirement needs the approval workflow';
+    end if;
+    if new.approval_required then
+      select * into rel from public.relationships r
+      where r.id=new.relationship_id and r.status='active'
+        and auth.uid() in (r.initiator_id,r.invitee_id)
+        and new.assigned_to in (r.initiator_id,r.invitee_id)
+        and new.assigned_to<>auth.uid();
+      if not found then raise exception 'Approval tasks require an active relationship and the other participant'; end if;
+      if rel.initiator_id=new.created_by then
+        creator_role:=coalesce(rel.initiator_relation_role,'undefined');
+        assignee_role:=coalesce(rel.invitee_relation_role,'undefined');
+      else
+        creator_role:=coalesce(rel.invitee_relation_role,'undefined');
+        assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
+      end if;
+      if not (
+        (creator_role='dominant' and assignee_role in ('sub','slave'))
+        or (creator_role='undefined' and assignee_role='undefined')
+      ) then raise exception 'Only the relationship Top can create an approval task'; end if;
+    end if;
+    return new;
+  end if;
+
+  if new.approval_required is distinct from old.approval_required
+     or new.evidence_required is distinct from old.evidence_required then
+    raise exception 'Task approval and evidence requirements are immutable after creation';
+  end if;
+  if new.submission_count is distinct from old.submission_count
+     and current_setting('dominus.task_approval_rpc',true) is distinct from 'on' then
+    raise exception 'Submission count is server-managed';
+  end if;
+  if new.decline_reason is distinct from old.decline_reason
+     and current_setting('dominus.task_decline_rpc',true) is distinct from 'on' then
+    raise exception 'Decline reason is server-managed';
+  end if;
+  if new.status is distinct from old.status then
+    if new.status in ('submitted','revision_requested','approved')
+       and current_setting('dominus.task_approval_rpc',true) is distinct from 'on' then
+      raise exception 'This task transition requires its authorized RPC';
+    end if;
+    if old.approval_required and old.status='accepted' and new.status='completed' then
+      raise exception 'Approval tasks must be submitted and approved before completion';
+    end if;
+    if old.approval_required and old.status='accepted' and new.status='declined'
+       and nullif(btrim(new.decline_reason),'') is null then
+      raise exception 'A decline reason is required';
+    end if;
+  end if;
+  if current_setting('dominus.task_approval_rpc',true) is distinct from 'on'
+     and (
+       new.approved_at is distinct from old.approved_at
+       or new.revision_reason is distinct from old.revision_reason
+     ) then
+    raise exception 'Task review metadata is server-managed';
+  end if;
+  if new.status='revision_requested' and nullif(btrim(new.revision_reason),'') is null then
+    raise exception 'A revision reason is required';
+  end if;
+  if new.status='approved' and new.approved_at is null then
+    raise exception 'Approval metadata is required';
+  end if;
+  return new;
+end;
+$$;
+
+-- Revoke all task review writes from direct client table updates. The narrow
+-- status/response_note grant from the original migration remains in place.
+revoke update (submission_count, approved_at, revision_reason, decline_reason)
+  on public.relationship_tasks from authenticated;
