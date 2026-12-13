@@ -917,7 +917,8 @@ try {
   await declinedCard.getByRole("button", { name: "Afslå" }).click();
   await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
     .getByText(declinedTitle).waitFor({ timeout: 20000 });
-  await pageA.locator(".task-sent-list").getByText("Afslået").waitFor({ timeout: 20000 });
+  const declinedSenderCard = pageA.locator(".task-sent-list .task-inbox-card").filter({ hasText: declinedTitle });
+  await declinedSenderCard.getByText("Afslået", { exact: true }).waitFor({ timeout: 20000 });
   const declinedRow = await pageA.evaluate(async id => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
       .select("status").eq("id", id).single();
