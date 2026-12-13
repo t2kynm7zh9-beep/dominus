@@ -19579,7 +19579,8 @@ begin
       and conversation_row.requester_id in (r.initiator_id,r.invitee_id)
       and conversation_row.recipient_id in (r.initiator_id,r.invitee_id)
     for update;
-  if not found or relationship_row.status<>'active' then
+  if not found or relationship_row.status<>'active'
+     or not public.can_access_relationship_content(relationship_row.id) then
     raise exception 'The relationship must be active to send messages';
   end if;
   other_user_id:=case when auth.uid()=conversation_row.requester_id then conversation_row.recipient_id else conversation_row.requester_id end;
