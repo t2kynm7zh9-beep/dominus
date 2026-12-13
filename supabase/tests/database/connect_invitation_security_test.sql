@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(15);
+select extensions.plan(17);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -13,7 +13,8 @@ insert into auth.users (
   ('91000000-0000-4000-8000-000000000002','authenticated','authenticated','invite-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000003','authenticated','authenticated','invite-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000004','authenticated','authenticated','invite-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  ('91000000-0000-4000-8000-000000000005','authenticated','authenticated','invite-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+  ('91000000-0000-4000-8000-000000000005','authenticated','authenticated','invite-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  '91000000-0000-4000-8000-000000000006','authenticated','authenticated','invite-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
@@ -21,7 +22,8 @@ values
  ('91000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000003','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000004','test-fixture','verified',now()),
- ('91000000-0000-4000-8000-000000000005','test-fixture','verified',now());
+ ('91000000-0000-4000-8000-000000000005','test-fixture','verified',now()),
+ ('91000000-0000-4000-8000-000000000006','test-fixture','verified',now());
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
@@ -36,7 +38,8 @@ values
  ('91000000-0000-4000-8000-000000000002','invite_b_test','Invite B','sub','Aarhus',true),
  ('91000000-0000-4000-8000-000000000003','invite_c_test','Invite C','switch','Odense',true),
  ('91000000-0000-4000-8000-000000000004','invite_d_test','Invite D','switch','Odense',false),
- ('91000000-0000-4000-8000-000000000005','invite_e_test','Invite E','switch','Copenhagen',true);
+ ('91000000-0000-4000-8000-000000000005','invite_e_test','Invite E','switch','Copenhagen',true),
+ ('91000000-0000-4000-8000-000000000006','invite_f_test','Invite F','switch','Roskilde',true);
 
 -- Keep only exact fixture IDs available to the authenticated test role.
 -- The profiles table itself intentionally has no direct SELECT grant.
@@ -48,7 +51,8 @@ insert into connect_invite_test_ids(user_id,public_id)
 select id,public_id from public.profiles
 where id in (
  '91000000-0000-4000-8000-000000000004',
- '91000000-0000-4000-8000-000000000005'
+ '91000000-0000-4000-8000-000000000005',
+ '91000000-0000-4000-8000-000000000006'
 );
 grant select on connect_invite_test_ids to authenticated;
 
@@ -129,6 +133,12 @@ select set_config(
  true
 );
 
+select set_config(
+ 'test.no_consent_target_public_id',
+ (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000006'),
+ true
+);
+
 select extensions.lives_ok(
  $sql$select public.create_connect_invitation_by_public_id(
    current_setting('test.visible_target_public_id'),'dominant'
@@ -188,6 +198,21 @@ select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.visible_target_public_id'))),
  0,
  'a user without active profile consent cannot resolve a private DOMINUS ID'
+);
+
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.no_consent_target_public_id'),'dominant'
+ )$sql$,
+ 'P0001',
+ 'The shared DOMINUS ID is invalid or its owner is not eligible',
+ 'a visible sender cannot invite a recipient without active profile consent'
+);
+select extensions.is(
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.no_consent_target_public_id'))),
+ 0,
+ 'private-ID lookup does not reveal a visible recipient without active profile consent'
 );
 
 reset role;
