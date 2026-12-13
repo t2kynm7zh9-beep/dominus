@@ -68,6 +68,7 @@ select extensions.throws_ok(
 );
 
 
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $sql$insert into public.relationships(initiator_id,invitee_id)
    values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000004')$sql$,
