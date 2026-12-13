@@ -155,6 +155,13 @@ where id='6a100000-0000-4000-8000-000000000001';
 update public.relationship_rulesets set status='proposed'
 where id='6a100000-0000-4000-8000-000000000002';
 
+select set_config(
+ 'test.blocked_point_action',
+ (select id::text from public.relationship_point_actions
+  where relationship_id='69100000-0000-4000-8000-000000000001'
+    and action_code='skammekrog' and revoked_at is null
+  order by created_at desc limit 1),true
+);
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
 insert into public.blocks(blocker_id,blocked_id)
 values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
@@ -204,7 +211,7 @@ select extensions.is(
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $query$select public.set_relationship_online_visibility('69100000-0000-4000-8000-000000000001',true)$query$,
- 'P0001','Active relationship required',
+ 'P0001','Relationship access is unavailable',
  'Top cannot change online visibility after the relationship is blocked'
 );
 select extensions.throws_ok(
@@ -213,7 +220,7 @@ select extensions.throws_ok(
  'Top cannot change chat silence after the relationship is blocked'
 );
 select extensions.throws_ok(
- $query$select public.update_submissive_chat_controls('69100000-0000-4000-8000-000000000001',2)$query$,
+ $query$select public.update_submissive_chat_controls('69100000-0000-4000-8000-000000000001',2::smallint)$query$,
  'P0001','Only the assigned Top or a participant in an undecided relationship may set chat controls',
  'Top cannot change chat limits after the relationship is blocked'
 );
@@ -241,7 +248,7 @@ select extensions.throws_ok(
  'Top cannot apply a point action after the relationship is blocked'
 );
 select extensions.throws_ok(
- $query$select public.revoke_relationship_point_action((select id from public.relationship_point_actions where relationship_id='69100000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1))$query$,
+ $query$select public.revoke_relationship_point_action(current_setting('test.blocked_point_action')::uuid)$query$,
  'P0001','Relationship access is unavailable',
  'Top cannot mutate an existing point action after the relationship is blocked'
 );
