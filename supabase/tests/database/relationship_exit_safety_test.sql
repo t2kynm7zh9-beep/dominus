@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(10);
+select extensions.plan(11);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -144,12 +144,15 @@ select extensions.ok(
   from public.relationships where id='69100000-0000-4000-8000-000000000001'),
  'relationship remains active and Skammekrog silence remains active after report and block'
 );
-update public.relationships set status='ended'
-where id='69100000-0000-4000-8000-000000000001';
+select extensions.is(
+ public.end_relationship('69100000-0000-4000-8000-000000000001'),
+ 'ended',
+ 'authenticated Sub/Slave can end the relationship through the exit RPC after blocking Top'
+);
 select extensions.is(
  (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
  'ended',
- 'authenticated Sub/Slave can end the relationship while Skammekrog and chat silence are active'
+ 'relationship ends while Skammekrog and chat silence are active'
 );
 
 reset role;
