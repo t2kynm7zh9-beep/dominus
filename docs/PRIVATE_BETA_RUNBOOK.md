@@ -1,3 +1,13 @@
+## Exact-head verification and live gallery permission finding — 13 December 2026, 21:42 UTC
+
+- Exact PR #22 head: `8089a0fb0157d4a2ef5febe836a78400d316b24b`.
+- Both push workflow `49167277918` and pull-request workflow `49167282228` completed with overall **success** on this exact SHA. All three jobs passed in both runs: database tests, frontend syntax, and Intelligence Edge Function type-check.
+- Database CI passed 51 pgTAP files / 907 assertions and both independent authenticated-browser scenarios: private-gallery isolation and relationship/task lifecycle.
+- Read-only live-staging function inventory: all 91 public SECURITY DEFINER functions have a fixed search_path; 62 are executable by authenticated and all 62 reference auth.uid(). This is an inventory baseline, **not** a completed per-function authorization audit.
+- Additional live-staging finding: the currently deployed `set_relationship_gallery_access(uuid,boolean)` accepts all four relationship roles and lets any participant update the permission row for their own gallery. That does not satisfy the product rule that only Dominant/Ubestemt may manage their own gallery access. The candidate migration `20261212140000_asymmetric_gallery_authority.sql` explicitly restricts the setter to Dominant/Ubestemt and the 35-assertion test verifies Sub/Slave calls are rejected. Candidate code is CI-validated; live staging has not been changed.
+- Roulette stop RPCs currently permit either relationship participant to stop an accepted session. This has not been changed: stopping may be a safety control and must remain available unless a separate product/safety decision says otherwise.
+- PR #22 remains draft and unmerged. Historical migration provenance, native schema-only parity, live Auth leaked-password protection, full per-function authorization review, and privacy/operational gates remain open. No live staging DDL, grants, Auth setting, `main`, or production deployment was changed.
+
 ## Latest exact-head verification — 13 December 2026, 21:37 UTC
 
 - Exact PR #22 head: `4759826a37983597b27ceb4efd95f00a141b829b`.
