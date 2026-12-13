@@ -796,3 +796,5 @@ begin
   return new;
 end;
 $$;
+
+grant select on public.relationship_task_submissions, public.relationship_task_events to authenticated;
