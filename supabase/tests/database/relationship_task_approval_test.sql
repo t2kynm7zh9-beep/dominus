@@ -3,7 +3,17 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(57);
+select extensions.plan(58);
+select extensions.ok(
+ exists (
+   select 1 from storage.buckets
+   where id='relationship-task-evidence'
+     and public=false
+     and file_size_limit=10485760
+     and allowed_mime_types=array['image/jpeg','image/png','image/webp','application/pdf']::text[]
+ ),
+ 'private evidence bucket enforces a 10 MB limit and an explicit safe MIME allowlist'
+);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
