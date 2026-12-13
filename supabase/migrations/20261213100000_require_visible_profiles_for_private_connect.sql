@@ -1,6 +1,6 @@
--- Exact DOMINUS-ID lookup avoids public-directory and arbitrary name search,
--- but it does not bypass the explicit profile-visibility requirement. Both
--- participants must remain visible, age-verified and actively consenting.
+-- Exact DOMINUS-ID lookup is a private, user-initiated discovery path, not a
+-- public directory. Visibility is not required when both users share an exact
+-- ID; age verification, active consent and mutual block checks still apply.
 create or replace function public.lookup_profile_by_public_id(p_public_id text)
 returns table (
   id uuid,
@@ -23,15 +23,8 @@ as $$
     and p_public_id ~ '^DOM-[0-9A-F]{32}$'
     and p.public_id = p_public_id
     and p.id <> auth.uid()
-    and p.is_visible = true
     and public.is_age_verified(auth.uid())
     and public.has_active_profile_consent(auth.uid())
-    and exists (
-      select 1
-      from public.profiles own_profile
-      where own_profile.id = auth.uid()
-        and own_profile.is_visible = true
-    )
     and public.is_age_verified(p.id)
     and public.has_active_profile_consent(p.id)
     and not exists (
@@ -70,20 +63,14 @@ begin
   end if;
 
   if not public.is_age_verified(auth.uid())
-     or not public.has_active_profile_consent(auth.uid())
-     or not exists (
-       select 1 from public.profiles own_profile
-       where own_profile.id = auth.uid()
-         and own_profile.is_visible = true
-     ) then
-    raise exception 'Your visible, age-verified profile and active consent are required';
+     or not public.has_active_profile_consent(auth.uid()) then
+    raise exception 'Your age-verified profile and active consent are required';
   end if;
 
   select p.id into recipient_id
   from public.profiles p
   where p.public_id = target_public_id
     and p.id <> auth.uid()
-    and p.is_visible = true
 ;
 
   if not found
@@ -132,6 +119,6 @@ revoke all on function public.create_connect_invitation_by_public_id(text,text) 
 grant execute on function public.create_connect_invitation_by_public_id(text,text) to authenticated;
 
 comment on function public.lookup_profile_by_public_id(text) is
-  'Resolves one exact DOMINUS ID only when both participants are visible, age-verified, actively consenting and not mutually blocked.';
+  'Resolves one exact shared DOMINUS ID regardless of public visibility, only when both participants are age-verified, actively consenting and not mutually blocked.';
 comment on function public.create_connect_invitation_by_public_id(text,text) is
-  'Creates a direct Connect invitation by exact DOMINUS ID only when both participants are visible, age-verified, actively consenting and not mutually blocked.';
+  'Creates a direct Connect invitation by exact shared DOMINUS ID regardless of public visibility, only when both participants are age-verified, actively consenting and not mutually blocked.';
