@@ -895,20 +895,6 @@ try {
   await subRelationshipCard.getByRole("button", { name: "Afslut relation" })
     .waitFor({ state: "visible", timeout: 15000 });
 
-  // Withdraw own consent, report and block Top while the relationship is still
-  // active and Skammekrog silence plus permission-to-ask are enabled.
-  await pageB.locator("#tab-profile").click();
-  await pageB.locator("#withdrawProfileConsentBtn").waitFor({ state: "visible", timeout: 15000 });
-  pageB.once("dialog", dialog => dialog.accept());
-  await pageB.locator("#withdrawProfileConsentBtn").click();
-  await pageB.waitForFunction(() =>
-    document.querySelector("#profileEditorStatus")?.textContent?.includes("trukket tilbage"),
-    null, { timeout: 15000 }
-  ).catch(async () => {
-    const state = await pageB.locator("#profileEditorStatus").textContent();
-    if (!state?.toLowerCase().includes("samtykke")) throw new Error("Profile consent withdrawal did not complete: " + state);
-  });
-
   await pageB.locator("#tab-connect").click();
   const topPublicIdText = await pageA.locator("#profilePublicId").textContent();
   const topPublicId = topPublicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
@@ -945,6 +931,29 @@ try {
     return data === false;
   }, relationshipId);
   assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
+
+  // Withdraw own profile consent after completing the safety report/block actions.
+  // Once consent is withdrawn, exact-ID profile discovery must no longer resolve.
+  await pageB.locator("#tab-profile").click();
+  await pageB.locator("#withdrawProfileConsentBtn").waitFor({ state: "visible", timeout: 15000 });
+  pageB.once("dialog", dialog => dialog.accept());
+  await pageB.locator("#withdrawProfileConsentBtn").click();
+  await pageB.waitForFunction(() =>
+    document.querySelector("#profileEditorStatus")?.textContent?.includes("trukket tilbage"),
+    null, { timeout: 15000 }
+  ).catch(async () => {
+    const state = await pageB.locator("#profileEditorStatus").textContent();
+    if (!state?.toLowerCase().includes("samtykke")) throw new Error("Profile consent withdrawal did not complete: " + state);
+  });
+  const lookupAfterConsentWithdrawal = await pageB.evaluate(async publicId => {
+    const { data, error } = await window.dominusSupabase.rpc("lookup_profile_by_public_id", {
+      p_public_id: publicId
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data.length : (data ? 1 : 0);
+  }, topPublicId);
+  assert.equal(lookupAfterConsentWithdrawal, 0,
+    "Withdrawing profile consent must immediately disable exact DOMINUS-ID discovery");
 
   // Remove the block through the block owner's permitted DELETE path. This is
   // deliberately not an access reset: the durable relationship revocation
