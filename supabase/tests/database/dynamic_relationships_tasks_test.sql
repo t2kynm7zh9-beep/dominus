@@ -56,26 +56,18 @@ select extensions.is(
 );
 
 -- Counterproposal role fields must reject NULL explicitly (SQL NULL is not caught by NOT IN).
-select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
-insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
-values (
-  '30000000-0000-4000-8000-000000000004',
-  '20000000-0000-4000-8000-000000000001',
-  '20000000-0000-4000-8000-000000000003',
-  'dominant',
-  'slave'
-);
-select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
+-- Reuse the pending A-B invitation so the test does not create a duplicate pair.
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 select extensions.throws_ok(
   $fn$select public.respond_to_relationship_invitation(
-    '30000000-0000-4000-8000-000000000004','counter',null,null
+    '30000000-0000-4000-8000-000000000001','counter',null,null
   )$fn$,
   'P0001','Invalid role selection',
   'counterproposal rejects both role fields being NULL'
 );
 select extensions.throws_ok(
   $fn$select public.respond_to_relationship_invitation(
-    '30000000-0000-4000-8000-000000000004','counter','dominant',null
+    '30000000-0000-4000-8000-000000000001','counter','dominant',null
   )$fn$,
   'P0001','Invalid role selection',
   'counterproposal rejects one missing role field'
