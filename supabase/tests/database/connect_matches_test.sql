@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(6);
+select extensions.plan(7);
 
 select extensions.ok(
   exists (
@@ -45,6 +45,19 @@ select extensions.ok(
 select extensions.ok(
   not has_table_privilege('authenticated', 'public.age_assurance', 'select'),
   'match access does not expose age assurance records'
+);
+
+select extensions.ok(
+  exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'likes'
+      and policyname = 'users send a like to an eligible profile'
+      and cmd = 'INSERT'
+      and position('has_active_profile_consent' in coalesce(with_check, '')) > 0
+  ),
+  'sending a Connect like requires the sender active profile consent'
 );
 
 select * from extensions.finish();
