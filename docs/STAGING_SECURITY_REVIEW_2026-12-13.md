@@ -39,6 +39,11 @@ A deeper read-only inspection found additional privileged paths that also needed
 - The staging `relationship_ask_requests` table grants `UPDATE` to `authenticated`. Its RLS update policy is participant-only, which is too broad for grant/status state. The candidate removes direct client UPDATE and retains the guarded RPC/trigger path.
 - Staging request-history read policies use participant checks rather than durable relationship access. The candidate replaces them with `can_access_relationship_content(relationship_id)`.
 
+- The same participant-only read-policy pattern existed on point entries, threshold events, point actions, and relationship pause history. The candidate now uses durable relationship access for those direct SELECT paths as well as for the SECURITY DEFINER point RPCs.
+- Remaining relationship-control RPCs for online visibility, chat silence, message limits, and display names also lacked a consistent durable-block check. The candidate now guards those mutations, in addition to the gallery, role-change, ruleset, and task-state RPCs covered by the adjacent hardening migration.
+- A migration-version collision was avoided by assigning the ask-grant trigger change its own unique migration version after the existing `20261213190000_guard_remaining_relationship_controls_after_block.sql` migration. The ordered empty-project bootstrap includes both in the same order as the migration directory.
+
+
 The first CI attempt after revoking direct UPDATE exposed that the chat-message trigger itself consumed a single-message ask grant using the caller's table privileges. The candidate changes that trigger to a fixed-search-path SECURITY DEFINER trigger function, so clients do not need broad UPDATE privileges. This was caught by existing tests and is being revalidated; do not treat the latest changes as green until the full workflow finishes.
 
 ## Required release gates
