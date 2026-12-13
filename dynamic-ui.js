@@ -437,7 +437,7 @@
     target.append(panel);
     const requestedUserId=user?.id;
     const {data:tasks,error}=await client.from("relationship_tasks")
-      .select("id,title,description,due_at,mode,intensity,status,response_note,created_at,accepted_at,completed_at,cancelled_at,approval_required,evidence_required,approved_at,revision_reason,submission_count")
+      .select("id,title,description,due_at,mode,intensity,status,response_note,decline_reason,created_at,accepted_at,completed_at,cancelled_at,approval_required,evidence_required,approved_at,revision_reason,submission_count")
       .eq("relationship_id",relationship.id).eq("created_by",requestedUserId)
       .order("created_at",{ascending:false}).limit(30);
     if(!panel.isConnected||user?.id!==requestedUserId)return;
@@ -452,6 +452,7 @@
       if(task.response_note)row.append(el("p","small muted","Tilbagemelding: "+task.response_note));
       if(task.approval_required)row.append(el("p","small muted",task.evidence_required?"Dokumentation kræves ved indsendelse.":"Dokumentation er valgfri."));
       if(task.revision_reason)row.append(el("p","notice","Ændring ønskes: "+task.revision_reason));
+      if(task.decline_reason)row.append(el("p","small muted","Begrundelse for afslag: "+task.decline_reason));
       if(task.approval_required && ["submitted","revision_requested","approved"].includes(task.status)) {
         const [submissionResult,eventResult]=await Promise.all([
           client.from("relationship_task_submissions").select("id,submission_number,submission_text,evidence_object_path,created_at").eq("task_id",task.id).order("submission_number",{ascending:false}).limit(10),
