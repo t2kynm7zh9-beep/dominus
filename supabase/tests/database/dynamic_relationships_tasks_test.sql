@@ -159,7 +159,7 @@ select extensions.is(
 -- Both participants may stop an accepted task, and the database records the stop time.
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000002',
   '30000000-0000-4000-8000-000000000001',
@@ -168,7 +168,8 @@ insert into public.relationship_tasks (
   'Stoptest fra modtager',
   'Test af modtagerens ret til at stoppe en accepteret opgave.',
   'remote',
-  'low'
+  'low',
+  false
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 update public.relationship_tasks set status='accepted'
@@ -187,7 +188,7 @@ select extensions.ok(
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000003',
   '30000000-0000-4000-8000-000000000001',
@@ -196,7 +197,8 @@ insert into public.relationship_tasks (
   'Stoptest fra opretter',
   'Test af opretterens ret til at annullere en accepteret opgave.',
   'remote',
-  'low'
+  'low',
+  false
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 update public.relationship_tasks set status='accepted'
