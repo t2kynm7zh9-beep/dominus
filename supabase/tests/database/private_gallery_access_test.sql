@@ -63,8 +63,8 @@ select extensions.throws_ok(
  'Only the governing or undecided participant can manage their own gallery access',
  'the Sub/Slave cannot change gallery-sharing permission for their own gallery');
 select extensions.throws_ok(
- $select public.set_relationship_gallery_access(
-   '73000000-0000-4000-8000-000000000001',true)$,
+ $sql$select public.set_relationship_gallery_access(
+   '73000000-0000-4000-8000-000000000001',true)$sql$,
  'P0001',
  'Only the governing or undecided participant can manage their own gallery access',
  'the Sub/Slave cannot enable partner access to their own gallery');
