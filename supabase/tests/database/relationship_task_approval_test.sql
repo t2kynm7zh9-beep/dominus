@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(49);
+select extensions.plan(52);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -377,6 +377,49 @@ select extensions.is(
  (select count(*)::int from public.relationship_task_events
   where task_id='83000000-0000-4000-8000-000000000002'),
  0,'unblocking does not restore durable-revoked task history access'
+);
+
+
+-- Ubestemt retains Top-equivalent task authority until roles are explicitly set.
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+insert into public.relationships(
+ id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role
+) values (
+ '82000000-0000-4000-8000-000000000002',
+ '81000000-0000-4000-8000-000000000003',
+ '81000000-0000-4000-8000-000000000002',
+ 'undefined','slave'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.respond_to_relationship_invitation(
+ '82000000-0000-4000-8000-000000000002','accept'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+insert into public.relationship_tasks(
+ id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
+) values (
+ '83000000-0000-4000-8000-000000000003',
+ '82000000-0000-4000-8000-000000000002',
+ '81000000-0000-4000-8000-000000000003',
+ '81000000-0000-4000-8000-000000000002',
+ 'Ubestemt authority','Task authority must follow the temporary Top-equivalent rule.',
+ 'remote','low',true
+);
+select extensions.is(
+ public.can_review_relationship_task('83000000-0000-4000-8000-000000000003'),
+ true,'Ubestemt creator retains Top-equivalent review authority when the partner is Sub'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+update public.relationship_tasks set status='accepted'
+where id='83000000-0000-4000-8000-000000000003';
+select extensions.is(
+ public.can_submit_relationship_task('83000000-0000-4000-8000-000000000003'),
+ true,'Sub can submit a task assigned by an Ubestemt Top-equivalent participant'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ public.can_review_relationship_task('83000000-0000-4000-8000-000000000003'),
+ true,'Ubestemt remains eligible to review the task before roles are explicitly assigned'
 );
 
 reset role;
