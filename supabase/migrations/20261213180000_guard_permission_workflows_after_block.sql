@@ -2,6 +2,86 @@
 -- These SECURITY DEFINER RPCs bypass RLS and must enforce relationship access.
 -- Ask-request state is mutated only through RPCs, never by direct client UPDATE.
 
+CREATE OR REPLACE FUNCTION public.guard_relationship_ask_request()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  rel public.relationships%rowtype;
+  top_id uuid;
+begin
+  if tg_op='INSERT' then
+    if new.requester_id is distinct from auth.uid() or new.status<>'pending'
+       or new.responded_by is not null or new.responded_at is not null
+       or new.grant_type is not null or new.grant_expires_at is not null then
+      raise exception 'Ask requests must be created by the requesting participant';
+    end if;
+    return new;
+  end if;
+  if new.id is distinct from old.id or new.relationship_id is distinct from old.relationship_id
+     or new.conversation_id is distinct from old.conversation_id
+     or new.requester_id is distinct from old.requester_id
+     or new.created_at is distinct from old.created_at or new.expires_at is distinct from old.expires_at then
+    raise exception 'Ask request identity is immutable';
+  end if;
+  if old.status='pending' and new.status in ('allowed','declined') then
+    select * into rel from public.relationships where id=old.relationship_id;
+    if not found or rel.status<>'active'
+       or not public.can_access_relationship_content(rel.id) then
+      raise exception 'An active relationship is required';
+    end if;
+    top_id:=case when rel.initiator_relation_role='dominant' then rel.initiator_id else rel.invitee_id end;
+    if auth.uid() is distinct from top_id or new.responded_by is distinct from top_id or new.responded_at is null then
+      raise exception 'Only Top may respond to an ask request';
+    end if;
+    if new.status='allowed' then
+      if new.grant_type is null or new.grant_type not in ('single_message','time_window')
+         or new.grant_expires_at is null
+         or new.grant_expires_at<=clock_timestamp()
+         or new.grant_expires_at>clock_timestamp()+interval '24 hours'
+         or (new.grant_type='single_message' and new.messages_remaining is distinct from 1)
+         or (new.grant_type='time_window' and new.messages_remaining is not null) then
+        raise exception 'Ask permission must be one message or a maximum 24-hour time window';
+      end if;
+    elsif new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null then
+      raise exception 'A declined request cannot contain a message grant';
+    end if;
+  elsif old.status='pending' and new.status='expired' then
+    if old.expires_at>clock_timestamp() then raise exception 'Ask request has not expired'; end if;
+    if new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null
+       or new.responded_by is not null or new.responded_at is not null then
+      raise exception 'Expired requests cannot contain a grant';
+    end if;
+  elsif old.status='pending' and new.status='cancelled' then
+    if auth.uid() is distinct from old.requester_id then raise exception 'Only the requester may cancel their request'; end if;
+    if new.responded_by is not null or new.responded_at is not null
+       or new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null then
+      raise exception 'Cancelled requests cannot contain a response or grant';
+    end if;
+  elsif old.status='allowed' and new.status='consumed' then
+    if auth.uid() is distinct from old.requester_id or old.grant_type<>'single_message'
+       or new.messages_remaining<>0 or new.grant_type is distinct from old.grant_type
+       or new.grant_expires_at is distinct from old.grant_expires_at
+       or new.responded_by is distinct from old.responded_by
+       or new.responded_at is distinct from old.responded_at
+       or new.response_note is distinct from old.response_note then
+      raise exception 'Only the requester may consume a single-message permission';
+    end if;
+  elsif old.status='allowed' and new.status='expired' then
+    if old.grant_expires_at>clock_timestamp() then raise exception 'Ask permission has not expired'; end if;
+    if new.grant_type is not null or new.grant_expires_at is not null or new.messages_remaining is not null
+       or new.responded_by is distinct from old.responded_by or new.responded_at is distinct from old.responded_at
+       or new.response_note is distinct from old.response_note then
+      raise exception 'Expired permissions cannot retain a grant';
+    end if;
+  else
+    raise exception 'Invalid ask request state transition';
+  end if;
+  return new;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.request_permission_to_ask(target_conversation_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -324,9 +404,13 @@ create policy relationship_ask_requests_read
 
 drop policy if exists relationship_ask_requests_update
   on public.relationship_ask_requests;
+create policy relationship_ask_requests_update
+  on public.relationship_ask_requests
+  for update to authenticated
+  using (public.can_access_relationship_content(relationship_id))
+  with check (public.can_access_relationship_content(relationship_id));
 
-revoke update on public.relationship_ask_requests from authenticated;
-grant select on public.relationship_ask_requests to authenticated;
+grant select, update on public.relationship_ask_requests to authenticated;
 
 revoke all on function public.request_relationship_permission(uuid,text,text,text,timestamptz) from public, anon;
 grant execute on function public.request_relationship_permission(uuid,text,text,text,timestamptz) to authenticated;
