@@ -438,9 +438,9 @@ try {
       .eq("relationship_id", relationshipId).eq("created_by", (await window.dominusSupabase.auth.getUser()).data.user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
-    return data?.display_mode === "top_only" && data?.delivery_mode === "local" &&
-      data?.interaction_mode === "in_person" && data?.task_options?.clothing === "Behageligt tøj"
-      ? data : false;
+    return data?.status === "revealed" && data?.display_mode === "top_only" &&
+      data?.delivery_mode === "local" && data?.interaction_mode === "in_person" &&
+      data?.task_options?.clothing === "Behageligt tøj" ? data : false;
   }, relationshipId, { timeout: 20000 }).then(handle => handle.jsonValue());
   assert.equal(privatePhysicalSession.status, "revealed",
     "Private physical Roulette must reveal only to its creator before verbal consent");
