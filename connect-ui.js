@@ -867,7 +867,7 @@
       }
       if (user?.id !== requestedUserId) return;
       if (error) {
-        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : error.message?.includes("not available") ? "Denne profil er ikke tilgængelig for Connect." : "Connect-anmodningen kunne ikke sendes. Kontrollér 18+-bekræftelse, aktivt samtykke og at din egen profil er synlig.", "error");
+        say(error.code === "23505" ? "Der findes allerede en afventende eller aktiv relation til profilen." : error.message?.includes("not available") ? "Denne profil er ikke tilgængelig for Connect." : "Connect-anmodningen kunne ikke sendes. Kontrollér 18+-bekræftelse, aktivt samtykke, det delte DOMINUS-ID og at ingen af jer har blokeret den anden.", "error");
         return;
       }
       say(initiatorRole==="slave"?"Du har foreslået at være slave for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":initiatorRole==="dominant"?"Du har foreslået at være styrende part for profilen. Modtageren kan acceptere eller foreslå en anden rolle.":"Du har sendt en almindelig Connect-anmodning. I kan aftale roller senere.", "success");
