@@ -159,7 +159,7 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $query$select public.revoke_relationship_point_action((select id from public.relationship_point_actions where relationship_id='69100000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1))$query$,
- 'P0001','Only Top, or the creator in an Ubestemt relationship, may revoke a punishment',
+ 'P0001','Relationship access is unavailable',
  'Top cannot mutate an existing point action after the relationship is blocked'
 );
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
