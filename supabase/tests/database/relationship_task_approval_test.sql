@@ -185,6 +185,40 @@ select extensions.is(
  2,'each submission event references its own immutable submission'
 );
 
+-- A proposed task can be declined only with a non-empty reason; the reason is retained in history.
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_tasks(
+ id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
+ approval_required,evidence_required
+) values (
+ '83000000-0000-4000-8000-000000000003',
+ '82000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000002',
+ 'Decline reason','A test task that may be declined with a reason.','remote','low',true,false
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $$update public.relationship_tasks set status='declined'
+   where id='83000000-0000-4000-8000-000000000003'$$,
+ 'P0001','A decline reason is required',
+ 'assignee cannot decline an approval task without a reason'
+);
+update public.relationship_tasks
+set decline_reason='Opgaven passer ikke til de aftalte rammer.'
+where id='83000000-0000-4000-8000-000000000003';
+update public.relationship_tasks set status='declined'
+where id='83000000-0000-4000-8000-000000000003';
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000003'),
+ 'declined','assignee can decline with a reason'
+);
+select extensions.is(
+ (select reason from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000003' and event_type='declined'),
+ 'Opgaven passer ikke til de aftalte rammer.','decline reason is preserved in append-only history'
+);
+
 insert into public.relationship_tasks(
  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
  approval_required,evidence_required
