@@ -1,3 +1,15 @@
+## Exact-head CI and live relationship-task policy findings — 13 December 2026, 21:55 UTC
+
+- Exact PR #22 head before this documentation-only update: `3143a29f57a3311ec7c787daffb066784d36f68e`.
+- Push workflow `49168013426` and pull-request workflow `49168021624` both completed with **success** on that exact SHA; all three jobs passed in each run.
+- This confirms CI on the current candidate documentation head, not on live staging. PR #22 remains draft and unmerged.
+- Read-only live-staging inspection found the `relationship_tasks` RLS policies still use `is_relationship_participant(relationship_id)` for SELECT and UPDATE, and the INSERT policy uses participant membership plus active relationship status. They do not use the candidate's block-aware `can_access_relationship_content(uuid)` gate.
+- The live staging database does not currently contain `public.can_access_relationship_content(uuid)`. The candidate migration `20261211057000_enforce_relationship_block_access.sql` defines this gate and replaces task read/create/update policies to enforce it. This means the block-aware task revocation behavior validated in the candidate is not yet present in live staging.
+- Live staging still exposes authenticated INSERT on `relationship_tasks`; authenticated UPDATE/DELETE/TRUNCATE are not granted directly. The existing UPDATE RLS policy therefore does not itself establish that direct updates are possible, but the SELECT and INSERT policies remain too broad with respect to blocks until the candidate migration is safely deployed.
+- Live staging `set_relationship_gallery_access(uuid,boolean)` remains the older implementation that allows all four roles to change their own gallery permission. Candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` adds active-content, age, block, and Dominant/Ubestemt checks.
+- The 62 authenticated-executable SECURITY DEFINER functions all have fixed empty search_path and reference `auth.uid()`; this is only an inventory-level check. It is not proof of correct per-function authorization. Helper functions and deliberate safety actions (including participant ability to stop an accepted Roulette session) must not be blindly revoked.
+- No live staging DDL, grants, Auth setting, migration ledger, `main`, or production deployment was changed. Do not repair the migration ledger or apply candidate migrations until historical provenance and schema-only parity have been reviewed.
+
 ## Exact-head CI and two-account browser verification — 13 December 2026, 21:45 UTC
 
 - Exact PR #22 head: `0697746e7dc956acdb1b537541e52354916a2d4d`.
