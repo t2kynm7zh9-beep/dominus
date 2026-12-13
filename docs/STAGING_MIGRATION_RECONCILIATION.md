@@ -3,11 +3,28 @@
 Audit date: 2026-12-13  
 Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
+
+## Current candidate and staging snapshot — 13 December 2026, 19:20 UTC
+
+This section supersedes earlier candidate-count and CI snapshots below where the numbers differ. It does **not** resolve live staging schema parity or authorize a deployment.
+
+- Current PR: #22, draft, branch `release-candidate/staging-clean-2026-12-13`, head `3f7f119f0d999d7b073bcdef078fcf1a96ba1e73`.
+- Current PR workflow: `49152042259`; `database-tests`, `frontend-syntax`, and `intelligence-function-check` all completed successfully.
+- The database job confirmed that `supabase/setup_dev.sql` exactly matches all **150 ordered migration files**. The migration immutability check found **119 new forward-only migrations** and no edits/deletions to the 31 migration files already on the staging base.
+- The clean-database run executed **49 pgTAP SQL test files**. Both two-account browser scenarios passed: private gallery metadata/Storage isolation, and relationship/task lifecycle (including Help, Connect, chat/realtime, online visibility, Roulette, boundary sharing/withdrawal, task responses, consent withdrawal, report, block, exit, and photo access).
+- A fresh read-only staging migration-ledger query returned **124 records**, **122 distinct names**, and **124 distinct versions**. There are no duplicate version numbers. The two duplicate names remain `refine_chat_history_rls` (versions `20261207111632`, `20261207112554`) and `remove_chat_help_bypass` (versions `20261210194130`, `20261210194700`).
+- Candidate count (150) and live ledger count (124) are not directly comparable as a simple applied/unapplied difference: historical names/version identifiers differ. Exact historical mapping and native schema-only comparison are still required.
+- Candidate-only access work includes durable block revocation, gallery and relationship-photo enforcement, private exact-ID Connect, relationship exit after blocking, and relationship chat eligibility when a public profile is hidden. These changes remain unapplied to staging.
+- Read-only catalog checks still show candidate-only objects such as `relationship_access_revocations`, `relationship_private_profile_photos`, `can_access_relationship_content(uuid)`, and `end_relationship(uuid)` absent from staging.
+- No staging migration, Auth setting, `main` branch, or production deployment was changed.
+
+The green CI run validates a clean candidate database and browser behavior. It does not validate live staging schema parity, historical migration provenance, or live Supabase Auth dashboard settings. Keep PR #22 in draft until those gates are independently completed.
+
 ## Guardrails
 
 - Do not run `supabase/setup_dev.sql` against this project. It is only for a new, empty local project.
 - Do not edit or delete a migration that has already been applied.
-- Do not apply branch migrations to staging until PR #15 has complete green CI and the schema/history comparison has been reviewed.
+- Do not apply branch migrations to staging until PR #22 has complete green CI and the schema/history comparison has been reviewed.
 - Reconcile with new forward-only migrations only after the actual staging state is understood.
 
 ## Observed migration history
