@@ -23,8 +23,8 @@ begin
  end if;
 
  if rel.status<>'active' then raise exception 'Active relationship required'; end if;
- if not public.can_access_relationship_content(p_relationship_id) then
-  raise exception 'Relationship access is unavailable';
+ if p_enabled and not public.can_access_relationship_content(p_relationship_id) then
+  raise exception 'Active relationship required';
  end if;
  my_role:=case when rel.initiator_id=auth.uid() then rel.initiator_relation_role else rel.invitee_relation_role end;
  if my_role not in ('dominant','undefined') then raise exception 'Only a Dominant or Undefined participant may control their own online visibility'; end if;
