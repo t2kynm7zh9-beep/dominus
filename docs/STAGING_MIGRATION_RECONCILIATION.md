@@ -376,3 +376,60 @@ This section supersedes earlier migration-file counts for the current PR #22 sou
 - Known live staging deployment gaps remain: asymmetric gallery authority, durable block revocation and the relationship-chat visibility guard. Supabase Auth compromised-password protection is also still disabled.
 
 No staging DDL, migration, grant, Auth setting or data was changed for this snapshot. No changes were made to `main` or production. PR #22 remains a draft and must not be merged or deployed until the source/history and schema comparisons are reviewed.
+
+
+## Exact release-candidate CI and staging recheck — 13 December 2026, 18:xx CET
+
+This entry supersedes the earlier candidate-head and CI-status statements above where they refer to older commits.
+
+### Release candidate and CI
+
+- Release candidate: `release-candidate/staging-clean-2026-12-13`.
+- Exact audited head before this documentation update: `f945656d030c0df2d6a9e7b4d273ea7b11e697a2`.
+- PR #22 remains open, draft, unmerged, and targets `staging`.
+- Pull-request CI run `49143086546` completed successfully on that exact head. All three jobs passed:
+  - `frontend-syntax`
+  - `intelligence-function-check`
+  - `database-tests`
+- The database job completed the staging-migration immutability check, generated development bootstrap parity check, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
+- Push CI run `49143081431` also completed successfully.
+- These checks ran against CI's ephemeral local Supabase stack. They do not prove live staging schema parity or deploy any migration.
+
+### Current migration inventory
+
+The release-candidate snapshot remains:
+
+- 147 migration files in the candidate source tree.
+- 31 migration paths on `staging`; all 31 are present in the candidate with identical contents.
+- 116 additional candidate migration paths; no staging migration paths were deleted.
+- Live staging ledger: 124 records / 122 unique names.
+- Normalized comparison: 30 candidate migration filenames have no matching normalized ledger name; five applied historical ledger names have no corresponding candidate source file; two names are duplicated (`refine_chat_history_rls` and `remove_chat_help_bypass`).
+- The five unmatched applied historical names remain `202612050024_restrict_ruleset_trigger_function`, `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, and `slave_roulette_access_policy_hardening`.
+
+These are migration provenance/name discrepancies, not proof that the corresponding SQL effects are absent. Do not mark migrations applied, reconstruct historical SQL from names, or replay migrations to make the counts align.
+
+### Fresh read-only staging checks
+
+A fresh catalog query reconfirmed that the following are absent from live staging:
+
+- `public.relationship_access_revocations`
+- `public.relationship_private_profile_photos`
+- `public.can_access_relationship_content(uuid)`
+
+The live `set_relationship_gallery_access(uuid,boolean)` still accepts all four role labels (`dominant`, `undefined`, `sub`, `slave`), so Sub/Slave can still change their own gallery-sharing permission in staging. The candidate migration `20261212140000_asymmetric_gallery_authority.sql` restricts this to Dominant/Ubestemt.
+
+The live `close_chats_for_user()` function still closes chats when either participant's public profile is hidden without limiting that visibility rule to chats that are not already bound to a relationship. The candidate migration `20261213110000_preserve_relationship_chat_when_profile_hidden.sql` adds that distinction.
+
+The live `end_relationship(uuid)` RPC is absent. The candidate migration `20261213120000_preserve_relationship_exit_after_block.sql` adds the participant-only exit path that remains available after shared relationship content has been revoked.
+
+The live staging gallery read helper also lacks the durable revocation guard. The restrictive private-gallery Storage policy and durable revocation path remain undeployed.
+
+### Remaining release gates
+
+1. Obtain a native `supabase db dump --schema-only` of staging and compare it with a fresh database built from the candidate migrations. The connected Supabase interface used here provides SQL/catalog queries and the migration ledger, but not a native CLI dump/session.
+2. Resolve the five source-less applied ledger records and two duplicate ledger names using original deployment artifacts or authoring history; do not infer historical SQL.
+3. Review a forward-only migration plan for the confirmed gallery, durable revocation, relationship-chat visibility and relationship-exit gaps. Apply nothing until separately approved.
+4. Enable and verify Supabase Auth compromised-password protection and verify live email-confirmation/redirect settings.
+5. Establish a separate private preview deployment and complete an iPhone walkthrough with two synthetic test accounts.
+
+No staging DDL, migration, grant, Auth setting or data was changed during this audit. `main` and production remain untouched. PR #22 remains a draft and must not be merged until the schema/history and deployment gates above are closed.
