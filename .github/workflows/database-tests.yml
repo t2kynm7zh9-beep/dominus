@@ -166,6 +166,23 @@ jobs:
           DOMINUS_E2E_BASE_URL: http://127.0.0.1:4173
         run: node tests/browser/relationship-tasks.two-accounts.mjs
 
+      - name: Export review archive and fresh migration-built schema
+        if: success()
+        run: |
+          supabase db dump --local --schema-only --file "$RUNNER_TEMP/dominus-repo-schema.sql"
+          git archive --format=zip --output="$RUNNER_TEMP/dominus-$GITHUB_SHA.zip" "$GITHUB_SHA"
+
+      - name: Upload review artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dominus-review-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/dominus-${{ github.sha }}.zip
+            ${{ runner.temp }}/dominus-repo-schema.sql
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Stop local Supabase stack
         if: always()
         run: if command -v supabase >/dev/null 2>&1; then supabase stop --no-backup; else echo 'Supabase CLI was not installed; nothing to stop.'; fi
