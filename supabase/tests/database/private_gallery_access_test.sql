@@ -191,7 +191,7 @@ select extensions.ok(not public.can_view_private_gallery(
 select extensions.throws_ok(
  $q$select public.set_relationship_gallery_access(
    '73000000-0000-4000-8000-000000000001',true)$q$,
- 'P0001','Active relationship required',
+ 'P0001','Relationship access is unavailable',
  'unblocking does not allow the former partner to re-enable gallery sharing');
 reset role;
 
