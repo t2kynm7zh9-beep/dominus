@@ -608,45 +608,56 @@ try {
   const recipientCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
   await recipientCard.waitFor({ state: "visible", timeout: 20000 });
   await recipientCard.getByRole("button", { name: "Acceptér opgave" }).click();
-  await recipientCard.getByText("Accepteret · i gang").waitFor({ timeout: 20000 });
+  await recipientCard.getByText("Accepteret · afventer indsendelse").waitFor({ timeout: 20000 });
 
-  const taskAcceptedStatus = pageA.locator(".task-sent-list").getByText("Accepteret · i gang");
+  const taskAcceptedStatus = pageA.locator(".task-sent-list").getByText("Accepteret · afventer indsendelse");
   await taskAcceptedStatus.waitFor({ timeout: 20000 });
 
-  const response = pageB.locator(".task-inbox-card").filter({ hasText: title }).locator("textarea");
-  await response.fill("Testen er gennemført, og færdigkriteriet er opfyldt.");
+  const submittedText = "Testen er gennemført, og færdigkriteriet er opfyldt.";
   await pageB.locator(".task-inbox-card").filter({ hasText: title })
-    .getByRole("button", { name: "Gem tilbagemelding" }).click();
-  const savedResponse = "Testen er gennemført, og færdigkriteriet er opfyldt.";
-  // The response editor intentionally remains in the task card after save.
-  // Verify persistence against the database instead of waiting for the textarea
-  // to disappear; its continued presence is part of the normal UI.
-  await pageB.waitForFunction(async ({ id, expected }) => {
-    const { data, error } = await window.dominusSupabase.from("relationship_tasks")
-      .select("response_note").eq("id", id).single();
-    return !error && data?.response_note === expected;
-  }, { id: taskId, expected: savedResponse }, { timeout: 20000 });
-  // The polling query above verifies persistence. The final independent read below,
-  // after task completion, verifies that the response remains stored across the
-  // subsequent lifecycle transition without relying on an immediate second read.
+    .locator(".task-submission-text").fill(submittedText);
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByRole("button", { name: "Indsend til godkendelse" }).click();
+  await pageB.locator(".task-inbox-card").filter({ hasText: title })
+    .getByText("Din indsendelse afventer den styrende parts godkendelse.").waitFor({ timeout: 20000 });
+  const submittedStatus = pageA.locator(".task-sent-list").getByText("Indsendt · afventer godkendelse");
+  await submittedStatus.waitFor({ timeout: 20000 });
 
-  await pageB.locator(".task-inbox-card").filter({ hasText: title })
-    .getByRole("button", { name: "Markér som udført" }).click();
-  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
-    .getByText(title).waitFor({ timeout: 20000 });
-  await pageA.locator(".task-sent-list").getByText("Færdigmeldt", { exact: true }).waitFor({ timeout: 20000 });
+  const revisionReason = "Tilføj en kort præcisering af, hvordan færdigkriteriet blev kontrolleret.";
+  const senderTaskCard = pageA.locator(".task-sent-list .task-inbox-card").filter({ hasText: title });
+  await senderTaskCard.locator(".task-review-reason").fill(revisionReason);
+  await senderTaskCard.getByRole("button", { name: "Bed om ændringer" }).click();
+  const recipientAfterRevision = pageB.locator(".task-inbox-card").filter({ hasText: title });
+  await recipientAfterRevision.getByText("Ændringer ønskes: "+revisionReason).waitFor({ timeout: 20000 });
+  await recipientAfterRevision.locator(".task-submission-text").fill(
+    "Suppleret indsendelse: "+submittedText+" Kontrollen er udført."
+  );
+  await recipientAfterRevision.getByRole("button", { name: "Indsend til godkendelse" }).click();
+  await pageA.locator(".task-sent-list").getByText("Indsendt · afventer godkendelse").waitFor({ timeout: 20000 });
+  const reviewCard = pageA.locator(".task-sent-list .task-inbox-card").filter({ hasText: title });
+  await reviewCard.getByRole("button", { name: "Godkend opgave" }).click();
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
+    .getByText("Godkendt").waitFor({ timeout: 20000 });
+  await pageA.locator(".task-sent-list").getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
 
   const finalRow = await pageA.evaluate(async id => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
-      .select("status,response_note,accepted_at,completed_at")
+      .select("status,accepted_at,approved_at,approved_by,submission_count")
       .eq("id", id).single();
     if (error) throw error;
-    return data;
+    const { data: submissions, error: submissionError } = await window.dominusSupabase
+      .from("relationship_task_submissions").select("id,submission_number,submission_text")
+      .eq("task_id",id).order("submission_number");
+    if (submissionError) throw submissionError;
+    return { ...data, submissions };
   }, taskId);
-  assert.equal(finalRow.status, "completed");
-  assert.equal(finalRow.response_note, "Testen er gennemført, og færdigkriteriet er opfyldt.");
+  assert.equal(finalRow.status, "approved");
   assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
-  assert.ok(finalRow.completed_at, "Completion timestamp must be recorded");
+  assert.ok(finalRow.approved_at, "Top approval timestamp must be recorded");
+  assert.equal(finalRow.approved_by, ids[0], "Only Top's account may be the approval actor");
+  assert.equal(finalRow.submission_count, 2, "A revision must create a second submission");
+  assert.deepEqual(finalRow.submissions.map(item=>item.submission_number),[1,2],
+    "Both immutable submissions must remain in history");
 
 
   // A Sub/Slave uploads a private gallery image. The governing participant
@@ -859,8 +870,9 @@ try {
   }, declinedTitle);
   const declinedCard = pageB.locator(".task-inbox-card").filter({ hasText: declinedTitle });
   await declinedCard.waitFor({ state: "visible", timeout: 20000 });
+  pageB.once("dialog", dialog => dialog.accept("Jeg ønsker ikke at påtage mig denne opgave."));
   await declinedCard.getByRole("button", { name: "Afslå" }).click();
-  await pageB.locator(".task-inbox-group").filter({ hasText: "Afsluttet" })
+  await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
     .getByText(declinedTitle).waitFor({ timeout: 20000 });
   await pageA.locator(".task-sent-list").getByText("Afslået").waitFor({ timeout: 20000 });
   const declinedRow = await pageA.evaluate(async id => {
