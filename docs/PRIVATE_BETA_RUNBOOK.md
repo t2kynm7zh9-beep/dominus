@@ -1,3 +1,10 @@
+## Follow-up audit — Connect response eligibility gap — 13 December 2026, 22:12 UTC
+
+- Read-only live-staging inspection confirms `respond_to_relationship_invitation(uuid,text,text,text)` still lacks a final eligibility recheck before accepting or countering an invitation. The live `relationships_guard_state` trigger only enforces state-transition/role authority and does not check both participants' age assurance, active profile consent, or mutual blocks.
+- Candidate migration `20261213160000_revalidate_connect_eligibility_on_response.sql` closes this gap: accept, counter, and accept-counter recheck both participants' age verification, active profile consent, block-aware content eligibility, and mutual blocks. Decline deliberately remains available after a block or consent withdrawal so users can exit an invitation.
+- Candidate pgTAP file `connect_acceptance_eligibility_test.sql` has five assertions for consent withdrawal, blocking, unblocking not restoring eligibility, and preserving decline. This candidate behavior is CI-tested but is not yet deployed to live staging.
+- This is an additional live/candidate parity blocker alongside relationship-task block-aware policies and asymmetric gallery authority. No live database changes were made.
+
 ## Follow-up audit — live project health and schedule/task authorization — 13 December 2026, 22:05 UTC
 
 - Supabase project `DOMINUS-STAGING` reports `ACTIVE_HEALTHY` on PostgreSQL 17.12. This is infrastructure availability only; it is not a security or release approval.
