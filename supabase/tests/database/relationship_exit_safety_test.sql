@@ -2,14 +2,15 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(11);
+select extensions.plan(12);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at
 ) values
  ('68100000-0000-4000-8000-000000000001','authenticated','authenticated','exit-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
- ('68100000-0000-4000-8000-000000000002','authenticated','authenticated','exit-sub@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+ ('68100000-0000-4000-8000-000000000002','authenticated','authenticated','exit-sub@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('68100000-0000-4000-8000-000000000003','authenticated','authenticated','exit-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
@@ -153,6 +154,14 @@ select extensions.is(
  (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
  'ended',
  'relationship ends while Skammekrog and chat silence are active'
+);
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $select public.end_relationship('69100000-0000-4000-8000-000000000001')$,
+ 'P0001',
+ 'Relationship not found',
+ 'a non-participant cannot end another users relationship'
 );
 
 reset role;
