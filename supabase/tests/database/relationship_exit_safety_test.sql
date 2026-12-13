@@ -184,6 +184,29 @@ select extensions.is(
  'direct point-action history reads are hidden after a block'
 );
 
+-- Relationship-control SECURITY DEFINER RPCs must also stop after a block.
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $query$select public.set_relationship_online_visibility('69100000-0000-4000-8000-000000000001',true)$query$,
+ 'P0001','Active relationship required',
+ 'Top cannot change online visibility after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.set_submissive_chat_silence('69100000-0000-4000-8000-000000000001',10)$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may set chat silence',
+ 'Top cannot change chat silence after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.update_submissive_chat_controls('69100000-0000-4000-8000-000000000001',2)$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may set chat controls',
+ 'Top cannot change chat limits after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.update_relationship_display_names('69100000-0000-4000-8000-000000000001','Top label','Sub label')$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may change its display names',
+ 'Top cannot change relationship display names after the relationship is blocked'
+);
+
 -- SECURITY DEFINER point RPCs must enforce the same durable revocation as RLS.
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
