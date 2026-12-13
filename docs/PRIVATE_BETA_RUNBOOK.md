@@ -1,3 +1,12 @@
+## Follow-up audit — live project health and schedule/task authorization — 13 December 2026, 22:05 UTC
+
+- Supabase project `DOMINUS-STAGING` reports `ACTIVE_HEALTHY` on PostgreSQL 17.12. This is infrastructure availability only; it is not a security or release approval.
+- Candidate migration review confirms that `20261211058000_guard_relationship_blocked_rpcs.sql` guards schedule proposal, response, cancellation, and completion RPCs with `can_access_relationship_content`. The candidate also applies the same block-aware gate to relationship task SELECT/INSERT/UPDATE policies in `20261211057000_enforce_relationship_block_access.sql`.
+- Candidate follow-up migrations add block-aware checks to points, permission workflows, rulesets/role changes, gallery access, chat controls, display names, and online visibility. These have CI coverage but are not yet deployed to live staging.
+- Live staging's task policies still lack the block-aware gate and its gallery setter still permits all four roles. This confirms two concrete candidate/live parity gaps that must be resolved only through reviewed migration reconciliation and a controlled release.
+- The latest candidate documentation commit `cf9b059ef80e803d4b23b1163cb0c226f8607e19` is running both push and PR workflows. Frontend and Intelligence jobs passed in both. Database jobs reached the two-independent-browser task lifecycle scenario and are still running; do not mark this exact SHA green until both runs complete successfully.
+- No live schema, grants, Auth settings, migration ledger, `main`, or production deployment were changed.
+
 ## Exact-head CI and live relationship-task policy findings — 13 December 2026, 21:55 UTC
 
 - Exact PR #22 head before this documentation-only update: `3143a29f57a3311ec7c787daffb066784d36f68e`.
