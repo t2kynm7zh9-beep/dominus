@@ -19226,3 +19226,40 @@ $$;
 -- status/response_note grant from the original migration remains in place.
 revoke update (submission_count, approved_at, revision_reason, decline_reason)
   on public.relationship_tasks from authenticated;
+
+
+create or replace function public.decline_relationship_task(
+  target_task_id uuid,
+  target_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_task public.relationship_tasks%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if nullif(btrim(target_reason),'') is null or char_length(target_reason)>1000 then
+    raise exception 'A decline reason is required';
+  end if;
+  select * into v_task from public.relationship_tasks
+  where id=target_task_id for update;
+  if not found or v_task.status<>'proposed' then
+    raise exception 'Only a proposed task can be declined';
+  end if;
+  if auth.uid()<>v_task.assigned_to then
+    raise exception 'Only the assignee can decline this task';
+  end if;
+  perform set_config('dominus.task_decline_rpc','on',true);
+  update public.relationship_tasks
+  set status='declined', decline_reason=btrim(target_reason)
+  where id=v_task.id;
+  perform set_config('dominus.task_decline_rpc','off',true);
+  return true;
+end;
+$$;
+
+revoke all on function public.decline_relationship_task(uuid,text) from public, anon;
+grant execute on function public.decline_relationship_task(uuid,text) to authenticated;
