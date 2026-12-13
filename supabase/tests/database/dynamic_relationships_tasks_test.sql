@@ -351,13 +351,13 @@ where id='30000000-0000-4000-8000-000000000005';
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_tasks (
-  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
 ) values (
   '40000000-0000-4000-8000-000000000004',
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000003',
-  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low'
+  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low',false
 );
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
@@ -366,13 +366,13 @@ select extensions.is(
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
 insert into public.relationship_tasks (
-  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
 ) values (
   '40000000-0000-4000-8000-000000000005',
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000003',
   '20000000-0000-4000-8000-000000000001',
-  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low'
+  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low',false
 );
 select extensions.is(
   (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
