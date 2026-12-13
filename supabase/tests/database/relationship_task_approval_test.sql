@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(56);
+select extensions.plan(57);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -305,6 +305,15 @@ select extensions.ok(
      and qual ilike '%relationship_task_submissions%'
  ),
  'Storage delete policy prevents removal of evidence attached to an immutable submission'
+);
+delete from storage.objects
+where bucket_id='relationship-task-evidence'
+  and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt';
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+    and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 1,'uploader cannot delete evidence after it is attached to an immutable submission'
 );
 update public.relationship_tasks set status='cancelled'
 where id='83000000-0000-4000-8000-000000000002';
