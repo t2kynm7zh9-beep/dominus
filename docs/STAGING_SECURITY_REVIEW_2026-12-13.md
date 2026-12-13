@@ -30,6 +30,17 @@ These observations are from live catalog/function-definition inspection. Do not 
 
 The candidate contains database assertions for exact-ID lookup with hidden profiles, consent and block eligibility, invalid/NULL role rejection, asymmetric gallery authority, and established relationship chat while profiles are hidden. The CI workflow also runs two independent authenticated browser sessions for private gallery isolation and relationship/task lifecycle.
 
+## Follow-up RPC and request-state review
+
+A deeper read-only inspection found additional privileged paths that also needed to honor durable block revocation:
+
+- `get_relationship_points_state`, `add_relationship_points`, `apply_relationship_point_action`, and `revoke_relationship_point_action` were SECURITY DEFINER RPCs without an explicit `can_access_relationship_content` check. The candidate adds that check before reading or mutating points/actions.
+- Permission-request and ask-permission RPCs did not consistently check durable relationship access. The candidate now guards creation, revision, and response paths.
+- The staging `relationship_ask_requests` table grants `UPDATE` to `authenticated`. Its RLS update policy is participant-only, which is too broad for grant/status state. The candidate removes direct client UPDATE and retains the guarded RPC/trigger path.
+- Staging request-history read policies use participant checks rather than durable relationship access. The candidate replaces them with `can_access_relationship_content(relationship_id)`.
+
+The first CI attempt after revoking direct UPDATE exposed that the chat-message trigger itself consumed a single-message ask grant using the caller's table privileges. The candidate changes that trigger to a fixed-search-path SECURITY DEFINER trigger function, so clients do not need broad UPDATE privileges. This was caught by existing tests and is being revalidated; do not treat the latest changes as green until the full workflow finishes.
+
 ## Required release gates
 
 1. Reconcile all migration names and duplicate ledger entries against their provenance. Do not infer migration history from filenames alone.
