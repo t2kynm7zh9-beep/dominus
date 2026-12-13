@@ -148,3 +148,15 @@ A source review of the final forward migration `20261212120000_informational_rel
 - The relationship-visibility suite checks private drafts, bilateral visibility of each participant's activated list, outsider denial, immediate withdrawal, and block revocation.
 
 The final migration and test source agree with the requested informational-list model. This source review does not change the separate staging migration-history gap: the final migration still needs a reviewed deployment plan after the unmatched historical records are reconciled.
+
+
+## Documentation-head CI and gallery authority cross-check — 13 December 2026
+
+- Documentation-only PR head: `e72510d1671268768b72e5eb6f7c12bb129bdd7a`.
+- Pull-request CI run `49088686868` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed the staging-migration immutability check, generated development bootstrap parity check, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
+- The live staging definition of `set_relationship_gallery_access(uuid,boolean)` was re-read. It still accepts `dominant`, `undefined`, `sub`, and `slave`, so the staging defect is confirmed. No attempt was made to change the live function.
+- The feature-branch migration `20261212140000_asymmetric_gallery_authority.sql` explicitly restricts the permission writer to `dominant` and `undefined`, makes the Top/undefined participant's access to the Sub/Slave gallery unconditional, and keeps the Sub/Slave's access to the Top gallery dependent on explicit permission. The 35-assertion `private_gallery_access_test.sql` covers the Sub/Slave write denial, stale permission-row behavior, role reversal, equal Ubestemt rights, and the direction of the Top-only gallery lock.
+- The later `20261212170000_enforce_gallery_block_revocation.sql` adds the durable relationship-content guard to both gallery read and gallery permission mutation. The restrictive Storage policy in `20261212200000_enforce_private_gallery_storage_restriction.sql` prevents older permissive Storage SELECT policies from bypassing the helper.
+- These source changes are covered by the successful functional CI run `49087398995` on commit `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`. The current head `e72510d...` changes only this documentation file relative to that functional commit. The documentation-head CI also passed.
+- CI uses an ephemeral local Supabase database. It does not apply the migrations to staging. The five unmatched historical applied source records, two duplicate ledger names, 26 feature filenames without exact ledger matches, live staging gallery-authority defect, missing durable revocation objects/policy, and Auth compromised-password protection remain release blockers.
+- No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
