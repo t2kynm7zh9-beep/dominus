@@ -444,7 +444,7 @@
     if(error){sent.append(el("p","small muted","Sendte opgaver kunne ikke indlæses."));return;}
     if(!(tasks||[]).length){sent.append(el("p","small muted","Du har endnu ikke sendt opgaver i denne relation."));return;}
     const labels={proposed:"Afventer accept",accepted:"Accepteret · afventer indsendelse",submitted:"Indsendt · afventer godkendelse",revision_requested:"Ændringer ønskes",approved:"Godkendt",completed:"Færdigmeldt",declined:"Afslået",cancelled:"Stoppet"};
-    (tasks||[]).forEach(task=>{
+    (tasks||[]).forEach(async task=>{
       const row=el("article","task-inbox-card");
       row.append(el("strong","",task.title),el("p","small muted",labels[task.status]||task.status));
       if(task.description)row.append(el("p","",task.description));
