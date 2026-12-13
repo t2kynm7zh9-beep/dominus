@@ -29,7 +29,7 @@ insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
  ('81000000-0000-4000-8000-000000000001','task_top_test','Task Top','dominant','Aalborg',true),
  ('81000000-0000-4000-8000-000000000002','task_bottom_test','Task Bottom','slave','Aarhus',true),
- ('81000000-0000-4000-8000-000000000003','task_outsider_test','Task Outsider','undefined','Odense',true);
+ ('81000000-0000-4000-8000-000000000003','task_outsider_test','Task Outsider','other','Odense',true);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
