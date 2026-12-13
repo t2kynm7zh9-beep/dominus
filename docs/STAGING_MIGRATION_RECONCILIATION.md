@@ -455,3 +455,14 @@ A further read-only inspection of `create_connect_invitation_by_public_id(text,t
 The release-candidate migration explicitly checks `target_initiator_role is null OR target_initiator_role not in (...)` and raises an error, closing that validation gap. The same candidate function retains the exact-ID-only lookup and bilateral consent/age/block checks. This candidate fix is not deployed to staging.
 
 This is another reason not to treat the current staging Connect RPC as beta-ready. Add a regression assertion that a NULL role proposal is rejected, alongside valid `dominant`, `slave`, and `undefined` proposals, before any approved staging rollout.
+
+
+### Additional durable-block revocation gap and candidate correction
+
+A further migration review found a gap in the original durable block-revocation migration `20261211057000_enforce_relationship_block_access.sql`: its trigger records blocks inserted after deployment, but it does not backfill block rows that already existed when the trigger was installed. If one of those old block rows were later deleted (unblocked), the durable revocation record would be absent and shared access could be restored for the historical relationship.
+
+A forward-only candidate migration, `20261213130000_backfill_existing_relationship_block_revocations.sql`, now backfills every currently existing block against **all** historical relationship records for the two accounts. It uses `ON CONFLICT DO NOTHING`, so it is safe to rerun and does not overwrite an earlier revocation record.
+
+A focused pgTAP regression test, `supabase/tests/database/existing_relationship_block_revocation_backfill_test.sql`, simulates a block predating the trigger, runs the same backfill statement, removes the block row to simulate unblocking, and asserts that shared relationship access remains revoked.
+
+This is candidate code only. It has not been applied to staging. It must pass the full CI suite before being considered ready, and staging schema/history reconciliation remains a separate release gate.
