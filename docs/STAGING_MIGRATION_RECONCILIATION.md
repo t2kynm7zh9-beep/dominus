@@ -71,3 +71,17 @@ The migration has not been applied to staging. CI is required to validate the fr
 5. Add a CI check against the actual staging schema/history once a secure, read-only staging connection is available to CI. The current Git diff guard only prevents edits to migration files already present on the PR base branch; it is not a live-schema comparison.
 
 No staging migration was applied as part of this audit.
+
+
+## Staging gallery revocation gap — 13 December 2026
+
+A separate read-only catalog check confirms that the staging database has **not** yet received the durable block-revocation migrations present in the feature branch:
+
+- `public.relationship_access_revocations` is absent.
+- `public.relationship_private_profile_photos` is absent.
+- The current `can_read_private_gallery_object(text)` helper checks ownership or the current active relationship plus `can_view_private_gallery`; it does not call `can_access_relationship_content`.
+- The current `Private gallery read authorized` Storage policy is permissive. The restrictive `Private gallery durable relationship restriction` policy from `20261212200000` is absent.
+
+The feature branch addresses this in layers: `20261211057000_enforce_relationship_block_access.sql` creates durable revocation records when a block is created; `20261212170000_enforce_gallery_block_revocation.sql` applies that guard to general gallery access; `20261212130000_relationship_private_profile_photo.sql` and `20261212190000_enforce_relationship_photo_revocation.sql` protect the separate relationship-photo path; and `20261212200000_enforce_private_gallery_storage_restriction.sql` adds a restrictive Storage SELECT policy so older permissive policies cannot OR-bypass the authorization check.
+
+This is an expected staging/branch deployment gap, not evidence that the latest branch code is failing: the branch CI and two-account browser test exercise the new migrations on the test database, while staging has deliberately not received them. **Do not use the current staging gallery implementation as proof that durable post-unblock revocation is live.** Keep the migration unapplied until the source/history reconciliation and release gate are complete. No database changes were made by this check.
