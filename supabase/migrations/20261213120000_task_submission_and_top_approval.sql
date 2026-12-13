@@ -227,7 +227,7 @@ begin
   end if;
   raise exception 'Task submission and event history is append-only';
 end;
-$;
+$$;
 
 create trigger relationship_task_submissions_append_only
 before update or delete on public.relationship_task_submissions
