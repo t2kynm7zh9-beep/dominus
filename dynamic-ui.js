@@ -2194,6 +2194,9 @@
         }
         const result=await client.rpc("respond_to_relationship_invitation",args);
         error=result.error;
+      } else if (state === "ended") {
+        const result=await client.rpc("end_relationship", { target_relationship_id: id });
+        error=result.error || (result.data !== "ended" ? new Error("Relationship exit was not confirmed") : null);
       } else {
         const result=await client.from("relationships").update({status:state}).eq("id",id);
         error=result.error;
