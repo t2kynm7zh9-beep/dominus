@@ -18207,8 +18207,8 @@ create table if not exists public.relationship_task_events (
   submission_id uuid,
   created_at timestamptz not null default now(),
   constraint relationship_task_events_submission_fk
-    foreign key (submission_id, task_id)
-    references public.relationship_task_submissions(id, task_id)
+    foreign key (submission_id)
+    references public.relationship_task_submissions(id) on delete set null
 );
 
 create index if not exists relationship_task_events_relationship_idx
@@ -18358,9 +18358,14 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Permit referential-action cascades (for relationship/account deletion) while
+  -- rejecting direct UPDATE/DELETE attempts against the audit tables.
+  if pg_trigger_depth() > 1 then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
   raise exception 'Task submission and event history is append-only';
 end;
-$$;
+$;
 
 create trigger relationship_task_submissions_append_only
 before update or delete on public.relationship_task_submissions
