@@ -403,7 +403,9 @@ begin
 end;
 $retention$;
 select extensions.ok(
- true,'task and relationship hard deletion is restricted while append-only history exists'
+ exists(select 1 from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001')
+ and exists(select 1 from public.relationships where id='82000000-0000-4000-8000-000000000001'),
+ 'task and relationship hard deletion is restricted while append-only history exists'
 );
 
 select extensions.ok(
