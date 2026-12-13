@@ -1,0 +1,99 @@
+begin;
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(5);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('71100000-0000-4000-8000-000000000001','authenticated','authenticated','elig-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000002','authenticated','authenticated','elig-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000003','authenticated','authenticated','elig-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000004','authenticated','authenticated','elig-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('71100000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000003','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000004','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('71100000-0000-4000-8000-000000000001','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000002','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000003','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000004','sensitive_profile','connect-accept-v1');
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('71100000-0000-4000-8000-000000000001','elig_a','Eligibility A','dominant',false),
+ ('71100000-0000-4000-8000-000000000002','elig_b','Eligibility B','slave',false),
+ ('71100000-0000-4000-8000-000000000003','elig_c','Eligibility C','dominant',false),
+ ('71100000-0000-4000-8000-000000000004','elig_d','Eligibility D','slave',false);
+
+select set_config(
+ 'test.elig_b_public_id',
+ (select public_id from public.profiles where id='71100000-0000-4000-8000-000000000002'),true
+);
+select set_config(
+ 'test.elig_d_public_id',
+ (select public_id from public.profiles where id='71100000-0000-4000-8000-000000000004'),true
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000001',true);
+select set_config(
+ 'test.consent_relationship',
+ public.create_connect_invitation_by_public_id(current_setting('test.elig_b_public_id'),'dominant')::text,
+ true
+);
+
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000003',true);
+select set_config(
+ 'test.block_relationship',
+ public.create_connect_invitation_by_public_id(current_setting('test.elig_d_public_id'),'dominant')::text,
+ true
+);
+
+-- The invitee withdraws profile consent after the invitation was created.
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000002',true);
+update public.profile_consents
+set withdrawn_at=clock_timestamp()
+where user_id=auth.uid() and purpose='sensitive_profile' and withdrawn_at is null;
+
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.consent_relationship')::uuid,'accept')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'an invitation cannot be accepted after the recipient withdraws profile consent'
+);
+
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.consent_relationship')::uuid,'counter','slave','dominant')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'a counterproposal cannot proceed after either participant withdraws profile consent'
+);
+
+select extensions.lives_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.consent_relationship')::uuid,'decline')$sql$,
+ 'declining remains available after consent withdrawal'
+);
+
+-- A block created after the invitation must also prevent activation.
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000004',true);
+insert into public.blocks(blocker_id,blocked_id)
+values(auth.uid(),'71100000-0000-4000-8000-000000000003');
+
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.block_relationship')::uuid,'accept')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'an invitation cannot be accepted after either participant blocks the other'
+);
+
+reset role;
+select * from extensions.finish();
+rollback;
