@@ -1,0 +1,61 @@
+# DOMINUS private beta runbook
+
+Status: prepared for a closed, invite-only beta. This document does not authorize deployment.
+
+## Release boundary
+
+- Candidate branch: `release-candidate/staging-clean-2026-12-13`.
+- PR #22 remains draft until every release gate is closed.
+- Do not merge to `staging` or change `main`/production as part of this runbook.
+- Do not apply candidate migrations to live staging until migration provenance and native schema parity have been reviewed.
+- Use synthetic accounts and non-sensitive test content during pre-beta verification.
+
+## Entry gates
+
+### Engineering and security
+
+- [x] Candidate-head CI fully green: database tests, frontend syntax, Intelligence type-check, migration immutability, generated-bootstrap parity, and both two-account browser workflows.
+- [x] pgTAP suite passed: 906 assertions on workflow 49163887243.
+- [x] Two independent authenticated browser sessions verified private-gallery isolation and relationship/task lifecycle.
+- [ ] Reconcile the live staging migration ledger, including the duplicate `refine_chat_history_rls` and `remove_chat_help_bypass` entries, against their original migration provenance.
+- [ ] Run a native schema-only dump of live staging and a clean candidate database; compare tables, columns, constraints, indexes, policies, functions, grants, triggers, and extensions.
+- [ ] Review all authenticated-executable SECURITY DEFINER functions and record evidence for authorization, fixed search_path, data returned, and negative tests.
+- [ ] Enable and verify Supabase Auth leaked-password protection.
+- [ ] Verify email confirmation, redirect allowlists, rate limits, backups, database monitoring, Edge Function logs, and incident alerts in the live project.
+- [ ] Complete a real-device iPhone walkthrough of signup, consent, private-ID Connect, relationship chat, tasks, gallery, block/report, and consent withdrawal.
+
+### Privacy, safety, and operations
+
+- [ ] Publish and approve privacy notice, terms, community/safety rules, retention/deletion policy, and a clear contact route.
+- [ ] Complete a documented GDPR/DPIA assessment for sensitive relationship/profile data, private images, chat, age assurance, and moderation reports.
+- [ ] Confirm the age-assurance approach and evidence-retention rules with appropriate legal/privacy review.
+- [ ] Assign a human moderator and a response owner for reports, threats, non-consensual content, account compromise, and urgent safety concerns.
+- [ ] Define a data-subject request process for access, correction, export, withdrawal, and deletion.
+- [ ] Test backup restoration and document the rollback owner and decision path.
+
+## Suggested closed-beta rollout
+
+1. **Internal rehearsal:** two synthetic accounts; run the full entry checklist and record screenshots/log references without storing real intimate content.
+2. **Pilot wave:** 5–10 invited pairs; manual onboarding; confirm consent and age assurance before enabling relationship features.
+3. **Second wave:** expand toward 20–50 invited pairs only after the first wave has no unresolved critical/high security or safety issues.
+4. **No public discovery expansion:** keep Connect discovery, invites, and any feature flags limited to the agreed beta cohort.
+5. **Daily review:** check auth failures, Edge Function errors, database errors, reports, account blocks, consent withdrawals, and unexpected gallery/chat access.
+6. **Pause trigger:** immediately pause invitations and disable the affected feature flag if private data is exposed, consent/block enforcement fails, or account access is compromised.
+7. **Exit:** either close the cohort and delete/retain data under the published policy, or approve a new release review before widening access.
+
+## Required scenario checklist
+
+- [ ] A hidden profile can be found only through the exact private DOMINUS ID flow, and only when both sides meet the relevant eligibility/consent checks.
+- [ ] A Connect invitation cannot be accepted or countered after age assurance/consent is withdrawn or either side blocks the other.
+- [ ] Established relationship chat remains available when a profile is merely hidden, but not after a block or durable access revocation.
+- [ ] The dominant/undefined gallery authority is asymmetric as specified; public and unmatched users cannot access private gallery objects.
+- [ ] Online visibility can always be switched off; a prior block does not silently restore it when the block is removed.
+- [ ] Roulette is private, role-gated, and delivered only after approval; private in-person results do not notify the other participant.
+- [ ] Tasks can be accepted/completed/declined through the intended workflow, with both participants seeing only permitted states.
+- [ ] Boundary profiles are private to the participants; soft-boundary handling and withdrawal match the recorded consent.
+- [ ] Either participant can block, report, withdraw consent, and exit a relationship; access revocation remains effective after unblock.
+- [ ] Help and safety actions are reachable without opening chat.
+
+## Release decision record
+
+Do not mark the beta as approved until every unchecked entry gate has an owner, evidence, and explicit sign-off. CI green is necessary but does not establish live staging parity, live Auth configuration, legal readiness, or operational readiness.
