@@ -139,6 +139,11 @@ jobs:
 
       - name: Install Chromium and system dependencies
         run: |
+          # The hosted Ubuntu image may include Microsoft's apt source, which can
+          # return 403 and make Playwright's dependency installer fail before tests.
+          while IFS= read -r source; do
+            sudo mv "$source" "$source.disabled"
+          done < <(grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null || true)
           "$RUNNER_TEMP/dominus-e2e/node_modules/.bin/playwright" install --with-deps chromium
 
       - name: Start local static app server
