@@ -23,8 +23,15 @@ as $$
     and p_public_id ~ '^DOM-[0-9A-F]{32}$'
     and p.public_id = p_public_id
     and p.id <> auth.uid()
+    and p.is_visible = true
     and public.is_age_verified(auth.uid())
     and public.has_active_profile_consent(auth.uid())
+    and exists (
+      select 1
+      from public.profiles own_profile
+      where own_profile.id = auth.uid()
+        and own_profile.is_visible = true
+    )
     and public.is_age_verified(p.id)
     and public.has_active_profile_consent(p.id)
     and not exists (
@@ -63,14 +70,20 @@ begin
   end if;
 
   if not public.is_age_verified(auth.uid())
-     or not public.has_active_profile_consent(auth.uid()) then
-    raise exception 'Your age-verified profile and active consent are required';
+     or not public.has_active_profile_consent(auth.uid())
+     or not exists (
+       select 1 from public.profiles own_profile
+       where own_profile.id = auth.uid()
+         and own_profile.is_visible = true
+     ) then
+    raise exception 'Your visible, age-verified profile and active consent are required';
   end if;
 
   select p.id into recipient_id
   from public.profiles p
   where p.public_id = target_public_id
     and p.id <> auth.uid()
+    and p.is_visible = true
 ;
 
   if not found
