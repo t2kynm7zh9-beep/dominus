@@ -1,0 +1,76 @@
+begin;
+
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+
+select extensions.plan(3);
+
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('92000000-0000-4000-8000-000000000001','authenticated','authenticated','block-backfill-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('92000000-0000-4000-8000-000000000002','authenticated','authenticated','block-backfill-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.relationships (
+  id, initiator_id, invitee_id, status
+) values (
+  '92000000-0000-4000-8000-000000000010',
+  '92000000-0000-4000-8000-000000000001',
+  '92000000-0000-4000-8000-000000000002',
+  'active'
+);
+
+-- Simulate an existing block row that predates installation of the trigger.
+insert into public.blocks(blocker_id, blocked_id)
+values (
+  '92000000-0000-4000-8000-000000000001',
+  '92000000-0000-4000-8000-000000000002'
+);
+
+-- Remove the trigger-created row to model the historical state immediately
+-- before the new backfill migration runs.
+delete from public.relationship_access_revocations
+where relationship_id='92000000-0000-4000-8000-000000000010';
+
+-- Execute the same idempotent backfill statement as the migration.
+insert into public.relationship_access_revocations (
+  relationship_id, revoked_by, revoked_at
+)
+select r.id, b.blocker_id, coalesce(b.created_at, now())
+from public.blocks b
+join public.relationships r
+  on (r.initiator_id=b.blocker_id and r.invitee_id=b.blocked_id)
+  or (r.initiator_id=b.blocked_id and r.invitee_id=b.blocker_id)
+on conflict (relationship_id) do nothing;
+
+select extensions.is(
+  (select count(*)::integer from public.relationship_access_revocations
+   where relationship_id='92000000-0000-4000-8000-000000000010'),
+  1,
+  'backfill records a durable revocation for a pre-existing block'
+);
+
+-- Removing the block row (unblocking) must not restore shared access.
+delete from public.blocks
+where blocker_id='92000000-0000-4000-8000-000000000001'
+  and blocked_id='92000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
+
+select extensions.is(
+  public.can_access_relationship_content('92000000-0000-4000-8000-000000000010'),
+  false,
+  'unblocking does not restore shared relationship content access'
+);
+
+select extensions.is(
+  (select count(*)::integer from public.relationship_access_revocations
+   where relationship_id='92000000-0000-4000-8000-000000000010'),
+  1,
+  'the durable revocation remains after the original block row is removed'
+);
+
+select * from extensions.finish();
+rollback;
