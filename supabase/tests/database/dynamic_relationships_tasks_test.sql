@@ -38,6 +38,7 @@ values
 
 -- The invitee is the only party allowed to activate an invitation.
 set local role authenticated;
+select set_config('dominus.legacy_task_fixture','on',true);
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 
 insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
@@ -97,14 +98,14 @@ set local role authenticated;
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 select extensions.throws_ok(
-  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity)
-      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low')$fn$,
+  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required)
+      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low',false)$fn$,
   'P0001','Only the relationship Dominant can assign a task to its Sub or Slave',
   'profile Dominant cannot assign a task when the relationship assigns Sub'
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000001',
   '30000000-0000-4000-8000-000000000001',
@@ -113,7 +114,8 @@ insert into public.relationship_tasks (
   'Testopgave',
   'En ufarlig testopgave til automatiseret kontrol.',
   'remote',
-  'low'
+  'low',
+  false
 );
 
 select extensions.is(
