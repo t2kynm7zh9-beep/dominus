@@ -174,7 +174,7 @@ select extensions.throws_ok(
     'undefined'
   )$fn$,
   'P0001',
-  'This profile is not available for Connect',
+  'The shared DOMINUS ID is invalid or its owner is not eligible',
   'a block prevents Connect even when the exact private ID is known'
 );
 select extensions.is(
