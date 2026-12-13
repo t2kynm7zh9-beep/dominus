@@ -1,5 +1,43 @@
 # Staging migration reconciliation
 
+## Exact-head verification update — 13 December 2026, 21:24 UTC
+
+This is the newest verified snapshot and supersedes earlier candidate migration counts and CI snapshots in this document.
+
+- Exact PR #22 head: `4bd92f3e7946fa137f37848a0f68ede114c13574`.
+- Push workflow `49165457235` and pull-request workflow `49165462684` both completed with overall **success** on this exact head.
+- The pull-request database job passed migration immutability: **126 new forward-only migration files**, with no existing migration changed or deleted.
+- Generated development-bootstrap parity passed.
+- The complete database suite passed: **51 pgTAP files, 907 assertions**.
+- Both independent two-account browser scenarios passed: private-gallery metadata/Storage isolation, and relationship/task lifecycle.
+- Frontend syntax and Intelligence Edge Function checks passed.
+
+Fresh inventory against the same candidate head:
+- Candidate branch: **157 migration files**.
+- Staging base branch: **31 migration files**.
+- Candidate-only forward migration files: **126**.
+- Live staging ledger: **124 records**, **124 distinct version identifiers**, **122 distinct names**.
+- Duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`.
+- A normalized exact-name comparison finds **40 candidate filenames without an exact ledger-name match** and **7 ledger names without an exact candidate filename**. This lexical comparison is only a discrepancy index; it does not prove that an effect is absent or that a candidate migration is unapplied. Timestamp/version identifiers differ between the source tree and live ledger, and historical source provenance remains unresolved.
+
+The seven ledger names without an exact candidate filename are:
+- `202612050024_restrict_ruleset_trigger_function` (version `20261205145336`)
+- `202612050025_restrict_ruleset_trigger_function_execute` (version `20261205145854`)
+- `202612050026_restrict_chat_trigger_function_execute` (version `20261205150704`)
+- `allow_self_declaration_after_pending_assurance` (version `20261206220931`)
+- `checkbox_only_18_plus_declaration` (version `20261206222625`)
+- `lock_down_internal_age_helpers` (version `20261206222638`)
+- `slave_roulette_access_policy_hardening` (version `20261209122836`)
+
+Still outstanding:
+1. Recover and map the original SQL/history for the seven unmatched ledger names and two duplicate-name pairs.
+2. Obtain an authorized staging database connection and produce a native schema-only dump; compare it with a fresh candidate database, including policies, functions, grants, triggers, constraints, indexes and extensions.
+3. Verify live Auth configuration, including enabling leaked-password protection, email confirmation, redirect allowlists and rate limits.
+4. Keep PR #22 in draft and do not apply migrations to staging until the historical mapping and schema comparison are independently reviewed.
+
+No staging migration, DDL, grants, Auth setting, `main` branch, or production deployment was changed during this update.
+
+
 Audit date: 2026-12-13  
 Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
