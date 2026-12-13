@@ -609,3 +609,16 @@ The candidate's final migration `20261209230000_roulette_chat_only_entry_and_pri
 - This is a candidate/ephemeral-CI result only. It does not resolve the staging migration-ledger provenance differences, does not establish native schema-only parity, and does not change the live staging Roulette RPC, Connect, gallery, revocation, or chat authorization gaps.
 - The connected Supabase project actions available for this review expose catalog queries, migration ledger records, and SQL execution, but do not provide a native `supabase db dump --schema-only` or a CLI session against both databases. Do not label a catalog inventory as a schema dump or claim parity from it. The exact native dump and normalized comparison remain a blocked deliverable pending an authorized CLI/CI environment with access to the staging database connection string and a clean candidate database.
 - No staging DDL, migration ledger, grants, Auth configuration, data, `main`, or production resource was changed. PR #22 remains draft/unmerged.
+
+
+
+## Follow-up — live staging ledger inventory and current candidate CI — 13 December 2026
+
+- A fresh read-only call to the connected staging migration ledger returned **124 entries and 122 unique migration names**.
+- Two names occur twice in the live ledger: `refine_chat_history_rls` and `remove_chat_help_bypass`. The duplicate entries have distinct version identifiers. This is a provenance/reconciliation concern; it is not evidence that either migration should be deleted or replayed.
+- The latest live ledger entries end at version `20261210203256` (`enable_relationship_tasks_realtime`). Candidate files include later migrations through 13 December, but a list of PR-changed files is not a complete branch migration inventory and must not be used to calculate the definitive missing-migration count.
+- Supabase Security Advisor currently reports 7 RLS-enabled tables without policies, 62 authenticated-callable SECURITY DEFINER functions, and leaked-password protection disabled. The seven tables are `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses`, and `user_presence`. Their lack of policies must be evaluated together with direct table grants; no blanket policies or grants are appropriate.
+- The 62 SECURITY DEFINER warnings are a review queue, not proof of 62 vulnerabilities. The functions must be checked individually for authorization, ownership, consent, relationship state, and role constraints. Fixed `search_path` alone is not sufficient.
+- Candidate commit `fd74de0c7fa9d646154b2e038bef5c74d5a0171b` passed both push workflow `49156756689` and pull-request workflow `49156762006`; all three jobs passed in each run.
+- CI validates the candidate in its isolated test environment only. The live staging pre-approval Roulette RPC remains callable by `authenticated`; the candidate revoke/test has not been deployed.
+- No staging DDL, migration ledger, grants, Auth setting, data, `main`, or production resource was changed. PR #22 remains draft/unmerged.
