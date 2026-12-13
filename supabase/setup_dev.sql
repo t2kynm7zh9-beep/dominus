@@ -18759,6 +18759,7 @@ revoke all on function public.apply_relationship_point_action(uuid,text,text,tex
 grant execute on function public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb) to authenticated;
 revoke all on function public.revoke_relationship_point_action(uuid) from public, anon;
 grant execute on function public.revoke_relationship_point_action(uuid) to authenticated;
+
 -- ===== supabase/migrations/20261213180000_guard_permission_workflows_after_block.sql =====
 
 -- Apply durable block revocation to permission and ask workflows.
