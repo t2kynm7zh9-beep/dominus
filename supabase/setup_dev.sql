@@ -17938,9 +17938,9 @@ with check (
 
 -- ===== supabase/migrations/20261213100000_require_visible_profiles_for_private_connect.sql =====
 
--- Private-ID Connect is still subject to the same visibility rule as other
--- Connect entry points. Knowing a DOMINUS ID must not bypass either party's
--- visible-profile requirement.
+-- Exact DOMINUS-ID discovery is intentionally separate from public Connect
+-- visibility. Hidden profiles stay out of swipe/public discovery, but two
+-- eligible adults who exchange IDs can still find and invite one another.
 create or replace function public.lookup_profile_by_public_id(p_public_id text)
 returns table (
   id uuid,
@@ -17963,15 +17963,8 @@ as $$
     and p_public_id ~ '^DOM-[0-9A-F]{32}$'
     and p.public_id = p_public_id
     and p.id <> auth.uid()
-    and p.is_visible = true
     and public.is_age_verified(auth.uid())
     and public.has_active_profile_consent(auth.uid())
-    and exists (
-      select 1
-      from public.profiles own_profile
-      where own_profile.id = auth.uid()
-        and own_profile.is_visible = true
-    )
     and public.can_view_profile(p.id)
   limit 1;
 $$;
@@ -18004,19 +17997,15 @@ begin
   end if;
 
   if not public.is_age_verified(auth.uid())
-     or not public.has_active_profile_consent(auth.uid())
-     or not exists (
-       select 1 from public.profiles p
-       where p.id = auth.uid() and p.is_visible = true
-     ) then
-    raise exception 'Your visible, age-verified profile and active consent are required';
+     or not public.has_active_profile_consent(auth.uid()) then
+    raise exception 'Your age-verified profile and active consent are required';
   end if;
 
   select p.id into recipient_id
   from public.profiles p
   where p.public_id = target_public_id
     and p.id <> auth.uid()
-    and p.is_visible = true;
+;
 
   if not found
      or not public.is_age_verified(recipient_id)
@@ -18065,6 +18054,6 @@ revoke all on function public.create_connect_invitation_by_public_id(text,text) 
 grant execute on function public.create_connect_invitation_by_public_id(text,text) to authenticated;
 
 comment on function public.lookup_profile_by_public_id(text) is
-  'Resolves one exact DOMINUS ID only when the target profile is visible and eligible for Connect.';
+  'Resolves one exact DOMINUS ID for eligible adults with active consent, independent of public swipe visibility; blocks and profile eligibility still apply.';
 comment on function public.create_connect_invitation_by_public_id(text,text) is
-  'Creates a direct Connect invitation by exact DOMINUS ID only when both participants have visible, age-verified profiles, active consent and no mutual block.';
+  'Creates a direct Connect invitation by exact DOMINUS ID when both participants are age-verified, have active consent and are not blocked, regardless of public swipe visibility.';
