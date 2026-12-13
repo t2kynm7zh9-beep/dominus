@@ -711,3 +711,88 @@ begin
   return new;
 end;
 $$;
+
+
+-- Decline reasons are participant-authored before the terminal transition only.
+grant update (decline_reason) on public.relationship_tasks to authenticated;
+
+create or replace function public.guard_relationship_task_approval_options()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  creator_role text;
+  assignee_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.evidence_required and not new.approval_required then
+      raise exception 'Evidence requirement needs the approval workflow';
+    end if;
+    if new.approval_required then
+      select * into rel from public.relationships r
+      where r.id = new.relationship_id and r.status = 'active'
+        and auth.uid() in (r.initiator_id, r.invitee_id)
+        and new.assigned_to in (r.initiator_id, r.invitee_id)
+        and new.assigned_to <> auth.uid();
+      if not found then raise exception 'Approval tasks require an active relationship and the other participant'; end if;
+      if rel.initiator_id = new.created_by then
+        creator_role := coalesce(rel.initiator_relation_role,'undefined');
+        assignee_role := coalesce(rel.invitee_relation_role,'undefined');
+      else
+        creator_role := coalesce(rel.invitee_relation_role,'undefined');
+        assignee_role := coalesce(rel.initiator_relation_role,'undefined');
+      end if;
+      if not (
+        (creator_role = 'dominant' and assignee_role in ('sub','slave'))
+        or (creator_role = 'undefined' and assignee_role = 'undefined')
+      ) then raise exception 'Only the relationship Top can create an approval task'; end if;
+    end if;
+    return new;
+  end if;
+
+  if new.approval_required is distinct from old.approval_required
+     or new.evidence_required is distinct from old.evidence_required then
+    raise exception 'Task approval and evidence requirements are immutable after creation';
+  end if;
+  if new.decline_reason is distinct from old.decline_reason
+     and (auth.uid() <> old.assigned_to or old.status <> 'proposed') then
+    raise exception 'Only the assignee may provide a decline reason before responding';
+  end if;
+
+  if new.status is distinct from old.status then
+    if new.status in ('submitted','revision_requested','approved')
+       and current_setting('dominus.task_approval_rpc', true) is distinct from 'on' then
+      raise exception 'This task transition requires its authorized RPC';
+    end if;
+    if old.approval_required and old.status = 'accepted' and new.status = 'completed' then
+      raise exception 'Approval tasks must be submitted and approved before completion';
+    end if;
+    if old.approval_required and old.status = 'accepted' and new.status = 'declined'
+       and nullif(btrim(new.decline_reason),'') is null then
+      raise exception 'A decline reason is required';
+    end if;
+  end if;
+
+  if current_setting('dominus.task_approval_rpc', true) is distinct from 'on'
+     and (
+       new.approved_at is distinct from old.approved_at
+       or new.approved_by is distinct from old.approved_by
+       or new.revision_reason is distinct from old.revision_reason
+     ) then
+    raise exception 'Task review metadata is server-managed';
+  end if;
+
+  if new.status = 'revision_requested'
+     and nullif(btrim(new.revision_reason),'') is null then
+    raise exception 'A revision reason is required';
+  end if;
+  if new.status = 'approved'
+     and (new.approved_at is null or new.approved_by is null) then
+    raise exception 'Approval metadata is required';
+  end if;
+  return new;
+end;
+$$;
