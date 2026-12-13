@@ -404,13 +404,9 @@ create policy relationship_ask_requests_read
 
 drop policy if exists relationship_ask_requests_update
   on public.relationship_ask_requests;
-create policy relationship_ask_requests_update
-  on public.relationship_ask_requests
-  for update to authenticated
-  using (public.can_access_relationship_content(relationship_id))
-  with check (public.can_access_relationship_content(relationship_id));
 
-grant select, update on public.relationship_ask_requests to authenticated;
+revoke update on public.relationship_ask_requests from public, anon, authenticated;
+grant select on public.relationship_ask_requests to authenticated;
 
 revoke all on function public.request_relationship_permission(uuid,text,text,text,timestamptz) from public, anon;
 grant execute on function public.request_relationship_permission(uuid,text,text,text,timestamptz) to authenticated;
