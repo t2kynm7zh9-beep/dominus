@@ -154,6 +154,64 @@ try {
   const publicId = publicIdText?.match(/DOM-[0-9A-F]{32}/i)?.[0];
   assert.ok(publicId, "The invitee must have a shareable DOMINUS ID");
 
+  const ownPublicIds = await Promise.all([pageA, pageB].map(page => page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.rpc("get_my_public_id");
+    if (error) throw error;
+    return data;
+  })));
+  assert.ok(ownPublicIds.every(id => /^DOM-[0-9A-F]{32}$/.test(id)),
+    "Both participants must have their own exact DOMINUS ID");
+
+  // Private ID discovery must continue working when neither participant is
+  // publicly visible, while ordinary profile discovery must reveal neither.
+  for (const page of [pageA, pageB]) {
+    const hidden = await page.evaluate(async () => {
+      const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+      if (userError) throw userError;
+      const { error } = await window.dominusSupabase.from("profiles")
+        .update({ is_visible: false }).eq("id", userData.user.id);
+      if (error) throw error;
+      return userData.user.id;
+    });
+    assert.ok(hidden, "Each participant must be able to hide their own public profile");
+  }
+
+  const privateDiscovery = await Promise.all([
+    pageA.evaluate(async targetId => {
+      const { data, error } = await window.dominusSupabase.rpc("lookup_profile_by_public_id", { p_public_id: targetId });
+      if (error) throw error;
+      const { data: publicRows, error: publicError } = await window.dominusSupabase.from("profiles")
+        .select("id").eq("id", (Array.isArray(data) ? data[0]?.id : data?.id) || "00000000-0000-0000-0000-000000000000");
+      if (publicError) throw publicError;
+      return { found: Array.isArray(data) ? data.length : Number(Boolean(data)), publiclyVisibleRows: publicRows.length };
+    }, ownPublicIds[1]),
+    pageB.evaluate(async targetId => {
+      const { data, error } = await window.dominusSupabase.rpc("lookup_profile_by_public_id", { p_public_id: targetId });
+      if (error) throw error;
+      const profile = Array.isArray(data) ? data[0] : data;
+      const { data: publicRows, error: publicError } = await window.dominusSupabase.from("profiles")
+        .select("id").eq("id", profile?.id || "00000000-0000-0000-0000-000000000000");
+      if (publicError) throw publicError;
+      return { found: Array.isArray(data) ? data.length : Number(Boolean(data)), publiclyVisibleRows: publicRows.length };
+    }, ownPublicIds[0])
+  ]);
+  assert.deepEqual(privateDiscovery, [
+    { found: 1, publiclyVisibleRows: 0 },
+    { found: 1, publiclyVisibleRows: 0 }
+  ], "Both hidden participants must find each other by shared ID, but not through public profile discovery");
+
+  for (const page of [pageA, pageB]) {
+    const restored = await page.evaluate(async () => {
+      const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+      if (userError) throw userError;
+      const { error } = await window.dominusSupabase.from("profiles")
+        .update({ is_visible: true }).eq("id", userData.user.id);
+      if (error) throw error;
+      return true;
+    });
+    assert.equal(restored, true, "Restore public visibility for the remaining Connect browser workflow");
+  }
+
   await pageA.locator("#tab-connect").click();
   await pageA.locator(".connect-search-details").evaluate(node => { node.open = true; });
   await pageA.locator("#connectSearch").fill(publicId);
