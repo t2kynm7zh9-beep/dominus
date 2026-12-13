@@ -18581,6 +18581,40 @@ begin
 end;
 $$;
 
+create or replace function public.decline_relationship_task(
+  target_task_id uuid,
+  target_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_task public.relationship_tasks%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if nullif(btrim(target_reason),'') is null or char_length(target_reason)>1000 then
+    raise exception 'A decline reason is required';
+  end if;
+  select * into v_task from public.relationship_tasks
+  where id=target_task_id and assigned_to=auth.uid()
+  for update;
+  if not found or v_task.status<>'proposed' or not v_task.approval_required then
+    raise exception 'Task not found, not assigned to this user, or no longer awaiting a response';
+  end if;
+  perform set_config('dominus.task_decline_rpc','on',true);
+  update public.relationship_tasks
+  set decline_reason=btrim(target_reason),status='declined'
+  where id=v_task.id;
+  perform set_config('dominus.task_decline_rpc','off',true);
+  return true;
+end;
+$$;
+
+revoke all on function public.decline_relationship_task(uuid,text) from public, anon;
+grant execute on function public.decline_relationship_task(uuid,text) to authenticated;
+
 create or replace function public.approve_relationship_task(target_task_id uuid)
 returns boolean
 language plpgsql
@@ -18845,6 +18879,14 @@ begin
   if old.status='proposed' and new.status in ('accepted','declined') then
     if auth.uid()<>old.assigned_to then raise exception 'Only the assignee can accept or decline a task'; end if;
     if new.status='accepted' then new.accepted_at:=now(); end if;
+    if old.approval_required and new.status='declined' then
+      if current_setting('dominus.task_decline_rpc',true) is distinct from 'on' then
+        raise exception 'This task transition requires its authorized RPC';
+      end if;
+      if nullif(btrim(new.decline_reason),'') is null then
+        raise exception 'A decline reason is required';
+      end if;
+    end if;
   elsif old.status='proposed' and new.status='cancelled' then
     if auth.uid()<>old.created_by then raise exception 'Only the sender can cancel a proposed task'; end if;
     new.cancelled_at:=now();
@@ -18875,7 +18917,7 @@ $$;
 
 
 -- Decline reasons are participant-authored before the terminal transition only.
-grant update (decline_reason) on public.relationship_tasks to authenticated;
+revoke update (decline_reason) on public.relationship_tasks from authenticated;
 
 create or replace function public.guard_relationship_task_approval_options()
 returns trigger
@@ -18922,11 +18964,6 @@ begin
      or new.evidence_required is distinct from old.evidence_required then
     raise exception 'Task approval and evidence requirements are immutable after creation';
   end if;
-  if new.decline_reason is distinct from old.decline_reason
-     and (auth.uid() <> old.assigned_to or old.status <> 'proposed') then
-    raise exception 'Only the assignee may provide a decline reason before responding';
-  end if;
-
   if new.status is distinct from old.status then
     if new.status in ('submitted','revision_requested','approved')
        and current_setting('dominus.task_approval_rpc', true) is distinct from 'on' then
