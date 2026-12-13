@@ -17917,7 +17917,7 @@ using (
 -- ===== supabase/migrations/20261213090000_require_sender_profile_consent_for_likes.sql =====
 
 -- A like is a Connect action by the sender. Require the sender's active
--- sensitive-profile consent and visible profile as well as recipient eligibility.
+-- age-verified, consenting and visible profile as well as recipient eligibility.
 drop policy if exists "users send a like to an eligible profile" on public.likes;
 
 create policy "users send a like to an eligible profile"
@@ -17926,7 +17926,7 @@ for insert
 to authenticated
 with check (
   sender_id = (select auth.uid())
-  and public.has_active_profile_consent((select auth.uid()))
+  and public.can_publish_own_profile()
   and exists (
     select 1
     from public.profiles own_profile
