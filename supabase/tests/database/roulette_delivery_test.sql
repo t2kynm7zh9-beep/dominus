@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(65);
+select extensions.plan(74);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -315,6 +315,64 @@ select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003'
 select extensions.ok(
  public.stop_roulette_session(current_setting('test.undecided_a_session')::uuid),
  'either undecided participant can stop an accepted task'
+);
+
+-- The private physical Roulette path must use the same symmetric Top/Undefined
+-- permission rule as ordinary Roulette while both participants remain undefined.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select set_config('test.undecided_a_private_physical',
+ public.create_top_only_roulette_session('87000000-0000-4000-8000-000000000002','challenge')::text,true);
+select extensions.is(
+ (select display_mode from public.roulette_sessions where id=current_setting('test.undecided_a_private_physical')::uuid),
+ 'top_only',
+ 'the first undecided participant can create a private physical Roulette result'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_a_private_physical')::uuid),
+ 0,
+ 'the other undecided participant cannot read the first participant private physical result'
+);
+select extensions.throws_ok(
+ $select public.confirm_top_only_roulette_session(current_setting('test.undecided_a_private_physical')::uuid,'accepted')$,
+ 'P0001',
+ 'Private physical Roulette result not found',
+ 'the other undecided participant cannot confirm a private physical result they did not create'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ public.confirm_top_only_roulette_session(current_setting('test.undecided_a_private_physical')::uuid,'accepted'),
+ 'accepted',
+ 'the first undecided participant can confirm their own private physical result'
+);
+select extensions.ok(
+ public.stop_active_top_only_roulette_session('87000000-0000-4000-8000-000000000002'),
+ 'either participant can stop an accepted private physical activity as a safety control'
+);
+
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select set_config('test.undecided_b_private_physical',
+ public.create_top_only_roulette_session('87000000-0000-4000-8000-000000000002','service')::text,true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_b_private_physical')::uuid),
+ 1,
+ 'the second undecided participant can independently create their own private physical result'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from public.roulette_sessions where id=current_setting('test.undecided_b_private_physical')::uuid),
+ 0,
+ 'the first undecided participant cannot read the second participant private physical result'
+);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
+select extensions.is(
+ public.confirm_top_only_roulette_session(current_setting('test.undecided_b_private_physical')::uuid,'accepted'),
+ 'accepted',
+ 'the second undecided participant can confirm their own private physical result'
+);
+select extensions.ok(
+ public.stop_active_top_only_roulette_session('87000000-0000-4000-8000-000000000002'),
+ 'the second private physical activity can be stopped safely before the next test state'
 );
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
