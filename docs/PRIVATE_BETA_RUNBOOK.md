@@ -2,6 +2,13 @@
 
 Status: prepared for a closed, invite-only beta. This document does not authorize deployment.
 
+## Latest exact-head CI — 13 December 2026
+
+- PR #22 head `4bd92f3e7946fa137f37848a0f68ede114c13574` passed both push workflow `49165457235` and pull-request workflow `49165462684`.
+- All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The PR workflow passed migration immutability (126 new forward-only migrations; no existing migration changed/deleted), generated development-bootstrap parity, 51 pgTAP files / 907 assertions, and both two-account browser scenarios.
+- This validates the candidate on a clean, isolated CI Supabase stack. It does not validate live staging schema parity, historical migration provenance, live Auth dashboard settings, or legal/operational readiness.
+
 ## Release boundary
 
 - Candidate branch: `release-candidate/staging-clean-2026-12-13`.
@@ -15,9 +22,9 @@ Status: prepared for a closed, invite-only beta. This document does not authoriz
 ### Engineering and security
 
 - [x] Application/security baseline fully green in workflow 49163887243: database tests, frontend syntax, Intelligence type-check, migration immutability, generated-bootstrap parity, and both two-account browser workflows.
-- [ ] Revalidate the latest 907-assertion test/error-contract follow-up and docs on the current PR head in workflow 49164654953.
-- [x] pgTAP suite passed: 906 assertions on workflow 49163887243.
-- [x] Two independent authenticated browser sessions verified private-gallery isolation and relationship/task lifecycle.
+- [x] Revalidate the 907-assertion test/error-contract follow-up on exact PR head `4bd92f3e7946fa137f37848a0f68ede114c13574` in workflow `49165462684`.
+- [x] pgTAP suite passed: 907 assertions across 51 SQL test files on workflow `49165462684`.
+- [x] Two independent authenticated browser sessions verified private-gallery isolation and relationship/task lifecycle on workflow `49165462684`.
 - [ ] Reconcile the live staging migration ledger, including the duplicate `refine_chat_history_rls` and `remove_chat_help_bypass` entries, against their original migration provenance.
 - [ ] Run a native schema-only dump of live staging and a clean candidate database; compare tables, columns, constraints, indexes, policies, functions, grants, triggers, and extensions.
 
