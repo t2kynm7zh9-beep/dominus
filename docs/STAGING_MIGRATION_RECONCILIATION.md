@@ -378,7 +378,7 @@ This section supersedes earlier migration-file counts for the current PR #22 sou
 No staging DDL, migration, grant, Auth setting or data was changed for this snapshot. No changes were made to `main` or production. PR #22 remains a draft and must not be merged or deployed until the source/history and schema comparisons are reviewed.
 
 
-## Exact release-candidate CI and staging recheck — 13 December 2026, 18:xx CET
+## Exact release-candidate CI and staging recheck — 13 December 2026
 
 This entry supersedes the earlier candidate-head and CI-status statements above where they refer to older commits.
 
