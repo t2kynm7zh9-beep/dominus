@@ -339,3 +339,22 @@ A fresh comparison was run against the current feature-branch tree and the live 
 - Duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`, each appearing twice.
 
 The 29 branch filenames without a matching ledger name are not automatically "unapplied"; the live schema may contain their effects through historical or differently named SQL. The five unmatched applied names are still missing exact source provenance. These are identifier/source mappings, not a deployment plan. No history rows were inserted, deleted or modified.
+
+
+## Current normalized reconciliation and release-history gate — 13 December 2026
+
+This section supersedes earlier migration-file counts and filename-only comparisons in this document.
+
+- Feature branch `feature/connect-card-polish`: **146** migration files.
+- PR base `staging`: **31** migration files; all 31 paths are present on the feature branch with identical contents.
+- `main`: **4** migration files. No changes to `main` are authorized as part of this work.
+- Live staging migration ledger: **124** records and **122** unique names.
+- Normalized comparison of migration filename stems against ledger names: **29** feature-branch migration filenames have no matching normalized ledger name; **5** applied historical ledger names have no corresponding source file; **2** ledger names are duplicated (`refine_chat_history_rls` and `remove_chat_help_bypass`).
+
+The 29/5/2 result supersedes the older 143-file / 26-unmatched-file count and the earlier exact-name-only comparisons above. The five unmatched applied names and two duplicate records remain unresolved provenance questions. The 29 unmatched feature filenames are not proof that all corresponding effects are absent from staging. Do not mark migrations as applied, recreate missing historical SQL from guesswork, or deploy the branch until each mapping is understood.
+
+The current PR head `ed22ee94b1d2cb79f61c8686e3fd32dfc749a947` passed pull-request CI run `49121880584`: frontend syntax, Intelligence Edge Function type-check, migration immutability, generated bootstrap parity, full pgTAP, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test. This is ephemeral CI validation, not a staging deployment.
+
+The staging catalog inventory remains a read-only inventory, **not** a native `supabase db dump --schema-only`. The native schema dump and normalized comparison against a fresh migration-built database are still outstanding. The available connected Supabase interface does not provide a CLI/native schema-dump session, so no dump is claimed.
+
+PR #15 remains open, draft and unmerged, with **1,828 commits and 200 changed files** against staging. The PR history/size is an independent release-structure concern even though CI is green. A smaller, reviewable release branch or otherwise verified history reconciliation is required before merge. No staging DDL, migration, grants, Auth settings or data were changed during this audit. `main` and production remain untouched.
