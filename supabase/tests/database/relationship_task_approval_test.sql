@@ -371,6 +371,11 @@ select extensions.is(
   where task_id='83000000-0000-4000-8000-000000000002'),
  4,'append-only task history remains readable after relationship end'
 );
+select extensions.is(
+ (select count(*)::int from public.relationship_task_submissions
+  where task_id='83000000-0000-4000-8000-000000000002'),
+ 1,'submission text history remains readable after relationship end while evidence stays private'
+);
 
 insert into public.blocks(blocker_id,blocked_id)
 values ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001');
