@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(26);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -211,6 +211,11 @@ select extensions.throws_ok(
  $q$select public.revise_relationship_permission_request((select id from public.relationship_permission_requests where title='Blocked clarification request'),'Trying to revise after block.')$q$,
  'P0001','This request is not awaiting your clarification',
  'a permission request cannot be revised after the relationship is blocked'
+);
+select extensions.is(
+ public.withdraw_relationship_permission_request(current_setting('test.blocked_pending_request')::uuid),
+ 'withdrawn',
+ 'the requester can still withdraw their own open request after a block'
 );
 select extensions.is(
  (select count(*)::integer from public.relationship_permission_requests),
