@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(19);
+select extensions.plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -88,6 +88,15 @@ select extensions.throws_ok(
  '42501',
  'new row violates row-level security policy for table "likes"',
  'sender with a hidden profile cannot send a Connect like'
+);
+
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $sql$insert into public.likes(sender_id,recipient_id)
+   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000004')$sql$,
+ '42501',
+ 'new row violates row-level security policy for table "likes"',
+ 'a visible sender cannot send a Connect like to a hidden recipient'
 );
 
 
