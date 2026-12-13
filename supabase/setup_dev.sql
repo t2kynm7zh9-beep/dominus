@@ -18310,7 +18310,7 @@ begin
         assignee_role := coalesce(rel.initiator_relation_role,'undefined');
       end if;
       if not (
-        (creator_role = 'dominant' and assignee_role in ('sub','slave'))
+        (creator_role in ('dominant','undefined') and assignee_role in ('sub','slave'))
         or (creator_role = 'undefined' and assignee_role = 'undefined')
       ) then
         raise exception 'Only the relationship Top can create an approval task';
@@ -18462,12 +18462,12 @@ as $$
         and auth.uid() <> t.assigned_to
         and (
           (
-            r.initiator_relation_role = 'dominant'
+            r.initiator_relation_role in ('dominant','undefined')
             and r.invitee_relation_role in ('sub','slave')
             and auth.uid() = r.initiator_id
           )
           or (
-            r.invitee_relation_role = 'dominant'
+            r.invitee_relation_role in ('dominant','undefined')
             and r.initiator_relation_role in ('sub','slave')
             and auth.uid() = r.invitee_id
           )
@@ -18819,7 +18819,7 @@ begin
       assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
     end if;
     if not (
-      (creator_role='dominant' and assignee_role in ('sub','slave'))
+      (creator_role in ('dominant','undefined') and assignee_role in ('sub','slave'))
       or (creator_role='undefined' and assignee_role='undefined')
     ) then
       raise exception 'Only the relationship Dominant can assign a task to its Sub or Slave';
@@ -18859,7 +18859,7 @@ begin
         assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
       end if;
       if not (
-        (creator_role='dominant' and assignee_role in ('sub','slave'))
+        (creator_role in ('dominant','undefined') and assignee_role in ('sub','slave'))
         or (creator_role='undefined' and assignee_role='undefined')
       ) then
         raise exception 'The current relationship roles no longer permit this task';
@@ -18953,7 +18953,7 @@ begin
         assignee_role := coalesce(rel.initiator_relation_role,'undefined');
       end if;
       if not (
-        (creator_role = 'dominant' and assignee_role in ('sub','slave'))
+        (creator_role in ('dominant','undefined') and assignee_role in ('sub','slave'))
         or (creator_role = 'undefined' and assignee_role = 'undefined')
       ) then raise exception 'Only the relationship Top can create an approval task'; end if;
     end if;
@@ -19024,12 +19024,12 @@ as $$
         and (
           (
             r.initiator_id=t.created_by
-            and r.initiator_relation_role='dominant'
+            and r.initiator_relation_role in ('dominant','undefined')
             and r.invitee_relation_role in ('sub','slave')
           )
           or (
             r.invitee_id=t.created_by
-            and r.invitee_relation_role='dominant'
+            and r.invitee_relation_role in ('dominant','undefined')
             and r.initiator_relation_role in ('sub','slave')
           )
           or (
@@ -19169,7 +19169,7 @@ begin
         assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
       end if;
       if not (
-        (creator_role='dominant' and assignee_role in ('sub','slave'))
+        (creator_role in ('dominant','undefined') and assignee_role in ('sub','slave'))
         or (creator_role='undefined' and assignee_role='undefined')
       ) then raise exception 'Only the relationship Top can create an approval task'; end if;
     end if;
