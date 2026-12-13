@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(18);
+select extensions.plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -114,6 +114,25 @@ select extensions.is(
   (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids limit 1)),
   'active',
   'hiding a public profile does not close an established relationship chat'
+);
+
+select extensions.ok(
+  public.can_chat_with('21000000-0000-4000-8000-000000000002'),
+  'hiding a public profile does not disable eligibility for an established relationship chat'
+);
+
+insert into public.chat_messages (conversation_id,sender_id,body)
+values (
+  (select conversation_id from chat_fixture_ids limit 1),
+  '21000000-0000-4000-8000-000000000001',
+  'Besked sendt mens profilen er skjult.'
+);
+
+select extensions.is(
+  (select count(*)::int from public.chat_messages
+   where conversation_id=(select conversation_id from chat_fixture_ids limit 1)),
+  2,
+  'participants can continue sending messages in an established chat while a profile is hidden'
 );
 
 update public.profiles set is_visible=true
