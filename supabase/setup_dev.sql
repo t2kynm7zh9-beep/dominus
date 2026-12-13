@@ -18937,3 +18937,108 @@ end;
 $$;
 
 grant select on public.relationship_task_submissions, public.relationship_task_events to authenticated;
+
+
+-- Revalidate the live role pairing at submission time. A former Sub/Slave
+-- cannot submit after a role change, and a former Top cannot review later.
+create or replace function public.can_submit_relationship_task(target_task_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null
+    and exists (
+      select 1
+      from public.relationship_tasks t
+      join public.relationships r on r.id=t.relationship_id
+      where t.id=target_task_id
+        and t.assigned_to=auth.uid()
+        and t.approval_required
+        and t.status in ('accepted','revision_requested')
+        and r.status='active'
+        and public.can_read_relationship_task_evidence(r.id)
+        and (
+          (
+            r.initiator_id=t.created_by
+            and r.initiator_relation_role='dominant'
+            and r.invitee_relation_role in ('sub','slave')
+          )
+          or (
+            r.invitee_id=t.created_by
+            and r.invitee_relation_role='dominant'
+            and r.initiator_relation_role in ('sub','slave')
+          )
+          or (
+            coalesce(r.initiator_relation_role,'undefined')='undefined'
+            and coalesce(r.invitee_relation_role,'undefined')='undefined'
+          )
+        )
+    );
+$$;
+
+revoke all on function public.can_submit_relationship_task(uuid) from public, anon;
+grant execute on function public.can_submit_relationship_task(uuid) to authenticated;
+
+create or replace function public.submit_relationship_task(
+  target_task_id uuid,
+  target_submission_text text default null,
+  target_evidence_object_path text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_task public.relationship_tasks%rowtype;
+  v_submission_id uuid;
+  v_prefix text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into v_task from public.relationship_tasks
+  where id=target_task_id and assigned_to=auth.uid()
+  for update;
+  if not found then raise exception 'Task not found or not assigned to this user'; end if;
+  if not v_task.approval_required then raise exception 'This task does not use approval workflow'; end if;
+  if v_task.status not in ('accepted','revision_requested') then
+    raise exception 'Only accepted tasks or tasks requiring revision can be submitted';
+  end if;
+  if not public.can_submit_relationship_task(v_task.id) then
+    raise exception 'The current relationship roles or permissions no longer allow submission';
+  end if;
+  if target_submission_text is not null and char_length(target_submission_text)>3000 then
+    raise exception 'Submission text is too long';
+  end if;
+  if v_task.evidence_required and target_evidence_object_path is null then
+    raise exception 'Evidence is required for this task';
+  end if;
+  if target_evidence_object_path is not null then
+    v_prefix:=v_task.relationship_id::text||'/'||v_task.id::text||'/'||auth.uid()::text||'/';
+    if left(target_evidence_object_path,char_length(v_prefix))<>v_prefix
+       or position('..' in target_evidence_object_path)>0
+       or not exists (
+         select 1 from storage.objects o
+         where o.bucket_id='relationship-task-evidence'
+           and o.name=target_evidence_object_path
+       ) then
+      raise exception 'Evidence reference is invalid or unavailable';
+    end if;
+  end if;
+  insert into public.relationship_task_submissions(
+    task_id,relationship_id,submission_number,submitted_by,submission_text,evidence_object_path
+  ) values (
+    v_task.id,v_task.relationship_id,v_task.submission_count+1,auth.uid(),
+    nullif(btrim(target_submission_text),''),target_evidence_object_path
+  ) returning id into v_submission_id;
+  perform set_config('dominus.task_approval_rpc','on',true);
+  update public.relationship_tasks
+  set status='submitted',submission_count=submission_count+1,revision_reason=null
+  where id=v_task.id;
+  return v_submission_id;
+end;
+$$;
+
+revoke all on function public.submit_relationship_task(uuid,text,text) from public, anon;
+grant execute on function public.submit_relationship_task(uuid,text,text) to authenticated;
