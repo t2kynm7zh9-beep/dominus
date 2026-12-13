@@ -500,7 +500,7 @@
         }));
       }
       if(task.completed_at)row.append(el("p","small muted","Færdigmeldt: "+new Date(task.completed_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
-      if(["proposed","accepted"].includes(task.status)){
+      if(["proposed","accepted","submitted","revision_requested"].includes(task.status)){
         row.append(btn(task.status==="proposed"?"Træk opgave tilbage":"Stop opgaven","secondary",async()=>{
           if(!window.confirm(task.status==="proposed"?"Vil du trække opgaven tilbage?":"Vil du stoppe den aktive opgave?"))return;
           const {error}=await client.from("relationship_tasks").update({status:"cancelled"}).eq("id",task.id);
@@ -1436,6 +1436,11 @@
         }else if(task.approval_required && ["accepted","revision_requested","submitted"].includes(task.status)){
           if(task.status==="submitted") {
             card.append(el("p","notice","Din indsendelse afventer den styrende parts godkendelse."));
+            card.append(btn("Stop opgaven","secondary",()=>{
+              if(window.confirm("Vil du stoppe denne opgave? Den bliver registreret som stoppet.")){
+                changeTask(task,{status:"cancelled"},"Opgaven er stoppet.");
+              }
+            }));
           } else {
           if(task.revision_reason)card.append(el("p","notice","Ændringer ønskes: "+task.revision_reason));
           const submissionText=el("textarea","task-submission-text");
@@ -1480,6 +1485,11 @@
           });
           submitButton.disabled=relationship.status!=="active";
           card.append(submitButton);
+          card.append(btn("Stop opgaven","secondary",()=>{
+            if(window.confirm("Vil du stoppe denne opgave? Den bliver registreret som stoppet.")){
+              changeTask(task,{status:"cancelled"},"Opgaven er stoppet.");
+            }
+          }));
           }
         }else if(task.status==="accepted"){ 
           const response=el("textarea","task-response-note");
