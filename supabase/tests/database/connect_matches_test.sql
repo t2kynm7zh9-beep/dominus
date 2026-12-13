@@ -56,6 +56,7 @@ select extensions.ok(
       and policyname = 'users send a like to an eligible profile'
       and cmd = 'INSERT'
       and position('has_active_profile_consent' in coalesce(with_check, '')) > 0
+      and position('is_visible' in coalesce(with_check, '')) > 0
   ),
   'sending a Connect like requires the sender active profile consent'
 );
