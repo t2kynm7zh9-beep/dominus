@@ -636,9 +636,9 @@ try {
   await pageA.locator(".task-sent-list").getByText("Indsendt · afventer godkendelse").waitFor({ timeout: 20000 });
   const reviewCard = pageA.locator(".task-sent-list .task-inbox-card").filter({ hasText: title });
   await reviewCard.getByRole("button", { name: "Godkend opgave" }).click();
-  await pageB.locator(".task-inbox-group").filter({ hasText: "Historik" })
-    .getByText("Godkendt").waitFor({ timeout: 20000 });
-  await pageA.locator(".task-sent-list").getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
+  const recipientApprovedCard = pageB.locator(".task-inbox-card").filter({ hasText: title });
+  await recipientApprovedCard.getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
+  await reviewCard.getByText("Godkendt", { exact: true }).waitFor({ timeout: 20000 });
 
   const finalRow = await pageA.evaluate(async id => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
