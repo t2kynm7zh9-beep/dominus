@@ -18760,6 +18760,28 @@ grant execute on function public.apply_relationship_point_action(uuid,text,text,
 revoke all on function public.revoke_relationship_point_action(uuid) from public, anon;
 grant execute on function public.revoke_relationship_point_action(uuid) to authenticated;
 
+-- Direct SELECT policies must enforce the same durable revocation as the RPCs.
+-- Otherwise participant-only RLS would still expose point history after a block.
+drop policy if exists relationship_point_entries_read on public.relationship_point_entries;
+create policy relationship_point_entries_read on public.relationship_point_entries
+  for select to authenticated
+  using (public.can_access_relationship_content(relationship_id));
+
+drop policy if exists relationship_point_threshold_events_read on public.relationship_point_threshold_events;
+create policy relationship_point_threshold_events_read on public.relationship_point_threshold_events
+  for select to authenticated
+  using (public.can_access_relationship_content(relationship_id));
+
+drop policy if exists relationship_point_actions_read on public.relationship_point_actions;
+create policy relationship_point_actions_read on public.relationship_point_actions
+  for select to authenticated
+  using (public.can_access_relationship_content(relationship_id));
+
+drop policy if exists relationship_control_pause_read on public.relationship_control_pause_periods;
+create policy relationship_control_pause_read on public.relationship_control_pause_periods
+  for select to authenticated
+  using (public.can_access_relationship_content(relationship_id));
+
 -- ===== supabase/migrations/20261213180000_guard_permission_workflows_after_block.sql =====
 
 -- Apply durable block revocation to permission and ask workflows.
