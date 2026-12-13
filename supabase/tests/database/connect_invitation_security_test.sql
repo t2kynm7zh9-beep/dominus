@@ -38,6 +38,20 @@ values
  ('91000000-0000-4000-8000-000000000004','invite_d_test','Invite D','switch','Odense',false),
  ('91000000-0000-4000-8000-000000000005','invite_e_test','Invite E','switch','Copenhagen',true);
 
+-- Keep only exact fixture IDs available to the authenticated test role.
+-- The profiles table itself intentionally has no direct SELECT grant.
+create temporary table connect_invite_test_ids (
+  user_id uuid primary key,
+  public_id text not null
+) on commit drop;
+insert into connect_invite_test_ids(user_id,public_id)
+select id,public_id from public.profiles
+where id in (
+ '91000000-0000-4000-8000-000000000004',
+ '91000000-0000-4000-8000-000000000005'
+);
+grant select on connect_invite_test_ids to authenticated;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 
@@ -106,12 +120,12 @@ select extensions.throws_ok(
 -- Capture exact IDs as the test owner; authenticated clients cannot enumerate them.
 select set_config(
  'test.visible_target_public_id',
- (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000005'),
+ (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000005'),
  true
 );
 select set_config(
  'test.hidden_target_public_id',
- (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000004'),
+ (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000004'),
  true
 );
 
