@@ -453,6 +453,7 @@ select extensions.is(
  public.can_review_relationship_task('83000000-0000-4000-8000-000000000004'),
  true,'Ubestemt creator remains eligible to review before roles are explicitly assigned'
 );
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 
 select public.submit_relationship_task(
  '83000000-0000-4000-8000-000000000004','Opgaven er udført.',null
