@@ -12,7 +12,7 @@ Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
 ## Observed migration history
 
-The connected staging project reports 124 applied migration records. The current feature branch contains 143 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
+The connected staging project reports 124 applied migration records. The current feature branch contains 146 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
 
 | Applied migration record | Recorded version | Observation |
 |---|---:|---|
@@ -249,3 +249,68 @@ No staging DDL, migration, grant, Auth setting or data was changed. Do not mark 
 - Pull-request CI run `49112767607` completed successfully on head `a295d1b1431d04c75b5fe38bf9fc01dc857312f8`: frontend syntax, Intelligence type-check, staging migration immutability, exact generated bootstrap parity, all 853 pgTAP assertions, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test all passed.
 - The branch contains 145 migration files and the connected staging ledger still contains 124 applied records. The 27 branch-file mapping gaps, five applied records without source files, and two duplicated ledger names described above remain unresolved. The new Connect visibility migration has **not** been applied to staging.
 - This is CI validation on an ephemeral database, not a staging deployment. PR #15 remains an unmerged draft targeting `staging`; no staging DDL, migration, Auth setting or data change was made. `main` and production remain untouched.
+
+
+## Exact-head correction, updated migration counts and staging catalog baseline — 13 December 2026
+
+This section supersedes earlier migration counts and any earlier wording that implied exact private DOMINUS-ID lookup requires public profile visibility.
+
+### Exact current repository and CI state
+
+- Feature branch: `feature/connect-card-polish`
+- Exact head: `f4198d31993f81610e35bd16f91264b063d3eee1`
+- PR #15: open, draft, base `staging`, not merged.
+- Repository tree contains **146** SQL migration files on the feature branch and **31** on `staging`. All 31 staging migration paths are present on the feature branch.
+- The three newest files are present on this exact head:
+  - `20261213090000_require_sender_profile_consent_for_likes.sql`
+  - `20261213100000_require_visible_profiles_for_private_connect.sql`
+  - `20261213110000_preserve_relationship_chat_when_profile_hidden.sql`
+- Push CI run **49119335217** and pull-request CI run **49119340455** both completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The PR run explicitly passed the applied-staging-migration immutability check, generated development bootstrap parity, full pgTAP suite, two-account private-gallery isolation, and two-account relationship/task lifecycle browser test.
+- This is validation on CI's ephemeral local Supabase database. It is not a staging deployment and does not reconcile the live staging schema.
+
+### Correct private-ID behavior
+
+Exact DOMINUS-ID lookup is a private, user-initiated discovery path and **does not require either profile to be publicly visible**. The migration `20261213100000_require_visible_profiles_for_private_connect.sql` explicitly preserves that behavior while requiring both users to be age-verified, actively consenting, and not blocked in either direction. The preceding migration `20261213090000_require_sender_profile_consent_for_likes.sql` applies public visibility to the sender's ordinary Connect-like action, not to private-ID lookup.
+
+The two-account browser test hides both profiles, confirms each user can resolve the other's exact shared ID, confirms neither hidden profile is readable through the public profile query, and exercises the exact-ID UI path. It then restores visibility for the remaining public Connect flow. Any earlier paragraph in this document saying that the 20261213100000 migration requires visible profiles for exact-ID lookup is incorrect and is superseded by this clarification.
+
+### Read-only staging catalog snapshot
+
+A read-only SQL catalog inventory was captured from the connected `DOMINUS-STAGING` project on this date. It is a structured catalog inventory, **not** a native `supabase db dump --schema-only` output. Counts at capture time:
+
+| Object | Count |
+|---|---:|
+| Public tables | 35 |
+| Public views/materialized views | 1 |
+| Public columns | 312 |
+| Public constraints | 240 |
+| Public indexes | 95 |
+| Public RLS policies | 61 |
+| Public triggers | 61 |
+| Public functions | 107 |
+| Installed extensions | 5 |
+
+The catalog snapshot reconfirms several important deployment differences between staging and the current feature branch:
+
+- `relationship_access_revocations` is absent.
+- `relationship_private_profile_photos` is absent.
+- `can_access_relationship_content(uuid)` is absent.
+- The restrictive private-gallery Storage SELECT policy `Private gallery durable relationship restriction` is absent.
+- The live `close_chats_for_user()` definition does not yet include the `relationship_id is null` visibility guard. The feature branch migration `20261213110000_preserve_relationship_chat_when_profile_hidden.sql` is therefore not deployed to staging.
+- The live `set_relationship_gallery_access(uuid,boolean)` remains the previously confirmed implementation that permits Sub/Slave as well as Dominant/Ubestemt to mutate their own gallery-sharing permission. The feature branch's asymmetric-authority correction is not deployed.
+
+The inventory also confirms that the internal age helpers `is_age_verified(uuid)` and `record_self_declared_age(uuid,date)` are not executable by `authenticated`; the current zero-argument `declare_adult()` exists. This supports the current effect checks for the historical age-helper/declaration area, but does not recover the original SQL or prove exact migration provenance.
+
+### What remains outstanding for a true schema comparison
+
+The available Supabase connection exposes read-only SQL/catalog queries and the migration ledger, but does not expose a native schema-dump operation or a shell/CLI session against staging. Therefore this inventory must not be mislabeled as the requested `supabase db dump --schema-only` baseline. The actual native staging dump and a normalized diff against a fresh database built from all 146 repository migrations remain outstanding. No staging DDL, migration, grant, Auth setting or data was changed to produce this inventory.
+
+The live ledger remains 124 records / 122 unique names. The five unmatched historical applied records and two duplicate ledger names remain unresolved. Current effects for selected age and Roulette behaviors have been observed, but that is not proof of original SQL provenance. Do not invent historical SQL, mark records applied, replay migrations, or deploy forward reconciliation migrations until the native schema comparison and historical mapping are reviewed.
+
+### Release and environment guardrails
+
+- No migration was applied to staging during this audit.
+- Staging remains unsuitable for real-user testing of the affected gallery-authority, durable-revocation, and relationship-chat visibility paths until a reviewed migration plan is approved and applied.
+- Compromised-password protection remains disabled in Supabase Auth and is a release blocker that the project owner must enable in the dashboard.
+- PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
