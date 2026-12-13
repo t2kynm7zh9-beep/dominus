@@ -25,7 +25,13 @@ as $$
     and p.id <> auth.uid()
     and public.is_age_verified(auth.uid())
     and public.has_active_profile_consent(auth.uid())
-    and public.can_view_profile(p.id)
+    and public.is_age_verified(p.id)
+    and public.has_active_profile_consent(p.id)
+    and not exists (
+      select 1 from public.blocks b
+      where (b.blocker_id = auth.uid() and b.blocked_id = p.id)
+         or (b.blocker_id = p.id and b.blocked_id = auth.uid())
+    )
   limit 1;
 $$;
 
@@ -69,8 +75,7 @@ begin
 
   if not found
      or not public.is_age_verified(recipient_id)
-     or not public.has_active_profile_consent(recipient_id)
-     or not public.can_view_profile(recipient_id) then
+     or not public.has_active_profile_consent(recipient_id) then
     raise exception 'The shared DOMINUS ID is invalid or its owner is not eligible';
   end if;
 
