@@ -1,5 +1,14 @@
 # DOMINUS private beta runbook
 
+## Latest exact-head CI and release gate — 13 December 2026, 21:31 UTC
+
+- PR #22 head `e900a812ac79746628cd6eba916845bae992048e` passed both push workflow `49165891574` and pull-request workflow `49165899307`; all three jobs passed in both runs.
+- Database CI completed pgTAP successfully and passed both two-account browser scenarios (private-gallery isolation and relationship/task lifecycle). Frontend syntax and Intelligence Edge Function checks also passed.
+- PR #22 remains draft, unmerged, and targets `staging`. Do not merge or deploy until historical migration provenance, native schema-only parity, live Auth configuration, and the remaining privacy/operational gates are closed.
+- A normalized inventory now identifies 5 live-ledger names without a matching normalized candidate filename and 2 duplicate ledger-name pairs. See `docs/STAGING_MIGRATION_RECONCILIATION.md` for the exact names and counts.
+- Supabase currently reports leaked-password protection disabled. This remains an owner/dashboard action; no Auth setting was changed.
+
+
 Status: prepared for a closed, invite-only beta. This document does not authorize deployment.
 
 ## Latest exact-head CI — 13 December 2026
