@@ -17966,6 +17966,8 @@ as $$
     and p.public_id = p_public_id
     and p.id <> auth.uid()
     and p.is_visible = true
+    and public.is_age_verified(auth.uid())
+    and public.has_active_profile_consent(auth.uid())
     and public.can_view_profile(p.id)
   limit 1;
 $$;
