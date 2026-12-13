@@ -192,3 +192,18 @@ All checks above were read-only. No staging DDL, migration, grant, Auth setting 
 - A fresh read-only staging catalog check reconfirmed that `relationship_access_revocations`, `relationship_private_profile_photos`, and `can_access_relationship_content(uuid)` are absent. The live `set_relationship_gallery_access(uuid,boolean)` still accepts all four roles (`dominant`, `undefined`, `sub`, `slave`), so the Sub/Slave gallery-sharing mutation defect remains live on staging. The feature-branch correction is not deployed.
 - The CI run validates the branch on its ephemeral local Supabase database only. It does not deploy to staging or resolve the historical migration-source gaps. No staging DDL, migration, grant, Auth setting or data change was made during this recheck.
 - PR #15 remains open, draft, and unmerged, targeting `staging`. `main` and production remain untouched.
+
+
+## Security advisor and privileged-RPC follow-up — 13 December 2026
+
+A fresh Supabase security-advisor snapshot reports three relevant categories:
+
+- 62 `SECURITY DEFINER` functions in the exposed `public` schema executable by `authenticated`. This is a review queue, not proof that all 62 are vulnerable. The sampled definitions use an empty `search_path` and authenticated identity checks, but each endpoint still needs authorization review. Do not blanket-revoke: several are intentional RPC entry points and may also be used by policy/function dependencies.
+- Seven tables have RLS enabled but no policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses`, and `user_presence`. A separate privilege check confirms that neither `anon` nor `authenticated` has direct SELECT/INSERT/UPDATE privileges on these tables. The advisor finding is therefore consistent with deliberate RPC-only/internal access, not evidence of direct table exposure. Preserve this boundary unless a reviewed client access requirement changes.
+- Compromised-password protection remains disabled; this is still an Auth dashboard release task and was not changed during this audit.
+
+Focused source review of the live staging RPCs `add_relationship_points` and `apply_relationship_point_action` confirms that both require an authenticated caller, an active age-verified relationship, the accepted ruleset's points feature enabled, and a valid Top/undefined authority check before inserting append-only point entries or actions. In a fully undefined relationship, either participant can act as Top, matching the current equal-rights rule. Action codes, reason lengths, durations, recipient role and accepted catalogue are validated. No change was made.
+
+The live `stop_active_top_only_roulette_session(uuid)` allows either authenticated relationship participant to stop the latest accepted Top-only session. This is retained as a safety-stop capability; do not tighten it to Top-only without explicit product confirmation, because stopping an activity is a participant safety control rather than authoring/approval authority.
+
+The known live staging gallery defect remains unchanged: `set_relationship_gallery_access(uuid,boolean)` accepts Sub/Slave as well as Dominant/Ubestemt. The branch's asymmetric-authority migration is not deployed. All queries in this follow-up were read-only; no DDL, grants, Auth settings or data were changed.
