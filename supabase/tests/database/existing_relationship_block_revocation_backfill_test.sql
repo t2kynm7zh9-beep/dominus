@@ -94,6 +94,9 @@ select extensions.is(
   'unblocking does not restore shared relationship content access'
 );
 
+-- Inspect the private revocation ledger as the database owner. The
+-- authenticated role deliberately has no direct table privileges.
+reset role;
 select extensions.is(
   (select count(*)::integer from public.relationship_access_revocations
    where relationship_id='92000000-0000-4000-8000-000000000010'),
