@@ -277,7 +277,7 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $query$select public.set_relationship_gallery_access('69100000-0000-4000-8000-000000000001',false)$query$,
- 'P0001','Active relationship required',
+ 'P0001','Relationship access is unavailable',
  'gallery permission cannot be changed after a durable block revocation'
 );
 select extensions.throws_ok(
