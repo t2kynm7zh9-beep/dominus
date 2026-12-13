@@ -553,3 +553,37 @@ This section supersedes earlier migration-count snapshots in this document where
 - Preserve the live migration ledger. Do not delete, rename, repair or reinsert historical ledger rows to make the counts align.
 - Resolve the seven ledger-only names and two duplicated names from original deployment artifacts/history, then produce a normalized migration provenance map.
 - Obtain and compare native schema-only snapshots before any staging rollout. No staging DDL, migration, grant, Auth setting, or data was changed in this audit.
+
+
+## Fresh staging security and CI closure — 13 December 2026
+
+This entry records a new read-only catalog pass and the completed documentation-head workflow. It supersedes earlier status statements for workflow `49153652497`, but does not close the live schema/history release gate.
+
+### Exact candidate-head CI
+
+- PR #22 head at this check: `f80a7ec1b8669047352c8715b50fafedba8bb49e`.
+- Workflow `49153652497` completed successfully for all three jobs: `database-tests`, `frontend-syntax`, and `intelligence-function-check`.
+- The database job log confirms the full database/browser test sequence completed and the local Supabase stack shut down cleanly. The workflow tests the candidate on an isolated CI database; it does not prove live staging parity.
+- PR #22 remains open, draft, unmerged, and targeted at `staging`.
+
+### Fresh read-only staging catalog counts
+
+- 35 public tables; all 35 have RLS enabled.
+- Seven public tables have no RLS policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses`, and `user_presence`.
+- Those seven tables have no direct table grants to either `anon` or `authenticated` (including SELECT, INSERT, UPDATE, and DELETE). This is not a direct Data API exposure finding.
+- 91 public `SECURITY DEFINER` functions exist. A catalog check found an explicit `search_path` setting on all 91 (zero missing). Of these, 62 are executable by `authenticated`; none of the 62 is executable by `anon` in the checked privilege state. Fixed search paths are a useful hardening control, not proof that every function's authorization logic is correct.
+- The inventory also returned 41 non-internal public triggers and 95 public indexes. No changes were made to any of them.
+
+### Roulette pre-approval RPC remains callable on staging
+
+A direct definition and privilege check confirms that live staging's `public.get_my_pending_roulette_tasks(uuid)` remains executable by `authenticated` (not `anon`). It is a `SECURITY DEFINER` function with an empty fixed search path; it requires an authenticated Sub/Slave participant, an active relationship, current age assurance for both participants, and an eligible active relationship chat. However, it still returns a revealed shared Roulette task while `task_sent_at` and `dominant_approved_at` are both NULL. That means the live staging endpoint remains a pre-approval task-disclosure path even though its internal participant checks are present.
+
+The candidate's final migration `20261209230000_roulette_chat_only_entry_and_privacy.sql` revokes browser-role execution of this legacy RPC, and the candidate database test asserts that a Sub/Slave receives permission denied. This correction is not deployed to staging. Keep the staging endpoint classified as an open release blocker; do not treat the candidate CI result as a live fix.
+
+### Release implications
+
+- The latest candidate CI is green, but live migration provenance and native schema-only parity remain unresolved.
+- Preserve the existing seven no-policy tables' current lack of client grants unless an explicit access design is approved; do not add blanket policies or grants.
+- Review the 62 authenticated-callable privileged functions individually for participant/consent/role checks; do not blanket-revoke them.
+- Keep the pre-approval Roulette RPC, gallery authority/revocation, Connect consent, relationship-chat visibility, relationship exit, migration provenance, native schema comparison, and Auth dashboard settings on the release-blocker list.
+- No staging DDL, migration, grant, data, Auth setting, `main` branch, or production deployment was changed during this check. PR #22 remains draft and must not be merged.
