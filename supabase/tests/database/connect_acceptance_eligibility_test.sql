@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(5);
+select extensions.plan(6);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -92,6 +92,18 @@ select extensions.throws_ok(
  'P0001',
  'Both participants must remain age-verified, consenting and unblocked',
  'an invitation cannot be accepted after either participant blocks the other'
+);
+
+-- Removing the block must not erase the durable relationship revocation.
+delete from public.blocks
+where blocker_id=auth.uid()
+  and blocked_id='71100000-0000-4000-8000-000000000003';
+
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.block_relationship')::uuid,'accept')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'unblocking alone does not restore eligibility for the old pending relationship'
 );
 
 reset role;
