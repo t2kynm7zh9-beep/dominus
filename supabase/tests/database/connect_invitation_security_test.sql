@@ -293,6 +293,7 @@ select extensions.throws_ok(
 );
 
 
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $sql$select public.create_connect_invitation_by_public_id(
    current_setting('test.withdrawn_target_public_id'),'dominant'
@@ -312,6 +313,7 @@ select extensions.throws_ok(
  'private-ID invitations are rejected when the initiating user has no active profile consent'
 );
 
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.blocked_target_public_id'))),
  0,
