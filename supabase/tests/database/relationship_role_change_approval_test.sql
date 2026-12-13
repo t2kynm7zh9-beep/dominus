@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(9);
+select extensions.plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -67,6 +67,12 @@ select extensions.throws_ok(
 );
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $select public.respond_relationship_role_change(current_setting('test.role_request')::uuid,null)$,
+ 'P0001',
+ 'Unsupported response',
+ 'a NULL role-change response cannot be interpreted as approval'
+);
 select extensions.is(
  public.respond_relationship_role_change(current_setting('test.role_request')::uuid,'approve'),
  'approved',
