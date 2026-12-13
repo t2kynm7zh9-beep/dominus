@@ -414,8 +414,7 @@
           const {error}=await client.from("relationship_tasks").insert({
             relationship_id:relationship.id,created_by:requestedUserId,
             assigned_to:(relationship.initiator_id===requestedUserId?relationship.invitee_id:relationship.initiator_id),title:title.value.trim(),description:description.value.trim(),
-            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed",approval_required:true,evidence_required:false,
-            approval_required:true,evidence_required:evidenceRequired.checked
+            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed",approval_required:true,evidence_required:evidenceRequired.checked
           });
           if(user?.id!==requestedUserId)return;
           if(error){say("Opgaven kunne ikke sendes. Kontrollér relationens roller og status.","error");return;}
