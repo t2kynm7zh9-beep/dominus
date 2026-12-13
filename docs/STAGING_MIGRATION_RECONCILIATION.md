@@ -220,3 +220,23 @@ The known live staging gallery defect remains unchanged: `set_relationship_galle
 - The migration provenance gap remains unresolved: 124 applied staging ledger records, 143 feature-branch migration files, 26 branch files without a matching ledger name under the documented mapping, five applied records without source files, and two duplicated ledger names. These differences must be reconciled before deployment; no migration has been marked applied or applied to staging.
 - Supabase Auth compromised-password protection remains disabled and is a dashboard release task.
 - All database/catalog checks in this follow-up were read-only. No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Corrected repository-tree counts and exact-head CI — 13 December 2026
+
+A fresh GitHub directory listing of both branches was used for this audit, rather than inferring the complete feature-branch migration count from the PR changed-file list.
+
+- `feature/connect-card-polish` contains **145** SQL migration files.
+- `staging` contains **31** SQL migration files.
+- All **31** staging paths also exist on the feature branch; none are missing or renamed.
+- The feature branch therefore adds **114** migration paths relative to staging.
+- The connected staging database still reports **124 applied records / 122 unique names**.
+- Under exact filename-stem matching (including the legacy full-stem ledger names), **119 applied records** map to source files. Five applied records remain without a matching source file; the two duplicate ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`.
+- **27 feature-branch migration files** have no exact matching ledger name. This is a source/history mismatch count, not proof that all 27 are unapplied or that their effects are absent. They require individual object/history mapping before any deployment.
+- The earlier 143-file / 26-unmatched-file count in this document is superseded by these fresh directory-listing results.
+
+Current exact head at the time of this check: `535123d80e17d549321eecce2727d137b2309863`. Pull-request run `49111503709` completed successfully: frontend syntax, Intelligence Edge Function type-check, staging migration immutability, generated bootstrap parity, full pgTAP suite, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test all passed. Push run `49111499790` also completed successfully.
+
+A fresh read-only staging catalog query reconfirmed that `relationship_access_revocations`, `relationship_private_profile_photos`, `can_access_relationship_content(uuid)`, and the restrictive private-gallery Storage SELECT policy are absent. The live `set_relationship_gallery_access(uuid,boolean)` still allows `sub` and `slave` to change their own gallery-sharing permission. The feature branch contains the forward-only correction and tests, but it has not been applied to staging.
+
+No staging DDL, migration, grant, Auth setting or data was changed. Do not mark historical migrations as applied or merge/deploy until the 27 branch-file mappings, five unmatched applied records, duplicate ledger names and staging schema drift have been individually reconciled. PR #15 remains a draft targeting `staging`; `main` and production remain untouched.
