@@ -120,7 +120,7 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $$update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$$,
- 'P0001','Approval metadata is required',
+ 'P0001','This task transition requires its authorized RPC',
  'direct UPDATE cannot approve a submitted task without the authorized RPC metadata'
 );
 select extensions.is(
