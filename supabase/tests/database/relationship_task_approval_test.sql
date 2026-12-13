@@ -216,7 +216,7 @@ select extensions.is(
  2,'each submission event references its own immutable submission'
 );
 
--- A proposed task can be declined only with a non-empty reason; the reason is retained in history.
+-- A proposed task can be declined only through the reasoned RPC.
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_tasks(
  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
@@ -230,19 +230,32 @@ insert into public.relationship_tasks(
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $update public.relationship_tasks set status='declined'
-   where id='83000000-0000-4000-8000-000000000003'$$,
+ $$select public.decline_relationship_task('83000000-0000-4000-8000-000000000003','   ')$$,
  'P0001','A decline reason is required',
  'assignee cannot decline an approval task without a reason'
 );
-update public.relationship_tasks
-set decline_reason='Opgaven passer ikke til de aftalte rammer.'
-where id='83000000-0000-4000-8000-000000000003';
-update public.relationship_tasks set status='declined'
-where id='83000000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $$select public.decline_relationship_task('83000000-0000-4000-8000-000000000003','Not the assignee')$$,
+ 'P0001','Task not found, not assigned to this user, or no longer awaiting a response',
+ 'task creator cannot decline the task on behalf of the assignee'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $$update public.relationship_tasks set status='declined'
+   where id='83000000-0000-4000-8000-000000000003'$$,
+ 'P0001','This task transition requires its authorized RPC',
+ 'direct table update cannot decline an approval task'
+);
+select extensions.is(
+ public.decline_relationship_task(
+  '83000000-0000-4000-8000-000000000003','Opgaven passer ikke til de aftalte rammer.'
+ ),
+ true,'assignee can decline through the reasoned RPC'
+);
 select extensions.is(
  (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000003'),
- 'declined','assignee can decline with a reason'
+ 'declined','reasoned decline moves the task to declined'
 );
 select extensions.is(
  (select reason from public.relationship_task_events
