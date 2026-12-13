@@ -46,10 +46,32 @@ const generated = header + sections
 if (process.argv.includes("--check")) {
   const current = await readFile(outputPath, "utf8");
   if (current !== generated) {
+    let mismatch = 0;
+    while (
+      mismatch < current.length &&
+      mismatch < generated.length &&
+      current[mismatch] === generated[mismatch]
+    ) mismatch += 1;
+
+    const line = current.slice(0, mismatch).split("\n").length;
+    const sectionStart = current.lastIndexOf("-- ===== ", mismatch);
+    const sectionEnd = current.indexOf("\n", sectionStart);
+    const section = sectionStart >= 0
+      ? current.slice(sectionStart, sectionEnd < 0 ? undefined : sectionEnd)
+      : "(bootstrap header)";
+    const contextStart = Math.max(0, mismatch - 180);
+    const contextEnd = mismatch + 260;
+
     console.error(
-      "supabase/setup_dev.sql is not an exact rendering of the ordered migration files. " +
-      "Run: node scripts/generate-setup-dev.mjs"
+      "supabase/setup_dev.sql is not an exact rendering of the ordered migration files."
     );
+    console.error(`First mismatch: byte ${mismatch}, line ${line}, section ${section}`);
+    console.error("Expected: " + JSON.stringify(generated.slice(contextStart, contextEnd)));
+    console.error("Actual:   " + JSON.stringify(current.slice(contextStart, contextEnd)));
+    console.error(
+      `Lengths: expected ${generated.length} bytes, actual ${current.length} bytes.`
+    );
+    console.error("Run: node scripts/generate-setup-dev.mjs");
     process.exitCode = 1;
   } else {
     console.log(`Bootstrap exactly matches all ${names.length} ordered migrations.`);
