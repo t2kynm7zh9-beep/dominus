@@ -37,6 +37,11 @@ values (
   '92000000-0000-4000-8000-000000000002'
 );
 
+-- The installed trigger records the block in this test database. Remove only
+-- that record to reproduce the pre-trigger historical state before backfill.
+delete from public.relationship_access_revocations
+where relationship_id='92000000-0000-4000-8000-000000000010';
+
 -- Execute the same idempotent backfill statement as the migration.
 insert into public.relationship_access_revocations (
   relationship_id, revoked_by, revoked_at
