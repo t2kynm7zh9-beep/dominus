@@ -642,19 +642,24 @@ try {
 
   const finalRow = await pageA.evaluate(async id => {
     const { data, error } = await window.dominusSupabase.from("relationship_tasks")
-      .select("status,accepted_at,approved_at,approved_by,submission_count")
+      .select("status,accepted_at,approved_at,submission_count")
       .eq("id", id).single();
     if (error) throw error;
     const { data: submissions, error: submissionError } = await window.dominusSupabase
       .from("relationship_task_submissions").select("id,submission_number,submission_text")
       .eq("task_id",id).order("submission_number");
     if (submissionError) throw submissionError;
+    const { data: approvalEvent, error: approvalError } = await window.dominusSupabase
+      .from("relationship_task_events").select("actor_id")
+      .eq("task_id", id).eq("event_type", "approved").single();
+    if (approvalError) throw approvalError;
+    const approvalActor = approvalEvent.actor_id;
     return { ...data, submissions };
   }, taskId);
   assert.equal(finalRow.status, "approved");
   assert.ok(finalRow.accepted_at, "Accept timestamp must be recorded");
   assert.ok(finalRow.approved_at, "Top approval timestamp must be recorded");
-  assert.equal(finalRow.approved_by, ids[0], "Only Top's account may be the approval actor");
+  assert.equal(finalRow.approvalActor, ids[0], "Only Top account may be the immutable approval actor");
   assert.equal(finalRow.submission_count, 2, "A revision must create a second submission");
   assert.deepEqual(finalRow.submissions.map(item=>item.submission_number),[1,2],
     "Both immutable submissions must remain in history");
