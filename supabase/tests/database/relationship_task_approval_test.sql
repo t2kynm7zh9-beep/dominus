@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(45);
+select extensions.plan(48);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -123,7 +123,7 @@ select extensions.is(
  1,'first submission is stored as a separate immutable record'
 );
 select extensions.throws_ok(
- $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$$,
+ $fn$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$fn$,
  'P0001','Only the assigned Top can approve this task',
  'assignee cannot approve their own submission'
 );
@@ -141,7 +141,7 @@ select extensions.throws_ok(
  'revision request rejects an empty reason'
 );
 select extensions.throws_ok(
- $update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$$,
+ $fn$update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$fn$,
  'P0001','This task transition requires its authorized RPC',
  'direct UPDATE cannot approve a submitted task without the authorized RPC metadata'
 );
@@ -277,7 +277,7 @@ select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002'
 update public.relationship_tasks set status='accepted'
 where id='83000000-0000-4000-8000-000000000002';
 select extensions.throws_ok(
- $select public.submit_relationship_task('83000000-0000-4000-8000-000000000002','Udført',null)$$,
+ $fn$select public.submit_relationship_task('83000000-0000-4000-8000-000000000002','Udført',null)$fn$,
  'P0001','Evidence is required for this task',
  'task-specific required evidence is enforced by the submission RPC'
 );
