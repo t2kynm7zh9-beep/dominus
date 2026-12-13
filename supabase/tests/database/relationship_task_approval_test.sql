@@ -1,0 +1,297 @@
+begin;
+
+create schema if not exists extensions;
+create extension if not exists pgtap with schema extensions;
+
+select extensions.plan(37);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('81000000-0000-4000-8000-000000000001','authenticated','authenticated','task-top@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('81000000-0000-4000-8000-000000000002','authenticated','authenticated','task-bottom@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('81000000-0000-4000-8000-000000000003','authenticated','authenticated','task-outsider@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('81000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+ ('81000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
+ ('81000000-0000-4000-8000-000000000003','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('81000000-0000-4000-8000-000000000001','sensitive_profile','task-approval-test-v1'),
+ ('81000000-0000-4000-8000-000000000002','sensitive_profile','task-approval-test-v1'),
+ ('81000000-0000-4000-8000-000000000003','sensitive_profile','task-approval-test-v1');
+
+insert into public.profiles(id,handle,display_name,role,city,is_visible)
+values
+ ('81000000-0000-4000-8000-000000000001','task_top_test','Task Top','dominant','Aalborg',true),
+ ('81000000-0000-4000-8000-000000000002','task_bottom_test','Task Bottom','slave','Aarhus',true),
+ ('81000000-0000-4000-8000-000000000003','task_outsider_test','Task Outsider','undefined','Odense',true);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+insert into public.relationships(
+ id,initiator_id,invitee_id,initiator_relation_role,invitee_relation_role
+) values (
+ '82000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000002',
+ 'dominant','slave'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.respond_to_relationship_invitation(
+ '82000000-0000-4000-8000-000000000001','accept'
+);
+select extensions.is(
+ (select status from public.relationships where id='82000000-0000-4000-8000-000000000001'),
+ 'active','two authenticated users establish an active relationship'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+insert into public.relationship_tasks(
+ id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
+ approval_required,evidence_required
+) values (
+ '83000000-0000-4000-8000-000000000001',
+ '82000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000002',
+ 'Approvalstest','En ufarlig test med tydeligt færdigkriterium.','remote','low',true,false
+);
+
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'proposed','approval task starts proposed'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000001' and event_type='proposed'),
+ 1,'proposal is recorded in immutable event history'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+update public.relationship_tasks set status='accepted'
+where id='83000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'accepted','assignee can accept the task'
+);
+
+select public.submit_relationship_task(
+ '83000000-0000-4000-8000-000000000001','Færdigkriteriet er opfyldt.',null
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'submitted','assignee can submit after acceptance without optional evidence'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_submissions
+  where task_id='83000000-0000-4000-8000-000000000001'),
+ 1,'first submission is stored as a separate immutable record'
+);
+select extensions.throws_ok(
+ $$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$$,
+ 'P0001','Only the assigned Top can approve this task',
+ 'assignee cannot approve their own submission'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $$select public.request_relationship_task_revision('83000000-0000-4000-8000-000000000001','   ')$$,
+ 'P0001','A revision reason is required',
+ 'revision request rejects an empty reason'
+);
+select extensions.throws_ok(
+ $$update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$$,
+ 'P0001','This task transition requires its authorized RPC',
+ 'direct UPDATE cannot approve a submitted task'
+);
+select extensions.is(
+ public.request_relationship_task_revision(
+  '83000000-0000-4000-8000-000000000001','Tilføj en kort, konkret status på resultatet.'
+ ),
+ true,'Top can request a revision with a reason'
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'revision_requested','revision request moves task to revision_requested'
+);
+select extensions.is(
+ (select revision_reason from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'Tilføj en kort, konkret status på resultatet.','revision reason is persisted'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.submit_relationship_task(
+ '83000000-0000-4000-8000-000000000001','Suppleret status: resultatet er gemt.',null
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_submissions
+  where task_id='83000000-0000-4000-8000-000000000001'),
+ 2,'resubmission creates a second immutable submission rather than overwriting the first'
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'submitted','resubmission returns task to submitted'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.approve_relationship_task('83000000-0000-4000-8000-000000000001'),
+ true,'assigned Top approves only through the authenticated RPC'
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'approved','approved is the terminal successful state'
+);
+select extensions.is(
+ (select approved_by from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ '81000000-0000-4000-8000-000000000001'::uuid,'approval actor is recorded by the database'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000001'),
+ 6,'proposal, acceptance, both submissions, revision and approval are all retained'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000001'
+    and event_type='revision_requested'
+    and reason='Tilføj en kort, konkret status på resultatet.'),
+ 1,'revision reason is preserved in append-only event history'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000001'
+    and event_type='submitted' and submission_id is not null),
+ 2,'each submission event references its own immutable submission'
+);
+
+insert into public.relationship_tasks(
+ id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
+ approval_required,evidence_required
+) values (
+ '83000000-0000-4000-8000-000000000002',
+ '82000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000001',
+ '81000000-0000-4000-8000-000000000002',
+ 'Evidence task','En ufarlig testopgave med frivilligt aftalt dokumentation.','remote','low',true,true
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+update public.relationship_tasks set status='accepted'
+where id='83000000-0000-4000-8000-000000000002';
+select extensions.throws_ok(
+ $$select public.submit_relationship_task('83000000-0000-4000-8000-000000000002','Udført',null)$$,
+ 'P0001','Evidence is required for this task',
+ 'task-specific required evidence is enforced by the submission RPC'
+);
+
+reset role;
+insert into storage.objects(bucket_id,name)
+values (
+ 'relationship-task-evidence',
+ '82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.submit_relationship_task(
+ '83000000-0000-4000-8000-000000000002',
+ 'Dokumentation vedhæftet.',
+ '82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 1,'Top can read submitted evidence for the active relationship'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 1,'assignee can read their own submitted evidence'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 0,'non-participant cannot read private task evidence'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 0,'private evidence is unavailable while the relationship is paused'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000002'),
+ 3,'task history remains readable during pause'
+);
+
+update public.relationships set status='active'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 1,'evidence access resumes after a permitted relationship resume'
+);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+update public.relationships set status='ended'
+where id='82000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select count(*)::int from storage.objects
+  where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
+ 0,'private evidence is unavailable after relationship end'
+);
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000002'),
+ 3,'append-only task history remains readable after relationship end'
+);
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000001');
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000002'),
+ 0,'blocking revokes shared task history access'
+);
+delete from public.blocks
+where blocker_id='81000000-0000-4000-8000-000000000002'
+  and blocked_id='81000000-0000-4000-8000-000000000001';
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000002'),
+ 0,'unblocking does not restore durable-revoked task history access'
+);
+
+select extensions.ok(
+ not has_table_privilege('authenticated','public.relationship_task_submissions','INSERT')
+ and not has_table_privilege('authenticated','public.relationship_task_submissions','UPDATE')
+ and not has_table_privilege('authenticated','public.relationship_task_submissions','DELETE'),
+ 'clients cannot insert, update or delete submission history directly'
+);
+select extensions.ok(
+ not has_table_privilege('authenticated','public.relationship_task_events','INSERT')
+ and not has_table_privilege('authenticated','public.relationship_task_events','UPDATE')
+ and not has_table_privilege('authenticated','public.relationship_task_events','DELETE'),
+ 'clients cannot insert, update or delete event history directly'
+);
+
+select * from extensions.finish();
+rollback;
