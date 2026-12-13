@@ -36,7 +36,8 @@ begin
   -- Deliberately do not require can_access_relationship_content(): a block
   -- revokes shared content, not the participant's right to exit.
   update public.relationships
-  set status = 'ended'
+  set status = 'ended',
+      ended_at = coalesce(ended_at, now())
   where id = target_relationship_id;
 
   return 'ended';
