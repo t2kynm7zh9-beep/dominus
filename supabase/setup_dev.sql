@@ -18521,7 +18521,8 @@ begin
     raise exception 'A non-zero point change and a reason of 3-500 characters are required';
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
-  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) or not public.can_access_relationship_content(target_relationship_id) then raise exception 'An active, age-verified relationship is required'; end if;
+  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then raise exception 'An active, age-verified relationship is required'; end if;
+  if not public.can_access_relationship_content(target_relationship_id) then raise exception 'Relationship access is unavailable'; end if;
   if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
   elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
   elsif coalesce(rel.initiator_relation_role,'undefined')='undefined'
@@ -18623,7 +18624,8 @@ begin
     if target_action_type<>'reward' or config_limit is null or config_limit not between 1 and 3 then raise exception 'Extra messages must be between one and three'; end if;
   end if;
   select * into rel from public.relationships r where r.id=target_relationship_id for update;
-  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) or not public.can_access_relationship_content(target_relationship_id) then raise exception 'An active, age-verified relationship is required'; end if;
+  if not found or rel.status<>'active' or not public.is_age_verified(rel.initiator_id) or not public.is_age_verified(rel.invitee_id) then raise exception 'An active, age-verified relationship is required'; end if;
+  if not public.can_access_relationship_content(target_relationship_id) then raise exception 'Relationship access is unavailable'; end if;
   if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
   elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
   elsif coalesce(rel.initiator_relation_role,'undefined')='undefined'
@@ -18716,9 +18718,13 @@ begin
     where r.id=action_row.relationship_id for update;
   both_undecided:=coalesce(rel.initiator_relation_role,'undefined')='undefined'
     and coalesce(rel.invitee_relation_role,'undefined')='undefined';
-  if not found or rel.status<>'active'
-     or not public.can_access_relationship_content(action_row.relationship_id)
-     or not (
+  if not found or rel.status<>'active' then
+    raise exception 'Only Top, or the creator in an Ubestemt relationship, may revoke a punishment';
+  end if;
+  if not public.can_access_relationship_content(action_row.relationship_id) then
+    raise exception 'Relationship access is unavailable';
+  end if;
+  if not (
        (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
        or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
        or (both_undecided and action_row.created_by=auth.uid())
@@ -18753,6 +18759,7 @@ revoke all on function public.apply_relationship_point_action(uuid,text,text,tex
 grant execute on function public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb) to authenticated;
 revoke all on function public.revoke_relationship_point_action(uuid) from public, anon;
 grant execute on function public.revoke_relationship_point_action(uuid) to authenticated;
+
 -- ===== supabase/migrations/20261213180000_guard_permission_workflows_after_block.sql =====
 
 -- Apply durable block revocation to permission and ask workflows.
