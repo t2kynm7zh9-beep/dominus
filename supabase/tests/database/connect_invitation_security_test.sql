@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(26);
+select extensions.plan(27);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -217,6 +217,14 @@ select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.hidden_second_target_public_id'))),
  1,
  'two hidden, consenting, age-verified users can find each other by exact shared DOMINUS ID'
+);
+
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select extensions.lives_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.hidden_second_target_public_id'),'undefined'
+ )$sql$,
+ 'an eligible sender can create an exact-ID invitation with the explicitly undefined relationship role'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
