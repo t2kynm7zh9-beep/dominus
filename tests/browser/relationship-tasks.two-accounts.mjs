@@ -946,6 +946,49 @@ try {
   }, relationshipId);
   assert.equal(revokedAfterBlock, true, "Blocking Top must revoke shared relationship content access");
 
+  // Remove the block through the block owner's permitted DELETE path. This is
+  // deliberately not an access reset: the durable relationship revocation
+  // must continue to deny the old partner's gallery and selected photo.
+  const removedBlockCount = await pageB.evaluate(async ({ topId, bottomId }) => {
+    const { data, error } = await window.dominusSupabase.from("blocks")
+      .delete().eq("blocker_id", bottomId).eq("blocked_id", topId)
+      .select("blocker_id,blocked_id");
+    if (error) throw error;
+    return data?.length || 0;
+  }, { topId: ids[0], bottomId: ids[1] });
+  assert.equal(removedBlockCount, 1, "The blocker must be able to remove their own block");
+  const accessAfterUnblock = await pageA.evaluate(async ({ relationshipId, photoId, objectPath }) => {
+    const client = window.dominusSupabase;
+    const { data: access, error: accessError } = await client.rpc("can_access_relationship_content", {
+      target_relationship_id: relationshipId
+    });
+    const { data: photo, error: photoError } = await client.rpc("get_my_relationship_private_profile_photo", {
+      p_relationship_id: relationshipId
+    });
+    const { data: galleryItem, error: galleryError } = await client.from("private_gallery_items")
+      .select("id").eq("id", photoId).maybeSingle();
+    const { data: object, error: storageError } = await client.storage
+      .from("private-galleries").download(objectPath);
+    return {
+      access,
+      accessError: accessError ? { code: accessError.code, message: accessError.message } : null,
+      photoSelected: photo?.selected === true || Boolean(photo?.gallery_item_id),
+      photoError: photoError ? { code: photoError.code, message: photoError.message } : null,
+      galleryVisible: Boolean(galleryItem),
+      galleryError: galleryError ? { code: galleryError.code, message: galleryError.message } : null,
+      storageDownloaded: Boolean(object),
+      storageError: storageError ? { code: storageError.code, message: storageError.message } : null
+    };
+  }, { relationshipId, photoId: galleryPhotoId, objectPath: galleryPhotoPath });
+  assert.equal(accessAfterUnblock.access, false,
+    "Unblocking must not restore shared relationship content access: " + JSON.stringify(accessAfterUnblock));
+  assert.ok(accessAfterUnblock.photoError,
+    "Unblocking must not restore the selected relationship photo: " + JSON.stringify(accessAfterUnblock));
+  assert.equal(accessAfterUnblock.galleryVisible, false,
+    "Unblocking must not restore private gallery metadata access: " + JSON.stringify(accessAfterUnblock));
+  assert.ok(accessAfterUnblock.storageError,
+    "Unblocking must not restore private Storage access: " + JSON.stringify(accessAfterUnblock));
+
   // The control must remain active through consent withdrawal, report and block.
   const silenceDuringExitActions = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
@@ -1020,6 +1063,7 @@ try {
       "fixed-role Sub/Slave is not offered a pause action",
       "Sub/Slave can withdraw consent, report Top, block Top and end the active relationship under Skammekrog",
       "blocking revokes shared relationship content while the silence timer remains active",
+      "unblocking does not restore relationship photo, gallery metadata or private Storage access",
       "gallery owner can delete their own private image and Storage object",
       "database records status, response note and system timestamps",
       "Sub/Slave uploads a private gallery photo",
