@@ -19216,8 +19216,8 @@ create or replace function public.set_relationship_gallery_access(
 returns boolean
 language plpgsql
 security definer
-set search_path = ''
-as $$
+set search_path to ''
+as $function$
 declare
   rel public.relationships;
   other_user uuid;
@@ -19268,7 +19268,7 @@ begin
 
   return true;
 end;
-$$;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.current_relationship_control_settings(target_relationship_id uuid)
  RETURNS jsonb
