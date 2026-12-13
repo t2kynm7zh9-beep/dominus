@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(33);
+select extensions.plan(34);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -204,6 +204,12 @@ select public.submit_relationship_task(
  'Dokumentation vedhæftet.',
  '82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'
 );
+update public.relationship_tasks set status='cancelled'
+where id='83000000-0000-4000-8000-000000000002';
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000002'),
+ 'cancelled','assignee can stop a submitted task while it awaits review'
+);
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.is(
  (select count(*)::int from storage.objects
@@ -238,7 +244,7 @@ select extensions.is(
 select extensions.is(
  (select count(*)::int from public.relationship_task_events
   where task_id='83000000-0000-4000-8000-000000000002'),
- 3,'task history remains readable during pause'
+ 4,'task history remains readable during pause'
 );
 
 update public.relationships set status='active'
@@ -262,7 +268,7 @@ select extensions.is(
 select extensions.is(
  (select count(*)::int from public.relationship_task_events
   where task_id='83000000-0000-4000-8000-000000000002'),
- 3,'append-only task history remains readable after relationship end'
+ 4,'append-only task history remains readable after relationship end'
 );
 
 insert into public.blocks(blocker_id,blocked_id)
