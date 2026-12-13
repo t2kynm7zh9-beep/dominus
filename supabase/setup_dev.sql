@@ -19232,10 +19232,12 @@ begin
   where r.id=p_relationship_id
     and r.status='active'
     and (select auth.uid()) in (r.initiator_id,r.invitee_id)
-    and public.can_access_relationship_content(p_relationship_id)
   for update;
 
   if not found then raise exception 'Active relationship required'; end if;
+  if not public.can_access_relationship_content(p_relationship_id) then
+    raise exception 'Relationship access is unavailable';
+  end if;
   if not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id) then
     raise exception 'Verified adult participants required';
