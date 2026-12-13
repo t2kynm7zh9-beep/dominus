@@ -1544,11 +1544,8 @@
           }));
           card.append(actions);
           }
-        }else if(task.status==="submitted"){
-          card.append(el("p","small muted","Din indsendelse afventer den styrende parts gennemgang."));
         }else{
           if(task.response_note)card.append(el("p","small muted","Din tilbagemelding: "+task.response_note));
-          if(task.decline_reason)card.append(el("p","small muted","Begrundelse for afslag: "+task.decline_reason));
           if(task.decline_reason)card.append(el("p","small muted","Begrundelse: "+task.decline_reason));
           if(task.approved_at)card.append(el("p","small muted","Godkendt: "+dateLabel(task.approved_at)));
           if(task.completed_at)card.append(el("p","small muted","Afsluttet: "+dateLabel(task.completed_at)));
