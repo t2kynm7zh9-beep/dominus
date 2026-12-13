@@ -134,6 +134,24 @@ select extensions.ok(
  'authenticated Sub/Slave can report Top while Skammekrog is active'
 );
 
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select set_config(
+ 'test.blocked_role_change',
+ public.request_relationship_role_change('69100000-0000-4000-8000-000000000001','undefined')::text,
+ true
+);
+insert into public.relationship_rulesets(
+ id,relationship_id,version,created_by,assigned_to,title,answers,document,status,
+ proposed_at,mode,concrete_rules,hide_after_acceptance,questionnaire_answers,structured_rules,control_settings
+)
+select
+ '6a100000-0000-4000-8000-000000000002',
+ relationship_id,2,created_by,assigned_to,'Ruleset pending at block',
+ answers,document,'proposed',now(),mode,concrete_rules,hide_after_acceptance,
+ questionnaire_answers,structured_rules,control_settings
+from public.relationship_rulesets
+where id='6a100000-0000-4000-8000-000000000001';
+
 insert into public.blocks(blocker_id,blocked_id)
 values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
 select extensions.ok(
@@ -187,6 +205,56 @@ select extensions.throws_ok(
  $query$select public.revoke_relationship_point_action((select id from public.relationship_point_actions where relationship_id='69100000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1))$query$,
  'P0001','Relationship access is unavailable',
  'Top cannot mutate an existing point action after the relationship is blocked'
+);
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $query$select public.respond_relationship_role_change(current_setting('test.blocked_role_change')::uuid,'approve')$query$,
+ 'P0001','An active relationship is required',
+ 'a pending role change cannot be approved after a block'
+);
+select extensions.throws_ok(
+ $query$select public.respond_relationship_ruleset('6a100000-0000-4000-8000-000000000002','accepted')$query$,
+ 'P0001','An active relationship with current age assurance for both participants is required',
+ 'a proposed ruleset cannot be accepted after a block'
+);
+
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $query$select public.set_relationship_gallery_access('69100000-0000-4000-8000-000000000001',false)$query$,
+ 'P0001','Active relationship required',
+ 'gallery permission cannot be changed after a durable block revocation'
+);
+select extensions.throws_ok(
+ $query$select public.set_relationship_online_visibility('69100000-0000-4000-8000-000000000001',true)$query$,
+ 'P0001','Active relationship required',
+ 'online visibility cannot be changed after a durable block revocation'
+);
+select extensions.throws_ok(
+ $query$select public.update_submissive_chat_controls('69100000-0000-4000-8000-000000000001',2::smallint)$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may set chat controls',
+ 'chat message limits cannot be changed after a durable block revocation'
+);
+select extensions.throws_ok(
+ $query$select public.set_submissive_chat_silence('69100000-0000-4000-8000-000000000001',5)$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may set chat silence',
+ 'chat silence cannot be changed after a durable block revocation'
+);
+select extensions.throws_ok(
+ $query$select public.update_relationship_display_names('69100000-0000-4000-8000-000000000001','Top','Sub')$query$,
+ 'P0001','Only the assigned Top or a participant in an undecided relationship may change its display names',
+ 'relationship display names cannot be changed after a durable block revocation'
+);
+select extensions.throws_ok(
+ $query$select public.current_relationship_control_settings('69100000-0000-4000-8000-000000000001')$query$,
+ 'P0001','Relationship participant access required',
+ 'relationship control settings are not readable after a durable block revocation'
+);
+
+select extensions.is(
+ public.respond_relationship_role_change(current_setting('test.blocked_role_change')::uuid,'cancel'),
+ 'cancelled',
+ 'the requester can still cancel their own pending role change after a block'
 );
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
 
