@@ -158,7 +158,7 @@ select extensions.is(
 
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.end_relationship('69100000-0000-4000-8000-000000000001')$,
+ $query$select public.end_relationship('69100000-0000-4000-8000-000000000001')$query$,
  'P0001',
  'Relationship not found',
  'a non-participant cannot end another users relationship'
