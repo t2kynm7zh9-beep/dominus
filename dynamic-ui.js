@@ -1465,7 +1465,7 @@
           actions.append(btn("Afslå","secondary",()=>{
             const reason=window.prompt("Hvorfor afslår du opgaven? Begrundelsen gemmes i historikken.");
             if(!reason?.trim()){say("En begrundelse er nødvendig for at afslå opgaven.","error");return;}
-            changeTask(task,{status:"declined",decline_reason:reason.trim()},"Opgaven er afslået.");
+            (async()=>{const {error}=await client.rpc("decline_relationship_task",{target_task_id:task.id,target_reason:reason.trim()});if(error){say("Opgaven kunne ikke afslås. Kontrollér, at den stadig afventer dit svar.","error");return;}say("Opgaven er afslået.","success");await load();})();
           }));
           card.append(actions);
         }else if(task.approval_required && ["accepted","revision_requested","submitted"].includes(task.status)){
