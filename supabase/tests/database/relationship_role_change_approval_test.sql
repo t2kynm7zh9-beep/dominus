@@ -68,7 +68,7 @@ select extensions.throws_ok(
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $select public.respond_relationship_role_change(current_setting('test.role_request')::uuid,null)$,
+ 'select public.respond_relationship_role_change(current_setting(''test.role_request'')::uuid,null)',
  'P0001',
  'Unsupported response',
  'a NULL role-change response cannot be interpreted as approval'
