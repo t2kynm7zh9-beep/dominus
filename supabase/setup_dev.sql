@@ -17938,9 +17938,9 @@ with check (
 
 -- ===== supabase/migrations/20261213100000_require_visible_profiles_for_private_connect.sql =====
 
--- Exact DOMINUS-ID discovery is intentionally separate from public Connect
--- visibility. Hidden profiles stay out of swipe/public discovery, but two
--- eligible adults who exchange IDs can still find and invite one another.
+-- Exact DOMINUS-ID lookup avoids public-directory and arbitrary name search,
+-- but it does not bypass the explicit profile-visibility requirement. Both
+-- participants must remain visible, age-verified and actively consenting.
 create or replace function public.lookup_profile_by_public_id(p_public_id text)
 returns table (
   id uuid,
@@ -18072,6 +18072,6 @@ revoke all on function public.create_connect_invitation_by_public_id(text,text) 
 grant execute on function public.create_connect_invitation_by_public_id(text,text) to authenticated;
 
 comment on function public.lookup_profile_by_public_id(text) is
-  'Resolves one exact DOMINUS ID for eligible adults with active consent, independent of public swipe visibility; blocks and profile eligibility still apply.';
+  'Resolves one exact DOMINUS ID only when both participants are visible, age-verified, actively consenting and not mutually blocked.';
 comment on function public.create_connect_invitation_by_public_id(text,text) is
-  'Creates a direct Connect invitation by exact DOMINUS ID when both participants are age-verified, have active consent and are not blocked, regardless of public swipe visibility.';
+  'Creates a direct Connect invitation by exact DOMINUS ID only when both participants are visible, age-verified, actively consenting and not mutually blocked.';
