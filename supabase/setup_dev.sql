@@ -5833,16 +5833,10 @@ begin
   values (
     c.id,
     auth.uid(),
-    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
-
-' ||
-    coalesce(s.description,'') || E'
-
-' ||
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'
-
-' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.'
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.'
   ) returning id into message_id;
 
   update public.roulette_sessions
@@ -5909,6 +5903,7 @@ revoke all on function public.approve_roulette_and_send_task(uuid) from public,a
 revoke all on function public.respond_to_dominant_roulette_task(uuid,text) from public,anon;
 grant execute on function public.approve_roulette_and_send_task(uuid) to authenticated;
 grant execute on function public.respond_to_dominant_roulette_task(uuid,text) to authenticated;
+
 -- ===== supabase/migrations/20261208080000_connect_role_preferences.sql =====
 
 -- CONNECT role intent is separate from the user's general profile role.
@@ -6444,28 +6439,19 @@ begin
   order by created_at desc limit 1 for update;
   if not found then raise exception 'An active chat must be opened before sending a Roulette task'; end if;
 
-  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
-
-' ||
-    coalesce(s.description,'') || E'
-
-' ||
+  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'
-
-' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
 
   if nullif(s.task_options->>'clothing','') is not null then
-    message_body := message_body || E'
-' || 'Påklædning: ' || (s.task_options->>'clothing');
+    message_body := message_body || E'\n' || 'Påklædning: ' || (s.task_options->>'clothing');
   end if;
   if nullif(s.task_options->>'equipment','') is not null then
-    message_body := message_body || E'
-' || 'Remedier: ' || (s.task_options->>'equipment');
+    message_body := message_body || E'\n' || 'Remedier: ' || (s.task_options->>'equipment');
   end if;
   if nullif(s.task_options->>'timeframe','') is not null then
-    message_body := message_body || E'
-' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
+    message_body := message_body || E'\n' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
   end if;
 
   insert into public.chat_messages(conversation_id,sender_id,body)
@@ -6482,7 +6468,6 @@ revoke all on function public.update_dominant_roulette_options(uuid,jsonb) from 
 grant execute on function public.update_dominant_roulette_options(uuid,jsonb) to authenticated;
 revoke all on function public.approve_roulette_and_send_task(uuid) from public,anon;
 grant execute on function public.approve_roulette_and_send_task(uuid) to authenticated;
-
 
 -- ===== supabase/migrations/20261209120000_auto_relationship_chat_and_ruleset_notices.sql =====
 
@@ -6961,28 +6946,19 @@ begin
   order by created_at desc limit 1 for update;
   if not found then raise exception 'An active relationship chat is required'; end if;
 
-  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
-
-' ||
-    coalesce(s.description,'') || E'
-
-' ||
+  message_body := 'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'
-
-' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.';
 
   if nullif(s.task_options->>'clothing','') is not null then
-    message_body := message_body || E'
-' || 'Påklædning: ' || (s.task_options->>'clothing');
+    message_body := message_body || E'\n' || 'Påklædning: ' || (s.task_options->>'clothing');
   end if;
   if nullif(s.task_options->>'equipment','') is not null then
-    message_body := message_body || E'
-' || 'Remedier: ' || (s.task_options->>'equipment');
+    message_body := message_body || E'\n' || 'Remedier: ' || (s.task_options->>'equipment');
   end if;
   if nullif(s.task_options->>'timeframe','') is not null then
-    message_body := message_body || E'
-' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
+    message_body := message_body || E'\n' || 'Tidshorisont: ' || (s.task_options->>'timeframe');
   end if;
 
   insert into public.chat_messages(conversation_id,sender_id,body,roulette_session_id)
@@ -6998,7 +6974,6 @@ $$;
 
 revoke all on function public.approve_roulette_and_send_task(uuid) from public,anon;
 grant execute on function public.approve_roulette_and_send_task(uuid) to authenticated;
-
 
 -- ===== supabase/migrations/20261209160000_ruleset_notice_neutral_top.sql =====
 
@@ -7410,14 +7385,17 @@ alter table public.roulette_sessions
   add constraint roulette_sessions_delivery_mode_check
   check (delivery_mode in ('local','chat'));
 
--- Preserve already delivered and completed historical rounds. Unsent in-flight
--- results become creator-private so an unapproved task is no longer disclosed.
+-- Preserve only rounds that were actually delivered to chat. Every
+-- undelivered result remains creator-private, regardless of its legacy status.
 update public.roulette_sessions
-set delivery_mode = case
-  when task_sent_at is not null or status in ('accepted','declined','cancelled','stopped')
-    then 'chat'
-  else 'local'
-end;
+set delivery_mode = case when task_sent_at is not null then 'chat' else 'local' end;
+
+-- Legacy shared rounds that were still waiting for both participants have no
+-- generated result to approve. Cancel them instead of leaving an unfinishable
+-- local round behind after the new private-delivery rules take effect.
+update public.roulette_sessions
+set status='cancelled',resolved_at=coalesce(resolved_at,now())
+where status='waiting' and delivery_mode='local' and task_sent_at is null;
 
 create or replace function public.create_dominant_roulette_session(
   target_relationship_id uuid,
@@ -7595,25 +7573,16 @@ begin
   insert into public.chat_messages(conversation_id,sender_id,body,roulette_session_id)
   values (
     c.id,auth.uid(),
-    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'
-
-' ||
-    coalesce(s.description,'') || E'
-
-' ||
+    'Roulette-opgave: ' || coalesce(s.title,'Aktivitet') || E'\n\n' ||
+    coalesce(s.description,'') || E'\n\n' ||
     'Afslutningskriterium: ' || coalesce(s.completion_criteria,'Følg den aftalte opgave.') ||
-    E'
-
-' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
+    E'\n\n' || 'Varighed: ' || coalesce(s.duration_minutes::text,'Ikke angivet') || ' minutter.' ||
     case when nullif(s.task_options->>'clothing','') is not null
-      then E'
-Påklædning: ' || (s.task_options->>'clothing') else '' end ||
+      then E'\nPåklædning: ' || (s.task_options->>'clothing') else '' end ||
     case when nullif(s.task_options->>'equipment','') is not null
-      then E'
-Remedier: ' || (s.task_options->>'equipment') else '' end ||
+      then E'\nRemedier: ' || (s.task_options->>'equipment') else '' end ||
     case when nullif(s.task_options->>'timeframe','') is not null
-      then E'
-Tidshorisont: ' || (s.task_options->>'timeframe') else '' end,
+      then E'\nTidshorisont: ' || (s.task_options->>'timeframe') else '' end,
     s.id
   ) returning id into message_id;
 
@@ -8067,6 +8036,42 @@ $$;
 
 comment on function public.can_manage_roulette_relationship(uuid) is
   'True only for either participant in a genuinely undecided relationship, or the assigned Dominant in a fixed Top/Sub or Top/Slave relationship.';
+
+-- If an undecided participant created a private round and later accepts the
+-- Sub/Slave role, that round must not become an invisible, permanently open
+-- session. Cancel only their still-undelivered rounds when role permissions
+-- become fixed; already-sent chat tasks remain in the conversation.
+create or replace function public.cancel_private_roulette_when_creator_loses_access()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.initiator_relation_role is distinct from old.initiator_relation_role
+     or new.invitee_relation_role is distinct from old.invitee_relation_role then
+    update public.roulette_sessions s
+    set status='cancelled',resolved_at=coalesce(s.resolved_at,now())
+    where s.relationship_id=new.id
+      and s.status in ('waiting','revealed')
+      and s.delivery_mode='local'
+      and s.task_sent_at is null
+      and (
+        (s.created_by=new.initiator_id and coalesce(new.initiator_relation_role,'undefined') in ('sub','slave'))
+        or
+        (s.created_by=new.invitee_id and coalesce(new.invitee_relation_role,'undefined') in ('sub','slave'))
+      );
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists cancel_private_roulette_when_creator_loses_access on public.relationships;
+create trigger cancel_private_roulette_when_creator_loses_access
+after update of initiator_relation_role,invitee_relation_role on public.relationships
+for each row execute function public.cancel_private_roulette_when_creator_loses_access();
+
+revoke all on function public.cancel_private_roulette_when_creator_loses_access() from public,anon;
 
 
 -- Save the creator's prerequisites atomically with the private spin, before the
@@ -10087,12 +10092,25 @@ begin
     end if;
     return new;
   end if;
-  if new.id<>old.id or new.relationship_id<>old.relationship_id or new.version<>old.version
-     or new.created_by<>old.created_by or new.assigned_to<>old.assigned_to or new.created_at<>old.created_at then
+  if new.id is distinct from old.id
+     or new.relationship_id is distinct from old.relationship_id
+     or new.version is distinct from old.version
+     or new.created_by is distinct from old.created_by
+     or new.assigned_to is distinct from old.assigned_to
+     or new.mode is distinct from old.mode
+     or new.created_at is distinct from old.created_at then
     raise exception 'Ruleset identity is immutable';
   end if;
-  if (new.title is distinct from old.title or new.answers is distinct from old.answers or new.document is distinct from old.document)
-     and (auth.uid()<>old.created_by or old.status not in ('draft','changes_requested')) then
+  if (
+       new.title is distinct from old.title
+       or new.answers is distinct from old.answers
+       or new.questionnaire_answers is distinct from old.questionnaire_answers
+       or new.structured_rules is distinct from old.structured_rules
+       or new.concrete_rules is distinct from old.concrete_rules
+       or new.document is distinct from old.document
+       or new.hide_after_acceptance is distinct from old.hide_after_acceptance
+     )
+     and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
     raise exception 'Only the author may edit a draft or requested changes';
   end if;
   if new.status=old.status then
@@ -10126,6 +10144,77 @@ begin
   new.updated_at:=now(); return new;
 end;
 $$;
+
+
+-- Keep questionnaire-trigger failures consistent with the main ruleset guard.
+create or replace function public.guard_relationship_ruleset_questionnaire()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  item jsonb;
+  answer_value jsonb;
+  item_count integer;
+  unique_item_count integer;
+begin
+  if jsonb_typeof(new.questionnaire_answers) <> 'object'
+     or jsonb_array_length(jsonb_path_query_array(new.questionnaire_answers, '$.*')) > 80
+     or jsonb_typeof(new.structured_rules) <> 'array'
+     or jsonb_array_length(new.structured_rules) > 80 then
+    raise exception 'Invalid structured ruleset questionnaire';
+  end if;
+
+  for answer_value in select value from jsonb_each(new.questionnaire_answers) loop
+    if jsonb_typeof(answer_value) <> 'string'
+       or char_length(btrim(answer_value #>> '{}')) > 1000 then
+      raise exception 'Questionnaire answers must be strings of at most 1000 characters';
+    end if;
+  end loop;
+
+  for item in select value from jsonb_array_elements(new.structured_rules) loop
+    if jsonb_typeof(item) <> 'object'
+       or not (item ?& array['id','category','label','value','scope'])
+       or (item - array['id','category','label','value','scope']::text[]) <> '{}'::jsonb
+       or jsonb_typeof(item->'id') <> 'string'
+       or jsonb_typeof(item->'category') <> 'string'
+       or jsonb_typeof(item->'label') <> 'string'
+       or jsonb_typeof(item->'value') <> 'string'
+       or jsonb_typeof(item->'scope') <> 'string'
+       or char_length(btrim(item->>'id')) not between 1 and 80
+       or char_length(btrim(item->>'category')) not between 1 and 80
+       or char_length(btrim(item->>'label')) not between 1 and 200
+       or char_length(btrim(item->>'value')) not between 1 and 1000
+       or item->>'scope' <> new.mode then
+      raise exception 'Invalid structured rule or mismatched ruleset context';
+    end if;
+  end loop;
+
+  select count(*), count(distinct value->>'id')
+    into item_count, unique_item_count
+  from jsonb_array_elements(new.structured_rules);
+  if item_count <> unique_item_count then
+    raise exception 'Structured rule identifiers must be unique';
+  end if;
+
+  if tg_op = 'UPDATE' and (
+       new.questionnaire_answers is distinct from old.questionnaire_answers
+       or new.structured_rules is distinct from old.structured_rules
+     ) and (auth.uid() <> old.created_by or old.status not in ('draft','changes_requested')) then
+    raise exception 'Only the author may edit a draft or requested changes';
+  end if;
+
+  if tg_op = 'UPDATE' and new.status = 'proposed'
+     and old.status in ('draft','changes_requested')
+     and jsonb_array_length(new.structured_rules) = 0 then
+    raise exception 'A ruleset proposal must contain at least one concrete selected rule';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_relationship_ruleset_questionnaire() from public, anon, authenticated;
 
 -- ===== supabase/migrations/20261210200000_undecided_chat_controls.sql =====
 
@@ -13302,61 +13391,60 @@ grant execute on function public.get_online_status(uuid[]) to authenticated;
 
 -- ===== supabase/migrations/20261211051000_undecided_point_action_permissions.sql =====
 
--- Reapply undecided exploratory point-action permissions after the enforced-effects migration.
-do $migration$
+-- Reapply Ubestemt point-action permissions after the enforced-effects and
+-- online-visibility migrations. Both participants retain symmetric exploratory
+-- authority; in an established relationship only Top may revoke.
+create or replace function public.revoke_relationship_point_action(target_action_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
-  definition text;
-  old_roles text := $old$
-  if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
-  elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
-  else raise exception 'A defined Top/Sub relationship is required'; end if;
-$old$;
-  new_roles text := $new$
-  if rel.initiator_relation_role='dominant' then top_id:=rel.initiator_id; bottom_id:=rel.invitee_id;
-  elsif rel.invitee_relation_role='dominant' then top_id:=rel.invitee_id; bottom_id:=rel.initiator_id;
-  elsif coalesce(rel.initiator_relation_role,'undefined')='undefined'
-    and coalesce(rel.invitee_relation_role,'undefined')='undefined' then
-    top_id:=auth.uid();
-    bottom_id:=case when auth.uid()=rel.initiator_id then rel.invitee_id else rel.initiator_id end;
-  else raise exception 'A defined Top/Sub relationship or two Ubestemt participants is required'; end if;
-$new$;
-  old_recipient text := $old$
-  if (case when bottom_id=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end) not in ('sub','slave') then
-    raise exception 'The action recipient must hold the Sub/Slave role';
-  end if;
-$old$;
-  new_recipient text := $new$
-  if not (
-    (coalesce(rel.initiator_relation_role,'undefined')='undefined'
-      and coalesce(rel.invitee_relation_role,'undefined')='undefined')
-    or (case when bottom_id=rel.initiator_id then rel.initiator_relation_role else rel.invitee_relation_role end) in ('sub','slave')
-  ) then
-    raise exception 'The action recipient must be Sub/Slave unless both participants are Ubestemt';
-  end if;
-$new$;
+  action_row public.relationship_point_actions%rowtype;
+  rel public.relationships%rowtype;
+  remaining_silence_until timestamptz;
+  both_undecided boolean;
 begin
-  definition:=pg_get_functiondef('public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb)'::regprocedure);
-  if position(old_roles in definition)=0 or position(old_recipient in definition)=0 then
-    raise exception 'Expected point-action role checks were not found; refusing partial migration';
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into action_row from public.relationship_point_actions a
+    where a.id=target_action_id for update;
+  if not found or action_row.action_type<>'punishment' or action_row.revoked_at is not null then
+    raise exception 'An active punishment was not found';
   end if;
-  definition:=replace(definition,old_roles,new_roles);
-  definition:=replace(definition,old_recipient,new_recipient);
-  execute definition;
-
-  definition:=pg_get_functiondef('public.revoke_relationship_point_action(uuid)'::regprocedure);
-  if position('or (rel.invitee_id=auth.uid() and rel.invitee_relation_role=''dominant'')) then' in definition)=0 then
-    raise exception 'Expected revoke authorization was not found; refusing partial migration';
+  select * into rel from public.relationships r
+    where r.id=action_row.relationship_id for update;
+  both_undecided:=coalesce(rel.initiator_relation_role,'undefined')='undefined'
+    and coalesce(rel.invitee_relation_role,'undefined')='undefined';
+  if not found or rel.status<>'active'
+     or not (
+       (rel.initiator_id=auth.uid() and rel.initiator_relation_role='dominant')
+       or (rel.invitee_id=auth.uid() and rel.invitee_relation_role='dominant')
+       or (both_undecided and action_row.created_by=auth.uid())
+     ) then
+    raise exception 'Only Top, or the creator in an Ubestemt relationship, may revoke a punishment';
   end if;
-  definition:=replace(definition,
-    'or (rel.invitee_id=auth.uid() and rel.invitee_relation_role=''dominant'')) then',
-    'or (rel.invitee_id=auth.uid() and rel.invitee_relation_role=''dominant'')' ||
-    ' or (coalesce(rel.initiator_relation_role,''undefined'')=''undefined''' ||
-    ' and coalesce(rel.invitee_relation_role,''undefined'')=''undefined''' ||
-    ' and action_row.created_by=auth.uid())) then');
-  execute definition;
+  update public.relationship_point_actions set revoked_at=clock_timestamp()
+    where id=target_action_id;
+  if action_row.action_code='skammekrog' then
+    select max(a.expires_at) into remaining_silence_until
+    from public.relationship_point_actions a
+    where a.relationship_id=action_row.relationship_id
+      and a.subject_id=action_row.subject_id
+      and a.action_code='skammekrog'
+      and a.action_type='punishment'
+      and a.revoked_at is null
+      and a.paused_at is null
+      and a.expires_at>clock_timestamp();
+    update public.relationships
+      set submissive_silenced_until=remaining_silence_until
+      where id=action_row.relationship_id;
+  end if;
+  return true;
 end;
-$migration$;
-
+$$;
+revoke all on function public.revoke_relationship_point_action(uuid) from public,anon;
+grant execute on function public.revoke_relationship_point_action(uuid) to authenticated;
 
 -- ===== supabase/migrations/20261211052000_remove_chat_help_bypass.sql =====
 
@@ -13450,7 +13538,7 @@ begin
       (creator_role='dominant' and assignee_role in ('sub','slave'))
       or (creator_role='undefined' and assignee_role='undefined')
     ) then
-      raise exception 'Tasks require a Dominant-to-Sub/Slave pairing or a mutually undecided relationship';
+      raise exception 'Only the relationship Dominant can assign a task to its Sub or Slave';
     end if;
     return new;
   end if;
@@ -13502,7 +13590,6 @@ begin
   return new;
 end;
 $$;
-
 
 -- ===== supabase/migrations/20261211055000_preserve_task_authorization_error.sql =====
 
@@ -15360,8 +15447,11 @@ begin
 
   select * into session_row from public.roulette_sessions s
   where s.id = target_session_id for update;
-  if not found or not public.is_relationship_participant(session_row.relationship_id) then
-    raise exception 'Roulette session not found';
+  if not found or session_row.display_mode <> 'shared'
+     or session_row.delivery_mode <> 'chat'
+     or not public.is_relationship_participant(session_row.relationship_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
   end if;
 
   select * into relationship_row from public.relationships r
@@ -15394,6 +15484,7 @@ begin
     from public.roulette_activity_pool p
     where p.category = session_row.category
       and p.active = true
+      and p.mode in (session_row.interaction_mode,'hybrid')
       and public.is_roulette_activity_allowed(
         p.id, relationship_row.initiator_id, relationship_row.invitee_id
       )
@@ -15442,8 +15533,11 @@ begin
 
   select * into session_row from public.roulette_sessions s
   where s.id=target_session_id for update;
-  if not found or not public.is_relationship_participant(session_row.relationship_id) then
-    raise exception 'Roulette session not found';
+  if not found or session_row.display_mode <> 'shared'
+     or session_row.delivery_mode <> 'chat'
+     or not public.is_relationship_participant(session_row.relationship_id)
+     or not public.can_manage_roulette_relationship(session_row.relationship_id) then
+    raise exception 'Shared Roulette session not found';
   end if;
   if session_row.status <> 'revealed' then
     raise exception 'Roulette result is not awaiting a response';
@@ -15500,133 +15594,6 @@ comment on function public.mark_roulette_ready(uuid) is
 comment on function public.respond_roulette(uuid,text) is
   'Requires a fresh boundary check before acceptance; either participant can still decline.';
 
-
-
-
--- Explicit, versioned consent for participant-owned boundary profiles.
--- Withdrawal removes boundary items and invalidates open Roulette sessions via the
--- existing participant_boundary_profiles change trigger.
-
-create table if not exists public.participant_boundary_consents (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  consent_text_version text not null,
-  granted_at timestamptz not null default now(),
-  withdrawn_at timestamptz
-);
-
-create unique index if not exists participant_boundary_consents_one_active_idx
-  on public.participant_boundary_consents(user_id)
-  where withdrawn_at is null;
-
-alter table public.participant_boundary_consents enable row level security;
-revoke all on public.participant_boundary_consents from public, anon, authenticated;
-grant select, insert, update on public.participant_boundary_consents to authenticated;
-
-drop policy if exists participant_boundary_consents_read_own on public.participant_boundary_consents;
-create policy participant_boundary_consents_read_own
-on public.participant_boundary_consents for select to authenticated
-using (user_id = (select auth.uid()));
-
-drop policy if exists participant_boundary_consents_insert_own on public.participant_boundary_consents;
-create policy participant_boundary_consents_insert_own
-on public.participant_boundary_consents for insert to authenticated
-with check (
-  user_id = (select auth.uid())
-  and consent_text_version = 'dominus-boundaries-2026-12-v1'
-  and withdrawn_at is null
-  and public.can_submit_profile_consent()
-);
-
-create or replace function public.guard_participant_boundary_consent_update()
-returns trigger
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-begin
-  if old.user_id <> new.user_id
-     or old.consent_text_version <> new.consent_text_version
-     or old.granted_at <> new.granted_at
-     or old.id <> new.id then
-    raise exception 'Boundary consent history is immutable';
-  end if;
-  if old.withdrawn_at is not null or new.withdrawn_at is null then
-    raise exception 'Boundary consent can only be withdrawn once';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists participant_boundary_consents_guard_update
-  on public.participant_boundary_consents;
-create trigger participant_boundary_consents_guard_update
-before update on public.participant_boundary_consents
-for each row execute function public.guard_participant_boundary_consent_update();
-
-drop policy if exists participant_boundary_consents_withdraw_own on public.participant_boundary_consents;
-create policy participant_boundary_consents_withdraw_own
-on public.participant_boundary_consents for update to authenticated
-using (user_id = (select auth.uid()) and withdrawn_at is null)
-with check (user_id = (select auth.uid()) and withdrawn_at is not null);
-
-create or replace function public.require_boundary_consent_for_profile()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if new.status <> 'withdrawn' then
-    if auth.uid() is null or auth.uid() <> new.user_id
-       or not public.can_submit_profile_consent()
-       or not exists (
-         select 1 from public.participant_boundary_consents c
-         where c.user_id = new.user_id and c.withdrawn_at is null
-       ) then
-      raise exception 'Active verified-adult boundary consent required';
-    end if;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists participant_boundary_profile_require_consent
-  on public.participant_boundary_profiles;
-create trigger participant_boundary_profile_require_consent
-before insert or update on public.participant_boundary_profiles
-for each row execute function public.require_boundary_consent_for_profile();
-
-create or replace function public.withdraw_boundary_profile_on_consent_withdrawal()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if old.withdrawn_at is null and new.withdrawn_at is not null then
-    update public.participant_boundary_profiles
-    set status = 'withdrawn',
-        withdrawn_at = clock_timestamp(),
-        updated_at = clock_timestamp(),
-        version = version + 1
-    where user_id = old.user_id;
-
-    delete from public.participant_boundary_items
-    where profile_user_id = old.user_id;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists participant_boundary_consents_withdraw_data
-  on public.participant_boundary_consents;
-create trigger participant_boundary_consents_withdraw_data
-after update of withdrawn_at on public.participant_boundary_consents
-for each row execute function public.withdraw_boundary_profile_on_consent_withdrawal();
-
-comment on table public.participant_boundary_consents is
-  'Append-only explicit consent history for highly personal boundary profile data; withdrawal disables and clears the profile.';
 -- ===== supabase/migrations/20261211090000_participant_boundary_consent.sql =====
 
 -- Explicit, versioned consent for participant-owned boundary profiles.
