@@ -162,8 +162,8 @@ try {
   assert.ok(ownPublicIds.every(id => /^DOM-[0-9A-F]{32}$/.test(id)),
     "Both participants must have their own exact DOMINUS ID");
 
-  // Private ID discovery must continue working when neither participant is
-  // publicly visible, while ordinary profile discovery must reveal neither.
+  // Exact-ID discovery must enforce the same visible-profile eligibility as
+  // public Connect. Hidden profiles remain undiscoverable even with a shared ID.
   for (const page of [pageA, pageB]) {
     const hidden = await page.evaluate(async () => {
       const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
@@ -196,9 +196,9 @@ try {
     }, ownPublicIds[0])
   ]);
   assert.deepEqual(privateDiscovery, [
-    { found: 1, publiclyVisibleRows: 0 },
-    { found: 1, publiclyVisibleRows: 0 }
-  ], "Both hidden participants must find each other by shared ID, but not through public profile discovery");
+    { found: 0, publiclyVisibleRows: 0 },
+    { found: 0, publiclyVisibleRows: 0 }
+  ], "Neither participant can find a hidden profile by exact ID or public profile discovery");
 
   for (const page of [pageA, pageB]) {
     const restored = await page.evaluate(async () => {
