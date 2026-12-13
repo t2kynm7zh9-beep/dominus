@@ -206,21 +206,40 @@ try {
   // exercises the persisted invitation, not a stale pre-invitation view.
   await pageB.reload({ waitUntil: "domcontentloaded" });
   await openDynamic(pageB);
+  // Capture the real RPC result. A transient read error must not end the
+  // wait early and turn a still-pending invitation into a misleading failure.
+  await pageB.evaluate(() => {
+    const client = window.dominusSupabase;
+    const originalRpc = client.rpc.bind(client);
+    client.rpc = async (functionName, args, options) => {
+      const result = await originalRpc(functionName, args, options);
+      if (functionName === "respond_to_relationship_invitation") {
+        window.__dominusInvitationRpcTrace = {
+          args,
+          data: result.data ? { id: result.data.id, status: result.data.status } : null,
+          error: result.error ? {
+            code: result.error.code,
+            message: result.error.message,
+            details: result.error.details,
+            hint: result.error.hint
+          } : null
+        };
+      }
+      return result;
+    };
+  });
   const approveInvitation = pageB.getByRole("button", { name: "Godkend rollefordelingen" });
   await approveInvitation.waitFor({ state: "visible", timeout: 20000 });
   await approveInvitation.click();
 
-  // Wait on the persisted relationship state, while also allowing known UI
-  // errors to terminate the wait so the assertion can report the real cause.
-  await pageB.waitForFunction(async relationshipId => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("status").eq("id", relationshipId).maybeSingle();
-    const message = document.getElementById("dynamicStatus")?.textContent || "";
-    return data?.status === "active" || Boolean(error) ||
-      message.includes("Relationens status kunne ikke ændres") ||
-      message.includes("Handlingen kunne ikke gennemføres") ||
-      message.includes("Kun modtageren kan acceptere");
-  }, invitation.id, { timeout: 20000 });
+  // Wait for the actual asynchronous invitation RPC to finish before reading
+  // the persisted row. This keeps the browser assertion tied to the real action.
+  await pageB.waitForFunction(
+    () => window.__dominusInvitationRpcTrace !== undefined,
+    null,
+    { timeout: 20000 }
+  );
+  const acceptanceRpcTrace = await pageB.evaluate(() => window.__dominusInvitationRpcTrace);
   const acceptanceUiStatus = await pageB.locator("#dynamicStatus").textContent();
   const acceptanceRead = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
@@ -234,7 +253,7 @@ try {
   const accepted = acceptanceRead.data;
   assert.equal(accepted?.status, "active",
     "Invitee must accept the relationship through DYNAMIC. " +
-    JSON.stringify({ acceptanceUiStatus, acceptanceRead }));
+    JSON.stringify({ acceptanceUiStatus, acceptanceRpcTrace, acceptanceRead }));
   assert.ok(accepted?.accepted_at,
     "Accepted relationship must have a server-managed acceptance timestamp. " +
     JSON.stringify({ acceptanceUiStatus, acceptanceRead }));
