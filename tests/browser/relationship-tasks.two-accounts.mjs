@@ -687,7 +687,7 @@ try {
   });
   await declineCard.getByRole("button", { name: "Afslå" }).click();
   await declineCard.getByText("Afslået", { exact: true }).waitFor({ timeout: 20000 });
-  const declinedRow = await pageA.evaluate(async titleValue => {
+  const reasonedDeclineRow = await pageA.evaluate(async titleValue => {
     const client = window.dominusSupabase;
     const { data: task, error } = await client.from("relationship_tasks")
       .select("id,status,decline_reason").eq("title", titleValue).single();
@@ -697,10 +697,10 @@ try {
     if (eventError) throw eventError;
     return { ...task, actorId: event.actor_id, eventReason: event.reason };
   }, declineTitle);
-  assert.equal(declinedRow.status, "declined", "The assignee can decline the task");
-  assert.equal(declinedRow.decline_reason, declineReason, "Decline reason is stored on the task");
-  assert.equal(declinedRow.eventReason, declineReason, "Decline reason is preserved in append-only history");
-  assert.equal(declinedRow.actorId, ids[1], "Only the assigned participant can decline the task");
+  assert.equal(reasonedDeclineRow.status, "declined", "The assignee can decline the task");
+  assert.equal(reasonedDeclineRow.decline_reason, declineReason, "Decline reason is stored on the task");
+  assert.equal(reasonedDeclineRow.eventReason, declineReason, "Decline reason is preserved in append-only history");
+  assert.equal(reasonedDeclineRow.actorId, ids[1], "Only the assigned participant can decline the task");
 
   // A Sub/Slave uploads a private gallery image. The governing participant
   // selects it as the relationship-only profile photo through the control room.
