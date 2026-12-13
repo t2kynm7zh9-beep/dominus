@@ -131,8 +131,8 @@ select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
     (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003')
   )),
-  1,
-  'a hidden profile can be resolved by its exact shared public ID'
+  0,
+  'a hidden profile cannot be resolved by its exact shared public ID'
 );
 select extensions.ok(
   not has_column_privilege('authenticated','public.profiles','public_id','SELECT'),
@@ -147,19 +147,21 @@ select extensions.ok(
 -- A hidden sender cannot use a privately shared exact ID to bypass visibility.
 update public.profiles set is_visible=false
 where id='91000000-0000-4000-8000-000000000001';
-select extensions.lives_ok(
+select extensions.throws_ok(
   $fn$select public.create_connect_invitation_by_public_id(
     (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003'),
     'slave'
   )$fn$,
-  'a hidden sender can create a private-ID Connect invitation when both adults have active consent'
+  'P0001',
+  'Your visible, age-verified profile and active consent are required',
+  'a hidden sender cannot create a private-ID Connect invitation'
 );
 select extensions.is(
   (select count(*)::int from public.relationships
    where initiator_id='91000000-0000-4000-8000-000000000001'
      and invitee_id='91000000-0000-4000-8000-000000000003'),
-  1,
-  'a hidden sender can create a relationship through private-ID Connect'
+  0,
+  'a hidden sender creates no relationship through private-ID Connect'
 );
 update public.profiles set is_visible=true
 where id='91000000-0000-4000-8000-000000000001';
