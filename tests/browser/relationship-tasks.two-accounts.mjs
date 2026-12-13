@@ -962,32 +962,71 @@ try {
     const { data: access, error: accessError } = await client.rpc("can_access_relationship_content", {
       target_relationship_id: relationshipId
     });
+    const { data: storageAllowed, error: storageHelperError } = await client.rpc("can_read_private_gallery_object", {
+      p_path: objectPath
+    });
     const { data: photo, error: photoError } = await client.rpc("get_my_relationship_private_profile_photo", {
       p_relationship_id: relationshipId
     });
     const { data: galleryItem, error: galleryError } = await client.from("private_gallery_items")
       .select("id").eq("id", photoId).maybeSingle();
-    const { data: object, error: storageError } = await client.storage
-      .from("private-galleries").download(objectPath);
     return {
       access,
       accessError: accessError ? { code: accessError.code, message: accessError.message } : null,
+      storageAllowed,
+      storageHelperError: storageHelperError ? { code: storageHelperError.code, message: storageHelperError.message } : null,
       photoSelected: photo?.selected === true || Boolean(photo?.gallery_item_id),
       photoError: photoError ? { code: photoError.code, message: photoError.message } : null,
       galleryVisible: Boolean(galleryItem),
-      galleryError: galleryError ? { code: galleryError.code, message: galleryError.message } : null,
-      storageDownloaded: Boolean(object),
-      storageError: storageError ? { code: storageError.code, message: storageError.message } : null
+      galleryError: galleryError ? { code: galleryError.code, message: galleryError.message } : null
     };
   }, { relationshipId, photoId: galleryPhotoId, objectPath: galleryPhotoPath });
   assert.equal(accessAfterUnblock.access, false,
     "Unblocking must not restore shared relationship content access: " + JSON.stringify(accessAfterUnblock));
+  assert.equal(accessAfterUnblock.storageAllowed, false,
+    "The Storage authorization helper must continue denying the former partner: " + JSON.stringify(accessAfterUnblock));
   assert.ok(accessAfterUnblock.photoError,
     "Unblocking must not restore the selected relationship photo: " + JSON.stringify(accessAfterUnblock));
   assert.equal(accessAfterUnblock.galleryVisible, false,
     "Unblocking must not restore private gallery metadata access: " + JSON.stringify(accessAfterUnblock));
-  assert.ok(accessAfterUnblock.storageError,
-    "Unblocking must not restore private Storage access: " + JSON.stringify(accessAfterUnblock));
+
+  // Use a fresh authenticated browser context and a no-store request so a
+  // previously downloaded image in pageA cannot satisfy the post-unblock check.
+  const freshContext = await browser.newContext({ storageState: await contextA.storageState() });
+  try {
+    const freshPage = await freshContext.newPage();
+    await freshPage.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
+    await freshPage.waitForFunction(async () => {
+      const client = window.dominusSupabase;
+      if (!client) return false;
+      const { data, error } = await client.auth.getSession();
+      return !error && Boolean(data.session?.user?.id);
+    }, null, { timeout: 20000 });
+    const freshStorageRead = await freshPage.evaluate(async objectPath => {
+      const client = window.dominusSupabase;
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session?.access_token) throw error || new Error("Fresh browser session is missing");
+      const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+      const response = await fetch(
+        client.supabaseUrl + "/storage/v1/object/authenticated/private-galleries/" +
+          encodedPath + "?cacheBust=" + encodeURIComponent(crypto.randomUUID()),
+        {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            apikey: client.supabaseKey,
+            Authorization: "Bearer " + data.session.access_token
+          }
+        }
+      );
+      return { ok: response.ok, status: response.status };
+    }, galleryPhotoPath);
+    assert.equal(freshStorageRead.ok, false,
+      "A fresh authenticated session must not download the former partner's private image after unblock: " +
+      JSON.stringify({ accessAfterUnblock, freshStorageRead }));
+  } finally {
+    await freshContext.close();
+  }
 
   // The control must remain active through consent withdrawal, report and block.
   const silenceDuringExitActions = await pageB.evaluate(async relationshipId => {
