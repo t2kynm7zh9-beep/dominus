@@ -163,31 +163,35 @@ select extensions.throws_ok(
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000004',true);
-select extensions.lives_ok(
+select extensions.throws_ok(
  $sql$select public.create_connect_invitation_by_public_id(
    current_setting('test.visible_target_public_id'),'slave'
  )$sql$,
- 'a hidden sender can create a private-ID invitation when age-verified, consenting and unblocked'
+ 'P0001',
+ 'Your visible, age-verified profile and active consent are required',
+ 'a hidden sender cannot create a direct Connect invitation by private ID'
 );
 
 select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.visible_target_public_id'))),
- 1,
- 'a hidden sender can resolve a shared DOMINUS ID without becoming publicly visible'
+ 0,
+ 'a hidden sender cannot resolve a DOMINUS ID while their profile is hidden'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
-select extensions.lives_ok(
+select extensions.throws_ok(
  $sql$select public.create_connect_invitation_by_public_id(
    current_setting('test.hidden_target_public_id'),'dominant'
  )$sql$,
- 'a visible sender can invite a hidden recipient by exact ID when both parties are eligible'
+ 'P0001',
+ 'The shared DOMINUS ID is invalid or its owner is not eligible',
+ 'a visible sender cannot invite a recipient whose profile is hidden'
 );
 
 select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.hidden_target_public_id'))),
- 1,
- 'private-ID lookup resolves a hidden recipient whose ID was explicitly shared'
+ 0,
+ 'private-ID lookup does not resolve a recipient whose profile is hidden'
 );
 
 select extensions.is(
