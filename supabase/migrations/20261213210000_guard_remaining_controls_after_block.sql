@@ -1,44 +1,5 @@
 -- Guard remaining relationship-control SECURITY DEFINER RPCs with durable
 -- relationship access revocation. A block must stop settings mutations too.
-CREATE OR REPLACE FUNCTION public.set_relationship_online_visibility(p_relationship_id uuid, p_enabled boolean)
- RETURNS boolean
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare rel public.relationships%rowtype; my_role text;
-begin
- if auth.uid() is null then raise exception 'Authentication required'; end if;
- select * into rel from public.relationships r
- where r.id=p_relationship_id and auth.uid() in (r.initiator_id,r.invitee_id)
- for update;
- if not found then raise exception 'Active relationship required'; end if;
-
- -- Withdrawing one's own online preference is an independent safety action:
- -- it remains available after block, consent withdrawal, or relationship end.
- if not p_enabled then
-  delete from public.relationship_presence_preferences
-  where relationship_id=p_relationship_id and visible_user_id=auth.uid();
-  return true;
- end if;
-
- if rel.status<>'active' then raise exception 'Active relationship required'; end if;
- if p_enabled and not public.can_access_relationship_content(p_relationship_id) then
-  raise exception 'Active relationship required';
- end if;
- my_role:=case when rel.initiator_id=auth.uid() then rel.initiator_relation_role else rel.invitee_relation_role end;
- if my_role not in ('dominant','undefined') then raise exception 'Only a Dominant or Undefined participant may control their own online visibility'; end if;
- if not public.is_age_verified(auth.uid()) or not public.has_active_profile_consent(auth.uid()) then raise exception 'Active profile consent and age verification required'; end if;
- if p_enabled then
-  insert into public.relationship_presence_preferences(relationship_id,visible_user_id,enabled,updated_at)
-  values(p_relationship_id,auth.uid(),true,now())
-  on conflict(relationship_id,visible_user_id) do update set enabled=true,updated_at=now();
- else
-  delete from public.relationship_presence_preferences where relationship_id=p_relationship_id and visible_user_id=auth.uid();
- end if;
- return true;
-end; $function$;
-
 CREATE OR REPLACE FUNCTION public.set_submissive_chat_silence(target_relationship_id uuid, target_duration_minutes integer)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
@@ -189,8 +150,6 @@ begin
 end;
 $function$;
 
-revoke all on function public.set_relationship_online_visibility(uuid,boolean) from public, anon;
-grant execute on function public.set_relationship_online_visibility(uuid,boolean) to authenticated;
 revoke all on function public.set_submissive_chat_silence(uuid,integer) from public, anon;
 grant execute on function public.set_submissive_chat_silence(uuid,integer) to authenticated;
 revoke all on function public.update_submissive_chat_controls(uuid,smallint) from public, anon;
