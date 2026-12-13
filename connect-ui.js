@@ -796,9 +796,9 @@
       if (r.status !== "ended") actions.append(button("Afslut relation","danger",async () => {
         if (!window.confirm("Afslut relationen permanent? I kan ikke genoptage denne relation bagefter.")) return;
         const requestedUserId = user?.id;
-        const {error} = await client.from("relationships").update({status:"ended"}).eq("id",r.id);
+        const {data: endedStatus,error} = await client.rpc("end_relationship", { target_relationship_id: r.id });
         if (user?.id !== requestedUserId) return;
-        if (error) return say("Relationen kunne ikke afsluttes. Prøv igen.","error");
+        if (error || endedStatus !== "ended") return say("Relationen kunne ikke afsluttes. Prøv igen.","error");
         if (window.dominusActiveRelationshipId === r.id) window.dominusActiveRelationshipId = null;
         say("Relationen er afsluttet. Dens historik bevares, men nye aktiviteter kan ikke oprettes.","success");
         window.dispatchEvent(new CustomEvent("dominus:relationship-state-change",{detail:{id:r.id,status:"ended"}}));
