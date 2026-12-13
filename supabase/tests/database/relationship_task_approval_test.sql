@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(34);
+select extensions.plan(35);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -52,6 +52,19 @@ select extensions.is(
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $insert into public.relationship_tasks(
+   id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
+ ) values (
+   '83000000-0000-4000-8000-000000000099',
+   '82000000-0000-4000-8000-000000000001',
+   '81000000-0000-4000-8000-000000000001',
+   '81000000-0000-4000-8000-000000000002',
+   'Legacy bypass','This must be rejected.','remote','low',false
+ )$,
+ 'P0001','New tasks must use the approval workflow',
+ 'authenticated clients cannot opt out of Top approval when creating a new task'
+);
 insert into public.relationship_tasks(
  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
  approval_required,evidence_required
