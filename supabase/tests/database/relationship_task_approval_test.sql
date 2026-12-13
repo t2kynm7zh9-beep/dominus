@@ -86,13 +86,13 @@ select extensions.is(
  1,'proposal is recorded in immutable event history'
 );
 select extensions.throws_ok(
- $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ $fn$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$fn$,
  'P0001','Only a submitted task can be approved',
  'Top cannot approve a task before the assignee submits it'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.submit_relationship_task('83000000-0000-4000-8000-000000000001','not assigned',null)$,
+ $fn$select public.submit_relationship_task('83000000-0000-4000-8000-000000000001','not assigned',null)$fn$,
  'P0001','Task not found or not assigned to this user',
  'non-participant cannot submit another user task'
 );
@@ -105,7 +105,7 @@ select extensions.is(
  'accepted','assignee can accept the task'
 );
 select extensions.throws_ok(
- $update public.relationship_tasks set status='submitted' where id='83000000-0000-4000-8000-000000000001'$,
+ $fn$update public.relationship_tasks set status='submitted' where id='83000000-0000-4000-8000-000000000001'$fn$,
  'P0001','This task transition requires its authorized RPC',
  'assignee cannot bypass the submission RPC with a direct UPDATE'
 );
@@ -123,25 +123,25 @@ select extensions.is(
  1,'first submission is stored as a separate immutable record'
 );
 select extensions.throws_ok(
- $$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$$,
+ $$fn$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$$,
  'P0001','Only the assigned Top can approve this task',
  'assignee cannot approve their own submission'
 );
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ $fn$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$fn$,
  'P0001','Only the assigned Top can approve this task',
  'non-participant cannot approve a submitted task'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.request_relationship_task_revision('83000000-0000-4000-8000-000000000001','   ')$$,
+ $fn$select public.request_relationship_task_revision('83000000-0000-4000-8000-000000000001','   ')$$fn$,
  'P0001','A revision reason is required',
  'revision request rejects an empty reason'
 );
 select extensions.throws_ok(
- $$update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$$,
+ $$fn$update public.relationship_tasks set status='approved' where id='83000000-0000-4000-8000-000000000001'$$,
  'P0001','This task transition requires its authorized RPC',
  'direct UPDATE cannot approve a submitted task without the authorized RPC metadata'
 );
@@ -188,7 +188,7 @@ select extensions.ok(
  'approval timestamp is server-managed and persisted'
 );
 select extensions.throws_ok(
- $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ $fn$select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$fn$,
  'P0001','Only a submitted task can be approved',
  'a second approval attempt cannot alter the terminal state'
 );
@@ -230,7 +230,7 @@ insert into public.relationship_tasks(
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $$update public.relationship_tasks set status='declined'
+ $$fn$update public.relationship_tasks set status='declined'
    where id='83000000-0000-4000-8000-000000000003'$$,
  'P0001','A decline reason is required',
  'assignee cannot decline an approval task without a reason'
@@ -264,7 +264,7 @@ select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002'
 update public.relationship_tasks set status='accepted'
 where id='83000000-0000-4000-8000-000000000002';
 select extensions.throws_ok(
- $$select public.submit_relationship_task('83000000-0000-4000-8000-000000000002','Udført',null)$$,
+ $$fn$select public.submit_relationship_task('83000000-0000-4000-8000-000000000002','Udført',null)$$,
  'P0001','Evidence is required for this task',
  'task-specific required evidence is enforced by the submission RPC'
 );
