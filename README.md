@@ -60,7 +60,7 @@ Migration 032 removes the temporary DYNAMIC-ruleset requirement from Roulette. R
 
 ### CONNECT identity and privacy
 
-Profiles are not discoverable through a public directory or arbitrary alias/name search. Every profile receives a permanent random `DOM-<32 hex characters>` identifier, separate from the account UUID and immutable after creation. Users may copy and share this ID privately; CONNECT accepts only an exact ID lookup. Exact-ID lookup does not require discovery visibility. It still enforces current age assurance, active profile consent and mutual-block checks, and returns only the minimum profile details needed to identify the account. Finding an ID does not create a relationship; the recipient must accept a Connect invitation.
+Profiles are not discoverable through a public directory or arbitrary alias/name search. Every profile receives a permanent random `DOM-<32 hex characters>` identifier, separate from the account UUID and immutable after creation. Users may copy and share this ID privately; CONNECT accepts only an exact ID lookup. Exact-ID lookup still requires both participants to have visible profiles, current age assurance and active profile consent, and enforces mutual-block checks. It returns only the minimum profile details needed to identify the account. Finding an ID does not create a relationship; the recipient must accept a Connect invitation.
 
 
 ### Relationship exit and pause permissions
