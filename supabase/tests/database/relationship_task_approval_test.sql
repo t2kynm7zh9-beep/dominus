@@ -306,14 +306,12 @@ select extensions.ok(
  ),
  'Storage delete policy prevents removal of evidence attached to an immutable submission'
 );
-delete from storage.objects
-where bucket_id='relationship-task-evidence'
-  and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt';
-select extensions.is(
- (select count(*)::int from storage.objects
-  where bucket_id='relationship-task-evidence'
-    and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
- 1,'uploader cannot delete evidence after it is attached to an immutable submission'
+select extensions.throws_ok(
+ $fn$delete from storage.objects
+ where bucket_id='relationship-task-evidence'
+   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'$fn$,
+ 'P0001','Direct deletion from storage tables is not allowed. Use the Storage API instead.',
+ 'SQL cannot bypass Storage lifecycle; the attached-evidence RLS delete guard is separately asserted above'
 );
 update public.relationship_tasks set status='cancelled'
 where id='83000000-0000-4000-8000-000000000002';
