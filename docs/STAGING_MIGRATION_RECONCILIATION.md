@@ -321,3 +321,21 @@ The live ledger remains 124 records / 122 unique names. The five unmatched histo
 A direct read of the live staging definitions confirms that `lookup_profile_by_public_id(text)` currently checks the caller's age assurance and the target's age assurance plus active profile consent, but it does **not** check the caller's active profile consent. It also does not require public visibility, which is correct for exact private-ID lookup. The feature-branch migration `20261213100000_require_visible_profiles_for_private_connect.sql` adds the missing caller-side active-consent check while deliberately retaining lookup for hidden profiles. The browser test verifies hidden-profile lookup in both directions and public profile-read denial.
 
 This is a confirmed staging authorization gap. Do not apply the fix to staging until the native schema dump and source-history reconciliation are complete and reviewed.
+
+
+### Fresh normalized migration-name comparison — exact 146-file tree
+
+A fresh comparison was run against the current feature-branch tree and the live staging ledger, normalizing the timestamp prefix from both migration filenames and legacy full-stem ledger names:
+
+- Feature branch: **146** migration files.
+- Staging ledger: **124** records / **122** unique names.
+- Feature-branch filenames without a normalized ledger-name match: **29**.
+- Unique ledger names without a normalized feature-branch source filename: **5**:
+  `restrict_ruleset_trigger_function`,
+  `allow_self_declaration_after_pending_assurance`,
+  `checkbox_only_18_plus_declaration`,
+  `lock_down_internal_age_helpers`,
+  `slave_roulette_access_policy_hardening`.
+- Duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`, each appearing twice.
+
+The 29 branch filenames without a matching ledger name are not automatically "unapplied"; the live schema may contain their effects through historical or differently named SQL. The five unmatched applied names are still missing exact source provenance. These are identifier/source mappings, not a deployment plan. No history rows were inserted, deleted or modified.
