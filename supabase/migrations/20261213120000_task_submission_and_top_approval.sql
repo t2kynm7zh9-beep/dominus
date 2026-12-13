@@ -437,6 +437,7 @@ begin
   update public.relationship_tasks
   set status='revision_requested', revision_reason=btrim(target_reason)
   where id=v_task.id;
+  perform set_config('dominus.task_approval_rpc','off',true);
   return true;
 end;
 $$;
@@ -464,6 +465,7 @@ begin
   update public.relationship_tasks
   set status='approved', approved_at=now()
   where id=v_task.id;
+  perform set_config('dominus.task_approval_rpc','off',true);
   return true;
 end;
 $$;
@@ -926,6 +928,7 @@ begin
   update public.relationship_tasks
   set status='submitted',submission_count=submission_count+1,revision_reason=null
   where id=v_task.id;
+  perform set_config('dominus.task_approval_rpc','off',true);
   return v_submission_id;
 end;
 $$;
