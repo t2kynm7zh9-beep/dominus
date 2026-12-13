@@ -689,8 +689,8 @@ begin
     if auth.uid()<>old.assigned_to then raise exception 'Only the assignee can mark a task completed'; end if;
     if old.approval_required then raise exception 'Approval tasks must be submitted and approved before completion'; end if;
     new.completed_at:=now();
-  elsif old.status='accepted' and new.status='cancelled' then
-    if auth.uid() not in (old.created_by,old.assigned_to) then raise exception 'Only a task participant can cancel an accepted task'; end if;
+  elsif old.status in ('accepted','submitted','revision_requested') and new.status='cancelled' then
+    if auth.uid() not in (old.created_by,old.assigned_to) then raise exception 'Only a task participant can cancel an active task'; end if;
     new.cancelled_at:=now();
   elsif old.status in ('accepted','revision_requested') and new.status='submitted' then
     if current_setting('dominus.task_approval_rpc',true) is distinct from 'on'
