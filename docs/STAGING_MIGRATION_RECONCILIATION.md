@@ -160,3 +160,25 @@ The final migration and test source agree with the requested informational-list 
 - These source changes are covered by the successful functional CI run `49087398995` on commit `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`. The current head `e72510d...` changes only this documentation file relative to that functional commit. The documentation-head CI also passed.
 - CI uses an ephemeral local Supabase database. It does not apply the migrations to staging. The five unmatched historical applied source records, two duplicate ledger names, 26 feature filenames without exact ledger matches, live staging gallery-authority defect, missing durable revocation objects/policy, and Auth compromised-password protection remain release blockers.
 - No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Focused SECURITY DEFINER review — 13 December 2026
+
+A read-only review of selected staging functions checked both their bodies and browser-role EXECUTE privileges:
+
+- `get_relationship_control_settings(uuid)` and `current_relationship_control_settings(uuid)` require an authenticated relationship participant before returning the accepted Remote ruleset settings. The returned settings are relationship-shared data, not private Roulette results.
+- `get_relationship_points_state(uuid)` checks that the caller is one of the relationship participants before calculating and returning the current period balance and configured thresholds.
+- `get_my_online_visibility()` filters preferences to rows owned by `auth.uid()`, and only active relationships in which the caller participates.
+- `get_online_status(uuid[])` caps the requested list at 100 and returns only eligible active relationship partners who opted into visibility, with age assurance, profile consent, role and bilateral-block checks. It does not return arbitrary users' presence.
+- `can_view_private_gallery(uuid,uuid)` checks caller identity, active relationship participation, age assurance, blocks, relationship role and gallery permissions. This is the current staging implementation; it still lacks the durable revocation guard described above.
+- `can_read_profile_photo(text)` requires both parties' current age assurance, target profile visibility and active sensitive-profile consent, and denies bilateral blocks; owner access is retained.
+- Internal helpers `is_age_verified(uuid)` and `has_active_profile_consent(uuid)` accept a target user ID, but direct EXECUTE is denied to both `anon` and `authenticated` on staging. They must not be made browser-callable without a separate privacy review.
+- `relationship_points_period_key(uuid,timestamptz)` delegates to `current_relationship_control_settings(uuid)`, which enforces participant membership before returning a value.
+
+No concrete arbitrary-user data disclosure was demonstrated in this focused sample. This is not a full audit of all 62 SECURITY DEFINER functions; continue function-by-function review, especially for exposed RPCs accepting user- or relationship-controlled identifiers. Do not blanket-revoke grants: policy expressions and other database functions may depend on them.
+
+The staging gallery mutation RPC remains a confirmed defect: `set_relationship_gallery_access(uuid,boolean)` currently accepts all four role labels, including `sub` and `slave`. The branch migration restricts this writer to `dominant` and `undefined`; staging has not received it.
+
+At the time of this documentation update, CI run `49089198278` for commit `67fa3b66de8ac82eef23ecdd21402cc07f245406` has passed frontend syntax and Intelligence type-check, and pgTAP plus the private-gallery two-browser test. The full two-account relationship lifecycle browser test is still running. Do not mark the run fully green until that final browser test and cleanup steps complete.
+
+All checks above were read-only. No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
