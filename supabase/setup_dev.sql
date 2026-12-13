@@ -245,6 +245,7 @@ using (sender_id = auth.uid());
 
 -- No public message, media, payment, AI-preference, or Findom tables yet.
 -- These require separate threat modelling, retention rules, and legal/provider review.
+
 -- ===== supabase/migrations/202612040002_rls_hardening.sql =====
 
 -- DOMINUS RLS hardening follow-up
@@ -326,6 +327,7 @@ using (
        or (b.blocker_id = recipient_id and b.blocked_id = sender_id)
   )
 );
+
 -- ===== supabase/migrations/202612040003_policy_helper_correction.sql =====
 
 -- Correct policy helper usage after restricting internal helper execution.
@@ -364,6 +366,7 @@ with check (
     or public.can_publish_own_profile()
   )
 );
+
 -- ===== supabase/migrations/202612040004_policy_correctness.sql =====
 
 -- DOMINUS policy correctness follow-up
@@ -389,6 +392,7 @@ with check (
   reporter_id = auth.uid()
   and status = 'received'
 );
+
 -- ===== supabase/migrations/202612040005_adult_only_discovery.sql =====
 
 -- DOMINUS adult-only discovery guard
@@ -416,6 +420,7 @@ as $$
          or (b.blocker_id = target_user_id and b.blocked_id = auth.uid())
     );
 $$;
+
 -- ===== supabase/migrations/202612040006_immutable_consent_history.sql =====
 
 -- Make consent records append-only except for a one-way withdrawal timestamp.
@@ -451,6 +456,7 @@ create policy "users may withdraw their own consent"
 on public.profile_consents for update to authenticated
 using (user_id = auth.uid() and withdrawn_at is null)
 with check (user_id = auth.uid() and withdrawn_at is not null);
+
 -- ===== supabase/migrations/202612040007_explicit_api_grants.sql =====
 
 -- DOMINUS explicit least-privilege API grants
@@ -496,6 +502,7 @@ alter default privileges in schema public
   revoke all on tables from public, anon, authenticated;
 alter default privileges in schema public
   revoke execute on functions from public, anon, authenticated;
+
 -- ===== supabase/migrations/202612040008_harden_function_search_paths.sql =====
 
 -- DOMINUS hardened function search paths
@@ -511,6 +518,7 @@ alter function public.can_publish_own_profile() set search_path = '';
 
 alter function public.guard_profile_consent_update() set search_path = '';
 alter function public.set_updated_at() set search_path = '';
+
 -- ===== supabase/migrations/202612040009_connect_matches_view.sql =====
 
 -- DOMINUS CONNECT: expose mutual likes as policy-filtered matches.
@@ -542,6 +550,7 @@ grant select on table public.matches to authenticated;
 
 comment on view public.matches is
   'Derived mutual-like list. Requires authenticated SELECT privileges and underlying RLS. A match is not consent to chat or any activity.';
+
 -- ===== supabase/migrations/202612040010_dynamic_relationships_tasks.sql =====
 
 -- DOMINUS DYNAMIC foundation: consensual relationships and task workflow.
@@ -870,6 +879,7 @@ comment on table public.relationships is
   'Two-person consensual DYNAMIC relationship invitation. Invitee must accept before status becomes active; declined and cancelled invitations are terminal.';
 comment on table public.relationship_tasks is
   'Task metadata only. Assignee must accept before completion; either participant may cancel an accepted task.';
+
 -- ===== supabase/migrations/202612040011_intelligence_consent_and_quota.sql =====
 
 -- DOMINUS INTELLIGENCE: explicit AI-processing consent and per-user daily quota.
@@ -997,6 +1007,7 @@ comment on table public.ai_processing_consents is
   'Separate, revocable opt-in for sending user-provided scenario inputs to the AI processor. Consent history is immutable.';
 comment on table public.intelligence_usage is
   'Internal per-user UTC daily request counter. No direct client table access.';
+
 -- ===== supabase/migrations/202612040012_shared_roulette.sql =====
 
 -- DOMINUS shared Roulette: simultaneous reveal and explicit two-person acceptance.
@@ -1316,6 +1327,7 @@ $$;
 
 comment on table public.roulette_sessions is
   'Shared two-person Roulette. The activity is not selected or exposed until both participants explicitly mark themselves ready; each participant must then accept the revealed activity.';
+
 -- ===== supabase/migrations/202612040013_match_chat.sql =====
 
 -- DOMINUS CONNECT chat: mutual-match invitation, explicit acceptance and private messaging.
@@ -1667,6 +1679,7 @@ comment on table public.chat_conversations is
   'Private chat invitation and acceptance. A mutual like is not sufficient to open messaging.';
 comment on table public.chat_messages is
   'Text-only private chat messages. Attachments, media, read receipts and moderation retention are not part of this initial implementation.';
+
 -- ===== supabase/migrations/202612040014_private_profile_preferences.sql =====
 
 -- DOMINUS private profile preferences
@@ -1834,6 +1847,7 @@ comment on table public.profile_preference_consents is
   'Separate, revocable consent history for private profile preference processing.';
 comment on table public.profile_preferences is
   'Private owner-only preference settings. Never expose through public profile, match, chat or AI APIs without a separately reviewed consent flow.';
+
 -- ===== supabase/migrations/202612050015_roulette_activity_quality.sql =====
 
 -- DOMINUS Roulette activity quality standard.
@@ -2040,6 +2054,7 @@ comment on column public.roulette_activity_pool.completion_criteria is
   'Concrete, measurable end condition for the submissive participant; must not require action by the Dominant.';
 comment on column public.roulette_sessions.completion_criteria is
   'Snapshot of the activity completion criterion revealed to both participants.';
+
 -- ===== supabase/migrations/202612050016_roulette_cancelled_snapshot.sql =====
 
 -- Preserve completion criteria in cancelled sessions after a result was revealed.
@@ -2056,6 +2071,7 @@ alter table public.roulette_sessions
     (status in ('revealed','accepted','declined') and completion_criteria is not null)
     or status = 'cancelled'
   );
+
 -- ===== supabase/migrations/202612050017_roulette_stop_after_accept.sql =====
 
 -- DOMINUS Roulette: participants can stop an already accepted activity at any time.
@@ -2105,6 +2121,7 @@ grant execute on function public.stop_roulette_session(uuid) to authenticated;
 
 comment on function public.stop_roulette_session(uuid) is
   'Either participant may stop an accepted Roulette activity at any time. Stopping is final and never triggers a penalty.';
+
 -- ===== supabase/migrations/202612050018_roulette_stopped_snapshot.sql =====
 
 -- Allow the terminal 'stopped' state to retain the revealed activity snapshot.
@@ -2119,6 +2136,7 @@ alter table public.roulette_sessions
     (status in ('revealed','accepted','declined','stopped') and completion_criteria is not null)
     or status = 'cancelled'
   );
+
 -- ===== supabase/migrations/202612050019_roulette_active_round_guard.sql =====
 
 -- Keep an accepted activity as the one active Roulette round for its relationship.
@@ -2132,6 +2150,7 @@ create unique index roulette_one_open_session_per_relationship
 
 comment on index public.roulette_one_open_session_per_relationship is
   'At most one waiting, revealed or mutually accepted Roulette activity may exist per relationship.';
+
 -- ===== supabase/migrations/202612050020_report_moderation.sql =====
 
 -- DOMINUS report moderation: trusted moderator claims, audited decisions, no client-side role assignment.
@@ -2249,6 +2268,7 @@ comment on function public.is_dom_moderator() is
   'Moderator authorization from trusted auth.users.app_metadata role claim; never client-editable user_metadata.';
 comment on function public.moderate_report(uuid,text,text) is
   'Audited moderator-only report transition. Terminal states cannot be reopened.';
+
 -- ===== supabase/migrations/202612050021_direct_connect_invitations.sql =====
 
 -- Allow deliberate one-to-one Connect requests without requiring mutual likes.
@@ -2264,6 +2284,7 @@ with check (
   and status = 'pending'
   and public.can_view_profile(invitee_id)
 );
+
 -- ===== supabase/migrations/202612050022_relationship_rulesets.sql =====
 
 -- Optional, consent-led rulesets for an active Dominant/submissive relationship.
@@ -2461,6 +2482,7 @@ revoke execute on function public.guard_relationship_ruleset() from public, anon
 
 comment on table public.relationship_rulesets is
   'Optional, versioned ruleset proposal for an active Dominant/submissive relationship. The recipient must explicitly accept; it never overrides boundaries or stop rights.';
+
 -- ===== supabase/migrations/202612050023_context_aware_rulesets_roulette.sql =====
 
 -- Context-aware rulesets and Roulette: Remote vs in-person.
@@ -2988,23 +3010,27 @@ $$;
 
 revoke all on function public.stop_active_top_only_roulette_session(uuid) from public,anon;
 grant execute on function public.stop_active_top_only_roulette_session(uuid) to authenticated;
+
 -- ===== supabase/migrations/202612050024_restrict_ruleset_guard_execution.sql =====
 
 -- The ruleset context guard is invoked only by its table trigger.
 -- It is not an application RPC and must not be callable through PostgREST.
 revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
+
 -- ===== supabase/migrations/202612050025_restrict_ruleset_trigger_function_execute.sql =====
 
 -- Trigger functions are invoked by PostgreSQL through their trigger,
 -- not through the public PostgREST RPC surface. Existing trigger execution
 -- is unaffected when direct EXECUTE grants are revoked.
 revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
+
 -- ===== supabase/migrations/202612050026_restrict_chat_trigger_function_execute.sql =====
 
 -- Chat trigger functions are internal implementation details. PostgreSQL invokes
 -- them through their triggers; browser roles must not call them through RPC.
 revoke all on function public.guard_chat_conversation_state() from public, anon, authenticated;
 revoke all on function public.guard_chat_message_insert() from public, anon, authenticated;
+
 -- ===== supabase/migrations/202612050027_optimize_rls_auth_uid_evaluation.sql =====
 
 -- Avoid per-row evaluation of auth.uid() in RLS policies.
@@ -3073,6 +3099,7 @@ begin
   end loop;
 end
 $$;
+
 -- ===== supabase/migrations/202612050028_ruleset_response_rpc.sql =====
 
 -- Allow the assigned recipient to accept a top-only physical ruleset.
@@ -3123,6 +3150,7 @@ grant execute on function public.respond_relationship_ruleset(uuid,text) to auth
 
 comment on function public.respond_relationship_ruleset(uuid,text) is
   'Lets only the assigned recipient respond to a proposed ruleset. Supports hidden-after-acceptance rulesets without exposing their accepted row.';
+
 -- ===== supabase/migrations/202612050029_validate_ruleset_acceptance_context.sql =====
 
 -- Revalidate relationship and age assurance at the moment a ruleset is accepted.
@@ -3187,6 +3215,7 @@ $$;
 
 revoke all on function public.respond_relationship_ruleset(uuid,text) from public, anon;
 grant execute on function public.respond_relationship_ruleset(uuid,text) to authenticated;
+
 -- ===== supabase/migrations/202612050030_require_visible_sender_for_connect_invites.sql =====
 
 -- A direct Connect request is a deliberate contact request, not anonymous outreach.
@@ -3207,6 +3236,7 @@ with check (
   )
   and public.can_view_profile(invitee_id)
 );
+
 -- ===== supabase/migrations/202612050031_guard_direct_ruleset_acceptance.sql =====
 
 -- A direct table UPDATE must not bypass the active-relationship and age checks
@@ -3332,6 +3362,7 @@ end;
 $$;
 
 revoke execute on function public.guard_relationship_ruleset() from public, anon, authenticated;
+
 -- ===== supabase/migrations/20261206082313_relationship_ruleset_requests.sql =====
 
 create table if not exists public.relationship_ruleset_requests (
@@ -3428,12 +3459,14 @@ revoke all on public.relationship_ruleset_requests from public, anon, authentica
 grant select, insert on public.relationship_ruleset_requests to authenticated;
 grant update (status) on public.relationship_ruleset_requests to authenticated;
 revoke execute on function public.guard_relationship_ruleset_request() from public, anon, authenticated;
+
 -- ===== supabase/migrations/20261206083230_allow_repeat_ruleset_requests_after_response.sql =====
 
 drop index if exists public.relationship_ruleset_requests_one_open_per_mode;
 create unique index relationship_ruleset_requests_one_pending_per_mode
 on public.relationship_ruleset_requests(relationship_id, requested_by, requested_from, mode)
 where status = 'pending';
+
 -- ===== supabase/migrations/20261206083336_harden_ruleset_request_acceptance.sql =====
 
 create or replace function public.guard_relationship_ruleset_request()
@@ -3510,6 +3543,7 @@ begin
   return new;
 end;
 $$;
+
 -- ===== supabase/migrations/20261206084028_optimize_ruleset_request_rls.sql =====
 
 -- Keep auth.uid() evaluation statement-scoped for the ruleset request policies.
@@ -3532,6 +3566,7 @@ create policy "participants update their ruleset request state"
 on public.relationship_ruleset_requests for update to authenticated
 using (requested_by = (select auth.uid()) or requested_from = (select auth.uid()))
 with check (requested_by = (select auth.uid()) or requested_from = (select auth.uid()));
+
 -- ===== supabase/migrations/20261206100000_relationship_role_assignments.sql =====
 
 -- Store role assignments per relationship, independently of profile discovery preferences.
@@ -3637,6 +3672,7 @@ comment on column public.relationships.initiator_relation_role is
   'Relationship-specific role for the initiator; selected at invitation and may be changed by invitee only when accepting.';
 comment on column public.relationships.invitee_relation_role is
   'Relationship-specific role for the invitee; selected at invitation and may be changed by invitee only when accepting.';
+
 -- ===== supabase/migrations/20261206110000_enforce_relationship_specific_roles.sql =====
 
 -- Enforce the roles agreed for this specific relationship.
@@ -3958,6 +3994,7 @@ begin
   return new;
 end;
 $$;
+
 -- ===== supabase/migrations/20261206120000_expand_ruleset_questionnaire.sql =====
 
 -- Expand DYNAMIC rulesets with separate structured physical and Remote questionnaires.
@@ -4072,6 +4109,7 @@ comment on column public.relationship_rulesets.questionnaire_answers is
   'Answers from the separate Remote or physical question bank, keyed by stable question id.';
 comment on column public.relationship_rulesets.structured_rules is
   'Machine-readable concrete proposed rules derived from questionnaire answers; all entries are scoped to the ruleset mode.';
+
 -- ===== supabase/migrations/20261206130000_roulette_activity_expansion.sql =====
 
 -- Expand the curated Roulette pool from five to seven reviewed activities per category.
@@ -4140,6 +4178,7 @@ values
 
 comment on table public.roulette_activity_pool is
   'Curated low-intensity Roulette activities. Additions require a migration, a concrete completion criterion, and Sub as the central actor or recipient.';
+
 -- ===== supabase/migrations/20261206140000_bind_roulette_to_ruleset.sql =====
 
 -- Bind every Roulette round to the latest mutually accepted ruleset.
@@ -4247,6 +4286,7 @@ revoke execute on function public.bind_roulette_ruleset() from public, anon, aut
 
 comment on column public.roulette_sessions.ruleset_id is
   'The latest mutually accepted, context-matching DYNAMIC ruleset that governed this Roulette round. Immutable after creation.';
+
 -- ===== supabase/migrations/20261206160000_roulette_optional_rulesets_and_role_permissions.sql =====
 
 -- Roulette is an independent spontaneous activity feature; DYNAMIC rulesets are optional.
@@ -4414,6 +4454,7 @@ grant execute on function public.confirm_top_only_roulette_session(uuid,text) to
 
 comment on table public.roulette_sessions is
   'Spontaneous Roulette rounds within a relationship. DYNAMIC rulesets are optional and do not gate Roulette.';
+
 -- ===== supabase/migrations/20261206180000_18_plus_self_declaration.sql =====
 
 -- DOMINUS: replace third-party age verification gate with an 18+ self-declaration.
@@ -4528,6 +4569,7 @@ create trigger on_auth_user_created_age_declaration
 
 comment on column public.age_assurance.date_of_birth is
   'Private date of birth used only to evaluate the user''s 18+ self-declaration; never expose through profile or discovery APIs.';
+
 -- ===== supabase/migrations/20261206190000_private_profile_photos.sql =====
 
 -- Private profile-photo storage. Only the owner and age-verified users viewing
@@ -4581,6 +4623,7 @@ using (
 
 comment on column public.profiles.avatar_path is
   'Private Storage object path for the profile photo; never store public URLs.';
+
 -- ===== supabase/migrations/20261206200000_match_view_avatar_path.sql =====
 
 -- Expose only the private storage path (never a public URL) through the
@@ -4605,6 +4648,7 @@ join public.profiles profile
   on profile.id = outgoing.recipient_id
 where outgoing.sender_id = auth.uid()
   and public.can_view_profile(outgoing.recipient_id);
+
 -- ===== supabase/migrations/20261206210000_index_relationship_foreign_keys.sql =====
 
 -- Cover the FK access patterns used by moderation, chat, rules and roulette.
@@ -4624,6 +4668,7 @@ create index if not exists roulette_responses_user_id_idx on public.roulette_res
 create index if not exists roulette_sessions_activity_id_idx on public.roulette_sessions(activity_id);
 create index if not exists roulette_sessions_created_by_idx on public.roulette_sessions(created_by);
 create index if not exists roulette_sessions_top_only_confirmed_by_idx on public.roulette_sessions(top_only_confirmed_by);
+
 -- ===== supabase/migrations/20261206220000_stop_roulette_when_relationship_paused_or_ended.sql =====
 
 -- A paused or ended relationship must not leave a Roulette round running.
@@ -4660,6 +4705,7 @@ execute function public.stop_roulette_when_relationship_inactive();
 
 comment on function public.stop_roulette_when_relationship_inactive() is
   'Automatically cancels pending Roulette rounds and stops accepted activities when a relationship is paused or ended.';
+
 -- ===== supabase/migrations/20261206223831_revoke_birthdate_age_rpc.sql =====
 
 -- DOMINUS only uses an explicit 18+ self-declaration in this release.
@@ -4669,6 +4715,7 @@ revoke all on function public.record_self_declared_age(uuid, date) from public, 
 
 comment on function public.declare_adult(date) is
   'Legacy date-of-birth RPC retained for compatibility but unavailable to browser roles; use declare_adult() for the 18+ self-declaration.';
+
 -- ===== supabase/migrations/20261207072000_stop_roulette_when_relationship_inactive.sql =====
 
 -- Close active Roulette sessions when a relationship is paused or ended.
@@ -4697,6 +4744,7 @@ drop trigger if exists relationships_stop_roulette_on_inactive on public.relatio
 create trigger relationships_stop_roulette_on_inactive
 after update of status on public.relationships
 for each row execute function public.stop_roulette_when_relationship_inactive();
+
 -- ===== supabase/migrations/20261207090000_harden_ruleset_content_immutability.sql =====
 
 -- Protect every structured ruleset field, not only the legacy text columns.
@@ -4798,6 +4846,7 @@ end;
 $function$;
 
 revoke all on function public.guard_relationship_ruleset() from public, anon, authenticated;
+
 -- ===== supabase/migrations/20261207120000_close_chat_on_relationship_end.sql =====
 
 -- Close an open pair chat when its DOMINUS relationship is permanently ended.
@@ -4836,6 +4885,7 @@ execute function public.close_chat_when_relationship_ended();
 
 comment on function public.close_chat_when_relationship_ended() is
   'Closes pending or active pair chat when their DOMINUS relationship is permanently ended, allowing a later relationship to begin a fresh chat.';
+
 -- ===== supabase/migrations/20261207130000_scope_chat_to_relationship.sql =====
 
 -- Scope new CONNECT conversations to one accepted DOMINUS relationship.
@@ -5001,6 +5051,7 @@ with check (
 
 comment on column public.chat_conversations.relationship_id is
   'DOMINUS relationship that owns this conversation. Null only for legacy pair chats created before relationship-scoped chat.';
+
 -- ===== supabase/migrations/20261207133000_chat_per_relationship.sql =====
 
 -- Bind every new chat to exactly one accepted DOMINUS relationship.
@@ -5157,6 +5208,7 @@ revoke all on function public.close_chat_when_relationship_ended() from public, 
 
 comment on column public.chat_conversations.relationship_id is
   'The accepted DOMINUS relationship that owns this conversation. New conversations must reference an active relationship; legacy rows may be null.';
+
 -- ===== supabase/migrations/20261207140000_refine_chat_history_rls.sql =====
 
 -- Preserve message history only for relationships paused or permanently ended.
@@ -5201,6 +5253,7 @@ with check (
       )
   )
 );
+
 -- ===== supabase/migrations/20261207150000_roulette_completion_subject.sql =====
 
 -- Make the submissive participant explicit in every curated Roulette
@@ -5226,6 +5279,7 @@ begin
   end if;
 end
 $$;
+
 -- ===== supabase/migrations/20261207170000_unique_dominus_public_ids.sql =====
 
 -- Give every profile a permanent, independently random public identifier.
@@ -5270,6 +5324,7 @@ revoke all on function public.guard_profile_public_id() from public, anon, authe
 
 comment on column public.profiles.public_id is
   'Permanent random DOMINUS identifier, independent of the auth UUID. Share only with people the user wants to be discoverable by.';
+
 -- ===== supabase/migrations/20261207170100_relationship_chat_without_match.sql =====
 
 -- Let an accepted DOMINUS relationship authorize private chat without a CONNECT match.
@@ -5382,6 +5437,7 @@ begin
   return new;
 end;
 $function$;
+
 -- ===== supabase/migrations/20261207170200_allow_chat_invitation_decline_when_paused.sql =====
 
 -- A pending chat invitation must remain dismissible if its relationship is paused.
@@ -5472,6 +5528,7 @@ begin
   return new;
 end;
 $$;
+
 -- ===== supabase/migrations/20261207180000_private_public_id_lookup.sql =====
 
 -- Keep public IDs unenumerable through the general profiles REST endpoint.
@@ -5534,6 +5591,7 @@ comment on function public.get_my_public_id() is
   'Returns only the authenticated user own permanent DOMINUS public ID.';
 comment on function public.lookup_profile_by_public_id(text) is
   'Resolves one exact shared DOMINUS ID, subject to existing profile visibility, adult eligibility, consent and block checks.';
+
 -- ===== supabase/migrations/20261207190000_lock_public_profile_id_writes.sql =====
 
 -- Restrict profile writes to editable columns; public_id and account timestamps
@@ -5548,6 +5606,7 @@ grant insert (
 grant update (
   handle, display_name, role, city, bio, is_visible, show_online_status, avatar_path
 ) on table public.profiles to authenticated;
+
 -- ===== supabase/migrations/20261207200000_persistent_discovery_passes.sql =====
 
 -- Persist discovery passes so swipe-left decisions remain respected
@@ -5589,6 +5648,7 @@ with check (
 
 comment on table public.profile_passes is
   'Private discovery pass decisions. A pass is visible only to the member who made it.';
+
 -- ===== supabase/migrations/20261207210000_remove_untrusted_signup_age_metadata.sql =====
 
 -- Age assurance must be recorded only through the authenticated,
@@ -5645,6 +5705,7 @@ drop function if exists public.handle_new_user_age_declaration();
 
 comment on function public.declare_adult() is
   'Records the signed-in user''s explicit 18+ self-declaration. Signup metadata is never trusted.';
+
 -- ===== supabase/migrations/20261207230000_exact_private_id_lookup.sql =====
 
 -- Exact, privately shared DOMINUS IDs resolve profiles even when the owner
@@ -5689,6 +5750,7 @@ grant execute on function public.lookup_profile_by_public_id(text) to authentica
 
 comment on function public.lookup_profile_by_public_id(text) is
   'Resolves one exact privately shared DOMINUS ID regardless of discovery visibility, while preserving age assurance, active profile consent and mutual block protections.';
+
 -- ===== supabase/migrations/20261207240000_dominant_led_roulette.sql =====
 
 -- Dominant-led Roulette: the Dominant can spin without the submissive
@@ -5772,6 +5834,7 @@ grant execute on function public.create_dominant_roulette_session(uuid,text,text
 
 comment on function public.create_dominant_roulette_session(uuid,text,text) is
   'Lets the Dominant spin without the other participant being online. Reveals the result to both participants; the Dominant must explicitly approve it and the assignee may independently accept or decline.';
+
 -- ===== supabase/migrations/20261207250000_roulette_task_chat_approval.sql =====
 
 -- Dominant approval sends the task into the existing relationship chat.
@@ -5913,6 +5976,7 @@ alter table public.profiles
 
 comment on column public.profiles.connect_role_preference is
   'Preferred role when matching on CONNECT. A dominant preference is paired with slave preference and vice versa; undetermined users use unrestricted discovery.';
+
 -- ===== supabase/migrations/20261208142000_profile_pair_connect_intents.sql =====
 
 -- Relationship intent belongs to a specific profile pair, never to the user's profile.
@@ -5971,6 +6035,7 @@ grant execute on function public.get_slave_interest_pool() to authenticated;
 
 comment on function public.get_slave_interest_pool() is
   'Returns profiles that have explicitly selected the current user as the person they want to be a slave for, subject to normal profile visibility, age, consent, and block policies.';
+
 -- ===== supabase/migrations/20261208153000_match_intent_context.sql =====
 
 -- Expose both sides' per-profile swipe intent on mutual matches.
@@ -5996,6 +6061,7 @@ where outgoing.sender_id = auth.uid()
 
 comment on view public.matches is
   'Mutual likes with each participant’s intent for this specific profile pair.';
+
 -- ===== supabase/migrations/20261208170000_relationship_counterproposal_acceptance.sql =====
 
 -- A counterproposal must be accepted by the original proposer before activation.
@@ -6082,6 +6148,7 @@ $$;
 
 revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
 grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
+
 -- ===== supabase/migrations/20261208183000_counterproposal_acceptance_constraint.sql =====
 
 -- Counterproposals remain pending until the original proposer accepts them.
@@ -6168,10 +6235,12 @@ $$;
 
 revoke all on function public.respond_to_relationship_invitation(uuid,text,text,text) from public, anon;
 grant execute on function public.respond_to_relationship_invitation(uuid,text,text,text) to authenticated;
+
 -- ===== supabase/migrations/20261208190000_matches_security_invoker.sql =====
 
 -- Keep match results subject to the querying user's RLS policies.
 alter view public.matches set (security_invoker = true);
+
 -- ===== supabase/migrations/20261208191000_guard_counterproposal_transitions.sql =====
 
 -- Permit a relationship counterproposal while preserving explicit two-party acceptance.
@@ -6282,7 +6351,6 @@ $$;
 
 revoke all on function public.guard_relationship_state() from public, anon, authenticated;
 
-
 -- ===== supabase/migrations/20261209100000_connect_interest_pools.sql =====
 
 -- CONNECT role intent is selected per profile pair. Keep the general swipe pool
@@ -6327,7 +6395,6 @@ grant execute on function public.get_connect_interest_pool(text) to authenticate
 
 comment on function public.get_connect_interest_pool(text) is
   'Returns profiles who explicitly selected the authenticated user as their intended relationship role, or all incoming intents when target_intent is null. Profile visibility, consent, age and block checks still apply.';
-
 
 -- ===== supabase/migrations/20261209110000_roulette_task_options.sql =====
 
@@ -6621,7 +6688,6 @@ comment on function public.open_chat_when_relationship_activated() is
 comment on function public.notify_ruleset_proposal_in_chat() is
   'Notifies the ruleset recipient in their relationship chat when a new ruleset proposal is submitted.';
 
-
 -- ===== supabase/migrations/20261209130000_relationship_display_names.sql =====
 
 -- Relationship-specific display names are controlled by the agreed Dominant.
@@ -6891,8 +6957,6 @@ comment on column public.relationships.submissive_message_limit is
 comment on column public.relationships.submissive_silenced_until is
   'Timestamp until which the Sub/Slave is unable to send chat messages; only the assigned Dominant can change it.';
 
-
-
 -- ===== supabase/migrations/20261209150000_roulette_task_responses_in_chat.sql =====
 
 -- Link an approved Roulette task to its chat message so the Sub/Slave
@@ -7013,7 +7077,6 @@ revoke all on function public.notify_ruleset_proposal_in_chat() from public,anon
 comment on function public.notify_ruleset_proposal_in_chat() is
   'Notifies the ruleset recipient in their relationship chat when a new ruleset proposal is submitted.';
 
-
 -- ===== supabase/migrations/20261209170000_connect_by_private_id.sql =====
 
 -- A privately shared DOMINUS ID is a bearer invitation address. It may
@@ -7096,7 +7159,6 @@ grant execute on function public.create_connect_invitation_by_public_id(text,tex
 comment on function public.create_connect_invitation_by_public_id(text,text) is
   'Creates a Connect invitation using an exact privately shared DOMINUS ID, even when the recipient is hidden from public discovery, while preserving age, consent, visibility of the sender and block safeguards.';
 
-
 -- ===== supabase/migrations/20261209180000_connect_private_id_hidden_sender.sql =====
 
 -- A private ID is a two-way, explicitly shared invitation address.
@@ -7177,7 +7239,6 @@ grant execute on function public.create_connect_invitation_by_public_id(text,tex
 comment on function public.create_connect_invitation_by_public_id(text,text) is
   'Creates a Connect invitation through an exact privately shared DOMINUS ID even when both participants are hidden from public discovery, while requiring age assurance, active profile consent and no mutual block.';
 
-
 -- ===== supabase/migrations/20261209190000_slave_roulette_access_policy.sql =====
 
 -- A Sub/Slave does not have access to the Roulette feature in a
@@ -7215,7 +7276,6 @@ using (
 
 comment on policy "top and undefined participants read roulette sessions" on public.roulette_sessions is
   'Only the Dominant/Top or either participant in an undefined relationship can read Roulette rows. Sub/Slave receives approved tasks through chat and cannot access Roulette.';
-
 
 -- ===== supabase/migrations/20261209200000_chat_roulette_task_status_rpc.sql =====
 
@@ -7285,7 +7345,6 @@ grant execute on function public.get_my_roulette_task_states(uuid,uuid[]) to aut
 
 comment on function public.get_my_roulette_task_states(uuid,uuid[]) is
   'Returns only the status of approved Roulette tasks already linked to messages in the caller active relationship chat. It does not grant access to Roulette sessions or the Roulette feature.';
-
 
 -- ===== supabase/migrations/20261209210000_chat_pending_roulette_result.sql =====
 
@@ -9104,7 +9163,6 @@ revoke all on function public.notify_chat_safety_signal() from public,anon,authe
 comment on function public.send_chat_safety_signal(uuid,text) is
   'Sends a fixed STOP or HELP signal independent of chat silence/message limits. STOP immediately stops accepted Roulette activities in the relationship.';
 
-
 -- ===== supabase/migrations/20261210120000_remove_chat_safety_shortcuts.sql =====
 
 -- Remove chat-level emergency shortcuts that undermine agreed roleplay protocols.
@@ -10641,7 +10699,6 @@ begin
 end;
 $$;
 
-
 -- ===== supabase/migrations/20261210230000_private_relationship_online_presence.sql =====
 
 -- Private, relationship-scoped online presence.
@@ -10767,7 +10824,6 @@ comment on table public.user_presence is
   'One expiring online heartbeat per account. No activity history; rows become invisible after 90 seconds without refresh.';
 comment on column public.profiles.show_online_status is
   'Whether this member consents to show a simple online indicator to mutual Connect matches and active relationship partners.';
-
 
 -- ===== supabase/migrations/20261210231000_role_governed_online_visibility.sql =====
 
@@ -11000,7 +11056,6 @@ begin
 end;
 $$;
 revoke all on function public.guard_relationship_state() from public,anon,authenticated;
-
 
 -- ===== supabase/migrations/20261210233000_undecided_permission_clarification.sql =====
 
@@ -11274,7 +11329,6 @@ revoke all on function public.revise_relationship_permission_request(uuid,text) 
 grant execute on function public.respond_relationship_permission(uuid,text,text) to authenticated;
 grant execute on function public.revise_relationship_permission_request(uuid,text) to authenticated;
 
-
 -- ===== supabase/migrations/20261211001000_consistent_role_change_lock_order.sql =====
 
 -- Keep role-change approval on the same relationship-first lock order
@@ -11364,7 +11418,6 @@ $$;
 revoke all on function public.respond_relationship_role_change(uuid,text) from public,anon;
 grant execute on function public.respond_relationship_role_change(uuid,text) to authenticated;
 
-
 -- ===== supabase/migrations/20261211002000_relationship_state_realtime.sql =====
 
 -- Publish relationship state changes so both participants' DYNAMIC views
@@ -11433,7 +11486,6 @@ using (
   bucket_id = 'profile-photos'
   and public.can_read_profile_photo(split_part(name,'/',1))
 );
-
 
 -- ===== supabase/migrations/20261211004000_private_relationship_galleries.sql =====
 
@@ -11637,7 +11689,6 @@ grant execute on function public.set_relationship_gallery_access(uuid,boolean) t
 
 revoke all on function public.can_read_private_gallery_object(text) from public, anon;
 grant execute on function public.can_read_private_gallery_object(text) to authenticated;
-
 
 -- ===== supabase/migrations/20261211005100_private_gallery_age_check_helper.sql =====
 
@@ -13453,7 +13504,6 @@ grant execute on function public.revoke_relationship_point_action(uuid) to authe
 -- Participants retain independent relationship exit, blocking, reporting and consent withdrawal.
 drop function if exists public.request_chat_help(uuid);
 
-
 -- ===== supabase/migrations/20261211053000_restore_undecided_point_actions.sql =====
 
 -- Restore symmetric Ubestemt point actions while retaining the restricted,
@@ -13502,7 +13552,6 @@ $migration$;
 
 comment on function public.apply_relationship_point_action(uuid,text,text,text,integer,jsonb) is
   'Applies only server-enforced point actions. Top controls fixed-role relationships; while both participants are Ubestemt, either may apply an accepted action to the other.';
-
 
 -- ===== supabase/migrations/20261211054000_undecided_relationship_tasks.sql =====
 
@@ -13609,7 +13658,6 @@ begin
   execute replace(definition,old_message,new_message);
 end;
 $migration$;
-
 
 -- ===== supabase/migrations/20261211056000_enable_relationship_tasks_realtime.sql =====
 
@@ -15786,7 +15834,6 @@ revoke all on function public.enforce_roulette_boundaries_on_commit()
 
 comment on function public.enforce_roulette_boundaries_on_commit() is
   'Central fail-closed guard: every transition that delivers, locally approves, or accepts a Roulette task must still satisfy both participants current boundary profiles. Hard and soft exceedances remain blocked.';
-
 
 -- ===== supabase/migrations/20261211110000_roulette_soft_boundary_consent.sql =====
 
