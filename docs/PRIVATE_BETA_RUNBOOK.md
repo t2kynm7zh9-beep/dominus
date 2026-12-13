@@ -19,6 +19,20 @@ Status: prepared for a closed, invite-only beta. This document does not authoriz
 - [x] Two independent authenticated browser sessions verified private-gallery isolation and relationship/task lifecycle.
 - [ ] Reconcile the live staging migration ledger, including the duplicate `refine_chat_history_rls` and `remove_chat_help_bypass` entries, against their original migration provenance.
 - [ ] Run a native schema-only dump of live staging and a clean candidate database; compare tables, columns, constraints, indexes, policies, functions, grants, triggers, and extensions.
+
+For that comparison, obtain the staging database URL through the authorized Supabase Dashboard/secret store; never commit it or paste it into source control. With the candidate's local Supabase stack running, use the local database URL reported by `supabase status -o env` and compare normalized schema dumps:
+
+```sh
+# STAGING_DATABASE_URL must be supplied securely by the operator.
+eval "$(supabase status -o env)"
+: "${DB_URL:?Local Supabase DB_URL is missing}"
+: "${STAGING_DATABASE_URL:?Authorized staging DB URL is missing}"
+pg_dump --schema-only --no-owner --schema=public --schema=storage "$STAGING_DATABASE_URL" > /tmp/dominus-staging-schema.sql
+pg_dump --schema-only --no-owner --schema=public --schema=storage "$DB_URL" > /tmp/dominus-candidate-schema.sql
+diff -u /tmp/dominus-staging-schema.sql /tmp/dominus-candidate-schema.sql
+```
+
+A non-empty diff must be reviewed and classified; do not auto-apply it. This command is a review aid, not permission to change staging.
 - [ ] Review all authenticated-executable SECURITY DEFINER functions and record evidence for authorization, fixed search_path, data returned, and negative tests.
 - [ ] Enable and verify Supabase Auth leaked-password protection.
 - [ ] Verify email confirmation, redirect allowlists, rate limits, backups, database monitoring, Edge Function logs, and incident alerts in the live project.
