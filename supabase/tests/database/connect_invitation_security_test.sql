@@ -14,7 +14,8 @@ insert into auth.users (
   ('91000000-0000-4000-8000-000000000003','authenticated','authenticated','invite-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000004','authenticated','authenticated','invite-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000005','authenticated','authenticated','invite-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  ('91000000-0000-4000-8000-000000000006','authenticated','authenticated','invite-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+  ('91000000-0000-4000-8000-000000000006','authenticated','authenticated','invite-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-4000-8000-000000000007','authenticated','authenticated','invite-g@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
@@ -23,14 +24,16 @@ values
  ('91000000-0000-4000-8000-000000000003','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000004','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000005','test-fixture','verified',now()),
- ('91000000-0000-4000-8000-000000000006','test-fixture','verified',now());
+ ('91000000-0000-4000-8000-000000000006','test-fixture','verified',now()),
+ ('91000000-0000-4000-8000-000000000007','test-fixture','verified',now());
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
  ('91000000-0000-4000-8000-000000000001','sensitive_profile','connect-invite-v1'),
  ('91000000-0000-4000-8000-000000000002','sensitive_profile','connect-invite-v1'),
  ('91000000-0000-4000-8000-000000000004','sensitive_profile','connect-invite-v1'),
- ('91000000-0000-4000-8000-000000000005','sensitive_profile','connect-invite-v1');
+ ('91000000-0000-4000-8000-000000000005','sensitive_profile','connect-invite-v1'),
+ ('91000000-0000-4000-8000-000000000007','sensitive_profile','connect-invite-v1');
 
 insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
@@ -39,7 +42,8 @@ values
  ('91000000-0000-4000-8000-000000000003','invite_c_test','Invite C','switch','Odense',true),
  ('91000000-0000-4000-8000-000000000004','invite_d_test','Invite D','switch','Odense',false),
  ('91000000-0000-4000-8000-000000000005','invite_e_test','Invite E','switch','Copenhagen',true),
- ('91000000-0000-4000-8000-000000000006','invite_f_test','Invite F','switch','Roskilde',true);
+ ('91000000-0000-4000-8000-000000000006','invite_f_test','Invite F','switch','Roskilde',true),
+ ('91000000-0000-4000-8000-000000000007','invite_g_test','Invite G','switch','Aalborg',false);
 
 -- Keep only exact fixture IDs available to the authenticated test role.
 -- The profiles table itself intentionally has no direct SELECT grant.
@@ -53,7 +57,8 @@ where id in (
  '91000000-0000-4000-8000-000000000002',
  '91000000-0000-4000-8000-000000000004',
  '91000000-0000-4000-8000-000000000005',
- '91000000-0000-4000-8000-000000000006'
+ '91000000-0000-4000-8000-000000000006',
+ '91000000-0000-4000-8000-000000000007'
 );
 grant select on connect_invite_test_ids to authenticated;
 
@@ -150,6 +155,12 @@ select set_config(
 );
 
 select set_config(
+ 'test.hidden_second_target_public_id',
+ (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000007'),
+ true
+);
+
+select set_config(
  'test.blocked_target_public_id',
  (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000002'),
  true
@@ -174,15 +185,15 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000004',true);
 select extensions.lives_ok(
  $sql$select public.create_connect_invitation_by_public_id(
-   current_setting('test.visible_target_public_id'),'slave'
+   current_setting('test.hidden_second_target_public_id'),'slave'
  )$sql$,
- 'a hidden but consenting, age-verified sender can invite by exact shared DOMINUS ID'
+ 'a hidden, consenting, age-verified sender can invite another hidden profile by exact shared DOMINUS ID'
 );
 
 select extensions.is(
- (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.visible_target_public_id'))),
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.hidden_second_target_public_id'))),
  1,
- 'a hidden but consenting, age-verified sender can resolve an exact shared DOMINUS ID'
+ 'two hidden, consenting, age-verified users can find each other by exact shared DOMINUS ID'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
