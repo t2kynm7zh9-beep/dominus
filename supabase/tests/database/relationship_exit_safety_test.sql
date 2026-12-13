@@ -155,6 +155,7 @@ where id='6a100000-0000-4000-8000-000000000001';
 update public.relationship_rulesets set status='proposed'
 where id='6a100000-0000-4000-8000-000000000002';
 
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
 insert into public.blocks(blocker_id,blocked_id)
 values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
 select extensions.ok(
