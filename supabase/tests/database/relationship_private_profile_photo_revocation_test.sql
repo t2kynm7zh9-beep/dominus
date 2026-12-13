@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(12);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -80,6 +80,16 @@ select extensions.throws_ok(
 select extensions.ok(
  not public.can_read_private_gallery_object('78000000-0000-4000-8000-000000000002/7a000000-0000-4000-8000-000000000001.jpg'),
  'unblocking alone does not restore private Storage access to the selected image');
+select extensions.ok(
+ exists (
+  select 1 from pg_catalog.pg_policies
+  where schemaname='storage'
+    and tablename='objects'
+    and policyname='Private gallery durable relationship restriction'
+    and permissive='RESTRICTIVE'
+    and cmd='SELECT'
+ ),
+ 'private gallery downloads are protected by a restrictive Storage policy that cannot be bypassed by permissive policies');
 select extensions.is(
  (select count(*)::integer from storage.objects
   where bucket_id='private-galleries'
