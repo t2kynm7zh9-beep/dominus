@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(33);
+select extensions.plan(35);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -70,6 +70,32 @@ select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
  'the submissive can view the dominant gallery after explicit permission');
 
+-- A Top-only gallery lock affects the Sub's access to Top's gallery, never
+-- the Top's access to the Sub/Slave gallery.
+reset role;
+insert into public.relationship_point_actions(
+ id,relationship_id,created_by,subject_id,action_type,action_code,reason,action_config,created_at,expires_at
+) values (
+ '75000000-0000-4000-8000-000000000001',
+ '73000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000002',
+ 'punishment','lock_gallery','Temporary gallery lock test','{}'::jsonb,now(),now()+interval '1 hour'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
+select extensions.ok(not public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000001','73000000-0000-4000-8000-000000000001'),
+ 'an active Top gallery lock restricts the Sub/Slave view of Top gallery');
+select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'a Top gallery lock never blocks Top access to the Sub/Slave gallery');
+reset role;
+delete from public.relationship_point_actions
+where id='75000000-0000-4000-8000-000000000001';
+
+set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
  $$select public.set_relationship_gallery_access(
