@@ -193,7 +193,7 @@ begin
     if old.approval_required and old.status = 'accepted' and new.status = 'completed' then
       raise exception 'Approval tasks must be submitted and approved before completion';
     end if;
-    if old.approval_required and old.status = 'accepted' and new.status = 'declined'
+    if old.approval_required and old.status = 'proposed' and new.status = 'declined'
        and nullif(btrim(new.decline_reason),'') is null then
       raise exception 'A decline reason is required';
     end if;
