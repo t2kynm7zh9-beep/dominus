@@ -162,8 +162,8 @@ try {
   assert.ok(ownPublicIds.every(id => /^DOM-[0-9A-F]{32}$/.test(id)),
     "Both participants must have their own exact DOMINUS ID");
 
-  // Exact-ID discovery must enforce the same visible-profile eligibility as
-  // public Connect. Hidden profiles remain undiscoverable even with a shared ID.
+  // Exact DOMINUS-ID lookup is a private, user-initiated path. It must work
+  // when both profiles are hidden, while public profile reads remain denied.
   for (const page of [pageA, pageB]) {
     const hidden = await page.evaluate(async () => {
       const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
@@ -196,9 +196,18 @@ try {
     }, ownPublicIds[0])
   ]);
   assert.deepEqual(privateDiscovery, [
-    { found: 0, publiclyVisibleRows: 0 },
-    { found: 0, publiclyVisibleRows: 0 }
-  ], "Neither participant can find a hidden profile by exact ID or public profile discovery");
+    { found: 1, publiclyVisibleRows: 0 },
+    { found: 1, publiclyVisibleRows: 0 }
+  ], "Both participants can resolve the other's exact shared ID while neither hidden profile is publicly readable");
+
+  // Verify the actual Connect UI uses the private exact-ID path while hidden,
+  // rather than relying only on a direct RPC assertion.
+  await pageA.locator("#tab-connect").click();
+  await pageA.locator(".connect-search-details").evaluate(node => { node.open = true; });
+  await pageA.locator("#connectSearch").fill(ownPublicIds[1]);
+  await pageA.locator("#connectResultsCount")
+    .getByText("1 profil fundet via DOMINUS-ID.", { exact: true })
+    .waitFor({ state: "visible", timeout: 15000 });
 
   for (const page of [pageA, pageB]) {
     const restored = await page.evaluate(async () => {
