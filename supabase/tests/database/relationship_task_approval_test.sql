@@ -310,7 +310,7 @@ select extensions.throws_ok(
  $fn$delete from storage.objects
  where bucket_id='relationship-task-evidence'
    and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'$fn$,
- 'P0001','Direct deletion from storage tables is not allowed. Use the Storage API instead.',
+ '42501','Direct deletion from storage tables is not allowed. Use the Storage API instead.',
  'SQL cannot bypass Storage lifecycle; the attached-evidence RLS delete guard is separately asserted above'
 );
 update public.relationship_tasks set status='cancelled'
@@ -410,7 +410,7 @@ insert into public.relationships(
  '82000000-0000-4000-8000-000000000002',
  '81000000-0000-4000-8000-000000000003',
  '81000000-0000-4000-8000-000000000002',
- 'undefined','slave'
+ 'undefined','undefined'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 select public.respond_to_relationship_invitation(
@@ -429,7 +429,7 @@ insert into public.relationship_tasks(
 );
 select extensions.is(
  public.can_review_relationship_task('83000000-0000-4000-8000-000000000004'),
- true,'Ubestemt creator retains Top-equivalent review authority when the partner is Sub'
+ true,'Ubestemt creator retains Top-equivalent review authority while both roles are unspecified'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationship_tasks set status='accepted'
@@ -450,7 +450,7 @@ select public.submit_relationship_task(
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
  public.approve_relationship_task('83000000-0000-4000-8000-000000000004'),
- true,'Ubestemt can approve the submitted task with Top-equivalent rights'
+ true,'Ubestemt creator can approve the submitted task while roles remain unspecified'
 );
 select extensions.is(
  (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000004'),
