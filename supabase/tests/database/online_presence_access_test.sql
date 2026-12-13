@@ -150,7 +150,7 @@ select extensions.is(
 );
 select extensions.throws_ok(
  $fn$select public.set_relationship_online_visibility('85100000-0000-4000-8000-000000000002',true)$fn$,
- 'P0001','Relationship access is unavailable',
+ 'P0001','Active relationship required',
  'participant cannot re-enable online visibility on a revoked relationship'
 );
 select extensions.is(
