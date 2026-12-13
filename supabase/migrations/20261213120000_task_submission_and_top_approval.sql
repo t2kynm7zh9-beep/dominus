@@ -572,3 +572,142 @@ comment on table public.relationship_task_submissions is
   'Append-only task submissions. Evidence references are private Storage object paths scoped to one relationship, task and uploader.';
 comment on table public.relationship_task_events is
   'Append-only task state history, including each submission, revision request and approval.';
+
+
+-- Extend the legacy task state guard without changing legacy task behavior.
+alter table public.relationship_tasks
+  drop constraint if exists relationship_tasks_state_times;
+alter table public.relationship_tasks
+  add constraint relationship_tasks_state_times
+  check (
+    (status = 'proposed' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
+    or (status = 'accepted' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
+    or (status in ('submitted','revision_requested') and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
+    or (status = 'approved' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is not null and approved_by is not null)
+    or (status = 'completed' and accepted_at is not null and completed_at is not null and cancelled_at is null and approved_at is null and approved_by is null)
+    or (status = 'cancelled' and cancelled_at is not null and completed_at is null and approved_at is null and approved_by is null)
+    or (status = 'declined' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
+  );
+
+create or replace function public.guard_relationship_task_state()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  rel public.relationships%rowtype;
+  creator_role text;
+  assignee_role text;
+begin
+  if tg_op = 'INSERT' then
+    if new.created_by <> auth.uid()
+       or new.status <> 'proposed'
+       or new.accepted_at is not null
+       or new.completed_at is not null
+       or new.cancelled_at is not null
+       or new.response_note is not null then
+      raise exception 'Tasks must be created by the sender in proposed state';
+    end if;
+    select * into rel from public.relationships r
+    where r.id=new.relationship_id and r.status='active'
+      and auth.uid() in (r.initiator_id,r.invitee_id)
+      and new.assigned_to in (r.initiator_id,r.invitee_id)
+      and new.assigned_to<>auth.uid();
+    if not found then
+      raise exception 'Tasks require an active relationship and the other participant as assignee';
+    end if;
+    if rel.initiator_id=new.created_by then
+      creator_role:=coalesce(rel.initiator_relation_role,'undefined');
+      assignee_role:=coalesce(rel.invitee_relation_role,'undefined');
+    else
+      creator_role:=coalesce(rel.invitee_relation_role,'undefined');
+      assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
+    end if;
+    if not (
+      (creator_role='dominant' and assignee_role in ('sub','slave'))
+      or (creator_role='undefined' and assignee_role='undefined')
+    ) then
+      raise exception 'Only the relationship Dominant can assign a task to its Sub or Slave';
+    end if;
+    return new;
+  end if;
+
+  if new.id<>old.id or new.relationship_id<>old.relationship_id
+     or new.created_by<>old.created_by or new.assigned_to<>old.assigned_to
+     or new.title<>old.title or new.description is distinct from old.description
+     or new.due_at is distinct from old.due_at or new.mode<>old.mode
+     or new.intensity<>old.intensity or new.created_at<>old.created_at then
+    raise exception 'Task content is immutable after creation';
+  end if;
+
+  if new.response_note is distinct from old.response_note
+     and auth.uid()<>old.assigned_to then
+    raise exception 'Only the assignee may add a response note';
+  end if;
+
+  if new.status in ('accepted','completed','submitted','revision_requested','approved') then
+    select * into rel from public.relationships r where r.id=old.relationship_id;
+    if not found or rel.status<>'active'
+       or not public.can_read_relationship_task_history(old.relationship_id) then
+      raise exception 'Task actions require an active eligible relationship';
+    end if;
+    if old.approval_required and new.status in ('accepted','completed') then
+      if new.status='completed' then
+        raise exception 'Approval tasks must be submitted and approved before completion';
+      end if;
+    elsif new.status in ('accepted','completed') then
+      if rel.initiator_id=old.created_by then
+        creator_role:=coalesce(rel.initiator_relation_role,'undefined');
+        assignee_role:=coalesce(rel.invitee_relation_role,'undefined');
+      else
+        creator_role:=coalesce(rel.invitee_relation_role,'undefined');
+        assignee_role:=coalesce(rel.initiator_relation_role,'undefined');
+      end if;
+      if not (
+        (creator_role='dominant' and assignee_role in ('sub','slave'))
+        or (creator_role='undefined' and assignee_role='undefined')
+      ) then
+        raise exception 'The current relationship roles no longer permit this task';
+      end if;
+    end if;
+  end if;
+
+  if new.status=old.status then
+    if new.accepted_at is distinct from old.accepted_at
+       or new.completed_at is distinct from old.completed_at
+       or new.cancelled_at is distinct from old.cancelled_at then
+      raise exception 'Task timestamps are system-managed';
+    end if;
+    return new;
+  end if;
+
+  if old.status='proposed' and new.status in ('accepted','declined') then
+    if auth.uid()<>old.assigned_to then raise exception 'Only the assignee can accept or decline a task'; end if;
+    if new.status='accepted' then new.accepted_at:=now(); end if;
+  elsif old.status='proposed' and new.status='cancelled' then
+    if auth.uid()<>old.created_by then raise exception 'Only the sender can cancel a proposed task'; end if;
+    new.cancelled_at:=now();
+  elsif old.status='accepted' and new.status='completed' then
+    if auth.uid()<>old.assigned_to then raise exception 'Only the assignee can mark a task completed'; end if;
+    if old.approval_required then raise exception 'Approval tasks must be submitted and approved before completion'; end if;
+    new.completed_at:=now();
+  elsif old.status='accepted' and new.status='cancelled' then
+    if auth.uid() not in (old.created_by,old.assigned_to) then raise exception 'Only a task participant can cancel an accepted task'; end if;
+    new.cancelled_at:=now();
+  elsif old.status in ('accepted','revision_requested') and new.status='submitted' then
+    if current_setting('dominus.task_approval_rpc',true) is distinct from 'on'
+       or auth.uid()<>old.assigned_to then
+      raise exception 'Only the assignee can submit through the task submission RPC';
+    end if;
+  elsif old.status='submitted' and new.status in ('revision_requested','approved') then
+    if current_setting('dominus.task_approval_rpc',true) is distinct from 'on'
+       or not public.can_review_relationship_task(old.id) then
+      raise exception 'Only the assigned Top can review a submitted task';
+    end if;
+  else
+    raise exception 'Invalid task state transition';
+  end if;
+
+  return new;
+end;
+$$;
