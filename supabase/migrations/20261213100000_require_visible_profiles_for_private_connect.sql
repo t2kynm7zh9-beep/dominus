@@ -26,6 +26,12 @@ as $$
     and p.is_visible = true
     and public.is_age_verified(auth.uid())
     and public.has_active_profile_consent(auth.uid())
+    and exists (
+      select 1
+      from public.profiles own_profile
+      where own_profile.id = auth.uid()
+        and own_profile.is_visible = true
+    )
     and public.can_view_profile(p.id)
   limit 1;
 $$;
