@@ -334,7 +334,7 @@ select extensions.is(
  'the other undecided participant cannot read the first participant private physical result'
 );
 select extensions.throws_ok(
- $select public.confirm_top_only_roulette_session(current_setting('test.undecided_a_private_physical')::uuid,'accepted')$,
+ $sql$select public.confirm_top_only_roulette_session(current_setting('test.undecided_a_private_physical')::uuid,'accepted')$sql$,
  'P0001',
  'Private physical Roulette result not found',
  'the other undecided participant cannot confirm a private physical result they did not create'
