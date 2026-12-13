@@ -1,28 +1,22 @@
-# CONNECT private chat
-
-Migration: `202612040013_match_chat.sql`.
+# CONNECT identity, relationships and private chat
 
 ## User flow
-1. Both adults must have current server-recorded age assurance, active sensitive-profile consent and visible profiles.
-2. A conversation is available only after reciprocal CONNECT likes create a match.
-3. Either matched participant may send one chat invitation. A unique open-conversation index prevents duplicate pending or active conversations for the pair.
-4. Only the recipient may accept or decline. The requester may withdraw a pending invitation; either participant may close an active chat.
-5. Text messages are available only in an active conversation. Messages are limited to 3,000 characters. The initial version does not support attachments, images, voice notes or message editing.
-6. Both participants receive Realtime updates for conversation and message changes.
 
-## Automatic closure
-Open conversations are closed when a participant blocks the other, withdraws sensitive-profile consent, loses age assurance, removes a reciprocal like, or hides their profile. A closed conversation remains visible to its participants as a status/history record, but its messages are not available after the eligibility change.
+1. A user may discover visible, eligible profiles through Connect or look up a person by their permanent DOM-ID. Both participants must have visible profiles, current age assurance and active profile consent for either path. Exact-ID lookup avoids public-directory or arbitrary name search; it does not bypass profile visibility.
+2. Sending a Connect invitation does not create a relationship. The recipient must explicitly accept it.
+3. On acceptance, the database creates one active relationship and automatically opens exactly one private chat for that relationship. There is no separate chat invitation or second chat-acceptance step.
+4. The relationship stores the roles chosen for that specific connection. Public profile preferences do not grant relationship permissions. Until roles are mutually set, both participants have the symmetric Ubestemt permission set.
+5. The chat is opened from the accepted relationship. Relationship profile, control room and Roulette entry are reached from the chat context; Roulette is not a standalone tab or page.
+6. Text messages are limited to 3,000 characters. Message content is rendered as text, not HTML. Both participants receive Realtime updates.
 
-## Security
-- RLS is enabled on both chat tables.
-- Browser roles cannot hard-delete conversations or edit messages.
-- Triggers enforce immutable participant identity and valid state transitions.
-- Message inserts re-check active relationship status, participant identity, age assurance, consent, profile visibility, reciprocal likes and blocks.
-- The browser renders message content as text, not HTML.
-- The chat UI clears private content and realtime subscriptions on logout.
+## Eligibility and access
 
-## Setup
-Migration 013 is included in `supabase/setup_dev.sql` for a new empty development project. For the existing Supabase project, apply migration 013 incrementally after migrations 010–012; never rerun the full bootstrap against an existing database.
+Both participants must have current server-recorded 18+ assurance and active profile consent. A block in either direction prevents invitations and closes/restricts existing access. Withdrawal of consent, expiry or revocation of age assurance, profile eligibility loss, or relationship termination must revoke chat access. A paused relationship is read-only for ordinary relationship actions; safety actions remain available.
 
-## Before launch
-This is a development implementation, not a security audit. Add abuse reporting and moderation workflow for messages, rate limits, spam controls, retention/deletion policy, blocking/report UX review, two-account end-to-end tests, accessibility review and an independent security review. Do not store real sensitive user data until age assurance, GDPR/DPIA, moderation and operational controls are in place.
+RLS and database functions—not client-side visibility alone—enforce participant identity, active relationship membership, message insertion, and valid state transitions. Browser clients cannot hard-delete conversations or edit sent messages. The relationship-activation trigger creates the chat idempotently, so retries do not create duplicates.
+
+## Safety and remaining work
+
+Either participant may pause/end the relationship, block, report, withdraw their own consent and request deletion of their own data. These safety actions must not depend on the other participant's approval.
+
+Before public use, complete abuse reporting and moderation operations, message spam/rate controls, retention/deletion policy, account export/deletion, two-account lifecycle coverage for all edge states, independent security review and the legal/DPIA release gates. Do not treat this development implementation as an audited messaging service.

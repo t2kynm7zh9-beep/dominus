@@ -1,0 +1,360 @@
+# Staging migration reconciliation
+
+Audit date: 2026-12-13  
+Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
+
+## Guardrails
+
+- Do not run `supabase/setup_dev.sql` against this project. It is only for a new, empty local project.
+- Do not edit or delete a migration that has already been applied.
+- Do not apply branch migrations to staging until PR #15 has complete green CI and the schema/history comparison has been reviewed.
+- Reconcile with new forward-only migrations only after the actual staging state is understood.
+
+## Observed migration history
+
+The connected staging project reports 124 applied migration records. The current feature branch contains 146 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
+
+| Applied migration record | Recorded version | Observation |
+|---|---:|---|
+| `202612050024_restrict_ruleset_trigger_function` | `20261205145336` | The tracked file at the corresponding early sequence is named `202612050024_restrict_ruleset_guard_execution.sql`; do not assume the SQL is identical. |
+| `allow_self_declaration_after_pending_assurance` | `20261206220931` | No same-named tracked migration file found. |
+| `checkbox_only_18_plus_declaration` | `20261206222625` | No same-named tracked migration file found. |
+| `lock_down_internal_age_helpers` | `20261206222638` | No same-named tracked migration file found. |
+| `slave_roulette_access_policy_hardening` | `20261209122836` | No same-named tracked migration file found. |
+
+This is a migration-source/history discrepancy, not proof that the live schema is wrong. Some effects may have been incorporated into later tracked migrations; that must be established by comparing the actual database objects and policies with the source, not by guessing from names.
+
+
+## Read-only catalog verification — 13 December 2026
+
+The current PR head is `574700f76e9814dccbf3b3734c12a66e656b4908`. A fresh Git tree comparison reports 31 migration files on the PR base branch (`staging`) and 143 on `feature/connect-card-polish`; all 31 paths shared by both branches have identical Git blob contents. The staging database still reports 124 applied migration records.
+
+An exact identifier comparison currently finds:
+- Five applied ledger names without an exact same-named source file in the feature branch (listed above).
+- Twenty-five feature-branch migration filenames without an exact same-named ledger record. This is **not** proof that all 25 are unapplied: some historical records use different version/name identifiers, so source-to-ledger mapping must be established individually.
+- Two duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`. Each appears twice in the applied ledger and needs explicit historical mapping.
+
+The following current database effects were checked directly through read-only catalog queries:
+
+| Historical area | Live staging evidence | Assessment |
+|---|---|---|
+| Ruleset trigger execution restriction | `guard_relationship_ruleset()`, `guard_relationship_ruleset_context()` and `guard_relationship_ruleset_questionnaire()` are not executable by `authenticated` or `anon`; trigger functions remain present. | The relevant privilege restriction is present. Original SQL for the unmatched historical record is still not recovered. |
+| 18+ declaration after a pending assurance row | `declare_adult()` is executable by `authenticated`, requires `auth.uid()`, and updates only that user's row to `self_declaration` / `verified`. | Current self-declaration flow is present. |
+| Checkbox-only declaration | The current zero-argument `declare_adult()` clears `date_of_birth`; the legacy `declare_adult(date)` and `record_self_declared_age(uuid,date)` are not executable by browser roles. The signup metadata trigger is absent. The six-assertion `signup_age_metadata_test.sql` covers the intended flow. | Current browser flow does not collect a date of birth. |
+| Internal age helpers | `is_age_verified(uuid)` and `record_self_declared_age(uuid,date)` are not executable by `authenticated` or `anon`. | The helper privilege boundary is present. |
+| Age assurance table privacy | RLS is enabled; `anon` and `authenticated` have no table SELECT/INSERT/UPDATE/DELETE privileges and there are no client-facing policies. The staging table currently has two rows and zero non-null date-of-birth values. | No direct browser table access was found. The row counts are an audit snapshot, not a retention policy. |
+| Sub/Slave Roulette read boundary | The live `roulette_sessions` SELECT policy checks relationship participation and excludes assigned `sub`/`slave` roles; undefined roles remain eligible. Private rows are creator-only and shared rows are visible to eligible participants. | The current policy matches the tracked `20261209190000_slave_roulette_access_policy.sql` behavior. |
+
+These checks establish current catalog state and selected behavior, not the exact historical SQL that produced it. They do not replace fresh-database CI or two-account tests. In particular, do not mark the five historical source discrepancies resolved solely because the corresponding current effects are present.
+
+No DDL was run, no migration was applied, and no data was changed during this audit. `main` and production remain untouched.
+
+
+## Follow-up — relationship photo revocation
+
+A further review found that the selected relationship-only profile photo had a separate Storage access path. Its original checks handled the active relationship, age assurance and current blocks, but did not consult the durable `relationship_access_revocations` record. That could allow a previously selected image to become visible again after the block row was removed.
+
+The feature branch now includes:
+
+- `20261212190000_enforce_relationship_photo_revocation.sql`, which applies the durable `can_access_relationship_content` guard to relationship-photo selection, retrieval, the relationship-photo RLS helper, and partner Storage access.
+- `relationship_private_profile_photo_revocation_test.sql`, with 10 pgTAP assertions for pre-block access, immediate revocation, persistence after unblock, denial of reselection, and continued owner access to the owner's own object.
+- The corresponding migration in `supabase/setup_dev.sql`.
+
+The migration has not been applied to staging. CI is required to validate the fresh-database migration sequence and the regression test before any deployment decision.
+
+## Required next steps
+
+1. Recover the original SQL for each unmatched applied record from the original authoring history or deployment artifacts, if available.
+2. Compare each recovered migration's effects with the current staging schema and the tracked migration sequence.
+3. Identify which effects are already represented by later migrations and which are not.
+4. Only then create any necessary forward-only reconciliation migration on the feature branch.
+5. Add a CI check against the actual staging schema/history once a secure, read-only staging connection is available to CI. The current Git diff guard only prevents edits to migration files already present on the PR base branch; it is not a live-schema comparison.
+
+No staging migration was applied as part of this audit.
+
+
+## Staging gallery revocation gap — 13 December 2026
+
+A separate read-only catalog check confirms that the staging database has **not** yet received the durable block-revocation migrations present in the feature branch:
+
+- `public.relationship_access_revocations` is absent.
+- `public.relationship_private_profile_photos` is absent.
+- The current `can_read_private_gallery_object(text)` helper checks ownership or the current active relationship plus `can_view_private_gallery`; it does not call `can_access_relationship_content`.
+- The current `Private gallery read authorized` Storage policy is permissive. The restrictive `Private gallery durable relationship restriction` policy from `20261212200000` is absent.
+
+The feature branch addresses this in layers: `20261211057000_enforce_relationship_block_access.sql` creates durable revocation records when a block is created; `20261212170000_enforce_gallery_block_revocation.sql` applies that guard to general gallery access; `20261212130000_relationship_private_profile_photo.sql` and `20261212190000_enforce_relationship_photo_revocation.sql` protect the separate relationship-photo path; and `20261212200000_enforce_private_gallery_storage_restriction.sql` adds a restrictive Storage SELECT policy so older permissive policies cannot OR-bypass the authorization check.
+
+This is an expected staging/branch deployment gap, not evidence that the latest branch code is failing: the branch CI and two-account browser test exercise the new migrations on the test database, while staging has deliberately not received them. **Do not use the current staging gallery implementation as proof that durable post-unblock revocation is live.** Keep the migration unapplied until the source/history reconciliation and release gate are complete. No database changes were made by this check.
+
+
+## CI verification update — 13 December 2026
+
+Pull-request CI run `49085388787` completed successfully on current head `574700f76e9814dccbf3b3734c12a66e656b4908`. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed the migration immutability check, generated bootstrap parity check, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship lifecycle browser scenario.
+
+The relationship lifecycle browser output explicitly confirms:
+- Boundary drafts remain private; activated lists are visible to both participants; withdrawal immediately removes the partner's view.
+- Blocking revokes shared relationship content, and unblocking does not restore relationship photo, gallery metadata, or private Storage access.
+- The task flow, online-presence permissions, private physical Roulette, report flow, consent withdrawal, relationship exit, and gallery-owner deletion all completed in the browser scenario.
+
+This validates the current feature-branch migration sequence on the ephemeral CI database. It does **not** apply the branch migrations to staging and does not resolve the five historical source discrepancies or the duplicate migration-ledger entries. The counts in this document are the latest audit: 143 feature-branch migration files, 124 applied staging ledger records, five unmatched applied historical names, 25 feature filenames without exact-name ledger records, and two duplicated ledger names. No staging DDL or data changes were made. PR #15 remains an unmerged draft; production and `main` remain untouched.
+
+
+## Migration identifier reconciliation correction — 13 December 2026
+
+A fresh comparison of all 143 current feature-branch migration file stems against all 124 live staging ledger records was performed using both the ordinary migration suffix and the full historical filename embedded in some ledger `name` fields. This is more accurate than comparing only the raw `version_name` pair or only the suffix.
+
+Results:
+- 117 of the 143 feature-branch migration files have a corresponding ledger name (including two legacy records whose ledger `name` contains the original filename stem).
+- 26 feature-branch migration files have no corresponding ledger name: `202612050024_restrict_ruleset_guard_execution`, `20261206220000_stop_roulette_when_relationship_paused_or_ended`, `20261208080000_connect_role_preferences`, `20261209220000_roulette_private_delivery_and_undefined_permissions`, `20261209230000_roulette_chat_only_entry_and_privacy`, `20261210110000_chat_safety_signal_bypass`, `20261210120000_remove_chat_safety_shortcuts`, `20261211003000_profile_photo_block_access`, `20261211057000_enforce_relationship_block_access`, `20261211058000_guard_relationship_blocked_rpcs`, `20261211059000_revoke_online_visibility_after_block`, `20261211060000_participant_boundary_profiles`, `20261211070000_roulette_boundary_enforcement`, `20261211080000_roulette_boundary_integration`, `20261211090000_participant_boundary_consent`, `20261211100000_roulette_boundary_transition_guard`, `20261211110000_roulette_soft_boundary_consent`, `20261212120000_informational_relationship_boundary_lists`, `20261212130000_relationship_private_profile_photo`, `20261212140000_asymmetric_gallery_authority`, `20261212160000_private_physical_roulette_options`, `20261212170000_enforce_gallery_block_revocation`, `20261212180000_restore_top_governed_relationship_pause`, `20261212181000_restore_private_roulette_role_permissions`, `20261212190000_enforce_relationship_photo_revocation`, and `20261212200000_enforce_private_gallery_storage_restriction`.
+- Five ledger records still have no corresponding source file by either mapping rule: `20261205145336 / 202612050024_restrict_ruleset_trigger_function`, `20261206220931 / allow_self_declaration_after_pending_assurance`, `20261206222625 / checkbox_only_18_plus_declaration`, `20261206222638 / lock_down_internal_age_helpers`, and `20261209122836 / slave_roulette_access_policy_hardening`.
+- The two ledger names that embed a full old filename, `202612050025_restrict_ruleset_trigger_function_execute` and `202612050026_restrict_chat_trigger_function_execute`, do map to same-stem source files in the feature branch. They are not additional missing-source cases.
+- The duplicate ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`; each appears twice. A single current source file does not establish which historical execution each duplicate represents.
+
+The earlier statement of 25 feature filenames without exact-name ledger records is superseded by the corrected count of 26 under the explicit source-name mapping above. The five unmatched applied records and two duplicate names remain unresolved. No attempt has been made to fabricate source SQL, mark migrations as applied, or alter the staging database.
+
+The current PR head is `eafcc6de05e31e4f48f1295ace689e6d3ab3a627`. CI run `49085778941` completed successfully on that exact head with all three jobs passing. This is a validation of the current branch on CI's ephemeral database, not a resolution of the staging migration provenance gaps.
+
+
+## Latest CI and additional live security findings — 13 December 2026
+
+- Current PR head: `fb37b3cb0ea1ad4f9d3d6f6a1daa08b688a1d18e`.
+- Pull-request CI run `49086194928` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function check, and database tests. The database job completed the migration immutability check, generated bootstrap parity, full pgTAP suite (all tests successful), private-gallery two-account isolation, and the two-account relationship lifecycle browser test.
+- The relationship lifecycle browser test explicitly passed 36 checks, including independent authenticated accounts, mobile navigation, Connect, realtime chat, online-presence permissions, private Roulette, boundary-list visibility and withdrawal, task lifecycle, consent withdrawal, reporting, blocking, relationship exit, and post-unblock denial of relationship-photo, gallery metadata and private Storage access.
+- A focused read-only staging function review found that the live `set_relationship_gallery_access(uuid,boolean)` implementation accepts all four roles (`dominant`, `undefined`, `sub`, `slave`). This means a Sub/Slave can currently change their own gallery-sharing permission in staging, contrary to the intended asymmetric authority. The feature branch corrects this in `20261212140000_asymmetric_gallery_authority.sql` and reinforces the durable-revocation check in `20261212170000_enforce_gallery_block_revocation.sql`. These migrations have not been applied to staging. This is a verified staging/branch deployment gap; do not treat staging as compliant with the intended Top-only gallery-control rule until a reviewed forward-only deployment has been completed.
+- The same read-only check confirms staging still lacks `relationship_access_revocations`, `relationship_private_profile_photos`, `can_access_relationship_content(uuid)`, and the restrictive `Private gallery durable relationship restriction` Storage policy. The branch contains the relevant forward-only migrations; no staging DDL was run.
+- Supabase currently reports 62 `SECURITY DEFINER` functions executable by `authenticated`. A static catalog check found all 62 definitions reference `auth.uid()` and set an empty `search_path`. This is a useful baseline, not proof that each function enforces correct participant, role, consent and object-level authorization. Continue individual review; do not blanket-revoke execute grants because RLS and Storage policy expressions may rely on these functions.
+- Compromised-password protection remains disabled in Supabase Auth and requires dashboard configuration before public release.
+- The migration reconciliation counts remain 143 feature-branch migration files and 124 applied staging ledger records. The corrected mapping still has 26 branch filenames without a matching ledger name, five applied ledger records without a corresponding source file, and two duplicated ledger names. These are provenance issues, not permission to guess historical SQL or mark migrations as applied.
+- No DDL, migration, grant, Auth setting or data change was made to staging during this follow-up. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+## Latest gallery regression verification — 13 December 2026
+
+- Tested PR head: `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`.
+- Pull-request CI run `49087398995` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The database job completed the applied-staging-migration immutability check, generated development bootstrap parity check, local Supabase startup, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
+- `private_gallery_access_test.sql` now has 35 planned and counted assertions. New coverage checks that Sub/Slave cannot enable or disable sharing of their own gallery; a stale disabled permission row cannot revoke Top's access to the Sub/Slave gallery; and a Top-only `lock_gallery` action limits Sub/Slave access to Top's gallery without limiting Top's access to Sub/Slave's gallery.
+- This is fresh-database CI validation of the feature branch. It does not deploy any migration to staging and does not resolve the historical migration provenance discrepancies above.
+- PR #15 remains an unmerged draft targeting `staging`. No staging DDL, migration, grant, Auth setting or data change was made during this verification. `main` and production remain untouched.
+
+## Boundary-list and soft-boundary flow review — 13 December 2026
+
+A source review of the final forward migration `20261212120000_informational_relationship_boundary_lists.sql` and the browser modules `boundary-profile.js` and `relationship-boundary-view.js` confirms the intended model:
+
+- Each participant edits only their own personal list. Drafts remain private; the participant explicitly activates sharing before the active partner can read the list through `get_my_relationship_boundary_list(uuid)`.
+- The partner-list RPC checks active relationship membership, durable relationship-content access, age assurance for both participants, active profile status, explicit sharing, and current personal-data consent. Unrelated users, drafts, withdrawn lists, and blocked relationship access are denied.
+- Personal list entries are informational. The final migration replaces the old boundary comparison functions with reviewed-activity classification only, removes the hard/soft severity column, drops the per-task soft-boundary approval functions and tables, and removes the trigger that cancelled open Roulette sessions on list edits.
+- The separate versioned consent for storing personal boundary information remains. It is not a second approval for each soft-boundary conflict; withdrawal disables sharing and deletes the participant's own selections.
+- The Roulette regression suite explicitly checks that a soft preference does not automatically block an activity, no per-task soft approval is required, Roulette remains available when lists are withdrawn, the obsolete approval functions/table are absent, and the severity column is gone.
+- The relationship-visibility suite checks private drafts, bilateral visibility of each participant's activated list, outsider denial, immediate withdrawal, and block revocation.
+
+The final migration and test source agree with the requested informational-list model. This source review does not change the separate staging migration-history gap: the final migration still needs a reviewed deployment plan after the unmatched historical records are reconciled.
+
+
+## Documentation-head CI and gallery authority cross-check — 13 December 2026
+
+- Documentation-only PR head: `e72510d1671268768b72e5eb6f7c12bb129bdd7a`.
+- Pull-request CI run `49088686868` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed the staging-migration immutability check, generated development bootstrap parity check, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
+- The live staging definition of `set_relationship_gallery_access(uuid,boolean)` was re-read. It still accepts `dominant`, `undefined`, `sub`, and `slave`, so the staging defect is confirmed. No attempt was made to change the live function.
+- The feature-branch migration `20261212140000_asymmetric_gallery_authority.sql` explicitly restricts the permission writer to `dominant` and `undefined`, makes the Top/undefined participant's access to the Sub/Slave gallery unconditional, and keeps the Sub/Slave's access to the Top gallery dependent on explicit permission. The 35-assertion `private_gallery_access_test.sql` covers the Sub/Slave write denial, stale permission-row behavior, role reversal, equal Ubestemt rights, and the direction of the Top-only gallery lock.
+- The later `20261212170000_enforce_gallery_block_revocation.sql` adds the durable relationship-content guard to both gallery read and gallery permission mutation. The restrictive Storage policy in `20261212200000_enforce_private_gallery_storage_restriction.sql` prevents older permissive Storage SELECT policies from bypassing the helper.
+- These source changes are covered by the successful functional CI run `49087398995` on commit `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`. The current head `e72510d...` changes only this documentation file relative to that functional commit. The documentation-head CI also passed.
+- CI uses an ephemeral local Supabase database. It does not apply the migrations to staging. The five unmatched historical applied source records, two duplicate ledger names, 26 feature filenames without exact ledger matches, live staging gallery-authority defect, missing durable revocation objects/policy, and Auth compromised-password protection remain release blockers.
+- No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Focused SECURITY DEFINER review — 13 December 2026
+
+A read-only review of selected staging functions checked both their bodies and browser-role EXECUTE privileges:
+
+- `get_relationship_control_settings(uuid)` and `current_relationship_control_settings(uuid)` require an authenticated relationship participant before returning the accepted Remote ruleset settings. The returned settings are relationship-shared data, not private Roulette results.
+- `get_relationship_points_state(uuid)` checks that the caller is one of the relationship participants before calculating and returning the current period balance and configured thresholds.
+- `get_my_online_visibility()` filters preferences to rows owned by `auth.uid()`, and only active relationships in which the caller participates.
+- `get_online_status(uuid[])` caps the requested list at 100 and returns only eligible active relationship partners who opted into visibility, with age assurance, profile consent, role and bilateral-block checks. It does not return arbitrary users' presence.
+- `can_view_private_gallery(uuid,uuid)` checks caller identity, active relationship participation, age assurance, blocks, relationship role and gallery permissions. This is the current staging implementation; it still lacks the durable revocation guard described above.
+- `can_read_profile_photo(text)` requires both parties' current age assurance, target profile visibility and active sensitive-profile consent, and denies bilateral blocks; owner access is retained.
+- Internal helpers `is_age_verified(uuid)` and `has_active_profile_consent(uuid)` accept a target user ID, but direct EXECUTE is denied to both `anon` and `authenticated` on staging. They must not be made browser-callable without a separate privacy review.
+- `relationship_points_period_key(uuid,timestamptz)` delegates to `current_relationship_control_settings(uuid)`, which enforces participant membership before returning a value.
+
+No concrete arbitrary-user data disclosure was demonstrated in this focused sample. This is not a full audit of all 62 SECURITY DEFINER functions; continue function-by-function review, especially for exposed RPCs accepting user- or relationship-controlled identifiers. Do not blanket-revoke grants: policy expressions and other database functions may depend on them.
+
+The staging gallery mutation RPC remains a confirmed defect: `set_relationship_gallery_access(uuid,boolean)` currently accepts all four role labels, including `sub` and `slave`. The branch migration restricts this writer to `dominant` and `undefined`; staging has not received it.
+
+At the time of this documentation update, CI run `49089198278` for commit `67fa3b66de8ac82eef23ecdd21402cc07f245406` has passed frontend syntax and Intelligence type-check, and pgTAP plus the private-gallery two-browser test. The full two-account relationship lifecycle browser test is still running. Do not mark the run fully green until that final browser test and cleanup steps complete.
+
+All checks above were read-only. No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Latest exact-head CI and staging recheck — 13 December 2026
+
+- Current PR head checked: `6e2ea86bf48a16f91b09f89f8a275fb16732451b`.
+- Pull-request CI run `49089439623` completed successfully on that exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed generated development bootstrap parity, full pgTAP, private-gallery isolation in two authenticated browsers, and the two-account relationship task lifecycle browser test.
+- The staging migration ledger was re-read: 124 applied records and 122 unique names. The duplicate names remain `refine_chat_history_rls` and `remove_chat_help_bypass`, each appearing twice. The 143-file feature-branch reconciliation still has 26 branch migration filenames without a matching ledger name and five applied ledger records without a corresponding source file under the established full-stem/name mapping. These provenance discrepancies remain unresolved.
+- A fresh read-only staging catalog check reconfirmed that `relationship_access_revocations`, `relationship_private_profile_photos`, and `can_access_relationship_content(uuid)` are absent. The live `set_relationship_gallery_access(uuid,boolean)` still accepts all four roles (`dominant`, `undefined`, `sub`, `slave`), so the Sub/Slave gallery-sharing mutation defect remains live on staging. The feature-branch correction is not deployed.
+- The CI run validates the branch on its ephemeral local Supabase database only. It does not deploy to staging or resolve the historical migration-source gaps. No staging DDL, migration, grant, Auth setting or data change was made during this recheck.
+- PR #15 remains open, draft, and unmerged, targeting `staging`. `main` and production remain untouched.
+
+
+## Security advisor and privileged-RPC follow-up — 13 December 2026
+
+A fresh Supabase security-advisor snapshot reports three relevant categories:
+
+- 62 `SECURITY DEFINER` functions in the exposed `public` schema executable by `authenticated`. This is a review queue, not proof that all 62 are vulnerable. The sampled definitions use an empty `search_path` and authenticated identity checks, but each endpoint still needs authorization review. Do not blanket-revoke: several are intentional RPC entry points and may also be used by policy/function dependencies.
+- Seven tables have RLS enabled but no policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses`, and `user_presence`. A separate privilege check confirms that neither `anon` nor `authenticated` has direct SELECT/INSERT/UPDATE privileges on these tables. The advisor finding is therefore consistent with deliberate RPC-only/internal access, not evidence of direct table exposure. Preserve this boundary unless a reviewed client access requirement changes.
+- Compromised-password protection remains disabled; this is still an Auth dashboard release task and was not changed during this audit.
+
+Focused source review of the live staging RPCs `add_relationship_points` and `apply_relationship_point_action` confirms that both require an authenticated caller, an active age-verified relationship, the accepted ruleset's points feature enabled, and a valid Top/undefined authority check before inserting append-only point entries or actions. In a fully undefined relationship, either participant can act as Top, matching the current equal-rights rule. Action codes, reason lengths, durations, recipient role and accepted catalogue are validated. No change was made.
+
+The live `stop_active_top_only_roulette_session(uuid)` allows either authenticated relationship participant to stop the latest accepted Top-only session. This is retained as a safety-stop capability; do not tighten it to Top-only without explicit product confirmation, because stopping an activity is a participant safety control rather than authoring/approval authority.
+
+The known live staging gallery defect remains unchanged: `set_relationship_gallery_access(uuid,boolean)` accepts Sub/Slave as well as Dominant/Ubestemt. The branch's asymmetric-authority migration is not deployed. All queries in this follow-up were read-only; no DDL, grants, Auth settings or data were changed.
+
+
+## Current-head verification and privileged-RPC review — 13 December 2026
+
+- Current PR head checked: `4f279fc98f4d68159166c88ccfdc9e85968ae86c`.
+- Pull-request CI run `49110374599` completed successfully on this exact head. Frontend syntax, Intelligence Edge Function type-check, migration immutability, generated bootstrap parity, full pgTAP suite, private-gallery isolation in two authenticated browsers, and the two-account relationship task lifecycle browser test all passed.
+- The Connect invitation security test now has 15 planned assertions. It explicitly rejects a NULL relationship-role proposal and rejects exact DOMINUS-ID lookup when the caller's own profile is hidden. The forward migration and generated `setup_dev.sql` section were checked for exact content parity.
+- A fresh read-only catalog review found 62 `SECURITY DEFINER` functions executable by `authenticated`. All 62 reviewed definitions use `auth.uid()` and an empty `search_path`; this remains a review baseline, not proof of correct per-object authorization. No blanket EXECUTE revocation was made.
+- The exposed `moderate_report(uuid,text,text)` RPC is executable by authenticated users but checks `public.is_dom_moderator()` before changing a report. That helper reads the signed JWT `app_metadata.role` claim and is not SECURITY DEFINER. The reports table remains RLS-protected, with authenticated users unable to update or delete report rows directly. No moderation privilege gap was demonstrated by this check.
+- The staging gallery-authority defect remains confirmed: its live `set_relationship_gallery_access(uuid,boolean)` still accepts Sub/Slave roles. The feature branch's `20261212140000_asymmetric_gallery_authority.sql` restricts the writer to Dominant/Ubestemt and is covered by the 35-assertion private-gallery test. The durable block-revocation migrations and restrictive Storage policy are also still absent from staging.
+- The migration provenance gap remains unresolved: 124 applied staging ledger records, 143 feature-branch migration files, 26 branch files without a matching ledger name under the documented mapping, five applied records without source files, and two duplicated ledger names. These differences must be reconciled before deployment; no migration has been marked applied or applied to staging.
+- Supabase Auth compromised-password protection remains disabled and is a dashboard release task.
+- All database/catalog checks in this follow-up were read-only. No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Corrected repository-tree counts and exact-head CI — 13 December 2026
+
+A fresh GitHub directory listing of both branches was used for this audit, rather than inferring the complete feature-branch migration count from the PR changed-file list.
+
+- `feature/connect-card-polish` contains **145** SQL migration files.
+- `staging` contains **31** SQL migration files.
+- All **31** staging paths also exist on the feature branch; none are missing or renamed.
+- The feature branch therefore adds **114** migration paths relative to staging.
+- The connected staging database still reports **124 applied records / 122 unique names**.
+- Under exact filename-stem matching (including the legacy full-stem ledger names), **119 applied records** map to source files. Five applied records remain without a matching source file; the two duplicate ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`.
+- **27 feature-branch migration files** have no exact matching ledger name. This is a source/history mismatch count, not proof that all 27 are unapplied or that their effects are absent. They require individual object/history mapping before any deployment.
+- The earlier 143-file / 26-unmatched-file count in this document is superseded by these fresh directory-listing results.
+
+Current exact head at the time of this check: `535123d80e17d549321eecce2727d137b2309863`. Pull-request run `49111503709` completed successfully: frontend syntax, Intelligence Edge Function type-check, staging migration immutability, generated bootstrap parity, full pgTAP suite, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test all passed. Push run `49111499790` also completed successfully.
+
+A fresh read-only staging catalog query reconfirmed that `relationship_access_revocations`, `relationship_private_profile_photos`, `can_access_relationship_content(uuid)`, and the restrictive private-gallery Storage SELECT policy are absent. The live `set_relationship_gallery_access(uuid,boolean)` still allows `sub` and `slave` to change their own gallery-sharing permission. The feature branch contains the forward-only correction and tests, but it has not been applied to staging.
+
+No staging DDL, migration, grant, Auth setting or data was changed. Do not mark historical migrations as applied or merge/deploy until the 27 branch-file mappings, five unmatched applied records, duplicate ledger names and staging schema drift have been individually reconciled. PR #15 remains a draft targeting `staging`; `main` and production remain untouched.
+
+## Exact-ID visibility enforcement and latest CI — 13 December 2026
+
+- A source review found that the exact DOMINUS-ID lookup and invitation RPCs still allowed an otherwise eligible user to connect while either participant's profile was hidden. This contradicted the product rule that both participants must have visible profiles for Connect.
+- New forward-only migration `20261213100000_require_visible_profiles_for_private_connect.sql` now requires both the caller's and target's `profiles.is_visible` values to be true for exact-ID lookup and direct invitation creation. Age assurance, active profile consent, exact ID format and mutual-block checks remain enforced.
+- The Connect invitation pgTAP suite now checks hidden senders, hidden recipients, missing consent, blocks and invalid role proposals. The public-ID suite and two-account browser scenario also verify that hidden profiles cannot be found through exact-ID lookup.
+- Pull-request CI run `49112767607` completed successfully on head `a295d1b1431d04c75b5fe38bf9fc01dc857312f8`: frontend syntax, Intelligence type-check, staging migration immutability, exact generated bootstrap parity, all 853 pgTAP assertions, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test all passed.
+- The branch contains 145 migration files and the connected staging ledger still contains 124 applied records. The 27 branch-file mapping gaps, five applied records without source files, and two duplicated ledger names described above remain unresolved. The new Connect visibility migration has **not** been applied to staging.
+- This is CI validation on an ephemeral database, not a staging deployment. PR #15 remains an unmerged draft targeting `staging`; no staging DDL, migration, Auth setting or data change was made. `main` and production remain untouched.
+
+
+## Exact-head correction, updated migration counts and staging catalog baseline — 13 December 2026
+
+This section supersedes earlier migration counts and any earlier wording that implied exact private DOMINUS-ID lookup requires public profile visibility.
+
+### Exact current repository and CI state
+
+- Feature branch: `feature/connect-card-polish`
+- Exact head: `f4198d31993f81610e35bd16f91264b063d3eee1`
+- PR #15: open, draft, base `staging`, not merged.
+- Repository tree contains **146** SQL migration files on the feature branch and **31** on `staging`. All 31 staging migration paths are present on the feature branch.
+- The three newest files are present on this exact head:
+  - `20261213090000_require_sender_profile_consent_for_likes.sql`
+  - `20261213100000_require_visible_profiles_for_private_connect.sql`
+  - `20261213110000_preserve_relationship_chat_when_profile_hidden.sql`
+- Push CI run **49119335217** and pull-request CI run **49119340455** both completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The PR run explicitly passed the applied-staging-migration immutability check, generated development bootstrap parity, full pgTAP suite, two-account private-gallery isolation, and two-account relationship/task lifecycle browser test.
+- This is validation on CI's ephemeral local Supabase database. It is not a staging deployment and does not reconcile the live staging schema.
+
+### Correct private-ID behavior
+
+Exact DOMINUS-ID lookup is a private, user-initiated discovery path and **does not require either profile to be publicly visible**. The migration `20261213100000_require_visible_profiles_for_private_connect.sql` explicitly preserves that behavior while requiring both users to be age-verified, actively consenting, and not blocked in either direction. The preceding migration `20261213090000_require_sender_profile_consent_for_likes.sql` applies public visibility to the sender's ordinary Connect-like action, not to private-ID lookup.
+
+The two-account browser test hides both profiles, confirms each user can resolve the other's exact shared ID, confirms neither hidden profile is readable through the public profile query, and exercises the exact-ID UI path. It then restores visibility for the remaining public Connect flow. Any earlier paragraph in this document saying that the 20261213100000 migration requires visible profiles for exact-ID lookup is incorrect and is superseded by this clarification.
+
+### Read-only staging catalog snapshot
+
+A read-only SQL catalog inventory was captured from the connected `DOMINUS-STAGING` project on this date. It is a structured catalog inventory, **not** a native `supabase db dump --schema-only` output. Counts at capture time:
+
+| Object | Count |
+|---|---:|
+| Public tables | 35 |
+| Public views/materialized views | 1 |
+| Public columns | 312 |
+| Public constraints | 240 |
+| Public indexes | 95 |
+| Public RLS policies | 61 |
+| Public triggers | 61 |
+| Public functions | 107 |
+| Installed extensions | 5 |
+
+The catalog snapshot reconfirms several important deployment differences between staging and the current feature branch:
+
+- `relationship_access_revocations` is absent.
+- `relationship_private_profile_photos` is absent.
+- `can_access_relationship_content(uuid)` is absent.
+- The restrictive private-gallery Storage SELECT policy `Private gallery durable relationship restriction` is absent.
+- The live `close_chats_for_user()` definition does not yet include the `relationship_id is null` visibility guard. The feature branch migration `20261213110000_preserve_relationship_chat_when_profile_hidden.sql` is therefore not deployed to staging.
+- The live `set_relationship_gallery_access(uuid,boolean)` remains the previously confirmed implementation that permits Sub/Slave as well as Dominant/Ubestemt to mutate their own gallery-sharing permission. The feature branch's asymmetric-authority correction is not deployed.
+
+The inventory also confirms that the internal age helpers `is_age_verified(uuid)` and `record_self_declared_age(uuid,date)` are not executable by `authenticated`; the current zero-argument `declare_adult()` exists. This supports the current effect checks for the historical age-helper/declaration area, but does not recover the original SQL or prove exact migration provenance.
+
+### What remains outstanding for a true schema comparison
+
+The available Supabase connection exposes read-only SQL/catalog queries and the migration ledger, but does not expose a native schema-dump operation or a shell/CLI session against staging. Therefore this inventory must not be mislabeled as the requested `supabase db dump --schema-only` baseline. The actual native staging dump and a normalized diff against a fresh database built from all 146 repository migrations remain outstanding. No staging DDL, migration, grant, Auth setting or data was changed to produce this inventory.
+
+The live ledger remains 124 records / 122 unique names. The five unmatched historical applied records and two duplicate ledger names remain unresolved. Current effects for selected age and Roulette behaviors have been observed, but that is not proof of original SQL provenance. Do not invent historical SQL, mark records applied, replay migrations, or deploy forward reconciliation migrations until the native schema comparison and historical mapping are reviewed.
+
+### Release and environment guardrails
+
+- No migration was applied to staging during this audit.
+- Staging remains unsuitable for real-user testing of the affected gallery-authority, durable-revocation, and relationship-chat visibility paths until a reviewed migration plan is approved and applied.
+- Compromised-password protection remains disabled in Supabase Auth and is a release blocker that the project owner must enable in the dashboard.
+- PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+### Additional exact-ID caller-consent discrepancy — read-only function-body check
+
+A direct read of the live staging definitions confirms that `lookup_profile_by_public_id(text)` currently checks the caller's age assurance and the target's age assurance plus active profile consent, but it does **not** check the caller's active profile consent. It also does not require public visibility, which is correct for exact private-ID lookup. The feature-branch migration `20261213100000_require_visible_profiles_for_private_connect.sql` adds the missing caller-side active-consent check while deliberately retaining lookup for hidden profiles. The browser test verifies hidden-profile lookup in both directions and public profile-read denial.
+
+This is a confirmed staging authorization gap. Do not apply the fix to staging until the native schema dump and source-history reconciliation are complete and reviewed.
+
+
+### Fresh normalized migration-name comparison — exact 146-file tree
+
+A fresh comparison was run against the current feature-branch tree and the live staging ledger, normalizing the timestamp prefix from both migration filenames and legacy full-stem ledger names:
+
+- Feature branch: **146** migration files.
+- Staging ledger: **124** records / **122** unique names.
+- Feature-branch filenames without a normalized ledger-name match: **29**.
+- Unique ledger names without a normalized feature-branch source filename: **5**:
+  `restrict_ruleset_trigger_function`,
+  `allow_self_declaration_after_pending_assurance`,
+  `checkbox_only_18_plus_declaration`,
+  `lock_down_internal_age_helpers`,
+  `slave_roulette_access_policy_hardening`.
+- Duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`, each appearing twice.
+
+The 29 branch filenames without a matching ledger name are not automatically "unapplied"; the live schema may contain their effects through historical or differently named SQL. The five unmatched applied names are still missing exact source provenance. These are identifier/source mappings, not a deployment plan. No history rows were inserted, deleted or modified.
+
+
+## Current normalized reconciliation and release-history gate — 13 December 2026
+
+This section supersedes earlier migration-file counts and filename-only comparisons in this document.
+
+- Feature branch `feature/connect-card-polish`: **146** migration files.
+- PR base `staging`: **31** migration files; all 31 paths are present on the feature branch with identical contents.
+- `main`: **4** migration files. No changes to `main` are authorized as part of this work.
+- Live staging migration ledger: **124** records and **122** unique names.
+- Normalized comparison of migration filename stems against ledger names: **29** feature-branch migration filenames have no matching normalized ledger name; **5** applied historical ledger names have no corresponding source file; **2** ledger names are duplicated (`refine_chat_history_rls` and `remove_chat_help_bypass`).
+
+The 29/5/2 result supersedes the older 143-file / 26-unmatched-file count and the earlier exact-name-only comparisons above. The five unmatched applied names and two duplicate records remain unresolved provenance questions. The 29 unmatched feature filenames are not proof that all corresponding effects are absent from staging. Do not mark migrations as applied, recreate missing historical SQL from guesswork, or deploy the branch until each mapping is understood.
+
+The current PR head `ed22ee94b1d2cb79f61c8686e3fd32dfc749a947` passed pull-request CI run `49121880584`: frontend syntax, Intelligence Edge Function type-check, migration immutability, generated bootstrap parity, full pgTAP, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser test. This is ephemeral CI validation, not a staging deployment.
+
+The staging catalog inventory remains a read-only inventory, **not** a native `supabase db dump --schema-only`. The native schema dump and normalized comparison against a fresh migration-built database are still outstanding. The available connected Supabase interface does not provide a CLI/native schema-dump session, so no dump is claimed.
+
+PR #15 remains open, draft and unmerged, with **1,828 commits and 200 changed files** against staging. The PR history/size is an independent release-structure concern even though CI is green. A smaller, reviewable release branch or otherwise verified history reconciliation is required before merge. No staging DDL, migration, grants, Auth settings or data were changed during this audit. `main` and production remain untouched.
