@@ -47,17 +47,14 @@ This is a release gate. A checked box must be supported by a repeatable test or 
 - [x] The local Supabase Auth email configuration uses the current `auth.email.enabled` key; the latest clean-stack run no longer emits the deprecated `enable_signup` warning.
 - [ ] The full product-wide two-account matrix and the operational/legal release gates below remain open.
 
-## Expanded two-account checks added (12 December 2026)
+## Expanded two-account checks — passed 13 December 2026
 
-The latest browser workflow now additionally attempts to verify the following using two independent authenticated accounts. These checks are **pending CI execution** and must not be treated as passed until the workflow run completes successfully:
+- [x] PR #22 head `8f84f002dfd1da4f2443b7c092efe4038c3c6596`, GitHub Actions run `49142374711`: all jobs passed, including frontend syntax, Intelligence Edge Function checks, generated development bootstrap parity, full pgTAP, private-gallery isolation and the two-account relationship/task browser test.
+- [x] The relationship/task browser test passed 36 checks using two independent authenticated accounts. It covered mobile navigation and standalone Help; exact-ID Connect; accepted relationship and Realtime chat; online-presence permissions; private physical Roulette privacy and decline; report submission; private and activated boundary lists plus withdrawal; task create/accept/respond/complete/decline; consent withdrawal, block, relationship exit; durable post-unblock denial; gallery owner deletion; and relationship-only profile photos.
+- [x] The separate private-gallery browser test confirmed that an unrelated authenticated account cannot read another user's gallery metadata or download the private Storage object.
+- [x] The exit-safety regression test now verifies that a non-participant cannot end another user's relationship. It passed as part of the full pgTAP suite on this head.
 
-- Top-only online visibility control is present in the Control Room; Sub/Slave cannot see or change it.
-- Top opt-in makes the relationship-scoped online indicator visible to Sub/Slave; withdrawal removes it.
-- Both accounts open the accepted relationship chat and a message sent by one account arrives in the other account's browser through Realtime.
-- Roulette is opened through the other participant's profile from the active chat, not through a standalone route.
-- The private physical Roulette path stores the chosen prerequisites, keeps the result creator-only, denies the other participant read access, and permits decline without consequence.
-
-The database suite also includes a dedicated private physical Roulette RPC test for creator-only RLS, no chat message on creation, and explicit confirmation/decline. The new migration is included in `supabase/setup_dev.sql`; the current CI run must verify migration replay and pgTAP before these checks can be considered complete.
+These results validate the current release-candidate migration sequence on an isolated CI Supabase database. They do not prove that the live staging database has the same schema, resolve migration-history provenance gaps, or authorize deployment.
 
 ## Two-account test matrix
 
