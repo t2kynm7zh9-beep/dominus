@@ -12,7 +12,7 @@ Project: `DOMINUS-STAGING` (`utbuyvkivhedzbvbgvvg`)
 
 ## Observed migration history
 
-The connected staging project reports 124 applied migration records. The current feature branch contains 142 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
+The connected staging project reports 124 applied migration records. The current feature branch contains 143 migration files (including the new forward-only relationship-photo revocation fix). The first 31 migration files in `staging` and `feature/connect-card-polish` have identical Git blob contents, but the live database migration ledger contains several identifiers that do not have a same-named source file in the current branch:
 
 | Applied migration record | Recorded version | Observation |
 |---|---:|---|
@@ -27,7 +27,7 @@ This is a migration-source/history discrepancy, not proof that the live schema i
 
 ## Read-only catalog verification — 13 December 2026
 
-The current PR head is `0c8f8196f85a05a61efc0771c3a8193a3f5ac56b`. A fresh Git tree comparison reports 31 migration files on the PR base branch (`staging`) and 143 on `feature/connect-card-polish`; all 31 paths shared by both branches have identical Git blob contents. The staging database still reports 124 applied migration records.
+The current PR head is `574700f76e9814dccbf3b3734c12a66e656b4908`. A fresh Git tree comparison reports 31 migration files on the PR base branch (`staging`) and 143 on `feature/connect-card-polish`; all 31 paths shared by both branches have identical Git blob contents. The staging database still reports 124 applied migration records.
 
 An exact identifier comparison currently finds:
 - Five applied ledger names without an exact same-named source file in the feature branch (listed above).
@@ -85,3 +85,15 @@ A separate read-only catalog check confirms that the staging database has **not*
 The feature branch addresses this in layers: `20261211057000_enforce_relationship_block_access.sql` creates durable revocation records when a block is created; `20261212170000_enforce_gallery_block_revocation.sql` applies that guard to general gallery access; `20261212130000_relationship_private_profile_photo.sql` and `20261212190000_enforce_relationship_photo_revocation.sql` protect the separate relationship-photo path; and `20261212200000_enforce_private_gallery_storage_restriction.sql` adds a restrictive Storage SELECT policy so older permissive policies cannot OR-bypass the authorization check.
 
 This is an expected staging/branch deployment gap, not evidence that the latest branch code is failing: the branch CI and two-account browser test exercise the new migrations on the test database, while staging has deliberately not received them. **Do not use the current staging gallery implementation as proof that durable post-unblock revocation is live.** Keep the migration unapplied until the source/history reconciliation and release gate are complete. No database changes were made by this check.
+
+
+## CI verification update — 13 December 2026
+
+Pull-request CI run `49085388787` completed successfully on current head `574700f76e9814dccbf3b3734c12a66e656b4908`. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed the migration immutability check, generated bootstrap parity check, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship lifecycle browser scenario.
+
+The relationship lifecycle browser output explicitly confirms:
+- Boundary drafts remain private; activated lists are visible to both participants; withdrawal immediately removes the partner's view.
+- Blocking revokes shared relationship content, and unblocking does not restore relationship photo, gallery metadata, or private Storage access.
+- The task flow, online-presence permissions, private physical Roulette, report flow, consent withdrawal, relationship exit, and gallery-owner deletion all completed in the browser scenario.
+
+This validates the current feature-branch migration sequence on the ephemeral CI database. It does **not** apply the branch migrations to staging and does not resolve the five historical source discrepancies or the duplicate migration-ledger entries. The counts in this document are the latest audit: 143 feature-branch migration files, 124 applied staging ledger records, five unmatched applied historical names, 25 feature filenames without exact-name ledger records, and two duplicated ledger names. No staging DDL or data changes were made. PR #15 remains an unmerged draft; production and `main` remain untouched.
