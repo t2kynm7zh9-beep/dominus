@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(18);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -105,6 +105,19 @@ select extensions.throws_ok(
   'Messages must be sent by the authenticated participant',
   'a participant cannot spoof the other sender identity'
 );
+
+select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000001', true);
+update public.profiles set is_visible=false
+where id='21000000-0000-4000-8000-000000000001';
+
+select extensions.is(
+  (select status from public.chat_conversations where id=(select conversation_id from chat_fixture_ids limit 1)),
+  'active',
+  'hiding a public profile does not close an established relationship chat'
+);
+
+update public.profiles set is_visible=true
+where id='21000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub', '21000000-0000-4000-8000-000000000003', true);
 select extensions.is(
