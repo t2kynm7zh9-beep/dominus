@@ -40,7 +40,7 @@ values
 
 insert into public.profile_consents(user_id,purpose,consent_text_version,withdrawn_at)
 values ('91000000-0000-4000-8000-000000000008','sensitive_profile','connect-invite-v1',now()),
- ('91000000-0000-4000-8000-000000000009','sensitive_profile','connect-invite-v1');
+ ('91000000-0000-4000-8000-000000000009','sensitive_profile','connect-invite-v1',null);
 
 insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
