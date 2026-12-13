@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(36);
+select extensions.plan(37);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -162,7 +162,16 @@ select set_config(
     and action_code='skammekrog' and revoked_at is null
   order by created_at desc limit 1),true
 );
+-- Re-establish the authenticated test identity after the consent-withdrawal
+-- and relationship-control RPCs. Blocking must remain available independently
+-- of profile consent.
+reset role;
+set local role authenticated;
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ auth.uid(),'68100000-0000-4000-8000-000000000002'::uuid,
+ 'the participant retains their authenticated identity after withdrawing profile consent'
+);
 insert into public.blocks(blocker_id,blocked_id)
 values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
 select extensions.ok(
