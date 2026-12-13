@@ -10,6 +10,11 @@ alter table public.relationship_tasks
   add column if not exists revision_reason text,
   add column if not exists decline_reason text;
 
+-- Existing rows remain on the legacy lifecycle; every newly created task opts
+-- into review by default. The trigger below prevents clients opting out.
+alter table public.relationship_tasks
+  alter column approval_required set default true;
+
 alter table public.relationship_tasks
   drop constraint if exists relationship_tasks_status_check;
 alter table public.relationship_tasks
@@ -142,6 +147,10 @@ declare
   assignee_role text;
 begin
   if tg_op = 'INSERT' then
+    if not new.approval_required
+       and current_setting('dominus.legacy_task_fixture',true) is distinct from 'on' then
+      raise exception 'New tasks must use the approval workflow';
+    end if;
     if new.evidence_required and not new.approval_required then
       raise exception 'Evidence requirement needs the approval workflow';
     end if;
