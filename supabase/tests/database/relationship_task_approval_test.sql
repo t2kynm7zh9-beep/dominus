@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(53);
+select extensions.plan(55);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -412,7 +412,7 @@ select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003'
 insert into public.relationship_tasks(
  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
 ) values (
- '83000000-0000-4000-8000-000000000003',
+ '83000000-0000-4000-8000-000000000004',
  '82000000-0000-4000-8000-000000000002',
  '81000000-0000-4000-8000-000000000003',
  '81000000-0000-4000-8000-000000000002',
@@ -420,21 +420,35 @@ insert into public.relationship_tasks(
  'remote','low',true
 );
 select extensions.is(
- public.can_review_relationship_task('83000000-0000-4000-8000-000000000003'),
+ public.can_review_relationship_task('83000000-0000-4000-8000-000000000004'),
  true,'Ubestemt creator retains Top-equivalent review authority when the partner is Sub'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationship_tasks set status='accepted'
-where id='83000000-0000-4000-8000-000000000003';
+where id='83000000-0000-4000-8000-000000000004';
 select extensions.is(
- public.can_submit_relationship_task('83000000-0000-4000-8000-000000000003'),
+ public.can_submit_relationship_task('83000000-0000-4000-8000-000000000004'),
  true,'Sub can submit a task assigned by an Ubestemt Top-equivalent participant'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 select extensions.is(
- public.can_review_relationship_task('83000000-0000-4000-8000-000000000003'),
+ public.can_review_relationship_task('83000000-0000-4000-8000-000000000004'),
  true,'Ubestemt remains eligible to review the task before roles are explicitly assigned'
 );
+
+select public.submit_relationship_task(
+ '83000000-0000-4000-8000-000000000004','Opgaven er udført.',null
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ public.approve_relationship_task('83000000-0000-4000-8000-000000000004'),
+ true,'Ubestemt can approve the submitted task with Top-equivalent rights'
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000004'),
+ 'approved','Ubestemt approval completes the same protected state transition'
+);
+
 
 reset role;
 do $retention$
