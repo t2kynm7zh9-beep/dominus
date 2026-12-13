@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(32);
+select extensions.plan(33);
 
 insert into auth.users (
  id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -31,6 +31,18 @@ values ('74000000-0000-4000-8000-000000000001',
 insert into storage.objects(bucket_id,name)
 values ('private-galleries','70000000-0000-4000-8000-000000000002/74000000-0000-4000-8000-000000000001.jpg');
 
+-- Simulate a stale legacy permission row that attempts to deny the governing
+-- participant access to the Sub/Slave gallery. The current asymmetric rule
+-- must override this row: Top always retains access to the Sub/Slave gallery.
+insert into public.relationship_gallery_permissions(
+ relationship_id,owner_id,viewer_id,enabled,updated_at
+) values (
+ '73000000-0000-4000-8000-000000000001',
+ '70000000-0000-4000-8000-000000000002',
+ '70000000-0000-4000-8000-000000000001',
+ false,now()
+);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
 select extensions.ok(public.can_upload_private_gallery(),
@@ -38,6 +50,9 @@ select extensions.ok(public.can_upload_private_gallery(),
 select extensions.ok(public.can_view_private_gallery(
  '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
  'the assigned dominant can view the submissive member gallery by default');
+select extensions.ok(public.can_view_private_gallery(
+ '70000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001'),
+ 'a stale disabled permission row cannot revoke Top access to the Sub/Slave gallery');
 select extensions.is(
  (select count(*)::int from storage.objects where bucket_id='private-galleries'),1,
  'the dominant can download the submissive gallery object through authenticated Storage');
