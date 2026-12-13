@@ -149,8 +149,9 @@ select extensions.is(
  'approved','approved is the terminal successful state'
 );
 select extensions.is(
- (select approved_by from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
- '81000000-0000-4000-8000-000000000001'::uuid,'approval actor is recorded by the database'
+ (select actor_id from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000001' and event_type='approved'),
+ '81000000-0000-4000-8000-000000000001'::uuid,'approval actor is recorded in immutable event history'
 );
 select extensions.is(
  (select count(*)::int from public.relationship_task_events
