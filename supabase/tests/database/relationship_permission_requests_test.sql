@@ -223,14 +223,13 @@ select extensions.is(
  'permission request history is no longer visible after durable relationship revocation'
 );
 select extensions.ok(
- exists (
+ not has_table_privilege('authenticated','public.relationship_ask_requests','UPDATE')
+ and not exists (
    select 1 from pg_policies
    where schemaname='public' and tablename='relationship_ask_requests'
      and policyname='relationship_ask_requests_update' and cmd='UPDATE'
-     and qual like '%can_access_relationship_content%'
-     and with_check like '%can_access_relationship_content%'
  ),
- 'direct ask-state updates are restricted by durable relationship access'
+ 'clients cannot directly update ask grants; the fixed-search-path message trigger consumes grants internally'
 );
 
 reset role;
