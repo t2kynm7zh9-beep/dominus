@@ -52,7 +52,8 @@ begin
     raise exception 'A valid, exact DOMINUS ID is required';
   end if;
 
-  if target_initiator_role not in ('dominant','slave','undefined') then
+  if target_initiator_role is null
+     or target_initiator_role not in ('dominant','slave','undefined') then
     raise exception 'Invalid relationship role proposal';
   end if;
 
