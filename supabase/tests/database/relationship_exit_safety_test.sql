@@ -265,7 +265,7 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $query$select public.set_relationship_online_visibility('69100000-0000-4000-8000-000000000001',true)$query$,
- 'P0001','Active relationship required',
+ 'P0001','Relationship access is unavailable',
  'online visibility cannot be changed after a durable block revocation'
 );
 select extensions.throws_ok(
