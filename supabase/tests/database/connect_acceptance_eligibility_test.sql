@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(5);
+select extensions.plan(7);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -104,6 +104,77 @@ select extensions.throws_ok(
  'P0001',
  'Both participants must remain age-verified, consenting and unblocked',
  'unblocking alone does not restore eligibility for the old pending relationship'
+);
+
+
+-- Age assurance must be revalidated for both sides at acceptance time, not
+-- only when the invitation is created.
+reset role;
+insert into auth.users (
+ id,aud,role,email,encrypted_password,email_confirmed_at,
+ raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+ ('71100000-0000-4000-8000-000000000005','authenticated','authenticated','elig-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000006','authenticated','authenticated','elig-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000007','authenticated','authenticated','elig-g@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+ ('71100000-0000-4000-8000-000000000008','authenticated','authenticated','elig-h@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+ ('71100000-0000-4000-8000-000000000005','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000006','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000007','test-fixture','verified',now()),
+ ('71100000-0000-4000-8000-000000000008','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+ ('71100000-0000-4000-8000-000000000005','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000006','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000007','sensitive_profile','connect-accept-v1'),
+ ('71100000-0000-4000-8000-000000000008','sensitive_profile','connect-accept-v1');
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+ ('71100000-0000-4000-8000-000000000005','elig_e','Eligibility E','dominant',false),
+ ('71100000-0000-4000-8000-000000000006','elig_f','Eligibility F','slave',false),
+ ('71100000-0000-4000-8000-000000000007','elig_g','Eligibility G','dominant',false),
+ ('71100000-0000-4000-8000-000000000008','elig_h','Eligibility H','slave',false);
+
+select set_config('test.elig_f_public_id',
+ (select public_id from public.profiles where id='71100000-0000-4000-8000-000000000006'),true);
+select set_config('test.elig_h_public_id',
+ (select public_id from public.profiles where id='71100000-0000-4000-8000-000000000008'),true);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000005',true);
+select set_config('test.initiator_age_relationship',
+ public.create_connect_invitation_by_public_id(current_setting('test.elig_f_public_id'),'dominant')::text,true);
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000007',true);
+select set_config('test.invitee_age_relationship',
+ public.create_connect_invitation_by_public_id(current_setting('test.elig_h_public_id'),'dominant')::text,true);
+
+-- Revoke the original initiator's age assurance after invitation creation.
+reset role;
+delete from public.age_assurance where user_id='71100000-0000-4000-8000-000000000005';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000006',true);
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.initiator_age_relationship')::uuid,'accept')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'an invitation cannot be accepted after the original initiator loses age assurance'
+);
+
+-- Revoke the invitee's age assurance after invitation creation.
+reset role;
+delete from public.age_assurance where user_id='71100000-0000-4000-8000-000000000008';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000008',true);
+select extensions.throws_ok(
+ $sql$select public.respond_to_relationship_invitation(current_setting('test.invitee_age_relationship')::uuid,'accept')$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'an invitation cannot be accepted after the invitee loses age assurance'
 );
 
 reset role;
