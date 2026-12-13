@@ -182,3 +182,13 @@ The staging gallery mutation RPC remains a confirmed defect: `set_relationship_g
 At the time of this documentation update, CI run `49089198278` for commit `67fa3b66de8ac82eef23ecdd21402cc07f245406` has passed frontend syntax and Intelligence type-check, and pgTAP plus the private-gallery two-browser test. The full two-account relationship lifecycle browser test is still running. Do not mark the run fully green until that final browser test and cleanup steps complete.
 
 All checks above were read-only. No staging DDL, migration, grant, Auth setting or data change was made. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+## Latest exact-head CI and staging recheck — 13 December 2026
+
+- Current PR head checked: `6e2ea86bf48a16f91b09f89f8a275fb16732451b`.
+- Pull-request CI run `49089439623` completed successfully on that exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests. The database job completed generated development bootstrap parity, full pgTAP, private-gallery isolation in two authenticated browsers, and the two-account relationship task lifecycle browser test.
+- The staging migration ledger was re-read: 124 applied records and 122 unique names. The duplicate names remain `refine_chat_history_rls` and `remove_chat_help_bypass`, each appearing twice. The 143-file feature-branch reconciliation still has 26 branch migration filenames without a matching ledger name and five applied ledger records without a corresponding source file under the established full-stem/name mapping. These provenance discrepancies remain unresolved.
+- A fresh read-only staging catalog check reconfirmed that `relationship_access_revocations`, `relationship_private_profile_photos`, and `can_access_relationship_content(uuid)` are absent. The live `set_relationship_gallery_access(uuid,boolean)` still accepts all four roles (`dominant`, `undefined`, `sub`, `slave`), so the Sub/Slave gallery-sharing mutation defect remains live on staging. The feature-branch correction is not deployed.
+- The CI run validates the branch on its ephemeral local Supabase database only. It does not deploy to staging or resolve the historical migration-source gaps. No staging DDL, migration, grant, Auth setting or data change was made during this recheck.
+- PR #15 remains open, draft, and unmerged, targeting `staging`. `main` and production remain untouched.
