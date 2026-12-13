@@ -131,8 +131,8 @@ select extensions.is(
   (select count(*)::int from public.lookup_profile_by_public_id(
     (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003')
   )),
-  1,
-  'an eligible private profile can be found by its exact shared public ID'
+  0,
+  'a hidden profile cannot be resolved by its exact shared public ID'
 );
 select extensions.ok(
   not has_column_privilege('authenticated','public.profiles','public_id','SELECT'),
@@ -144,27 +144,27 @@ select extensions.ok(
   'users cannot choose or change their public ID through profile writes'
 );
 
--- Both sender and recipient have disabled public discovery, but have
--- independently shared their exact IDs and retain active consent.
+-- A hidden sender cannot use a privately shared exact ID to bypass visibility.
 update public.profiles set is_visible=false
 where id='91000000-0000-4000-8000-000000000001';
-
-insert into private_id_invite_result
-select public.create_connect_invitation_by_public_id(
-  (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003'),
-  'slave'
+select extensions.throws_ok(
+  $fn$select public.create_connect_invitation_by_public_id(
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000003'),
+    'slave'
+  )$fn$,
+  'P0001',
+  'Your visible, age-verified profile and active consent are required',
+  'a hidden sender cannot create a private-ID Connect invitation'
 );
 select extensions.is(
-  (select status from public.relationships where id=(select relationship_id from private_id_invite_result)),
-  'pending',
-  'an exact privately shared ID can create Connect when both profiles are hidden'
+  (select count(*)::int from public.relationships
+   where initiator_id='91000000-0000-4000-8000-000000000001'
+     and invitee_id='91000000-0000-4000-8000-000000000003'),
+  0,
+  'a hidden sender creates no relationship through private-ID Connect'
 );
-select extensions.is(
-  (select initiator_relation_role||'/'||invitee_relation_role
-   from public.relationships where id=(select relationship_id from private_id_invite_result)),
-  'slave/dominant',
-  'the private-ID Connect request stores the role proposal for this pair'
-);
+update public.profiles set is_visible=true
+where id='91000000-0000-4000-8000-000000000001';
 
 insert into public.blocks(blocker_id,blocked_id)
 values ('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002');
