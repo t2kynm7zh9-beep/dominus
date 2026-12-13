@@ -12,6 +12,26 @@ insert into auth.users (
   ('92000000-0000-4000-8000-000000000001','authenticated','authenticated','block-backfill-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('92000000-0000-4000-8000-000000000002','authenticated','authenticated','block-backfill-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values
+  ('92000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
+  ('92000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values
+  ('92000000-0000-4000-8000-000000000001','sensitive_profile','block-backfill-v1'),
+  ('92000000-0000-4000-8000-000000000002','sensitive_profile','block-backfill-v1');
+
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values
+  ('92000000-0000-4000-8000-000000000001','block_backfill_a','Block Backfill A','dominant',true),
+  ('92000000-0000-4000-8000-000000000002','block_backfill_b','Block Backfill B','slave',true);
+
+insert into public.likes(sender_id,recipient_id)
+values
+  ('92000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000002'),
+  ('92000000-0000-4000-8000-000000000002','92000000-0000-4000-8000-000000000001');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 insert into public.relationships (
