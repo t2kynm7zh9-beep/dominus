@@ -414,7 +414,7 @@
           const {error}=await client.from("relationship_tasks").insert({
             relationship_id:relationship.id,created_by:requestedUserId,
             assigned_to:(relationship.initiator_id===requestedUserId?relationship.invitee_id:relationship.initiator_id),title:title.value.trim(),description:description.value.trim(),
-            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed",
+            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed",approval_required:true,evidence_required:false,
             approval_required:true,evidence_required:evidenceRequired.checked
           });
           if(user?.id!==requestedUserId)return;
@@ -1544,6 +1544,9 @@
             }
           }));
           card.append(actions);
+          }
+        }else if(task.status==="submitted"){
+          card.append(el("p","small muted","Din indsendelse afventer den styrende parts gennemgang."));
         }else{
           if(task.response_note)card.append(el("p","small muted","Din tilbagemelding: "+task.response_note));
           if(task.decline_reason)card.append(el("p","small muted","Begrundelse: "+task.decline_reason));
