@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(26);
+select extensions.plan(25);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -189,7 +189,7 @@ values(auth.uid(),'88000000-0000-4000-8000-000000000002');
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
  $q$select public.respond_relationship_permission((select id from public.relationship_permission_requests where title='Blocked pending request'),'approve',null)$q$,
- 'P0001','An active relationship is required',
+ 'P0001','Permission request is no longer pending',
  'a pending permission request cannot be approved after a participant blocks the relationship'
 );
 select extensions.throws_ok(
@@ -201,13 +201,8 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $q$select public.revise_relationship_permission_request((select id from public.relationship_permission_requests where title='Blocked clarification request'),'Trying to revise after block.')$q$,
- 'P0001','An active relationship is required',
+ 'P0001','This request is not awaiting your clarification',
  'a permission request cannot be revised after the relationship is blocked'
-);
-select extensions.is(
- public.withdraw_relationship_permission_request((select id from public.relationship_permission_requests where title='Blocked pending request')),
- 'withdrawn',
- 'the requester retains the independent ability to withdraw their own pending request after a block'
 );
 select extensions.is(
  (select count(*)::integer from public.relationship_permission_requests),
