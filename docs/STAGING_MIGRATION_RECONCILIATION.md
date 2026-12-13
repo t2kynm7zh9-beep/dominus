@@ -314,3 +314,10 @@ The live ledger remains 124 records / 122 unique names. The five unmatched histo
 - Staging remains unsuitable for real-user testing of the affected gallery-authority, durable-revocation, and relationship-chat visibility paths until a reviewed migration plan is approved and applied.
 - Compromised-password protection remains disabled in Supabase Auth and is a release blocker that the project owner must enable in the dashboard.
 - PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+
+### Additional exact-ID caller-consent discrepancy — read-only function-body check
+
+A direct read of the live staging definitions confirms that `lookup_profile_by_public_id(text)` currently checks the caller's age assurance and the target's age assurance plus active profile consent, but it does **not** check the caller's active profile consent. It also does not require public visibility, which is correct for exact private-ID lookup. The feature-branch migration `20261213100000_require_visible_profiles_for_private_connect.sql` adds the missing caller-side active-consent check while deliberately retaining lookup for hidden profiles. The browser test verifies hidden-profile lookup in both directions and public profile-read denial.
+
+This is a confirmed staging authorization gap. Do not apply the fix to staging until the native schema dump and source-history reconciliation are complete and reviewed.
