@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(7);
+select extensions.plan(12);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -12,27 +12,31 @@ insert into auth.users (
   ('91000000-0000-4000-8000-000000000001','authenticated','authenticated','invite-a@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000002','authenticated','authenticated','invite-b@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000003','authenticated','authenticated','invite-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  ('91000000-0000-4000-8000-000000000004','authenticated','authenticated','invite-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+  ('91000000-0000-4000-8000-000000000004','authenticated','authenticated','invite-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-4000-8000-000000000005','authenticated','authenticated','invite-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
  ('91000000-0000-4000-8000-000000000001','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000002','test-fixture','verified',now()),
  ('91000000-0000-4000-8000-000000000003','test-fixture','verified',now()),
- ('91000000-0000-4000-8000-000000000004','test-fixture','verified',now());
+ ('91000000-0000-4000-8000-000000000004','test-fixture','verified',now()),
+ ('91000000-0000-4000-8000-000000000005','test-fixture','verified',now());
 
 insert into public.profile_consents(user_id,purpose,consent_text_version)
 values
  ('91000000-0000-4000-8000-000000000001','sensitive_profile','connect-invite-v1'),
  ('91000000-0000-4000-8000-000000000002','sensitive_profile','connect-invite-v1'),
- ('91000000-0000-4000-8000-000000000004','sensitive_profile','connect-invite-v1');
+ ('91000000-0000-4000-8000-000000000004','sensitive_profile','connect-invite-v1'),
+ ('91000000-0000-4000-8000-000000000005','sensitive_profile','connect-invite-v1');
 
 insert into public.profiles(id,handle,display_name,role,city,is_visible)
 values
  ('91000000-0000-4000-8000-000000000001','invite_a_test','Invite A','dominant','Aalborg',true),
  ('91000000-0000-4000-8000-000000000002','invite_b_test','Invite B','sub','Aarhus',true),
  ('91000000-0000-4000-8000-000000000003','invite_c_test','Invite C','switch','Odense',true),
- ('91000000-0000-4000-8000-000000000004','invite_d_test','Invite D','switch','Odense',false);
+ ('91000000-0000-4000-8000-000000000004','invite_d_test','Invite D','switch','Odense',false),
+ ('91000000-0000-4000-8000-000000000005','invite_e_test','Invite E','switch','Copenhagen',true);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
@@ -97,6 +101,57 @@ select extensions.throws_ok(
  '42501',
  'new row violates row-level security policy for table "relationships"',
  'a block in either direction prevents a direct invitation'
+);
+
+-- Capture exact IDs as the test owner; authenticated clients cannot enumerate them.
+select set_config(
+ 'test.visible_target_public_id',
+ (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000005'),
+ true
+);
+select set_config(
+ 'test.hidden_target_public_id',
+ (select public_id from public.profiles where id='91000000-0000-4000-8000-000000000004'),
+ true
+);
+
+select extensions.lives_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.visible_target_public_id'),'dominant'
+ )$sql$,
+ 'a visible, consenting, age-verified sender can invite a visible profile by exact DOMINUS ID'
+);
+
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000004',true);
+select extensions.throws_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.visible_target_public_id'),'slave'
+ )$sql$,
+ 'P0001',
+ 'Your visible, age-verified profile and active consent are required',
+ 'a hidden sender cannot create a private-ID Connect invitation'
+);
+
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.hidden_target_public_id'),'dominant'
+ )$sql$,
+ 'P0001',
+ 'The shared DOMINUS ID is invalid or its owner is not eligible',
+ 'a visible sender cannot invite a hidden recipient by private ID'
+);
+
+select extensions.is(
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.hidden_target_public_id'))),
+ 0,
+ 'private-ID lookup does not reveal a hidden profile'
+);
+
+select extensions.is(
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.visible_target_public_id'))),
+ 1,
+ 'private-ID lookup resolves an eligible visible profile'
 );
 
 reset role;
