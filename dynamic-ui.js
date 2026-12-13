@@ -400,6 +400,9 @@
       [["hybrid","Remote eller fysisk"],["remote","Remote"],["in_person","Fysisk"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;mode.append(option);});
       const intensity=el("select","task-plan-intensity");
       [["low","Lav intensitet"],["moderate","Moderat intensitet"],["high","Høj intensitet"]].forEach(([value,label])=>{const option=el("option","",label);option.value=value;intensity.append(option);});
+      const evidenceRequired=el("input","task-evidence-required");
+      evidenceRequired.type="checkbox";
+      evidenceRequired.setAttribute("aria-label","Opgaven kræver dokumentation ved indsendelse");
       const submit=btn("Send opgave til accept","",async()=>{
         if(!title.value.trim()||!description.value.trim()){
           say("Udfyld titel og beskrivelse med et tydeligt færdigkriterium.","error");return;
@@ -411,7 +414,8 @@
           const {error}=await client.from("relationship_tasks").insert({
             relationship_id:relationship.id,created_by:requestedUserId,
             assigned_to:(relationship.initiator_id===requestedUserId?relationship.invitee_id:relationship.initiator_id),title:title.value.trim(),description:description.value.trim(),
-            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed"
+            due_at:due.value?new Date(due.value).toISOString():null,mode:mode.value,intensity:intensity.value,status:"proposed",
+            approval_required:true,evidence_required:evidenceRequired.checked
           });
           if(user?.id!==requestedUserId)return;
           if(error){say("Opgaven kunne ikke sendes. Kontrollér relationens roller og status.","error");return;}
@@ -424,7 +428,8 @@
       const form=el("div","task-plan-form");
       form.append(el("label","small muted","Titel"),title,el("label","small muted","Instruktion og tydeligt færdigkriterium"),description,
         el("label","small muted","Deadline (valgfri)"),due,el("label","small muted","Udførelse"),mode,
-        el("label","small muted","Intensitet"),intensity,submit);
+        el("label","small muted","Intensitet"),intensity,
+        el("label","small muted","Kræver opgaven dokumentation ved indsendelse?"),evidenceRequired,submit);
       panel.append(form);
     }
     const sent=el("div","task-sent-list");
@@ -432,19 +437,68 @@
     target.append(panel);
     const requestedUserId=user?.id;
     const {data:tasks,error}=await client.from("relationship_tasks")
-      .select("id,title,description,due_at,mode,intensity,status,response_note,created_at,accepted_at,completed_at,cancelled_at")
+      .select("id,title,description,due_at,mode,intensity,status,response_note,created_at,accepted_at,completed_at,cancelled_at,approval_required,evidence_required,approved_at,revision_reason,submission_count")
       .eq("relationship_id",relationship.id).eq("created_by",requestedUserId)
       .order("created_at",{ascending:false}).limit(30);
     if(!panel.isConnected||user?.id!==requestedUserId)return;
     if(error){sent.append(el("p","small muted","Sendte opgaver kunne ikke indlæses."));return;}
     if(!(tasks||[]).length){sent.append(el("p","small muted","Du har endnu ikke sendt opgaver i denne relation."));return;}
-    const labels={proposed:"Afventer accept",accepted:"Accepteret · i gang",completed:"Færdigmeldt",declined:"Afslået",cancelled:"Stoppet"};
+    const labels={proposed:"Afventer accept",accepted:"Accepteret · afventer indsendelse",submitted:"Indsendt · afventer godkendelse",revision_requested:"Ændringer ønskes",approved:"Godkendt",completed:"Færdigmeldt",declined:"Afslået",cancelled:"Stoppet"};
     (tasks||[]).forEach(task=>{
       const row=el("article","task-inbox-card");
       row.append(el("strong","",task.title),el("p","small muted",labels[task.status]||task.status));
       if(task.description)row.append(el("p","",task.description));
       if(task.due_at)row.append(el("p","small muted","Deadline: "+new Date(task.due_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
       if(task.response_note)row.append(el("p","small muted","Tilbagemelding: "+task.response_note));
+      if(task.approval_required)row.append(el("p","small muted",task.evidence_required?"Dokumentation kræves ved indsendelse.":"Dokumentation er valgfri."));
+      if(task.revision_reason)row.append(el("p","notice","Ændring ønskes: "+task.revision_reason));
+      if(task.approval_required && ["submitted","revision_requested","approved"].includes(task.status)) {
+        const [submissionResult,eventResult]=await Promise.all([
+          client.from("relationship_task_submissions").select("id,submission_number,submission_text,evidence_object_path,created_at").eq("task_id",task.id).order("submission_number",{ascending:false}).limit(10),
+          client.from("relationship_task_events").select("event_type,reason,created_at").eq("task_id",task.id).order("created_at",{ascending:false}).limit(12)
+        ]);
+        if(submissionResult.error)row.append(el("p","small muted","Indsendelser kunne ikke indlæses."));
+        else (submissionResult.data||[]).forEach(item=>{
+          const block=el("div","task-submission-history");
+          block.append(el("strong","","Indsendelse "+item.submission_number),
+            el("span","small muted",new Date(item.created_at).toLocaleString("da-DK")));
+          if(item.submission_text)block.append(el("p","",item.submission_text));
+          if(item.evidence_object_path)block.append(btn("Hent privat dokumentation","secondary",async()=>{
+            const {data,error}=await client.storage.from("relationship-task-evidence").download(item.evidence_object_path);
+            if(error||!data){say("Dokumentationen er ikke længere tilgængelig.","error");return;}
+            const url=URL.createObjectURL(data),a=document.createElement("a");
+            a.href=url;a.download=item.evidence_object_path.split("/").pop()||"dokumentation";
+            document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+          }));
+          row.append(block);
+        });
+        if(!eventResult.error && eventResult.data?.length) {
+          const history=el("details","task-event-history");
+          history.append(el("summary","","Vis beslutningshistorik"));
+          eventResult.data.forEach(event=>history.append(el("p","small muted",
+            new Date(event.created_at).toLocaleString("da-DK")+" · "+
+            ({proposed:"Oprettet",accepted:"Accepteret",submitted:"Indsendt",revision_requested:"Ændring ønsket",approved:"Godkendt",declined:"Afslået",cancelled:"Stoppet"}[event.event_type]||event.event_type)+
+            (event.reason?" · "+event.reason:""))));
+          row.append(history);
+        }
+      }
+      if(task.approval_required && task.status==="submitted") {
+        const reason=el("textarea","task-review-reason");reason.rows=2;reason.maxLength=1000;
+        reason.placeholder="Begrundelse, hvis opgaven skal revideres";
+        reason.setAttribute("aria-label","Begrundelse for ønske om ændringer");
+        row.append(reason);
+        row.append(btn("Bed om ændringer","secondary",async()=>{
+          if(!reason.value.trim()){say("Skriv en begrundelse for ændringsønsket.","error");return;}
+          const {error}=await client.rpc("request_relationship_task_revision",{target_task_id:task.id,target_reason:reason.value.trim()});
+          if(error){say("Ændringsønsket kunne ikke gemmes.","error");return;}
+          say("Opgaven er sendt tilbage med din begrundelse.","success");await load();
+        }));
+        row.append(btn("Godkend opgave","",async()=>{
+          const {error}=await client.rpc("approve_relationship_task",{target_task_id:task.id});
+          if(error){say("Opgaven kunne ikke godkendes. Kontrollér, at den stadig afventer din godkendelse.","error");return;}
+          say("Opgaven er godkendt.","success");await load();
+        }));
+      }
       if(task.completed_at)row.append(el("p","small muted","Færdigmeldt: "+new Date(task.completed_at).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"})));
       if(["proposed","accepted"].includes(task.status)){
         row.append(btn(task.status==="proposed"?"Træk opgave tilbage":"Stop opgaven","secondary",async()=>{
@@ -1324,7 +1378,7 @@
     target.append(panel);
     const requestedUserId=user?.id;
     const {data:tasks,error}=await client.from("relationship_tasks")
-      .select("id,title,description,due_at,mode,intensity,status,response_note,created_by,created_at,accepted_at,completed_at,cancelled_at")
+      .select("id,title,description,due_at,mode,intensity,status,response_note,created_by,created_at,accepted_at,completed_at,cancelled_at,approval_required,evidence_required,approved_at,revision_reason,decline_reason,submission_count")
       .eq("relationship_id",relationship.id)
       .eq("assigned_to",requestedUserId)
       .order("created_at",{ascending:false})
@@ -1336,9 +1390,9 @@
     }
     const items=tasks||[];
     const pending=items.filter(task=>task.status==="proposed");
-    const active=items.filter(task=>task.status==="accepted");
-    const history=items.filter(task=>["completed","declined","cancelled"].includes(task.status));
-    const statusLabels={proposed:"Afventer dit svar",accepted:"Accepteret · i gang",completed:"Afsluttet",declined:"Afslået",cancelled:"Stoppet"};
+    const active=items.filter(task=>["accepted","submitted","revision_requested"].includes(task.status));
+    const history=items.filter(task=>["approved","completed","declined","cancelled"].includes(task.status));
+    const statusLabels={proposed:"Afventer dit svar",accepted:"Accepteret · afventer indsendelse",submitted:"Indsendt · afventer godkendelse",revision_requested:"Ændringer ønskes",approved:"Godkendt",completed:"Afsluttet",declined:"Afslået",cancelled:"Stoppet"};
     const modeLabels={remote:"Remote",in_person:"Fysisk",hybrid:"Remote eller fysisk"};
     const intensityLabels={low:"Lav",moderate:"Moderat",high:"Høj"};
     const dateLabel=value=>value?new Date(value).toLocaleString("da-DK",{dateStyle:"medium",timeStyle:"short"}):"Ikke angivet";
@@ -1373,9 +1427,58 @@
           const acceptButton=btn("Acceptér opgave","",()=>changeTask(task,{status:"accepted"},"Opgaven er accepteret."));
           acceptButton.disabled=relationship.status!=="active";
           actions.append(acceptButton);
-          actions.append(btn("Afslå","secondary",()=>changeTask(task,{status:"declined"},"Opgaven er afslået.")));
+          actions.append(btn("Afslå","secondary",()=>{
+            const reason=window.prompt("Hvorfor afslår du opgaven? Begrundelsen gemmes i historikken.");
+            if(!reason?.trim()){say("En begrundelse er nødvendig for at afslå opgaven.","error");return;}
+            changeTask(task,{status:"declined",decline_reason:reason.trim()},"Opgaven er afslået.");
+          }));
           card.append(actions);
-        }else if(task.status==="accepted"){
+        }else if(["accepted","revision_requested"].includes(task.status) && task.approval_required){
+          if(task.revision_reason)card.append(el("p","notice","Ændringer ønskes: "+task.revision_reason));
+          const submissionText=el("textarea","task-submission-text");
+          submissionText.rows=3;submissionText.maxLength=3000;
+          submissionText.placeholder="Valgfri status eller forklaring til indsendelsen";
+          submissionText.setAttribute("aria-label","Tekst til opgaveindsendelse");
+          const evidence=el("input","task-submission-evidence");
+          evidence.type="file";evidence.accept="image/jpeg,image/png,image/webp,application/pdf";
+          evidence.setAttribute("aria-label","Valgfri privat dokumentation");
+          const evidenceLabel=el("label","small muted",task.evidence_required?"Dokumentation (påkrævet)":"Dokumentation (valgfri)");
+          card.append(el("label","small muted","Din indsendelse"),submissionText,evidenceLabel,evidence);
+          const submitButton=btn("Indsend til godkendelse","",async()=>{
+            if(relationship.status!=="active"){say("Opgaver kan kun indsendes i en aktiv relation.","error");return;}
+            const file=evidence.files?.[0]||null;
+            if(task.evidence_required&&!file){say("Denne opgave kræver dokumentation.","error");return;}
+            if(file && (file.size>10*1024*1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))){
+              say("Dokumentationen skal være JPG, PNG, WebP eller PDF og højst 10 MB.","error");return;
+            }
+            const controls=panel.querySelectorAll("button,input,textarea");
+            controls.forEach(control=>control.disabled=true);
+            let objectPath=null;
+            try {
+              if(file){
+                const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100)||"evidence";
+                objectPath=relationship.id+"/"+task.id+"/"+user.id+"/"+crypto.randomUUID()+"-"+safeName;
+                const {error:uploadError}=await client.storage.from("relationship-task-evidence").upload(objectPath,file,{contentType:file.type,upsert:false});
+                if(uploadError)throw uploadError;
+              }
+              const {error}=await client.rpc("submit_relationship_task",{
+                target_task_id:task.id,
+                target_submission_text:submissionText.value.trim()||null,
+                target_evidence_object_path:objectPath
+              });
+              if(error)throw error;
+              say("Din indsendelse er sendt til godkendelse.","success");
+              panel.remove();renderAssignedTaskModule(relationship,target);
+            } catch(error) {
+              if(objectPath)await client.storage.from("relationship-task-evidence").remove([objectPath]).catch(()=>null);
+              controls.forEach(control=>control.disabled=false);
+              say(error?.message?.includes("Evidence is required")?"Denne opgave kræver dokumentation.":"Indsendelsen kunne ikke gemmes. Kontrollér relationen og prøv igen.","error");
+            }
+          });
+          submitButton.disabled=relationship.status!=="active";
+          card.append(submitButton);
+          if(task.status==="submitted")card.append(el("p","notice","Din indsendelse afventer den styrende parts godkendelse."));
+        }else if(task.status==="accepted"){ 
           const response=el("textarea","task-response-note");
           response.maxLength=1000;
           response.rows=3;
@@ -1395,6 +1498,8 @@
           card.append(actions);
         }else{
           if(task.response_note)card.append(el("p","small muted","Din tilbagemelding: "+task.response_note));
+          if(task.decline_reason)card.append(el("p","small muted","Begrundelse: "+task.decline_reason));
+          if(task.approved_at)card.append(el("p","small muted","Godkendt: "+dateLabel(task.approved_at)));
           if(task.completed_at)card.append(el("p","small muted","Afsluttet: "+dateLabel(task.completed_at)));
           if(task.cancelled_at)card.append(el("p","small muted","Stoppet: "+dateLabel(task.cancelled_at)));
         }
