@@ -1,5 +1,32 @@
 # Staging migration reconciliation
 
+## Exact-head verification and corrected normalized migration inventory — 13 December 2026, 21:31 UTC
+
+- Exact PR #22 head: `e900a812ac79746628cd6eba916845bae992048e`; PR remains draft, open, unmerged, and targets `staging`.
+- Push workflow `49165891574` and pull-request workflow `49165899307` both completed successfully on this exact head. All three jobs passed in both workflows: database tests, frontend syntax, and Intelligence Edge Function type-check.
+- The database job completed the pgTAP suite successfully and both independent authenticated-browser scenarios: private-gallery isolation and relationship/task lifecycle. The test log ends with “All tests successful.”
+- No application code changed in the documentation-only commits since the previously validated code head. This latest run nevertheless revalidated the complete candidate test workflow.
+
+A corrected normalized inventory was computed by stripping the timestamp prefix from **both** candidate migration filenames and live ledger names before comparing their suffixes. This corrects earlier notes that compared only one side and incorrectly counted the two timestamp-prefixed ledger names below as unmatched.
+
+- Candidate branch: **157 migration files**.
+- Live staging ledger: **124 records**, **122 distinct names**.
+- **117 distinct normalized migration names** are represented on both sides.
+- **40 candidate migration filenames** have no matching normalized name in the current live ledger. These are a discrepancy list, not proof of missing effects; many are candidate-only forward migrations.
+- **5 live ledger names** still have no matching normalized candidate filename:
+  - `202612050024_restrict_ruleset_trigger_function` (version `20261205145336`)
+  - `allow_self_declaration_after_pending_assurance` (version `20261206220931`)
+  - `checkbox_only_18_plus_declaration` (version `20261206222625`)
+  - `lock_down_internal_age_helpers` (version `20261206222638`)
+  - `slave_roulette_access_policy_hardening` (version `20261209122836`)
+- The ledger entries `202612050025_restrict_ruleset_trigger_function_execute` and `202612050026_restrict_chat_trigger_function_execute` do have matching candidate filename stems after normalizing the timestamp prefix; they are no longer classified as unmatched.
+- The candidate file `202612050024_restrict_ruleset_guard_execution.sql` is thematically related to the unmatched ledger name ending `restrict_ruleset_trigger_function`, but the suffix differs. The current file revokes browser-role execution on `guard_relationship_ruleset_context()`; this is evidence of a current equivalent-looking restriction, not proof that the original applied SQL was identical.
+- Duplicate live ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`, each under two distinct version identifiers. Their original deployment provenance is still unresolved.
+
+The current catalog audit also remains: 91 public SECURITY DEFINER functions, all with an explicit fixed search_path; 62 executable by authenticated and none by anon. The Supabase security issue report still flags leaked-password protection as disabled. Fixed search_path and function-level auth checks are positive controls, but do not replace the per-function authorization review.
+
+Still blocked: original SQL provenance for the five unmatched ledger names and two duplicate-name pairs; native schema-only comparison against staging; and live Auth configuration. Do not repair ledger rows, apply migrations, alter grants, or change staging to make the counts align. No staging DDL, migration, grants, Auth setting, data, `main`, or production deployment was changed during this audit.
+
 ## Exact-head verification update — 13 December 2026, 21:24 UTC
 
 This is the newest verified snapshot and supersedes earlier candidate migration counts and CI snapshots in this document.
