@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(13);
+select extensions.plan(17);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -139,6 +139,30 @@ select extensions.ok(
  not public.can_access_relationship_content('69100000-0000-4000-8000-000000000001'),
  'blocking Top revokes shared relationship and gallery access'
 );
+
+-- SECURITY DEFINER point RPCs must enforce the same durable revocation as RLS.
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $query$select public.get_relationship_points_state('69100000-0000-4000-8000-000000000001')$query$,
+ 'P0001','Relationship access is unavailable',
+ 'Top cannot read point balances after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.add_relationship_points('69100000-0000-4000-8000-000000000001',1,'Blocked relationship test')$query$,
+ 'P0001','An active, age-verified relationship with shared access is required',
+ 'Top cannot add points after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.apply_relationship_point_action('69100000-0000-4000-8000-000000000001','punishment','hide_online','Blocked relationship test',10,'{}'::jsonb)$query$,
+ 'P0001','An active, age-verified relationship with shared access is required',
+ 'Top cannot apply a point action after the relationship is blocked'
+);
+select extensions.throws_ok(
+ $query$select public.revoke_relationship_point_action((select id from public.relationship_point_actions where relationship_id='69100000-0000-4000-8000-000000000001' and action_code='skammekrog' order by created_at desc limit 1))$query$,
+ 'P0001','Only Top, or the creator in an Ubestemt relationship, may revoke a punishment',
+ 'Top cannot mutate an existing point action after the relationship is blocked'
+);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
 
 select extensions.ok(
  (select status='active' and submissive_silenced_until>clock_timestamp()
