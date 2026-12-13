@@ -415,9 +415,8 @@
     const exactId = publicId;
     say("Kontrollerer DOMINUS-ID…");
     try {
-      // Exact identifier lookup is private discovery: public swipe visibility
-      // is intentionally independent. The RPC enforces age, active consent,
-      // exact-ID format and mutual block rules; no aliases or free-text search.
+      // Exact-ID lookup remains subject to both profiles' visibility, age,
+      // active-consent and mutual-block checks. No aliases or free-text search.
       const { data, error } = await client.rpc("lookup_profile_by_public_id", { p_public_id: exactId });
       if (sequence !== searchSequence || !user) return;
       if (error) {
