@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(30);
+select extensions.plan(32);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -163,6 +163,18 @@ select extensions.ok(
 select extensions.ok(
  not public.can_access_relationship_content('69100000-0000-4000-8000-000000000001'),
  'blocking Top revokes shared relationship and gallery access'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_rulesets
+  where relationship_id='69100000-0000-4000-8000-000000000001'),
+ 0,
+ 'ruleset proposals and history are hidden after a durable block revocation'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_role_change_requests
+  where relationship_id='69100000-0000-4000-8000-000000000001'),
+ 0,
+ 'role-change proposals and history are hidden after a durable block revocation'
 );
 
 select extensions.is(
