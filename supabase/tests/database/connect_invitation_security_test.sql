@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(19);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -50,6 +50,7 @@ create temporary table connect_invite_test_ids (
 insert into connect_invite_test_ids(user_id,public_id)
 select id,public_id from public.profiles
 where id in (
+ '91000000-0000-4000-8000-000000000002',
  '91000000-0000-4000-8000-000000000004',
  '91000000-0000-4000-8000-000000000005',
  '91000000-0000-4000-8000-000000000006'
@@ -139,6 +140,12 @@ select set_config(
  true
 );
 
+select set_config(
+ 'test.blocked_target_public_id',
+ (select public_id from connect_invite_test_ids where user_id='91000000-0000-4000-8000-000000000002'),
+ true
+);
+
 select extensions.lives_ok(
  $sql$select public.create_connect_invitation_by_public_id(
    current_setting('test.visible_target_public_id'),'dominant'
@@ -209,6 +216,21 @@ select extensions.is(
  (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.no_consent_target_public_id'))),
  0,
  'private-ID lookup does not reveal a visible recipient without active profile consent'
+);
+
+select extensions.is(
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.blocked_target_public_id'))),
+ 0,
+ 'private-ID lookup does not reveal a profile blocked in either direction'
+);
+
+select extensions.throws_ok(
+ $sql$select public.create_connect_invitation_by_public_id(
+   current_setting('test.blocked_target_public_id'),'dominant'
+ )$sql$,
+ 'P0001',
+ 'This profile is not available for Connect',
+ 'private-ID invitations are rejected when a block exists in either direction'
 );
 
 reset role;
