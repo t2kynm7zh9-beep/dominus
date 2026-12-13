@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(12);
+select extensions.plan(13);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -154,6 +154,12 @@ select extensions.is(
  (select status from public.relationships where id='69100000-0000-4000-8000-000000000001'),
  'ended',
  'relationship ends while Skammekrog and chat silence are active'
+);
+
+select extensions.ok(
+ (select ended_at is not null from public.relationships
+  where id='69100000-0000-4000-8000-000000000001'),
+ 'ending the relationship records the exit timestamp'
 );
 
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
