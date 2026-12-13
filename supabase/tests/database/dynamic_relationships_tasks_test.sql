@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(48);
+select extensions.plan(50);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -53,6 +53,32 @@ select extensions.is(
   (select status from public.relationships where id='30000000-0000-4000-8000-000000000001'),
   'pending',
   'relationship starts pending'
+);
+
+-- Counterproposal role fields must reject NULL explicitly (SQL NULL is not caught by NOT IN).
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
+values (
+  '30000000-0000-4000-8000-000000000004',
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000003',
+  'dominant',
+  'slave'
+);
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
+select extensions.throws_ok(
+  $fn$select public.respond_to_relationship_invitation(
+    '30000000-0000-4000-8000-000000000004','counter',null,null
+  )$fn$,
+  'P0001','Invalid role selection',
+  'counterproposal rejects both role fields being NULL'
+);
+select extensions.throws_ok(
+  $fn$select public.respond_to_relationship_invitation(
+    '30000000-0000-4000-8000-000000000004','counter','dominant',null
+  )$fn$,
+  'P0001','Invalid role selection',
+  'counterproposal rejects one missing role field'
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000003', true);
