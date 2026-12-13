@@ -1,3 +1,13 @@
+## Exact-head CI and two-account browser verification — 13 December 2026, 21:45 UTC
+
+- Exact PR #22 head: `0697746e7dc956acdb1b537541e52354916a2d4d`.
+- Both pull-request workflow `49167647289` and push workflow `49167643015` completed with overall **success** on this exact SHA. All three jobs passed in both workflows.
+- The database job confirmed the generated bootstrap matches all **157 ordered migrations**; pgTAP passed **51 files / 907 assertions**.
+- Both independent authenticated-browser scenarios passed. Gallery isolation verified that account B cannot read account A's gallery metadata or download its private Storage object.
+- The relationship/task browser flow verified, among other things: standalone Help without chat; six-tab layout at 390px; direct Connect; realtime relationship chat; role-governed online presence; private physical Roulette isolation and decline; report flow; private/shared boundary profiles and withdrawal; task create/accept/complete/decline and realtime updates; consent withdrawal, report, block and relationship exit during an active silence action; durable revocation after unblock; and relationship-only profile-photo behavior.
+- This is full CI validation on an isolated local Supabase stack. It does not establish live staging schema parity or authorize migration application.
+- PR #22 remains draft and unmerged. The five historical ledger-name discrepancies, two duplicate ledger names, native schema-only parity, live Auth leaked-password protection, and remaining function-by-function authorization review are still release gates. No live staging DDL, grants, Auth setting, `main`, or production deployment was changed.
+
 ## Exact-head verification and live gallery permission finding — 13 December 2026, 21:42 UTC
 
 - Exact PR #22 head: `8089a0fb0157d4a2ef5febe836a78400d316b24b`.
