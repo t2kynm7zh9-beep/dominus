@@ -38,21 +38,21 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 
 select extensions.lives_ok(
- $insert into public.relationships(initiator_id,invitee_id)
-   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$,
+ $sql$insert into public.relationships(initiator_id,invitee_id)
+   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$sql$,
  'visible verified consenting adult can send a direct invitation without a mutual like'
 );
 
 select extensions.lives_ok(
- $insert into public.likes(sender_id,recipient_id)
-   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$,
+ $sql$insert into public.likes(sender_id,recipient_id)
+   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$sql$,
  'visible consenting sender can send a Connect like'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $insert into public.likes(sender_id,recipient_id)
-   values('91000000-0000-4000-8000-000000000003','91000000-0000-4000-8000-000000000002')$,
+ $sql$insert into public.likes(sender_id,recipient_id)
+   values('91000000-0000-4000-8000-000000000003','91000000-0000-4000-8000-000000000002')$sql$,
  '42501',
  'new row violates row-level security policy for table "likes"',
  'sender without active profile consent cannot send a Connect like'
@@ -60,8 +60,8 @@ select extensions.throws_ok(
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000004',true);
 select extensions.throws_ok(
- $insert into public.likes(sender_id,recipient_id)
-   values('91000000-0000-4000-8000-000000000004','91000000-0000-4000-8000-000000000002')$,
+ $sql$insert into public.likes(sender_id,recipient_id)
+   values('91000000-0000-4000-8000-000000000004','91000000-0000-4000-8000-000000000002')$sql$,
  '42501',
  'new row violates row-level security policy for table "likes"',
  'sender with a hidden profile cannot send a Connect like'
@@ -69,8 +69,8 @@ select extensions.throws_ok(
 
 
 select extensions.throws_ok(
- $$insert into public.relationships(initiator_id,invitee_id)
-   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000004')$$,
+ $sql$insert into public.relationships(initiator_id,invitee_id)
+   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000004')$sql$,
  '42501',
  'new row violates row-level security policy for table "relationships"',
  'invitation to a hidden profile is rejected'
@@ -78,8 +78,8 @@ select extensions.throws_ok(
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
- $$insert into public.relationships(initiator_id,invitee_id)
-   values('91000000-0000-4000-8000-000000000003','91000000-0000-4000-8000-000000000002')$$,
+ $sql$insert into public.relationships(initiator_id,invitee_id)
+   values('91000000-0000-4000-8000-000000000003','91000000-0000-4000-8000-000000000002')$sql$,
  '42501',
  'new row violates row-level security policy for table "relationships"',
  'sender without active profile consent cannot invite'
@@ -91,8 +91,8 @@ values('91000000-0000-4000-8000-000000000002','91000000-0000-4000-8000-000000000
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $$insert into public.relationships(initiator_id,invitee_id)
-   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$$,
+ $sql$insert into public.relationships(initiator_id,invitee_id)
+   values('91000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002')$sql$,
  '42501',
  'new row violates row-level security policy for table "relationships"',
  'a block in either direction prevents a direct invitation'
