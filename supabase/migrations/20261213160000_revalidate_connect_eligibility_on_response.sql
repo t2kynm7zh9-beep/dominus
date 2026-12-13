@@ -39,6 +39,7 @@ begin
        or not public.is_age_verified(rel.invitee_id)
        or not public.has_active_profile_consent(rel.initiator_id)
        or not public.has_active_profile_consent(rel.invitee_id)
+       or not public.can_access_relationship_content(rel.id)
        or exists (
          select 1 from public.blocks b
          where (b.blocker_id=rel.initiator_id and b.blocked_id=rel.invitee_id)
