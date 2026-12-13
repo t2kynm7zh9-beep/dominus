@@ -357,7 +357,7 @@ insert into public.relationship_tasks (
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000003',
-  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low',false
+  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low',true
 );
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
@@ -372,7 +372,7 @@ insert into public.relationship_tasks (
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000003',
   '20000000-0000-4000-8000-000000000001',
-  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low',false
+  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low',true
 );
 select extensions.is(
   (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
@@ -381,21 +381,23 @@ select extensions.is(
 
 update public.relationship_tasks set status='accepted'
 where id='40000000-0000-4000-8000-000000000004';
-update public.relationship_tasks set status='completed'
-where id='40000000-0000-4000-8000-000000000004';
+select public.submit_relationship_task('40000000-0000-4000-8000-000000000004','Opgaven er gennemført.',null);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select public.approve_relationship_task('40000000-0000-4000-8000-000000000004');
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
-  'completed','Ubestemt assignee can accept and complete a task'
+  'approved','first Ubestemt creator can approve after the assignee submits'
 );
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationship_tasks set status='accepted'
 where id='40000000-0000-4000-8000-000000000005';
-update public.relationship_tasks set status='completed'
-where id='40000000-0000-4000-8000-000000000005';
+select public.submit_relationship_task('40000000-0000-4000-8000-000000000005','Opgaven er gennemført.',null);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+select public.approve_relationship_task('40000000-0000-4000-8000-000000000005');
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
-  'completed','first Ubestemt assignee can accept and complete the reverse task'
+  'approved','second Ubestemt creator can approve the reverse task after submission'
 );
 
 select extensions.ok(
