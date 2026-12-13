@@ -415,8 +415,9 @@
     const exactId = publicId;
     say("Kontrollerer DOMINUS-ID…");
     try {
-      // Exact-ID lookup remains subject to both profiles' visibility, age,
-      // active-consent and mutual-block checks. No aliases or free-text search.
+      // Exact-ID lookup is private discovery, not the public directory. Both
+      // users still need age verification and active consent; mutual blocks
+      // always prevent results. No aliases or free-text search.
       const { data, error } = await client.rpc("lookup_profile_by_public_id", { p_public_id: exactId });
       if (sequence !== searchSequence || !user) return;
       if (error) {
@@ -1412,7 +1413,7 @@
       window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
       editorSay(wantsPublic
         ? "Profilen er gemt og synlig. Dit DOMINUS-ID kan nu deles privat."
-        : "Profilen er gemt privat. Dit DOMINUS-ID er oprettet, men andre kan først finde dig, når du aktivt gør profilen synlig.", "success");
+        : "Profilen er gemt privat og vises ikke i offentlig Connect-opdagelse. Personer, du deler dit DOMINUS-ID med, kan stadig finde dig, så længe dit samtykke er aktivt.", "success");
       await refresh();
     } catch {
       if (request === editorSequence && user) editorSay("Profilen kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
