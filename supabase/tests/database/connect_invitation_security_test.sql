@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(14);
+select extensions.plan(15);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -153,6 +153,12 @@ select extensions.throws_ok(
  'P0001',
  'Your visible, age-verified profile and active consent are required',
  'a hidden sender cannot create a private-ID Connect invitation'
+);
+
+select extensions.is(
+ (select count(*)::integer from public.lookup_profile_by_public_id(current_setting('test.visible_target_public_id'))),
+ 0,
+ 'a hidden sender cannot resolve a visible profile through exact DOMINUS ID lookup'
 );
 
 select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000001',true);
