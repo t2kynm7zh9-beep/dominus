@@ -483,3 +483,15 @@ This entry supersedes the older statements above that described run `49147778992
 This is strong validation of the candidate on CI's ephemeral Supabase environment. It does **not** resolve live staging's migration provenance or schema-parity gate, and it does not deploy any migration.
 
 The live staging ledger remains 124 records / 122 unique names. The current reconciliation snapshot remains 30 candidate migration filenames without normalized ledger matches, five applied historical names without corresponding source files, and two duplicated ledger names. A native schema-only dump of staging and normalized comparison with a clean candidate-built database are still outstanding. Auth leaked-password protection remains disabled pending owner action in the Supabase Dashboard. The candidate must remain a draft; no staging migration, Auth setting, main-branch change, or production change is authorized by this CI result.
+
+
+## Documentation-head CI closure — 13 December 2026
+
+The documentation-only update on head `50150f1e1dd669a52f67ecfb90b9307b3a482cd9` has now also completed successfully. Push workflow `49148210925` finished with all three jobs green:
+- `frontend-syntax`: success.
+- `intelligence-function-check`: success.
+- `database-tests`: success, including all pgTAP tests, bootstrap parity, and both two-account browser scenarios (private gallery isolation and relationship/task lifecycle).
+
+This second run confirms the documentation commit did not disturb the candidate's tested state. The application-code head remains `dcba8e4d0c63ea7d34608c07ff050a2e8322b687`; the documentation-only commit does not change application code. Neither CI run validates the live staging schema or migration provenance.
+
+A fresh read-only staging catalog check reconfirmed that the following candidate objects are absent from live staging: `relationship_access_revocations`, `relationship_private_profile_photos`, `can_access_relationship_content(uuid)`, and `end_relationship(uuid)`. The established `can_chat_with(uuid)`, exact-ID lookup/invite, and gallery permission RPCs exist but still require the previously documented policy-definition audit. No staging DDL was run.
