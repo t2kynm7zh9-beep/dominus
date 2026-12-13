@@ -14,7 +14,7 @@ insert into auth.users (
   ('91000000-0000-4000-8000-000000000003','authenticated','authenticated','invite-c@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000004','authenticated','authenticated','invite-d@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
   ('91000000-0000-4000-8000-000000000005','authenticated','authenticated','invite-e@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
-  '91000000-0000-4000-8000-000000000006','authenticated','authenticated','invite-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+  ('91000000-0000-4000-8000-000000000006','authenticated','authenticated','invite-f@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 
 insert into public.age_assurance(user_id,provider,status,verified_at)
 values
