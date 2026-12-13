@@ -466,3 +466,20 @@ A forward-only candidate migration, `20261213130000_backfill_existing_relationsh
 A focused pgTAP regression test, `supabase/tests/database/existing_relationship_block_revocation_backfill_test.sql`, simulates a block predating the trigger, runs the same backfill statement, removes the block row to simulate unblocking, and asserts that shared relationship access remains revoked.
 
 This is candidate code only. It has not been applied to staging. It must pass the full CI suite before being considered ready, and staging schema/history reconciliation remains a separate release gate.
+
+
+## Latest exact-head CI verification — 13 December 2026, 18:38 UTC
+
+This entry supersedes the older statements above that described run `49147778992` as still in progress.
+
+- Release-candidate head: `dcba8e4d0c63ea7d34608c07ff050a2e8322b687`.
+- Push workflow run `49147778992` completed successfully; all three jobs passed: `frontend-syntax`, `intelligence-function-check`, and `database-tests`.
+- The database job reports all **49 pgTAP SQL test files** successful, including the hidden-profile relationship-chat regression and the historical-block revocation backfill test.
+- The two independent-browser scenarios passed:
+  - Private gallery: two real signup-created accounts, age assurance, owner upload, and denial of the other account's gallery metadata and private Storage download.
+  - Relationship lifecycle: Help without chat, mobile navigation, exact-ID Connect invitation, relationship chat/realtime, role-governed online presence, private physical Roulette, report flow, private/activated/withdrawn boundary lists, task acceptance/completion/decline, consent withdrawal, report/block/relationship exit, durable revocation after unblock, and relationship-only profile-photo access.
+- Bootstrap parity passed. The migration immutability guard was skipped because this candidate adds forward-only migrations and does not edit migrations already present on the staging base.
+
+This is strong validation of the candidate on CI's ephemeral Supabase environment. It does **not** resolve live staging's migration provenance or schema-parity gate, and it does not deploy any migration.
+
+The live staging ledger remains 124 records / 122 unique names. The current reconciliation snapshot remains 30 candidate migration filenames without normalized ledger matches, five applied historical names without corresponding source files, and two duplicated ledger names. A native schema-only dump of staging and normalized comparison with a clean candidate-built database are still outstanding. Auth leaked-password protection remains disabled pending owner action in the Supabase Dashboard. The candidate must remain a draft; no staging migration, Auth setting, main-branch change, or production change is authorized by this CI result.
