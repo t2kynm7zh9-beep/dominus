@@ -486,9 +486,14 @@ grant execute on function public.request_relationship_task_revision(uuid,text) t
 grant execute on function public.approve_relationship_task(uuid) to authenticated;
 
 -- Private evidence objects use a relationship/task/uploader-prefixed path.
-insert into storage.buckets(id,name,public)
-values ('relationship-task-evidence','relationship-task-evidence',false)
-on conflict (id) do update set public=false;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values (
+  'relationship-task-evidence','relationship-task-evidence',false,10485760,
+  array['image/jpeg','image/png','image/webp','application/pdf']::text[]
+)
+on conflict (id) do update
+set public=false,file_size_limit=10485760,
+    allowed_mime_types=array['image/jpeg','image/png','image/webp','application/pdf']::text[];
 
 create or replace function public.can_upload_relationship_task_evidence(target_path text)
 returns boolean
