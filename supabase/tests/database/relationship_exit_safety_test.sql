@@ -147,10 +147,13 @@ insert into public.relationship_rulesets(
 select
  '6a100000-0000-4000-8000-000000000002',
  relationship_id,2,'68100000-0000-4000-8000-000000000001',assigned_to,'Ruleset pending at block',
- answers,document,'proposed',now(),mode,concrete_rules,hide_after_acceptance,
+ answers,document,'draft',null,mode,concrete_rules,hide_after_acceptance,
  questionnaire_answers,structured_rules,control_settings
 from public.relationship_rulesets
 where id='6a100000-0000-4000-8000-000000000001';
+
+update public.relationship_rulesets set status='proposed'
+where id='6a100000-0000-4000-8000-000000000002';
 
 insert into public.blocks(blocker_id,blocked_id)
 values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000001');
