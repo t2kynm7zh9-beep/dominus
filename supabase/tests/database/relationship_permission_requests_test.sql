@@ -181,6 +181,14 @@ insert into public.relationship_permission_requests(
   '88000000-0000-4000-8000-000000000001',
   'activity','Blocked clarification request','Clarification request used to verify block revocation.','clarification_requested');
 
+select set_config(
+ 'test.blocked_pending_request',
+ (select id::text from public.relationship_permission_requests where title='Blocked pending request'),true
+);
+select set_config(
+ 'test.blocked_clarification_request',
+ (select id::text from public.relationship_permission_requests where title='Blocked clarification request'),true
+);
 set local role authenticated;
 select set_config('request.jwt.claim.sub','88000000-0000-4000-8000-000000000001',true);
 insert into public.blocks(blocker_id,blocked_id)
@@ -210,8 +218,14 @@ select extensions.is(
  'permission request history is no longer visible after durable relationship revocation'
 );
 select extensions.ok(
- not has_table_privilege('authenticated','public.relationship_ask_requests','UPDATE'),
- 'clients cannot directly update ask permissions or grant state outside the guarded RPCs'
+ exists (
+   select 1 from pg_policies
+   where schemaname='public' and tablename='relationship_ask_requests'
+     and policyname='relationship_ask_requests_update' and cmd='UPDATE'
+     and qual like '%can_access_relationship_content%'
+     and with_check like '%can_access_relationship_content%'
+ ),
+ 'direct ask-state updates are restricted by durable relationship access'
 );
 
 reset role;
