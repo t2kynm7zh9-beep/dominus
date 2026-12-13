@@ -85,6 +85,17 @@ select extensions.is(
   where task_id='83000000-0000-4000-8000-000000000001' and event_type='proposed'),
  1,'proposal is recorded in immutable event history'
 );
+select extensions.throws_ok(
+ $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ 'P0001','Only a submitted task can be approved',
+ 'Top cannot approve a task before the assignee submits it'
+);
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $select public.submit_relationship_task('83000000-0000-4000-8000-000000000001','not assigned',null)$,
+ 'P0001','Task not found or not assigned to this user',
+ 'non-participant cannot submit another user task'
+);
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
 update public.relationship_tasks set status='accepted'
@@ -92,6 +103,11 @@ where id='83000000-0000-4000-8000-000000000001';
 select extensions.is(
  (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
  'accepted','assignee can accept the task'
+);
+select extensions.throws_ok(
+ $update public.relationship_tasks set status='submitted' where id='83000000-0000-4000-8000-000000000001'$,
+ 'P0001','This task transition requires its authorized RPC',
+ 'assignee cannot bypass the submission RPC with a direct UPDATE'
 );
 
 select public.submit_relationship_task(
@@ -112,9 +128,15 @@ select extensions.throws_ok(
  'assignee cannot approve their own submission'
 );
 
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+select extensions.throws_ok(
+ $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ 'P0001','Only the assigned Top can approve this task',
+ 'non-participant cannot approve a submitted task'
+);
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $$select public.request_relationship_task_revision('83000000-0000-4000-8000-000000000001','   ')$$,
+ $select public.request_relationship_task_revision('83000000-0000-4000-8000-000000000001','   ')$$,
  'P0001','A revision reason is required',
  'revision request rejects an empty reason'
 );
@@ -160,6 +182,15 @@ select extensions.is(
 select extensions.is(
  (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
  'approved','approved is the terminal successful state'
+);
+select extensions.ok(
+ (select approved_at is not null from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001'),
+ 'approval timestamp is server-managed and persisted'
+);
+select extensions.throws_ok(
+ $select public.approve_relationship_task('83000000-0000-4000-8000-000000000001')$,
+ 'P0001','Only a submitted task can be approved',
+ 'a second approval attempt cannot alter the terminal state'
 );
 select extensions.is(
  (select actor_id from public.relationship_task_events
@@ -334,6 +365,10 @@ select extensions.is(
  0,'unblocking does not restore durable-revoked task history access'
 );
 
+select extensions.ok(
+ not has_column_privilege('authenticated','public.relationship_tasks','approved_at','UPDATE'),
+ 'authenticated clients cannot directly set the approval timestamp'
+);
 select extensions.ok(
  not has_table_privilege('authenticated','public.relationship_task_submissions','INSERT')
  and not has_table_privilege('authenticated','public.relationship_task_submissions','UPDATE')
