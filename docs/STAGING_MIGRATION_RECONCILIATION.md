@@ -587,3 +587,15 @@ The candidate's final migration `20261209230000_roulette_chat_only_entry_and_pri
 - Review the 62 authenticated-callable privileged functions individually for participant/consent/role checks; do not blanket-revoke them.
 - Keep the pre-approval Roulette RPC, gallery authority/revocation, Connect consent, relationship-chat visibility, relationship exit, migration provenance, native schema comparison, and Auth dashboard settings on the release-blocker list.
 - No staging DDL, migration, grant, data, Auth setting, `main` branch, or production deployment was changed during this check. PR #22 remains draft and must not be merged.
+
+
+## Follow-up — documentation CI and legacy Roulette RPC ACL recheck — 13 December 2026, 20:39 CET
+
+- Documentation commit supplied for this update: `68fc6b76b09c148193481617af270d5945891a43`.
+- The associated workflow run `49154242676` completed successfully. All three jobs passed: `frontend-syntax`, `intelligence-function-check`, and `database-tests`.
+- The database job completed the staging-migration immutability guard, generated development-bootstrap parity, full pgTAP suite, and both independent-account browser scenarios (private gallery isolation and relationship/task lifecycle).
+- This CI run validates the candidate on the ephemeral CI Supabase stack. It does not validate live staging schema parity, migration provenance, or deploy any migration.
+- A fresh read-only SQL check against `DOMINUS-STAGING` reconfirmed that `public.get_my_pending_roulette_tasks(uuid)` exists and remains executable by `authenticated`; it is not executable by `anon` or `PUBLIC`. It is `SECURITY DEFINER` with an empty fixed `search_path`. Its body references `task_sent_at`, but that does not prevent the confirmed pre-approval disclosure path: the function remains callable before the explicit approval/send transition.
+- The candidate migration `20261209230000_roulette_chat_only_entry_and_privacy.sql` revokes execution from `PUBLIC`, `anon`, and `authenticated`. The candidate pgTAP test asserts that an assigned Sub/Slave receives permission denied when calling the legacy RPC.
+- Therefore the candidate correction is CI-validated, while the live staging vulnerability remains open until an approved forward-only migration is applied after migration-history and native schema-only reconciliation.
+- No staging DDL, migration ledger, grants, Auth setting, data, `main`, or production resource was changed during this follow-up. PR #22 remains draft and unmerged.
