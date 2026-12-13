@@ -129,9 +129,22 @@ The current PR head is `eafcc6de05e31e4f48f1295ace689e6d3ab3a627`. CI run `49085
 
 ## Latest gallery regression verification — 13 December 2026
 
-- Current PR head: `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`.
+- Tested PR head: `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`.
 - Pull-request CI run `49087398995` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
 - The database job completed the applied-staging-migration immutability check, generated development bootstrap parity check, local Supabase startup, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
 - `private_gallery_access_test.sql` now has 35 planned and counted assertions. New coverage checks that Sub/Slave cannot enable or disable sharing of their own gallery; a stale disabled permission row cannot revoke Top's access to the Sub/Slave gallery; and a Top-only `lock_gallery` action limits Sub/Slave access to Top's gallery without limiting Top's access to Sub/Slave's gallery.
 - This is fresh-database CI validation of the feature branch. It does not deploy any migration to staging and does not resolve the historical migration provenance discrepancies above.
 - PR #15 remains an unmerged draft targeting `staging`. No staging DDL, migration, grant, Auth setting or data change was made during this verification. `main` and production remain untouched.
+
+## Boundary-list and soft-boundary flow review — 13 December 2026
+
+A source review of the final forward migration `20261212120000_informational_relationship_boundary_lists.sql` and the browser modules `boundary-profile.js` and `relationship-boundary-view.js` confirms the intended model:
+
+- Each participant edits only their own personal list. Drafts remain private; the participant explicitly activates sharing before the active partner can read the list through `get_my_relationship_boundary_list(uuid)`.
+- The partner-list RPC checks active relationship membership, durable relationship-content access, age assurance for both participants, active profile status, explicit sharing, and current personal-data consent. Unrelated users, drafts, withdrawn lists, and blocked relationship access are denied.
+- Personal list entries are informational. The final migration replaces the old boundary comparison functions with reviewed-activity classification only, removes the hard/soft severity column, drops the per-task soft-boundary approval functions and tables, and removes the trigger that cancelled open Roulette sessions on list edits.
+- The separate versioned consent for storing personal boundary information remains. It is not a second approval for each soft-boundary conflict; withdrawal disables sharing and deletes the participant's own selections.
+- The Roulette regression suite explicitly checks that a soft preference does not automatically block an activity, no per-task soft approval is required, Roulette remains available when lists are withdrawn, the obsolete approval functions/table are absent, and the severity column is gone.
+- The relationship-visibility suite checks private drafts, bilateral visibility of each participant's activated list, outsider denial, immediate withdrawal, and block revocation.
+
+The final migration and test source agree with the requested informational-list model. This source review does not change the separate staging migration-history gap: the final migration still needs a reviewed deployment plan after the unmatched historical records are reconciled.
