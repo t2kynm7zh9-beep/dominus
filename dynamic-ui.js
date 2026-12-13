@@ -1416,12 +1416,46 @@
       if(!group.length){
         section.append(el("p","small muted",label==="Afventer dit svar"?"Der er ingen opgaver, der venter på dig.":label==="I gang"?"Du har ingen aktive opgaver.":"Der er endnu ingen afsluttede opgaver."));
       }
-      group.forEach(task=>{
+      group.forEach(async task=>{
         const card=el("article","task-inbox-card");
         const meta=el("p","small muted",statusLabels[task.status]+" · "+(modeLabels[task.mode]||task.mode)+" · Intensitet: "+(intensityLabels[task.intensity]||task.intensity));
         card.append(el("strong","",task.title),meta);
         if(task.description)card.append(el("p","",task.description));
         card.append(el("p","small muted","Deadline: "+dateLabel(task.due_at)));
+        if(task.approval_required) {
+          const [submissionResult,eventResult]=await Promise.all([
+            client.from("relationship_task_submissions").select("id,submission_number,submission_text,evidence_object_path,created_at")
+              .eq("task_id",task.id).order("submission_number",{ascending:false}).limit(10),
+            client.from("relationship_task_events").select("event_type,reason,created_at")
+              .eq("task_id",task.id).order("created_at",{ascending:false}).limit(20)
+          ]);
+          if(submissionResult.error||eventResult.error) {
+            card.append(el("p","small muted","Opgavens indsendelseshistorik kunne ikke indlæses."));
+          } else {
+            const history=el("details","task-event-history");
+            history.append(el("summary","","Indsendelser og beslutninger"));
+            (submissionResult.data||[]).forEach(item=>{
+              const entry=el("div","task-submission-history");
+              entry.append(el("strong","","Indsendelse "+item.submission_number),
+                el("span","small muted",dateLabel(item.created_at)));
+              if(item.submission_text)entry.append(el("p","",item.submission_text));
+              if(item.evidence_object_path)entry.append(btn("Hent privat dokumentation","secondary",async()=>{
+                const {data,error}=await client.storage.from("relationship-task-evidence").download(item.evidence_object_path);
+                if(error||!data){say("Dokumentationen er ikke længere tilgængelig.","error");return;}
+                const url=URL.createObjectURL(data),a=document.createElement("a");
+                a.href=url;a.download=item.evidence_object_path.split("/").pop()||"dokumentation";
+                document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+              }));
+              history.append(entry);
+            });
+            (eventResult.data||[]).forEach(event=>{
+              history.append(el("p","small muted",dateLabel(event.created_at)+" · "+
+                ({proposed:"Oprettet",accepted:"Accepteret",submitted:"Indsendt",revision_requested:"Ændring ønsket",approved:"Godkendt",declined:"Afslået",cancelled:"Stoppet"}[event.event_type]||event.event_type)+
+                (event.reason?" · "+event.reason:"")));
+            });
+            card.append(history);
+          }
+        }
         if(task.status==="proposed"){
           const actions=el("div","row");
           const acceptButton=btn("Acceptér opgave","",()=>changeTask(task,{status:"accepted"},"Opgaven er accepteret."));
