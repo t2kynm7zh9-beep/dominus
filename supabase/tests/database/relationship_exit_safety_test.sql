@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(21);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -108,6 +108,13 @@ select extensions.is(
  'permission-to-ask remains enabled by the accepted ruleset while silence is active'
 );
 
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.ok(
+ (public.add_relationship_points('69100000-0000-4000-8000-000000000001',-10,'Threshold fixture before block')->>'entry_id') is not null,
+ 'Top creates point history and reaches the configured threshold before the block'
+);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+
 update public.profile_consents set withdrawn_at=clock_timestamp()
 where user_id='68100000-0000-4000-8000-000000000002'
   and purpose='sensitive_profile' and withdrawn_at is null;
@@ -140,6 +147,25 @@ select extensions.ok(
  'blocking Top revokes shared relationship and gallery access'
 );
 
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_entries
+  where relationship_id='69100000-0000-4000-8000-000000000001'),
+ 0,
+ 'direct point-entry history reads are hidden after a block'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_threshold_events
+  where relationship_id='69100000-0000-4000-8000-000000000001'),
+ 0,
+ 'direct point-threshold history reads are hidden after a block'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_point_actions
+  where relationship_id='69100000-0000-4000-8000-000000000001'),
+ 0,
+ 'direct point-action history reads are hidden after a block'
+);
+
 -- SECURITY DEFINER point RPCs must enforce the same durable revocation as RLS.
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
@@ -149,12 +175,12 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $query$select public.add_relationship_points('69100000-0000-4000-8000-000000000001',1,'Blocked relationship test')$query$,
- 'P0001','An active, age-verified relationship is required',
+ 'P0001','Relationship access is unavailable',
  'Top cannot add points after the relationship is blocked'
 );
 select extensions.throws_ok(
  $query$select public.apply_relationship_point_action('69100000-0000-4000-8000-000000000001','punishment','hide_online','Blocked relationship test',10,'{}'::jsonb)$query$,
- 'P0001','An active, age-verified relationship is required',
+ 'P0001','Relationship access is unavailable',
  'Top cannot apply a point action after the relationship is blocked'
 );
 select extensions.throws_ok(
