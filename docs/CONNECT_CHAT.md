@@ -2,7 +2,7 @@
 
 ## User flow
 
-1. A user may discover visible, eligible profiles through Connect, or privately look up a person by their permanent DOM-ID. Public profile discovery and private ID lookup are distinct paths.
+1. A user may discover visible, eligible profiles through Connect or look up a person by their permanent DOM-ID. Both participants must have visible profiles, current age assurance and active profile consent for either path. Exact-ID lookup avoids public-directory or arbitrary name search; it does not bypass profile visibility.
 2. Sending a Connect invitation does not create a relationship. The recipient must explicitly accept it.
 3. On acceptance, the database creates one active relationship and automatically opens exactly one private chat for that relationship. There is no separate chat invitation or second chat-acceptance step.
 4. The relationship stores the roles chosen for that specific connection. Public profile preferences do not grant relationship permissions. Until roles are mutually set, both participants have the symmetric Ubestemt permission set.
