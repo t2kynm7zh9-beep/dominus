@@ -7,6 +7,9 @@ import { parseScenarioOutput, parseScenarioRequest } from "./scenario-validation
 const allowedOrigins = new Set([
   "https://dominus-g0so.netlify.app",
   "https://staging--dominus-g0so.netlify.app",
+  "https://dominus-staging-lykzga0nl-t2kynm7zh9-beep.vercel.app",
+  "https://dominus-staging-t2kynm7zh9-beep.vercel.app",
+  "https://dominus-staging-git-feature-connect-card-polish-t2kynm7zh9-beep.vercel.app",
   "http://localhost:8888",
   "http://127.0.0.1:8888",
 ]);
@@ -39,18 +42,21 @@ Keep suggestions non-graphic, avoid real names and identifying information.
 Make each participant's role and actions clear. Include preparation, a short sequence,
 a measurable end condition, a check-in and an aftercare/debrief step.
 Return the roles array as exactly the selected role names, in the same order, with no added roles.
-Return duration and intensity exactly as selected by the user.
+Return mode, duration and intensity exactly as selected by the user. Do not mix physical and Remote actions: remote scenarios must be doable from separate locations using online communication; in_person scenarios require participants to be in the same place; hybrid scenarios may include both but must label which steps require physical presence.
 When the selected roles include Sub or Slave, every task action must be centered on that
-submissive participant as the person performing or receiving the activity. Never describe
-the Dominant as the person carrying out the task. The Dominant may define an agreed
-framework, observe, offer feedback or provide a pre-approved reward, but the Sub/Slave
-remains the active subject of every task step. Do not invent a Sub/Slave role if none was selected.
+submissive participant as the person performing or receiving the activity. Explicitly name
+"Sub" or "Slave" in every task step and in completion_criteria so the actor is unambiguous.
+Never make the Dominant the task performer in any step or completion criterion, including
+passive wording such as "the task is performed by the Dominant" or "opgaven udføres af den
+styrende part". The Dominant may define an agreed framework, observe, offer feedback or
+provide a pre-approved reward, but the Sub/Slave remains the active subject of every task
+step. Do not invent a Sub/Slave role if none was selected.
 Every step must be concrete and measurable. State a clear completion_criteria that tells
 the participants exactly when the task is complete. A voluntary stop, decline or pause is
 always valid and never counts as failure or triggers a consequence.
 The task must be a proposal only, never an instruction that someone is obliged to perform.
 Return only a JSON object with keys:
-title, concept, roles, preparation, steps, completion_criteria, duration, intensity, consent_check, stop_rule, debrief.
+title, concept, roles, preparation, steps, completion_criteria, duration, intensity, mode, consent_check, stop_rule, debrief.
 roles and preparation are arrays of strings; steps is an array of 3 to 6 strings.
 All other values are strings. Keep the output concise and concrete.
 `;
@@ -67,11 +73,12 @@ const schema = {
     completion_criteria: { type: "string" },
     duration: { type: "string" },
     intensity: { type: "string" },
+    mode: { type: "string", enum: ["remote", "in_person", "hybrid"] },
     consent_check: { type: "string" },
     stop_rule: { type: "string" },
     debrief: { type: "string" },
   },
-  required: ["title","concept","roles","preparation","steps","completion_criteria","duration","intensity","consent_check","stop_rule","debrief"],
+  required: ["title","concept","roles","preparation","steps","completion_criteria","duration","intensity","mode","consent_check","stop_rule","debrief"],
 };
 
 Deno.serve(async (req: Request) => {
@@ -154,7 +161,7 @@ Deno.serve(async (req: Request) => {
 
   const parsed = parseScenarioRequest(body);
   if (!parsed) return json({ error: "Check the scenario fields and try again." }, 400, origin);
-  const { topic, participants, roles, duration, intensity, vibe } = parsed;
+  const { topic, mode, participants, roles, duration, intensity, vibe } = parsed;
 
   const { data: eligible, error: eligibilityError } = await supabase.rpc("can_use_intelligence");
   if (eligibilityError || eligible !== true) {
@@ -169,6 +176,7 @@ Deno.serve(async (req: Request) => {
   const userInput = [
     "Create one scenario using these user-selected settings:",
     `Theme: ${topic}`,
+    `Mode: ${mode} (remote = participants in separate locations; in_person = same physical location; hybrid = clearly label both)`,
     `Participants: ${participants}`,
     `Roles: ${roles.join(", ")}`,
     `Duration: ${duration}`,

@@ -1,45 +1,35 @@
-# DOMINUS — Authentication foundation
+# DOMINUS — authentication and onboarding
 
-This branch adds browser-based Supabase Auth to the static prototype.
+## Current implementation
 
-## Included
-- Supabase JavaScript v2 loaded from jsDelivr.
-- Browser client initialized with the project's URL and publishable key.
-- Email/password sign-in, sign-up, sign-out, session persistence, password-reset email and authenticated password update after the recovery link is opened.
-- 18+ self-declaration required only for new account registration (not for existing-user sign-in).
+The browser client uses Supabase Auth with the project's URL and publishable key. It supports email/password registration, sign-in, sign-out, session persistence, password-reset email and authenticated password update after a recovery link is opened.
+
+The registration screen requires an explicit 18+ self-declaration. A signed-in user can also register the declaration from an existing account. The database records this gate as `provider='self_declaration'` and `status='verified'` so existing eligibility checks can use it. The word `verified` is an internal gate status only: it does **not** mean that DOMINUS has independently checked a person's identity or actual age.
+
+The current flow deliberately does not collect a date of birth, government ID, MitID or selfie. It is a low-friction self-declaration, not independent age verification. Whether that level is sufficient for public launch must be confirmed through a documented, proportionate legal and risk assessment for DOMINUS's adult-only service. Do not describe the current flow as identity-verified or provider-verified.
 
 ## Security boundaries
-- Only the Supabase publishable key is in browser code. Never add a secret/service-role key, database password, provider token or private credential.
-- The 18+ checkbox is only a self-declaration. It is not age verification and does not set age_assurance.status='verified'.
-- This flow writes no profile, preference, consent, dating, messaging or BDSM data.
-- Existing RLS rules must not be weakened to make onboarding appear complete.
-- Profile creation and discovery remain disabled until a real server-side age-assurance provider path and explicit sensitive-data consent workflow are implemented and tested.
-- This is a development foundation, not a production-ready identity or age-verification system.
 
-## Supabase dashboard configuration
-1. In Authentication → URL Configuration, add the exact Netlify site URL to allowed Site URL / Redirect URLs.
-2. Keep email confirmation enabled.
-3. Configure SMTP/custom email delivery before public launch.
-4. Configure password policy and rate limits appropriate for production.
-5. Add the exact recovery redirect URL to the allowed Redirect URLs list (the current page URL is used by the client).
-6. Test sign-up, email confirmation, sign-in, sign-out, password-reset email delivery and completing the password change with a test address.
-7. Review Auth logs and ensure no service-role key has been exposed.
+- Only a Supabase publishable key may be present in browser code. Never add a service-role key, database password, age-provider token or AI provider secret.
+- The declaration is stored server-side and eligibility is checked by database functions/policies; a browser checkbox alone is not authorization.
+- Profile creation/discovery, chat, DYNAMIC and Intelligence depend on server-side 18+ eligibility and separate consent gates enforced by database policies and functions.
+- A signed-in user is not automatically eligible for adult discovery or sensitive processing.
+- If the risk assessment requires stronger assurance, integrate a trusted provider with signed callbacks, expiry and replay protection. Prefer receiving a minimal age-threshold result rather than collecting or retaining identity documents.
+- This remains a development authentication flow, not a production-ready age-assurance or identity-verification system.
 
-The project URL and publishable key in supabase-config.js are public browser configuration, not secrets. RLS and least-privilege database grants remain mandatory.
+## Supabase configuration
 
+1. Keep email confirmation enabled.
+2. Configure SMTP/custom email delivery before public launch.
+3. Configure password policy, MFA for administrators and auth rate limits.
+4. Allow only the exact staging and approved production redirect URLs.
+5. Test sign-up, confirmation, sign-in, sign-out, password reset and password change with test accounts.
+6. Review auth logs and ensure no secret key has been exposed.
 
-## CONNECT client (feature branch)
+## CONNECT profile consent
 
-The CONNECT UI adds profile editing, profile discovery, mutual likes, blocking and reporting. It intentionally calls the server-side `can_submit_profile_consent()` helper before allowing profile creation and checks `can_create_own_profile()` before discovery. The 18+ checkbox is never treated as proof of age.
+The CONNECT UI checks server-side eligibility helpers before allowing profile creation and discovery. Profile consent wording and purpose/version are still development copy and require legal/privacy review. Withdrawal must hide the profile and prevent further processing; the client must never claim success if the database operation fails.
 
-The profile consent wording and purpose/version are a development draft only. Before launch, obtain privacy/legal review, record the exact text/version and timestamp shown to the user, and complete a DPIA and retention/deletion design. Consent withdrawal hides the profile before recording the one-way withdrawal timestamp. If a database operation fails, the UI must not claim withdrawal succeeded.
+## Moderation
 
-No chat, media upload, exact location, private preference storage or AI processing is enabled by this client. The app remains a static frontend; a trusted server-side age-assurance integration and operational moderation process are still required.
-
-
-## Report moderation
-
-- Reports are visible to their submitter and to accounts whose trusted `auth.users.app_metadata.role` claim is `moderator`.
-- Moderator access is never granted through `user_metadata`, profile fields or browser input. Assign the claim only through trusted Supabase administrative tooling.
-- Moderation decisions must use the `moderate_report` database function. It records each transition in `report_moderation_events`; participants cannot write directly to the audit table.
-- The browser panel is an operational UI, not an identity-verification or abuse-response service. Define moderator onboarding, escalation, response times, retention and account-deletion procedures before public launch.
+The client includes a report form and a moderator panel. Moderator privileges must come from trusted `auth.users.app_metadata.role`, not user-editable metadata or profile fields. Moderator actions use audited database functions. The panel is not a substitute for staffed operational moderation, escalation and response procedures.
