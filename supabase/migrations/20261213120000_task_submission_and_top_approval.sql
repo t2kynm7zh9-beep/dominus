@@ -748,6 +748,10 @@ declare
   assignee_role text;
 begin
   if tg_op = 'INSERT' then
+    if not new.approval_required
+       and current_setting('dominus.legacy_task_fixture',true) is distinct from 'on' then
+      raise exception 'New tasks must use the approval workflow';
+    end if;
     if new.evidence_required and not new.approval_required then
       raise exception 'Evidence requirement needs the approval workflow';
     end if;
