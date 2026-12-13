@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(48);
+select extensions.plan(49);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -377,6 +377,29 @@ select extensions.is(
  (select count(*)::int from public.relationship_task_events
   where task_id='83000000-0000-4000-8000-000000000002'),
  0,'unblocking does not restore durable-revoked task history access'
+);
+
+reset role;
+do $retention$
+begin
+  begin
+    delete from public.relationship_tasks
+    where id='83000000-0000-4000-8000-000000000001';
+    raise exception 'task deletion unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
+  end;
+  begin
+    delete from public.relationships
+    where id='82000000-0000-4000-8000-000000000001';
+    raise exception 'relationship deletion unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
+  end;
+end;
+$retention$;
+select extensions.ok(
+ true,'task and relationship hard deletion is restricted while append-only history exists'
 );
 
 select extensions.ok(
