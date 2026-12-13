@@ -1433,7 +1433,10 @@
             changeTask(task,{status:"declined",decline_reason:reason.trim()},"Opgaven er afslået.");
           }));
           card.append(actions);
-        }else if(["accepted","revision_requested"].includes(task.status) && task.approval_required){
+        }else if(task.approval_required && ["accepted","revision_requested","submitted"].includes(task.status)){
+          if(task.status==="submitted") {
+            card.append(el("p","notice","Din indsendelse afventer den styrende parts godkendelse."));
+          } else {
           if(task.revision_reason)card.append(el("p","notice","Ændringer ønskes: "+task.revision_reason));
           const submissionText=el("textarea","task-submission-text");
           submissionText.rows=3;submissionText.maxLength=3000;
@@ -1477,7 +1480,7 @@
           });
           submitButton.disabled=relationship.status!=="active";
           card.append(submitButton);
-          if(task.status==="submitted")card.append(el("p","notice","Din indsendelse afventer den styrende parts godkendelse."));
+          }
         }else if(task.status==="accepted"){ 
           const response=el("textarea","task-response-note");
           response.maxLength=1000;
