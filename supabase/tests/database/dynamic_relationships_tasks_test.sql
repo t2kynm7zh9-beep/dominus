@@ -38,6 +38,7 @@ values
 
 -- The invitee is the only party allowed to activate an invitation.
 set local role authenticated;
+select set_config('dominus.legacy_task_fixture','on',true);
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 
 insert into public.relationships (id, initiator_id, invitee_id, initiator_relation_role, invitee_relation_role)
@@ -97,14 +98,14 @@ set local role authenticated;
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 select extensions.throws_ok(
-  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity)
-      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low')$fn$,
+  $fn$insert into public.relationship_tasks (relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required)
+      values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','Ugyldig opgave','Denne opgave skal afvises af relationsrollerne.','remote','low',false)$fn$,
   'P0001','Only the relationship Dominant can assign a task to its Sub or Slave',
   'profile Dominant cannot assign a task when the relationship assigns Sub'
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000001',
   '30000000-0000-4000-8000-000000000001',
@@ -113,7 +114,8 @@ insert into public.relationship_tasks (
   'Testopgave',
   'En ufarlig testopgave til automatiseret kontrol.',
   'remote',
-  'low'
+  'low',
+  false
 );
 
 select extensions.is(
@@ -157,7 +159,7 @@ select extensions.is(
 -- Both participants may stop an accepted task, and the database records the stop time.
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000002',
   '30000000-0000-4000-8000-000000000001',
@@ -166,7 +168,8 @@ insert into public.relationship_tasks (
   'Stoptest fra modtager',
   'Test af modtagerens ret til at stoppe en accepteret opgave.',
   'remote',
-  'low'
+  'low',
+  false
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 update public.relationship_tasks set status='accepted'
@@ -185,7 +188,7 @@ select extensions.ok(
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
 insert into public.relationship_tasks (
-  id, relationship_id, created_by, assigned_to, title, description, mode, intensity
+  id, relationship_id, created_by, assigned_to, title, description, mode, intensity, approval_required
 ) values (
   '40000000-0000-4000-8000-000000000003',
   '30000000-0000-4000-8000-000000000001',
@@ -194,7 +197,8 @@ insert into public.relationship_tasks (
   'Stoptest fra opretter',
   'Test af opretterens ret til at annullere en accepteret opgave.',
   'remote',
-  'low'
+  'low',
+  false
 );
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
 update public.relationship_tasks set status='accepted'
@@ -347,13 +351,13 @@ where id='30000000-0000-4000-8000-000000000005';
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_tasks (
-  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
 ) values (
   '40000000-0000-4000-8000-000000000004',
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000003',
-  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low'
+  'Ubestemt opgave A','Fælles udforskning med tydeligt afslutningskriterium.','remote','low',true
 );
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
@@ -362,13 +366,13 @@ select extensions.is(
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
 insert into public.relationship_tasks (
-  id,relationship_id,created_by,assigned_to,title,description,mode,intensity
+  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
 ) values (
   '40000000-0000-4000-8000-000000000005',
   '30000000-0000-4000-8000-000000000005',
   '20000000-0000-4000-8000-000000000003',
   '20000000-0000-4000-8000-000000000001',
-  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low'
+  'Ubestemt opgave B','Den anden deltager kan også foreslå en opgave.','remote','low',true
 );
 select extensions.is(
   (select created_by from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
@@ -377,21 +381,23 @@ select extensions.is(
 
 update public.relationship_tasks set status='accepted'
 where id='40000000-0000-4000-8000-000000000004';
-update public.relationship_tasks set status='completed'
-where id='40000000-0000-4000-8000-000000000004';
+select public.submit_relationship_task('40000000-0000-4000-8000-000000000004','Opgaven er gennemført.',null);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+select public.approve_relationship_task('40000000-0000-4000-8000-000000000004');
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000004'),
-  'completed','Ubestemt assignee can accept and complete a task'
+  'approved','first Ubestemt creator can approve after the assignee submits'
 );
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 update public.relationship_tasks set status='accepted'
 where id='40000000-0000-4000-8000-000000000005';
-update public.relationship_tasks set status='completed'
-where id='40000000-0000-4000-8000-000000000005';
+select public.submit_relationship_task('40000000-0000-4000-8000-000000000005','Opgaven er gennemført.',null);
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+select public.approve_relationship_task('40000000-0000-4000-8000-000000000005');
 select extensions.is(
   (select status from public.relationship_tasks where id='40000000-0000-4000-8000-000000000005'),
-  'completed','first Ubestemt assignee can accept and complete the reverse task'
+  'approved','second Ubestemt creator can approve the reverse task after submission'
 );
 
 select extensions.ok(
