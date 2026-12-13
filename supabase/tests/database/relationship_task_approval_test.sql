@@ -53,7 +53,7 @@ select extensions.is(
 
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $insert into public.relationship_tasks(
+ $fn$insert into public.relationship_tasks(
    id,relationship_id,created_by,assigned_to,title,description,mode,intensity,approval_required
  ) values (
    '83000000-0000-4000-8000-000000000099',
@@ -61,7 +61,7 @@ select extensions.throws_ok(
    '81000000-0000-4000-8000-000000000001',
    '81000000-0000-4000-8000-000000000002',
    'Legacy bypass','This must be rejected.','remote','low',false
- )$,
+ )$fn$,
  'P0001','New tasks must use the approval workflow',
  'authenticated clients cannot opt out of Top approval when creating a new task'
 );
