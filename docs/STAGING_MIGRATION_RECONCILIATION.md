@@ -25,6 +25,31 @@ The connected staging project reports 124 applied migration records. The current
 This is a migration-source/history discrepancy, not proof that the live schema is wrong. Some effects may have been incorporated into later tracked migrations; that must be established by comparing the actual database objects and policies with the source, not by guessing from names.
 
 
+## Read-only catalog verification — 13 December 2026
+
+The current PR head is `0c8f8196f85a05a61efc0771c3a8193a3f5ac56b`. A fresh Git tree comparison reports 31 migration files on the PR base branch (`staging`) and 143 on `feature/connect-card-polish`; all 31 paths shared by both branches have identical Git blob contents. The staging database still reports 124 applied migration records.
+
+An exact identifier comparison currently finds:
+- Five applied ledger names without an exact same-named source file in the feature branch (listed above).
+- Twenty-five feature-branch migration filenames without an exact same-named ledger record. This is **not** proof that all 25 are unapplied: some historical records use different version/name identifiers, so source-to-ledger mapping must be established individually.
+- Two duplicate ledger names: `refine_chat_history_rls` and `remove_chat_help_bypass`. Each appears twice in the applied ledger and needs explicit historical mapping.
+
+The following current database effects were checked directly through read-only catalog queries:
+
+| Historical area | Live staging evidence | Assessment |
+|---|---|---|
+| Ruleset trigger execution restriction | `guard_relationship_ruleset()`, `guard_relationship_ruleset_context()` and `guard_relationship_ruleset_questionnaire()` are not executable by `authenticated` or `anon`; trigger functions remain present. | The relevant privilege restriction is present. Original SQL for the unmatched historical record is still not recovered. |
+| 18+ declaration after a pending assurance row | `declare_adult()` is executable by `authenticated`, requires `auth.uid()`, and updates only that user's row to `self_declaration` / `verified`. | Current self-declaration flow is present. |
+| Checkbox-only declaration | The current zero-argument `declare_adult()` clears `date_of_birth`; the legacy `declare_adult(date)` and `record_self_declared_age(uuid,date)` are not executable by browser roles. The signup metadata trigger is absent. The six-assertion `signup_age_metadata_test.sql` covers the intended flow. | Current browser flow does not collect a date of birth. |
+| Internal age helpers | `is_age_verified(uuid)` and `record_self_declared_age(uuid,date)` are not executable by `authenticated` or `anon`. | The helper privilege boundary is present. |
+| Age assurance table privacy | RLS is enabled; `anon` and `authenticated` have no table SELECT/INSERT/UPDATE/DELETE privileges and there are no client-facing policies. The staging table currently has two rows and zero non-null date-of-birth values. | No direct browser table access was found. The row counts are an audit snapshot, not a retention policy. |
+| Sub/Slave Roulette read boundary | The live `roulette_sessions` SELECT policy checks relationship participation and excludes assigned `sub`/`slave` roles; undefined roles remain eligible. Private rows are creator-only and shared rows are visible to eligible participants. | The current policy matches the tracked `20261209190000_slave_roulette_access_policy.sql` behavior. |
+
+These checks establish current catalog state and selected behavior, not the exact historical SQL that produced it. They do not replace fresh-database CI or two-account tests. In particular, do not mark the five historical source discrepancies resolved solely because the corresponding current effects are present.
+
+No DDL was run, no migration was applied, and no data was changed during this audit. `main` and production remain untouched.
+
+
 ## Follow-up — relationship photo revocation
 
 A further review found that the selected relationship-only profile photo had a separate Storage access path. Its original checks handled the active relationship, age assurance and current blocks, but did not consult the durable `relationship_access_revocations` record. That could allow a previously selected image to become visible again after the block row was removed.
