@@ -1543,7 +1543,6 @@
             }
           }));
           card.append(actions);
-          }
         }else{
           if(task.response_note)card.append(el("p","small muted","Din tilbagemelding: "+task.response_note));
           if(task.decline_reason)card.append(el("p","small muted","Begrundelse: "+task.decline_reason));
