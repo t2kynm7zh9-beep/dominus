@@ -467,6 +467,32 @@ select extensions.is(
  'approved','Ubestemt approval completes the same protected state transition'
 );
 
+-- Consent withdrawal and relationship exit remain available while task history exists.
+update public.profile_consents
+set withdrawn_at=now()
+where user_id='81000000-0000-4000-8000-000000000003'
+  and purpose='sensitive_profile'
+  and withdrawn_at is null;
+select extensions.is(
+ (select count(*)::int from public.profile_consents
+  where user_id='81000000-0000-4000-8000-000000000003'
+    and purpose='sensitive_profile' and withdrawn_at is null),
+ 0,'participant can withdraw profile consent while task history exists'
+);
+select extensions.is(
+ public.can_read_relationship_task_history('82000000-0000-4000-8000-000000000002'),
+ false,'withdrawn consent immediately revokes shared task history access'
+);
+select extensions.is(
+ (select status from public.relationship_tasks where id='83000000-0000-4000-8000-000000000004'),
+ 'approved','consent withdrawal does not rewrite or erase task state'
+);
+update public.relationships set status='ended'
+where id='82000000-0000-4000-8000-000000000002';
+select extensions.is(
+ (select status from public.relationships where id='82000000-0000-4000-8000-000000000002'),
+ 'ended','participant can end the relationship after withdrawing consent with task history present'
+);
 
 reset role;
 do $retention$
@@ -491,6 +517,11 @@ begin
   end if;
 end;
 $retention$;
+select extensions.is(
+ (select count(*)::int from public.relationship_task_events
+  where task_id='83000000-0000-4000-8000-000000000004'),
+ 4,'task event history remains append-only after consent withdrawal and relationship end'
+);
 select extensions.ok(
  exists(select 1 from public.relationship_tasks where id='83000000-0000-4000-8000-000000000001')
  and exists(select 1 from public.relationships where id='82000000-0000-4000-8000-000000000001'),
