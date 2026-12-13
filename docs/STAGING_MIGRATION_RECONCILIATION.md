@@ -433,3 +433,16 @@ The live staging gallery read helper also lacks the durable revocation guard. Th
 5. Establish a separate private preview deployment and complete an iPhone walkthrough with two synthetic test accounts.
 
 No staging DDL, migration, grant, Auth setting or data was changed during this audit. `main` and production remain untouched. PR #22 remains a draft and must not be merged until the schema/history and deployment gates above are closed.
+
+
+### Exact DOMINUS-ID lookup — caller-consent recheck
+
+A fresh read-only inspection of live staging's `lookup_profile_by_public_id(text)` confirms:
+
+- Exact DOMINUS-ID lookup does **not** require public profile visibility. This is correct and preserves the user's private-ID requirement.
+- The function currently checks the caller's age assurance, the target's age assurance and active profile consent, and bilateral blocks.
+- The live function does **not** check the caller's own active profile consent. This is a separate staging authorization gap.
+- The release-candidate migration `20261213100000_require_visible_profiles_for_private_connect.sql` adds `has_active_profile_consent(auth.uid())` while retaining lookup for hidden profiles. The same migration's direct invitation RPC checks active consent for both participants and does not add a public-visibility condition.
+- Neither correction has been applied to staging.
+
+Do not “fix” this by requiring public visibility for exact-ID lookup. The correct private lookup contract is: the user supplies the exact shared DOMINUS ID; both users must be age-verified, actively consenting, and not blocked in either direction; public visibility is irrelevant to this private lookup.
