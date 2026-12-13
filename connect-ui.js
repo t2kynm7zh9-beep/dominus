@@ -1413,7 +1413,7 @@
       window.dispatchEvent(new CustomEvent("dominus:online-preference-changed"));
       editorSay(wantsPublic
         ? "Profilen er gemt og synlig. Dit DOMINUS-ID kan nu deles privat."
-        : "Profilen er gemt privat og kan ikke findes i Connect – heller ikke via DOMINUS-ID. Gør profilen synlig, hvis du vil kunne findes.", "success");
+        : "Profilen er gemt privat og vises ikke i offentlig Connect-opdagelse. Personer, du deler dit DOMINUS-ID med, kan stadig finde dig, så længe dit samtykke er aktivt.", "success");
       await refresh();
     } catch {
       if (request === editorSequence && user) editorSay("Profilen kunne ikke gemmes på grund af en forbindelsesfejl. Prøv igen.", "error");
