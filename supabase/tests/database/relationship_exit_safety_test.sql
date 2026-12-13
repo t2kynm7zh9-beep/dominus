@@ -146,7 +146,7 @@ insert into public.relationship_rulesets(
 )
 select
  '6a100000-0000-4000-8000-000000000002',
- relationship_id,2,created_by,assigned_to,'Ruleset pending at block',
+ relationship_id,2,'68100000-0000-4000-8000-000000000001',assigned_to,'Ruleset pending at block',
  answers,document,'proposed',now(),mode,concrete_rules,hide_after_acceptance,
  questionnaire_answers,structured_rules,control_settings
 from public.relationship_rulesets
