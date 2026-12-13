@@ -380,8 +380,12 @@ select extensions.is(
 );
 
 select extensions.ok(
- not has_column_privilege('authenticated','public.relationship_tasks','approved_at','UPDATE'),
- 'authenticated clients cannot directly set the approval timestamp'
+ not has_column_privilege('authenticated','public.relationship_tasks','approved_at','UPDATE')
+ and not has_column_privilege('authenticated','public.relationship_tasks','submission_count','UPDATE')
+ and not has_column_privilege('authenticated','public.relationship_tasks','revision_reason','UPDATE')
+ and not has_column_privilege('authenticated','public.relationship_tasks','decline_reason','UPDATE')
+ and not has_table_privilege('authenticated','public.relationship_tasks','DELETE'),
+ 'authenticated clients cannot forge review metadata, submission counters or decline reasons, or hard-delete tasks'
 );
 select extensions.ok(
  not has_table_privilege('authenticated','public.relationship_task_submissions','INSERT')
