@@ -507,7 +507,7 @@ $$;
 create policy "participants read task submissions"
 on public.relationship_task_submissions
 for select to authenticated
-using (public.can_read_relationship_task_evidence(relationship_id));
+using (public.can_read_relationship_task_history(relationship_id));
 
 create policy "participants read task event history"
 on public.relationship_task_events
