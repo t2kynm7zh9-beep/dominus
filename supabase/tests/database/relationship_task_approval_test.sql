@@ -263,6 +263,7 @@ select extensions.is(
  'Opgaven passer ikke til de aftalte rammer.','decline reason is preserved in append-only history'
 );
 
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 insert into public.relationship_tasks(
  id,relationship_id,created_by,assigned_to,title,description,mode,intensity,
  approval_required,evidence_required
