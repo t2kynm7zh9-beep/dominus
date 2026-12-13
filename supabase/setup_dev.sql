@@ -18145,7 +18145,6 @@ alter table public.relationship_tasks
   add column if not exists approval_required boolean not null default false,
   add column if not exists evidence_required boolean not null default false,
   add column if not exists approved_at timestamptz,
-  add column if not exists approved_by uuid references auth.users(id) on delete set null,
   add column if not exists revision_reason text,
   add column if not exists decline_reason text;
 
@@ -18332,7 +18331,6 @@ begin
   if current_setting('dominus.task_approval_rpc', true) is distinct from 'on'
      and (
        new.approved_at is distinct from old.approved_at
-       or new.approved_by is distinct from old.approved_by
        or new.revision_reason is distinct from old.revision_reason
      ) then
     raise exception 'Task review metadata is server-managed';
@@ -18343,7 +18341,7 @@ begin
     raise exception 'A revision reason is required';
   end if;
   if new.status = 'approved'
-     and (new.approved_at is null or new.approved_by is null) then
+     and new.approved_at is null then
     raise exception 'Approval metadata is required';
   end if;
   return new;
@@ -18586,7 +18584,7 @@ begin
   end if;
   perform set_config('dominus.task_approval_rpc','on',true);
   update public.relationship_tasks
-  set status='approved', approved_at=now(), approved_by=auth.uid()
+  set status='approved', approved_at=now()
   where id=v_task.id;
   return true;
 end;
@@ -18719,13 +18717,13 @@ alter table public.relationship_tasks
 alter table public.relationship_tasks
   add constraint relationship_tasks_state_times
   check (
-    (status = 'proposed' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
-    or (status = 'accepted' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
-    or (status in ('submitted','revision_requested') and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
-    or (status = 'approved' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is not null and approved_by is not null)
-    or (status = 'completed' and accepted_at is not null and completed_at is not null and cancelled_at is null and approved_at is null and approved_by is null)
-    or (status = 'cancelled' and cancelled_at is not null and completed_at is null and approved_at is null and approved_by is null)
-    or (status = 'declined' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null and approved_by is null)
+    (status = 'proposed' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null)
+    or (status = 'accepted' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null)
+    or (status in ('submitted','revision_requested') and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is null)
+    or (status = 'approved' and accepted_at is not null and completed_at is null and cancelled_at is null and approved_at is not null)
+    or (status = 'completed' and accepted_at is not null and completed_at is not null and cancelled_at is null and approved_at is null)
+    or (status = 'cancelled' and cancelled_at is not null and completed_at is null and approved_at is null)
+    or (status = 'declined' and accepted_at is null and completed_at is null and cancelled_at is null and approved_at is null)
   );
 
 create or replace function public.guard_relationship_task_state()
@@ -18918,7 +18916,6 @@ begin
   if current_setting('dominus.task_approval_rpc', true) is distinct from 'on'
      and (
        new.approved_at is distinct from old.approved_at
-       or new.approved_by is distinct from old.approved_by
        or new.revision_reason is distinct from old.revision_reason
      ) then
     raise exception 'Task review metadata is server-managed';
@@ -18929,7 +18926,7 @@ begin
     raise exception 'A revision reason is required';
   end if;
   if new.status = 'approved'
-     and (new.approved_at is null or new.approved_by is null) then
+     and new.approved_at is null then
     raise exception 'Approval metadata is required';
   end if;
   return new;
