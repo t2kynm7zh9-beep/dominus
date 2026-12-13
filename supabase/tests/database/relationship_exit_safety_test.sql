@@ -149,12 +149,12 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $query$select public.add_relationship_points('69100000-0000-4000-8000-000000000001',1,'Blocked relationship test')$query$,
- 'P0001','An active, age-verified relationship with shared access is required',
+ 'P0001','An active, age-verified relationship is required',
  'Top cannot add points after the relationship is blocked'
 );
 select extensions.throws_ok(
  $query$select public.apply_relationship_point_action('69100000-0000-4000-8000-000000000001','punishment','hide_online','Blocked relationship test',10,'{}'::jsonb)$query$,
- 'P0001','An active, age-verified relationship with shared access is required',
+ 'P0001','An active, age-verified relationship is required',
  'Top cannot apply a point action after the relationship is blocked'
 );
 select extensions.throws_ok(
