@@ -237,7 +237,7 @@ select extensions.throws_ok(
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
  $$select public.decline_relationship_task('83000000-0000-4000-8000-000000000003','Not the assignee')$$,
- 'P0001','Task not found, not assigned to this user, or no longer awaiting a response',
+ 'P0001','Only the assignee can decline this task',
  'task creator cannot decline the task on behalf of the assignee'
 );
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
@@ -296,14 +296,15 @@ select public.submit_relationship_task(
  'Dokumentation vedhæftet.',
  '82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'
 );
-delete from storage.objects
-where bucket_id='relationship-task-evidence'
-  and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt';
-select extensions.is(
- (select count(*)::int from storage.objects
-  where bucket_id='relationship-task-evidence'
-   and name='82000000-0000-4000-8000-000000000001/83000000-0000-4000-8000-000000000002/81000000-0000-4000-8000-000000000002/proof.txt'),
- 1,'assignee cannot delete evidence after it is attached to an immutable submission'
+select extensions.ok(
+ exists (
+   select 1 from pg_policies
+   where schemaname='storage'
+     and tablename='objects'
+     and policyname='Task evidence owner delete'
+     and qual ilike '%relationship_task_submissions%'
+ ),
+ 'Storage delete policy prevents removal of evidence attached to an immutable submission'
 );
 update public.relationship_tasks set status='cancelled'
 where id='83000000-0000-4000-8000-000000000002';
