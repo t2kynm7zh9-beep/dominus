@@ -126,3 +126,12 @@ The current PR head is `eafcc6de05e31e4f48f1295ace689e6d3ab3a627`. CI run `49085
 - Compromised-password protection remains disabled in Supabase Auth and requires dashboard configuration before public release.
 - The migration reconciliation counts remain 143 feature-branch migration files and 124 applied staging ledger records. The corrected mapping still has 26 branch filenames without a matching ledger name, five applied ledger records without a corresponding source file, and two duplicated ledger names. These are provenance issues, not permission to guess historical SQL or mark migrations as applied.
 - No DDL, migration, grant, Auth setting or data change was made to staging during this follow-up. PR #15 remains an unmerged draft targeting `staging`; `main` and production remain untouched.
+
+## Latest gallery regression verification — 13 December 2026
+
+- Current PR head: `23a71b3b9cfc6f4651892aad0794b1f0eed6cd5b`.
+- Pull-request CI run `49087398995` completed successfully on this exact head. All three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The database job completed the applied-staging-migration immutability check, generated development bootstrap parity check, local Supabase startup, full pgTAP suite, private-gallery isolation in two independent authenticated browsers, and the two-account relationship task lifecycle browser test.
+- `private_gallery_access_test.sql` now has 35 planned and counted assertions. New coverage checks that Sub/Slave cannot enable or disable sharing of their own gallery; a stale disabled permission row cannot revoke Top's access to the Sub/Slave gallery; and a Top-only `lock_gallery` action limits Sub/Slave access to Top's gallery without limiting Top's access to Sub/Slave's gallery.
+- This is fresh-database CI validation of the feature branch. It does not deploy any migration to staging and does not resolve the historical migration provenance discrepancies above.
+- PR #15 remains an unmerged draft targeting `staging`. No staging DDL, migration, grant, Auth setting or data change was made during this verification. `main` and production remain untouched.
