@@ -1,3 +1,13 @@
+## Latest exact-head verification — 13 December 2026, 21:37 UTC
+
+- Exact PR #22 head: `4759826a37983597b27ceb4efd95f00a141b829b`.
+- Pull-request workflow `49166653543` and push workflow `49166648128` both completed with overall **success** on this exact SHA. All three jobs passed in both workflows: database tests, frontend syntax, and Intelligence Edge Function type-check.
+- Database CI passed **51 pgTAP files / 907 assertions**, including the two independent authenticated-browser scenarios: private-gallery isolation and relationship/task lifecycle. Both browser tests completed successfully.
+- Candidate migration `20261212140000_asymmetric_gallery_authority.sql` encodes the intended asymmetric rule: the governing/undecided participant always retains access to the Sub/Slave gallery; the Sub/Slave cannot change permissions; a gallery lock only limits the Sub/Slave's access to the governing participant's gallery. The focused 35-assertion gallery test covers stale permission rows, role swaps, Ubestemt, blocks, and lock behavior.
+- Exact private-ID Connect remains distinct from public discovery. Candidate migration `20261213100000_require_visible_profiles_for_private_connect.sql` keeps hidden-profile lookup and invitation available by exact shared DOMINUS ID while requiring age assurance, active consent for both participants, and no mutual block. The test suite includes hidden-to-hidden lookup/invitation cases.
+- Read-only live-staging inspection confirms the newer asymmetric gallery migration is not yet reflected in the live function definition; live staging still has the older gallery-lock/permission behavior. The candidate correction is CI-validated, not deployed.
+- PR #22 remains draft, unmerged, and targeted at `staging`. The 5 historical ledger-name discrepancies, two duplicate ledger names, native schema-only parity, and live Auth leaked-password protection remain open. No staging DDL, migration, grants, Auth setting, `main`, or production deployment was changed.
+
 # DOMINUS private beta runbook
 
 ## Latest exact-head CI and release gate — 13 December 2026, 21:31 UTC
