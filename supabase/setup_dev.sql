@@ -18749,6 +18749,10 @@ on storage.objects for delete to authenticated
 using (
   bucket_id='relationship-task-evidence'
   and split_part(name,'/',3)=(select auth.uid())::text
+  and not exists (
+    select 1 from public.relationship_task_submissions s
+    where s.evidence_object_path=storage.objects.name
+  )
 );
 
 do $migration$
