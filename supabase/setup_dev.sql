@@ -18600,7 +18600,7 @@ begin
   select * into v_task from public.relationship_tasks
   where id=target_task_id and assigned_to=auth.uid()
   for update;
-  if not found or v_task.status<>'proposed' or not v_task.approval_required then
+  if not found or v_task.status<>'proposed' then
     raise exception 'Task not found, not assigned to this user, or no longer awaiting a response';
   end if;
   perform set_config('dominus.task_decline_rpc','on',true);
