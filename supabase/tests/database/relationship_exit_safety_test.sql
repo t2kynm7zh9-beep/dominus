@@ -391,25 +391,25 @@ select extensions.is(
  'the paused relationship is ended by Top despite the block'
 );
 
--- The second scenario reverses the blocker: Top pauses the relationship,
--- then Sub/Slave blocks Top and independently exits.
+-- The second scenario uses the still-consented original participant as
+-- invitee: Top pauses the relationship, then Sub/Slave blocks Top and exits.
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
 values (
  '69100000-0000-4000-8000-000000000003',
  '68100000-0000-4000-8000-000000000003',
- '68100000-0000-4000-8000-000000000002',
+ '68100000-0000-4000-8000-000000000001',
  'pending','dominant','slave'
 );
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 update public.relationships set status='active'
 where id='69100000-0000-4000-8000-000000000003';
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 update public.relationships set status='paused'
 where id='69100000-0000-4000-8000-000000000003';
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
 insert into public.blocks(blocker_id,blocked_id)
-values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000003');
+values ('68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000003');
 select extensions.is(
  public.end_relationship('69100000-0000-4000-8000-000000000003'),
  'ended',
