@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(41);
+select extensions.plan(49);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -57,6 +57,17 @@ select extensions.ok(has_table_privilege('authenticated','public.blocks','delete
 select extensions.ok(has_table_privilege('authenticated','public.reports','insert'), 'authenticated can submit reports subject to RLS');
 select extensions.ok(not has_table_privilege('authenticated','public.reports','update'), 'authenticated cannot change report status');
 select extensions.ok(not has_table_privilege('authenticated','public.reports','delete'), 'authenticated cannot delete reports');
+
+-- Relationship state is writable only through the three guarded workflow fields.
+-- Identity and system-managed timestamps must never be directly client-editable.
+select extensions.ok(has_column_privilege('authenticated','public.relationships','status','UPDATE'), 'authenticated can request guarded relationship state transitions');
+select extensions.ok(has_column_privilege('authenticated','public.relationships','initiator_relation_role','UPDATE'), 'authenticated can request guarded initiator role changes');
+select extensions.ok(has_column_privilege('authenticated','public.relationships','invitee_relation_role','UPDATE'), 'authenticated can request guarded invitee role changes');
+select extensions.ok(not has_column_privilege('authenticated','public.relationships','id','UPDATE'), 'authenticated cannot rewrite relationship identity');
+select extensions.ok(not has_column_privilege('authenticated','public.relationships','initiator_id','UPDATE'), 'authenticated cannot change the relationship initiator');
+select extensions.ok(not has_column_privilege('authenticated','public.relationships','invitee_id','UPDATE'), 'authenticated cannot change the relationship invitee');
+select extensions.ok(not has_column_privilege('authenticated','public.relationships','created_at','UPDATE'), 'authenticated cannot rewrite relationship creation time');
+select extensions.ok(not has_column_privilege('authenticated','public.relationships','accepted_at','UPDATE') and not has_column_privilege('authenticated','public.relationships','ended_at','UPDATE'), 'authenticated cannot forge system-managed relationship timestamps');
 
 -- Internal helper functions are not directly callable by browser users.
 select extensions.ok(not has_function_privilege('authenticated','public.is_age_verified(uuid)','execute'), 'age verification helper is private');
