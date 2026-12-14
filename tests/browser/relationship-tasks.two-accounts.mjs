@@ -1118,13 +1118,39 @@ try {
   await pageB.locator("#tab-dynamic").click();
   const blockedRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
   await blockedRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
+  await pageB.evaluate(() => {
+    const client = window.dominusSupabase;
+    const originalRpc = client.rpc.bind(client);
+    client.rpc = async (functionName, args, options) => {
+      const result = await originalRpc(functionName, args, options);
+      if (functionName === "end_relationship") {
+        window.__dominusExitRpcTrace = {
+          args,
+          data: result.data,
+          error: result.error ? {
+            code: result.error.code,
+            message: result.error.message,
+            details: result.error.details,
+            hint: result.error.hint
+          } : null
+        };
+      }
+      return result;
+    };
+  });
   pageB.once("dialog", dialog => dialog.accept());
   await blockedRelationshipCard.getByRole("button", { name: "Afslut relation" }).click();
   await pageB.waitForFunction(async id => {
     const { data, error } = await window.dominusSupabase.from("relationships")
       .select("status").eq("id", id).single();
     return !error && data?.status === "ended";
-  }, relationshipId, { timeout: 15000 });
+  }, relationshipId, { timeout: 15000 }).catch(async () => {
+    const diagnostic = await pageB.evaluate(() => ({
+      rpc: window.__dominusExitRpcTrace || null,
+      status: document.getElementById("dynamicStatus")?.textContent || null
+    }));
+    throw new Error("Relationship exit UI did not persist. Diagnostic: " + JSON.stringify(diagnostic));
+  });
   const endedBySub = await pageB.evaluate(async relationshipId => {
     const { data, error } = await window.dominusSupabase.from("relationships")
       .select("status").eq("id", relationshipId).single();
