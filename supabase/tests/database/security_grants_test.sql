@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(49);
+select extensions.plan(51);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -83,6 +83,17 @@ select extensions.ok(has_function_privilege('authenticated','public.can_view_pro
 select extensions.ok(has_function_privilege('authenticated','public.can_create_own_profile()','execute'), 'authenticated can call the own-profile creation helper');
 select extensions.ok(has_function_privilege('authenticated','public.can_submit_profile_consent()','execute'), 'authenticated can call the consent eligibility helper');
 select extensions.ok(has_function_privilege('authenticated','public.can_publish_own_profile()','execute'), 'authenticated can call the own-profile publication helper');
+
+select extensions.ok(
+  (select prosecdef and coalesce(proconfig, '{}'::text[]) @> array['search_path=""']
+   from pg_proc where oid='public.guard_relationship_state()'::regprocedure),
+  'relationship state trigger is SECURITY DEFINER with an empty search_path'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.guard_relationship_state()','execute')
+  and not has_function_privilege('authenticated','public.guard_relationship_state()','execute'),
+  'relationship state trigger cannot be invoked directly by browser roles'
+);
 
 -- SECURITY DEFINER and trigger functions must use an empty search_path.
 select extensions.ok(
