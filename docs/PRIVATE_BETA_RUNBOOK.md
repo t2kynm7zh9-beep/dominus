@@ -1,8 +1,22 @@
 # Current release decision — 14 December 2026
 
-**Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** The exact current candidate documentation head `836f339e45583aaaef6fd362dd981445aaae4483` passed both push and pull-request workflows. Each exact-head workflow passed frontend syntax, Intelligence Edge Function type-check, migration immutability, generated-bootstrap parity, 51 pgTAP files / 946 assertions, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser scenario.
+**Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** Latest application/security code head `669e6072c743914a1d500092c5706625d38ad6bf` passed both push workflow `49402541869` and pull-request workflow `49402552231`; all three jobs passed in both workflows. The PR database job reports 51 pgTAP files / 947 tests, migration immutability, generated-bootstrap parity, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser scenario. The two browser scenarios passed, including Help/navigation, Connect/chat/realtime, online visibility, private physical Roulette, boundary-list withdrawal, task lifecycle, consent withdrawal, block/exit, durable revocation after unblock, and relationship-only profile photos.
 
 The CI result validates the candidate on an isolated local Supabase stack only. It does not deploy candidate SQL or establish live staging parity. The current read-only staging inventory is 124 migration-ledger rows / 122 distinct names; candidate source has 160 migration files; 117 normalized names are shared, 43 candidate names have no ledger-name match, five ledger names have no candidate source filename, two names are duplicated, and only five exact version matches were found. Historical migration provenance and a native schema-only comparison are still required. Do not repair the ledger or apply migrations based on these counts.
+
+## Exact-head and migration-provenance update — 14 December 2026
+
+The latest code head above is independently green on both push and PR workflows. The PR browser log confirms 947 successful pgTAP tests across 51 files. This is a clean-install candidate test, not a live staging upgrade test.
+
+A fresh read-only inventory confirms:
+- Candidate branch: 160 migration files.
+- Live staging ledger: 124 rows / 122 distinct names.
+- 117 normalized names are shared; 43 candidate filenames have no normalized ledger-name match; five ledger names have no candidate source filename; two ledger names are duplicated (`refine_chat_history_rls` and `remove_chat_help_bypass`).
+- Only five candidate migration filename versions exactly match a live ledger version. Version mismatch alone does not establish missing SQL effects; names and versions must be reconciled against source history and schema state.
+
+One specific discrepancy now has stronger provenance: live ledger version `20261205145336` is named `202612050024_restrict_ruleset_trigger_function`, while the candidate file is `202612050024_restrict_ruleset_guard_execution.sql`. Git commit `d095e1b81826863e102a1323658c0d9e15532d52` introduced the exact three-line revoke statement now in that candidate file. This supports a likely rename/name-mapping explanation for this one pair, but does not prove the live applied SQL checksum because the ledger does not store the original SQL body. The other four ledger-only names still need historical source provenance.
+
+No ledger repair, migration replay, schema DDL, grants, Auth changes, staging data changes, `main`, or production changes were made. Do not run `supabase db push`, migration repair, or bulk DDL until the remaining mappings and a native schema-only comparison are complete.
 
 Additional live release blockers remain: Supabase Auth leaked-password protection is disabled; the authenticated-executable SECURITY DEFINER functions have not all received a documented per-function authorization review; candidate block-aware Connect, relationship, task, gallery, Roulette and revocation protections are not yet deployed to staging; and email confirmation, redirect allowlists, rate limits, backups, monitoring and incident alerts still require live-project verification. Privacy notice, terms, GDPR/DPIA, retention/deletion, moderation ownership, backup restoration, and the real-device iPhone walkthrough are also not signed off.
 
