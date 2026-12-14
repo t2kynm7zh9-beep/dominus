@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(23);
+select extensions.plan(25);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -225,6 +225,17 @@ select extensions.is(
 select extensions.is(
  public.cancel_relationship_schedule_item(current_setting('test.schedule_block_cancel')::uuid),
  'cancelled','either participant can cancel a pending schedule item after a block'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_schedule_items
+  where relationship_id='91000000-0000-4000-8000-000000000001'),
+ 0,'the blocked participant cannot read shared schedule history after revocation'
+);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::integer from public.relationship_schedule_items
+  where relationship_id='91000000-0000-4000-8000-000000000001'),
+ 0,'the blocker also loses shared schedule history after durable revocation'
 );
 
 reset role;
