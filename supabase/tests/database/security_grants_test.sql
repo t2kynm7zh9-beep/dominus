@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(52);
+select extensions.plan(53);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -59,6 +59,11 @@ select extensions.ok(not has_table_privilege('authenticated','public.reports','u
 select extensions.ok(not has_table_privilege('authenticated','public.reports','delete'), 'authenticated cannot delete reports');
 
 -- Relationship state is writable only through the three guarded workflow fields.
+select extensions.ok(
+  not has_table_privilege('authenticated','public.relationships','INSERT')
+  and not has_table_privilege('authenticated','public.relationships','DELETE'),
+  'authenticated cannot create or delete relationship rows outside the guarded invitation workflow'
+);
 -- Identity and system-managed timestamps must never be directly client-editable.
 select extensions.ok(has_column_privilege('authenticated','public.relationships','status','UPDATE'), 'authenticated can request guarded relationship state transitions');
 select extensions.ok(has_column_privilege('authenticated','public.relationships','initiator_relation_role','UPDATE'), 'authenticated can request guarded initiator role changes');
