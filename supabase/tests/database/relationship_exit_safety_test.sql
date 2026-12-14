@@ -348,18 +348,26 @@ select extensions.throws_ok(
 -- The first scenario has Top pause the relationship; the other participant blocks,
 -- then Top must still be able to leave.
 reset role;
+insert into auth.users (
+ id,aud,role,email,encrypted_password,email_confirmed_at,
+ raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values ('68100000-0000-4000-8000-000000000004','authenticated','authenticated','exit-sub-second@example.test','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
 insert into public.age_assurance(user_id,provider,status,verified_at)
-values ('68100000-0000-4000-8000-000000000003','test-fixture','verified',now());
+values
+ ('68100000-0000-4000-8000-000000000003','test-fixture','verified',now()),
+ ('68100000-0000-4000-8000-000000000004','test-fixture','verified',now());
 insert into public.profile_consents(user_id,purpose,consent_text_version)
-values ('68100000-0000-4000-8000-000000000003','sensitive_profile','exit-safety-v1');
+values
+ ('68100000-0000-4000-8000-000000000003','sensitive_profile','exit-safety-v1'),
+ ('68100000-0000-4000-8000-000000000004','sensitive_profile','exit-safety-v1');
 insert into public.profiles(id,handle,display_name,role,is_visible)
-values ('68100000-0000-4000-8000-000000000003','exit_safety_outsider','Exit Safety Other','dominant',true);
+values
+ ('68100000-0000-4000-8000-000000000003','exit_safety_outsider','Exit Safety Other','dominant',true),
+ ('68100000-0000-4000-8000-000000000004','exit_safety_sub_second','Exit Safety Second Sub','slave',true);
 insert into public.likes(sender_id,recipient_id)
 values
- ('68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000003'),
- ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000001'),
- ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000003'),
- ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000002');
+ ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000004'),
+ ('68100000-0000-4000-8000-000000000004','68100000-0000-4000-8000-000000000003');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
@@ -391,25 +399,25 @@ select extensions.is(
  'the paused relationship is ended by Top despite the block'
 );
 
--- The second scenario uses the still-consented original participant as
--- invitee: Top pauses the relationship, then Sub/Slave blocks Top and exits.
+-- The second scenario uses a fresh, fully consented participant with no
+-- pre-existing block: Top pauses, then Sub/Slave blocks Top and independently exits.
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
 values (
  '69100000-0000-4000-8000-000000000003',
  '68100000-0000-4000-8000-000000000003',
- '68100000-0000-4000-8000-000000000001',
+ '68100000-0000-4000-8000-000000000004',
  'pending','dominant','slave'
 );
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000004',true);
 update public.relationships set status='active'
 where id='69100000-0000-4000-8000-000000000003';
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 update public.relationships set status='paused'
 where id='69100000-0000-4000-8000-000000000003';
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000004',true);
 insert into public.blocks(blocker_id,blocked_id)
-values ('68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000003');
+values ('68100000-0000-4000-8000-000000000004','68100000-0000-4000-8000-000000000003');
 select extensions.is(
  public.end_relationship('69100000-0000-4000-8000-000000000003'),
  'ended',
