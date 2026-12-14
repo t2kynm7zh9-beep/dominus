@@ -1,3 +1,22 @@
+## Exact-head refresh — 14 December 2026, 13:xx CET
+
+This section supersedes earlier migration-count snapshots below. It is a read-only inventory; it does not authorize migration repair, DDL, deployment, or merge.
+
+- Current PR #22 head at time of audit: `8369e419088540135ea11b351def7c4be75c21f8`; PR is open, draft, unmerged, and targets `staging`.
+- Exact-head pull-request workflow `49359230919` completed successfully. The three required CI jobs passed, including database tests, frontend syntax, and Intelligence Edge Function type-check.
+- Candidate migration tree: **160 SQL migration files** total: 31 already on the `staging` base plus 129 candidate-only forward migration files.
+- Live staging ledger: **124 records**, **122 distinct normalized names**.
+- Normalizing timestamp prefixes and `.sql` suffixes on both sides gives **116 shared names**, **44 candidate names without a normalized live-ledger match**, and **6 live-ledger names without a normalized candidate filename**.
+- The six live-ledger names without a candidate filename are: `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, `plus_self_declaration`, `restrict_ruleset_trigger_function`, and `slave_roulette_access_policy_hardening`.
+- Two names are duplicated in the live ledger: `refine_chat_history_rls` (versions `20261207111632`, `20261207112554`) and `remove_chat_help_bypass` (versions `20261210194130`, `20261210194700`).
+- The 44 candidate-only names are a lexical discrepancy list, not proof that SQL effects are absent. Likewise, a name match is not proof of SQL equivalence. Original migration SQL provenance and a native schema-only comparison are still required.
+- The exact-head CI success is isolated clean-database evidence. It does not prove that the live staging database matches the candidate tree.
+- No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+The earlier section dated 14 December 2026, 18:25 CET refers to a different candidate snapshot and has stale counts; this refresh is the current inventory for the head above. Re-run the inventory after any subsequent PR commit before using these counts for a release decision.
+
+---
+
 # Staging migration reconciliation
 
 ## Exact-head update — 14 December 2026, 18:25 CET
