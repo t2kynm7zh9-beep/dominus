@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(51);
+select extensions.plan(52);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -139,6 +139,53 @@ select extensions.ok(
   (select prosecdef and coalesce(proconfig, '{}'::text[]) @> array['search_path=""']
    from pg_proc where oid='public.close_chats_for_user()'::regprocedure),
   'automatic chat closure helper is SECURITY DEFINER with an empty search_path'
+);
+
+
+-- Every relationship-control SECURITY DEFINER function introduced or hardened
+-- for the closed-beta candidate must keep an empty search_path. These functions
+-- bypass RLS, so a future migration must not silently reintroduce a writable
+-- schema lookup path.
+select extensions.ok(
+  (
+    select count(*) = 26
+       and coalesce(bool_and(
+         p.prosecdef
+         and coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""']
+       ), false)
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any(array[
+        'add_relationship_points',
+        'apply_relationship_point_action',
+        'get_relationship_points_state',
+        'revoke_relationship_point_action',
+        'request_permission_to_ask',
+        'request_relationship_permission',
+        'respond_permission_to_ask',
+        'respond_relationship_permission',
+        'revise_relationship_permission_request',
+        'set_relationship_gallery_access',
+        'current_relationship_control_settings',
+        'get_my_roulette_task_states',
+        'request_relationship_role_change',
+        'respond_relationship_role_change',
+        'respond_relationship_ruleset',
+        'set_submissive_chat_silence',
+        'update_relationship_display_names',
+        'update_submissive_chat_controls',
+        'set_relationship_online_visibility',
+        'guard_relationship_blocked_write',
+        'propose_relationship_schedule_item',
+        'respond_relationship_schedule_item',
+        'cancel_relationship_schedule_item',
+        'complete_relationship_schedule_item',
+        'guard_chat_message_insert',
+        'guard_relationship_state'
+      ])
+  ),
+  'all 26 relationship-control SECURITY DEFINER functions use an empty search_path'
 );
 
 select * from extensions.finish();
