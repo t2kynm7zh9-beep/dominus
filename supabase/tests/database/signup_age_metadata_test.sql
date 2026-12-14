@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(6);
+select extensions.plan(7);
 
 select extensions.ok(
   not exists (
@@ -33,6 +33,17 @@ select extensions.is(
   'user-editable signup metadata cannot create age assurance'
 );
 
+-- Simulate a legacy self-declaration that still contains a DOB.
+insert into public.age_assurance(user_id, provider, status, verified_at, expires_at, date_of_birth)
+values (
+  '93000000-0000-4000-8000-000000000001',
+  'self_declaration',
+  'verified',
+  now(),
+  null,
+  date '1990-01-01'
+);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
 select extensions.is(public.declare_adult(),true,
@@ -42,6 +53,11 @@ select extensions.is(
   (select provider from public.age_assurance where user_id='93000000-0000-4000-8000-000000000001'),
   'self_declaration',
   'the declaration is attributed only to the signed-in user'
+);
+select extensions.is(
+  (select date_of_birth from public.age_assurance where user_id='93000000-0000-4000-8000-000000000001'),
+  null::date,
+  'the checkbox-only declaration clears any legacy date of birth'
 );
 select extensions.ok(
   not has_function_privilege('authenticated','public.declare_adult(date)','EXECUTE'),
