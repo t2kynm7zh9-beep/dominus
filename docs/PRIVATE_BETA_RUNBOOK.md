@@ -162,3 +162,25 @@ A non-empty diff must be reviewed and classified; do not auto-apply it. This com
 ## Release decision record
 
 Do not mark the beta as approved until every unchecked entry gate has an owner, evidence, and explicit sign-off. CI green is necessary but does not establish live staging parity, live Auth configuration, legal readiness, or operational readiness.
+
+## Exact-head verification and migration inventory refresh — 14 December 2026
+
+Candidate head: `b51c234dc6fb19250d2a440ba76c1db80781539e`.
+
+- Push workflow `49399310933` and pull-request workflow `49399325505` both completed successfully on this exact head.
+- All three jobs passed in both workflows: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The PR database job passed 51 pgTAP files / 946 assertions, migration immutability, generated-bootstrap parity for all 160 ordered candidate migrations, private-gallery isolation in two independent authenticated browsers, and relationship/task lifecycle in two independent authenticated browsers.
+- The three latest candidate migrations add current-age checks and safe refusal/cancellation behavior to schedule workflows, hide schedule history after durable block revocation, and enforce age/consent/block eligibility in the relationship-state trigger. Their behavior is covered by the current database suite; the exact-head CI result above is the validation evidence.
+- This remains clean-install CI on an isolated local Supabase stack. It does not prove that the live staging schema contains these changes.
+
+Read-only migration inventory refresh against live staging:
+
+- Candidate branch: 160 migration files.
+- Live staging ledger: 124 rows / 122 distinct names.
+- A simple normalized-name comparison finds 116 names on both sides, 44 candidate names without a ledger-name match, and 6 ledger names without a candidate filename.
+- The two duplicate ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`.
+- Only 5 candidate migration versions exactly match a live ledger version.
+
+The normalized-name comparison is an inventory aid only. It does not establish that unmatched entries are missing SQL effects, nor that similarly named entries are equivalent. The differences require historical SQL provenance and a native schema-only comparison before any migration repair or deployment. Do not run `supabase db push`, migration repair, or apply candidate DDL to live staging on the basis of these counts.
+
+No live staging schema, grants, migration ledger, data, Auth setting, `main`, or production resource was changed by this verification. PR #22 remains draft/unmerged; beta remains **NOT APPROVED** until all entry gates are closed and signed off.
