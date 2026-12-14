@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(70);
+select extensions.plan(74);
 
 create function pg_temp.try_update_top_control_settings() returns integer
 language plpgsql
@@ -542,6 +542,27 @@ select extensions.is(
   where relationship_id='67000000-0000-4000-8000-000000000001'),
  current_setting('test.points_before_roulette_decline'),
  'declining Roulette under an accepted points ruleset does not automatically deduct points'
+);
+
+-- A durable block must stop both point mutations and hide historical point data.
+select extensions.lives_ok(
+ $q$insert into public.blocks(blocker_id,blocked_id) values(auth.uid(),'66000000-0000-4000-8000-000000000001')$q$,
+ 'a participant can independently block the other participant'
+);
+select extensions.throws_ok(
+ $q$select public.add_relationship_points('67000000-0000-4000-8000-000000000001',1,'After block attempt')$q$,
+ 'P0001','Relationship access is unavailable',
+ 'point entries cannot be added after a durable relationship block'
+);
+select extensions.throws_ok(
+ $q$select public.apply_relationship_point_action('67000000-0000-4000-8000-000000000001','punishment','hide_online','After block attempt',30,'{}'::jsonb)$q$,
+ 'P0001','Relationship access is unavailable',
+ 'point actions cannot be applied after a durable relationship block'
+);
+select extensions.ok(
+ not exists(select 1 from public.relationship_point_entries where relationship_id='67000000-0000-4000-8000-000000000001')
+ and not exists(select 1 from public.relationship_point_actions where relationship_id='67000000-0000-4000-8000-000000000001'),
+ 'both point history and point actions become unreadable after a durable block'
 );
 
 reset role;
