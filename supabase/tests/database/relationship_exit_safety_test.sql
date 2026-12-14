@@ -343,10 +343,6 @@ select extensions.throws_ok(
  'a non-participant cannot end another users relationship'
 );
 
-reset role;
-select * from extensions.finish();
-rollback;
-
 
 -- Separate paused relationships verify that either role can exit after a block.
 -- The first scenario has Top pause the relationship; the other participant blocks,
@@ -423,3 +419,7 @@ select extensions.is(
  'ended',
  'the second paused relationship is ended by Sub/Slave despite the block'
 );
+
+reset role;
+select * from extensions.finish();
+rollback;
