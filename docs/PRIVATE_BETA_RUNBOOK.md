@@ -1,3 +1,17 @@
+# Current release decision — 14 December 2026
+
+**Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** The exact current candidate documentation head `836f339e45583aaaef6fd362dd981445aaae4483` passed both push and pull-request workflows. Each exact-head workflow passed frontend syntax, Intelligence Edge Function type-check, migration immutability, generated-bootstrap parity, 51 pgTAP files / 946 assertions, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser scenario.
+
+The CI result validates the candidate on an isolated local Supabase stack only. It does not deploy candidate SQL or establish live staging parity. The current read-only staging inventory is 124 migration-ledger rows / 122 distinct names; candidate source has 160 migration files; 117 normalized names are shared, 43 candidate names have no ledger-name match, five ledger names have no candidate source filename, two names are duplicated, and only five exact version matches were found. Historical migration provenance and a native schema-only comparison are still required. Do not repair the ledger or apply migrations based on these counts.
+
+Additional live release blockers remain: Supabase Auth leaked-password protection is disabled; the authenticated-executable SECURITY DEFINER functions have not all received a documented per-function authorization review; candidate block-aware Connect, relationship, task, gallery, Roulette and revocation protections are not yet deployed to staging; and email confirmation, redirect allowlists, rate limits, backups, monitoring and incident alerts still require live-project verification. Privacy notice, terms, GDPR/DPIA, retention/deletion, moderation ownership, backup restoration, and the real-device iPhone walkthrough are also not signed off.
+
+A read-only catalog pass found all 35 public tables have RLS enabled. Seven tables have no policies and no direct grants to `anon` or `authenticated`; preserve that fail-closed state unless an explicit access design is approved. The 62 authenticated-executable SECURITY DEFINER functions each had a fixed empty `search_path`, referenced `auth.uid()`, and were not executable by `anon`; this inventory does not replace function-by-function review.
+
+**Do not change `main`, production, live staging DDL, grants, Auth settings or migration history during this candidate review.** Live staging requires a separately approved deployment plan after provenance, schema parity and the security gates are closed.
+
+---
+
 ## Follow-up audit — Connect response eligibility gap — 13 December 2026, 22:12 UTC
 
 - Read-only live-staging inspection confirms `respond_to_relationship_invitation(uuid,text,text,text)` still lacks a final eligibility recheck before accepting or countering an invitation. The live `relationships_guard_state` trigger only enforces state-transition/role authority and does not check both participants' age assurance, active profile consent, or mutual blocks.
@@ -67,7 +81,7 @@
 - Supabase currently reports leaked-password protection disabled. This remains an owner/dashboard action; no Auth setting was changed.
 
 
-Status: prepared for a closed, invite-only beta. This document does not authorize deployment.
+Status: **NOT APPROVED for beta or deployment.** The checklist below is an entry-gate record; unchecked items remain blockers. This document does not authorize deployment.
 
 ## Latest exact-head CI — 13 December 2026
 
