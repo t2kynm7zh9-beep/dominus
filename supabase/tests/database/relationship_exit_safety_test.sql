@@ -391,8 +391,8 @@ select extensions.is(
  'the paused relationship is ended by Top despite the block'
 );
 
--- The second scenario reverses the roles: the Sub/Slave participant pauses
--- only through the governing partner, is blocked, and then independently exits.
+-- The second scenario reverses the blocker: Top pauses the relationship,
+-- then Sub/Slave blocks Top and independently exits.
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
 values (
