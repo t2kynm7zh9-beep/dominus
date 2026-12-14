@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-This report records a read-only comparison between candidate branch `release-candidate/staging-clean-2026-12-13` at code head `669e6072c743914a1d500092c5706625d38ad6bf` and the live staging migration inventory returned by Supabase. It does not modify the database or migration ledger.
+This report records a read-only comparison between candidate branch `release-candidate/staging-clean-2026-12-13` and the live staging migration inventory returned by Supabase. The migration inventory was refreshed after the candidate DOB-cleanup migration was added. It does not modify the database or migration ledger.
 
 **Do not run `supabase db push`, `supabase migration repair`, `apply_migration`, `db reset --linked`, or any bulk DDL against staging as a consequence of this report.** A name/version inventory is not proof of SQL equivalence or schema parity.
 
@@ -14,7 +14,7 @@ This report records a read-only comparison between candidate branch `release-can
 | Live migration ledger rows | 124 |
 | Distinct normalized live names | 122 |
 | Names present on both sides | 117 |
-| Candidate filenames without a normalized live-name match | 43 |
+| Candidate filenames without a normalized live-name match | 44 |
 | Live names without a candidate source filename | 5 |
 | Exact candidate filename-version matches in live ledger | 5 |
 | Duplicate live normalized names | 2 (two rows each) |
@@ -84,6 +84,7 @@ These 43 files need classification as candidate-only, renamed/squashed historica
 20261214100000_revalidate_schedule_age_and_preserve_refusal.sql
 20261214110000_revoke_schedule_history_read_after_block.sql
 20261214120000_enforce_relationship_state_eligibility.sql
+20261214130000_clear_legacy_self_declared_birth_dates.sql
 ```
 
 Many of these are recent candidate hardening migrations and are expected not to be present in the older live staging ledger. The older entries in this list still need explicit classification; do not assume every mismatch is a pending deployment.
@@ -108,9 +109,24 @@ Live ledger version `20261205145336` is named `202612050024_restrict_ruleset_tri
 revoke all on function public.guard_relationship_ruleset_context() from public, anon, authenticated;
 ```
 
-Git commit `d095e1b81826863e102a1323658c0d9e15532d52` introduced this exact statement. This supports a likely rename/name-mapping explanation for this one pair. It does not prove the exact SQL body applied to staging because the live migration ledger does not store a checksum or original SQL body.
+Git commit `d095e1b81826863e102a1323658c0d9e15532d52` introduced this same executable statement. The live ledger's `statements` column stores the applied SQL text; a read-only query confirmed that the `REVOKE ALL ON FUNCTION` statement matches, although the comments differ. This is now a verified SQL-effect mapping for this pair, not merely a filename guess.
 
 The next live ledger entry, version `20261205145854`, is named `202612050025_restrict_ruleset_trigger_function_execute`; the candidate has `202612050025_restrict_ruleset_trigger_function_execute.sql`. The names align after normalization, but the live ledger version is different from the candidate filename version.
+
+## Applied SQL-body comparison — read-only follow-up
+
+The live `supabase_migrations.schema_migrations` table has a `statements text[]` column. The original applied SQL is therefore available for direct comparison; the earlier assumption that the ledger lacked the SQL body was incorrect and is superseded by this section.
+
+Verified comparisons:
+- `slave_roulette_access_policy_hardening` (live version `20261209122836`) has the same policy SQL body as candidate file `20261209190000_slave_roulette_access_policy.sql`; the migration was renamed/re-timestamped in the candidate.
+- Both rows named `refine_chat_history_rls` have identical SQL bodies (one distinct body hash across two rows). Candidate file `20261207140000_refine_chat_history_rls.sql` carries that same policy change.
+- Both rows named `remove_chat_help_bypass` have identical SQL bodies (one distinct body hash across two rows). Candidate file `20261211052000_remove_chat_help_bypass.sql` carries the same function removal.
+- The ruleset-trigger ledger row stores the same executable revoke statement as candidate file `202612050024_restrict_ruleset_guard_execution.sql`; only explanatory comments differ.
+- The live no-argument `public.declare_adult()` definition matches the candidate checkbox-only flow in `20261207210000_remove_untrusted_signup_age_metadata.sql`. Live staging confirms authenticated can execute this no-argument RPC, while the legacy date-argument RPC and `record_self_declared_age(uuid,date)` are not executable by authenticated or anon. The signup metadata trigger/handler is absent on live staging, matching the candidate's later removal.
+
+**A real privacy omission was found and corrected in the candidate:** live migration `checkbox_only_18_plus_declaration` includes a backfill that clears previously stored `date_of_birth` values for `provider='self_declaration'`. The candidate's corresponding checkbox-only migration removed the old signup handler and introduced the no-DOB flow, but omitted that bulk cleanup. Candidate migration `20261214130000_clear_legacy_self_declared_birth_dates.sql` now performs the same targeted cleanup. The database test was extended to seed a legacy self-declared DOB and verify that the checkbox-only declaration clears it. This new migration has not been applied to live staging.
+
+One residual definition difference remains for the legacy, non-executable `record_self_declared_age(uuid,date)` helper: the applied live helper and candidate helper bodies differ. The helper is not executable by browser roles on live staging, and the candidate revokes that access as well; the current UI uses `declare_adult()`, not the DOB helper. Keep this as a schema-parity item for dependency review rather than assuming it is a user-facing bypass.
 
 ## Duplicate ledger names
 
@@ -123,7 +139,7 @@ Both duplicate pairs require their original SQL and execution history to determi
 
 ## Required next evidence
 
-1. Recover the original SQL bodies or execution records for the four ledger-only migrations without candidate source files and both duplicate-name pairs.
+1. Map the retrieved SQL bodies for the four remaining ledger-only names to candidate files or document why no equivalent source exists; keep the non-executable DOB helper definition difference visible.
 2. Run a native schema-only comparison of the live staging project against a clean database built from this candidate, covering public schema objects, grants, RLS policies, functions, triggers, publications, and the custom Storage policies used by DOMINUS.
 3. Classify each candidate-only migration as unapplied, superseded/squashed, or already represented by a verified equivalent SQL change.
 4. Only after independent review, prepare a staged migration reconciliation plan with explicit forward-only steps and rollback/restore strategy.
