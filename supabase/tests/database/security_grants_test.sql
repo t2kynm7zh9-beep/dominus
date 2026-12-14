@@ -149,6 +149,7 @@ select extensions.ok(
 select extensions.ok(
   (
     select count(*) = 26
+       and count(distinct p.proname) = 26
        and coalesce(bool_and(
          p.prosecdef
          and coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""']
