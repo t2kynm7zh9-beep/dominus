@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(11);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -64,6 +64,20 @@ set withdrawn_at=clock_timestamp()
 where user_id=auth.uid() and purpose='sensitive_profile' and withdrawn_at is null;
 
 select extensions.throws_ok(
+ $sql$update public.relationships set status='active' where id=current_setting('test.consent_relationship')::uuid$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'direct table updates cannot activate an invitation after profile consent is withdrawn'
+);
+
+select extensions.throws_ok(
+ $sql$update public.relationships set status='counter_proposed' where id=current_setting('test.consent_relationship')::uuid$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'direct table updates cannot create a counterproposal after profile consent is withdrawn'
+);
+
+select extensions.throws_ok(
  $sql$select public.respond_to_relationship_invitation(current_setting('test.consent_relationship')::uuid,'accept')$sql$,
  'P0001',
  'Both participants must remain age-verified, consenting and unblocked',
@@ -86,6 +100,13 @@ select extensions.lives_ok(
 select set_config('request.jwt.claim.sub','71100000-0000-4000-8000-000000000004',true);
 insert into public.blocks(blocker_id,blocked_id)
 values(auth.uid(),'71100000-0000-4000-8000-000000000003');
+
+select extensions.throws_ok(
+ $sql$update public.relationships set status='active' where id=current_setting('test.block_relationship')::uuid$sql$,
+ 'P0001',
+ 'Both participants must remain age-verified, consenting and unblocked',
+ 'direct table updates cannot activate an invitation after a block'
+);
 
 select extensions.throws_ok(
  $sql$select public.respond_to_relationship_invitation(current_setting('test.block_relationship')::uuid,'accept')$sql$,
