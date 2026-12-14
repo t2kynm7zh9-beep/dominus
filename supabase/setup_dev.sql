@@ -20083,7 +20083,6 @@ grant execute on function public.respond_relationship_schedule_item(uuid,text,te
 grant execute on function public.cancel_relationship_schedule_item(uuid) to authenticated;
 grant execute on function public.complete_relationship_schedule_item(uuid) to authenticated;
 
-
 -- ===== supabase/migrations/20261214110000_revoke_schedule_history_read_after_block.sql =====
 
 -- Schedule entries are shared relationship content. Keep historical entries
