@@ -65,8 +65,10 @@ begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into rel from public.relationships where id=target_relationship_id for update;
   if not found or rel.status<>'active'
-     or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.can_access_relationship_content(target_relationship_id)
+     or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.can_access_relationship_content(target_relationship_id)
      or not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id) then
     raise exception 'Both verified adults must remain in an active relationship';
@@ -152,8 +154,10 @@ begin
     raise exception 'Only an accepted one-time item that has started can be completed';
   end if;
   select * into rel from public.relationships where id=item.relationship_id for update;
-  if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id)
-     or not public.can_access_relationship_content(item.relationship_id)
+  if not found or rel.status<>'active' or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'An active relationship is required';
+  end if;
+  if not public.can_access_relationship_content(item.relationship_id)
      or not public.is_age_verified(rel.initiator_id)
      or not public.is_age_verified(rel.invitee_id) then
     raise exception 'Both verified adults must remain in an active relationship';
