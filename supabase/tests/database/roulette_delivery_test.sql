@@ -638,12 +638,12 @@ select extensions.throws_ok(
  'P0001','The relationship is no longer active',
  'a previously delivered Roulette task cannot be accepted after a block'
 );
+reset role;
 select extensions.ok(
  (select count(*)=0 from public.chat_messages where roulette_session_id=current_setting('test.blocked_unsent_session')::uuid)
  and (select count(*)=1 from public.chat_messages where roulette_session_id=current_setting('test.blocked_sent_session')::uuid),
  'blocking prevents new task delivery without deleting the already-sent chat record'
 );
-reset role;
 
 -- Closing the chat must block any new Roulette session.
 reset role;
