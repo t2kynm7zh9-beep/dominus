@@ -393,17 +393,18 @@ select extensions.is(
 
 -- The second scenario reverses the roles: the Sub/Slave participant pauses
 -- only through the governing partner, is blocked, and then independently exits.
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
 values (
  '69100000-0000-4000-8000-000000000003',
- '68100000-0000-4000-8000-000000000002',
  '68100000-0000-4000-8000-000000000003',
- 'pending','slave','dominant'
+ '68100000-0000-4000-8000-000000000002',
+ 'pending','dominant','slave'
 );
-select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
 update public.relationships set status='active'
 where id='69100000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
 update public.relationships set status='paused'
 where id='69100000-0000-4000-8000-000000000003';
 select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
