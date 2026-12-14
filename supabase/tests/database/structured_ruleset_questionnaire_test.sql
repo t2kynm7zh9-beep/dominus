@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(12);
+select extensions.plan(13);
 
 select extensions.ok(
   exists(select 1 from information_schema.columns where table_schema='public' and table_name='relationship_rulesets' and column_name='questionnaire_answers' and data_type='jsonb'),
@@ -34,6 +34,10 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('authenticated','public.guard_relationship_ruleset_questionnaire()','execute'),
   'authenticated users cannot invoke the internal questionnaire trigger function directly'
+);
+select extensions.ok(
+  position('auth.uid() is distinct from old.created_by' in pg_get_functiondef('public.guard_relationship_ruleset_questionnaire()'::regprocedure)) > 0,
+  'questionnaire author guard rejects a missing authenticated identity'
 );
 select extensions.ok(
   has_column_privilege('authenticated','public.relationship_rulesets','questionnaire_answers','UPDATE'),
