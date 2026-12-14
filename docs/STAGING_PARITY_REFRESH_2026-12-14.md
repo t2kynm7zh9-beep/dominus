@@ -1,5 +1,26 @@
 # DOMINUS — staging parity refresh
 
+## Exact-head verification — 14 December 2026, 20:10 UTC
+
+This section supersedes the earlier candidate-head and CI snapshots in this document. It records isolated CI evidence only; it does not authorize migration application, staging repair, merge, or deployment.
+
+- Exact PR #22 head: `e20a2b220c49403d7d26f2dc7b2238408d5f8faf`; PR remains **draft**, open, unmerged, and targets `staging`.
+- Push workflow `49379995814` and pull-request workflow `49380007366` both completed with overall **success** on this exact head. All three required jobs passed in both workflows: database tests, frontend syntax, and Intelligence Edge Function check.
+- The pull-request database job passed the migration immutability check: **129 new forward-only migrations**, with no existing migration modified or deleted.
+- Generated development bootstrap exactly matches all **160 ordered migrations**.
+- The pgTAP runner completed successfully: **50 database test files passed**, including `relationship_schedule_items_test.sql` with its 28 planned assertions. The new block cases reject schedule creation, acceptance, and completion after revocation while preserving decline and cancellation as refusal/exit actions.
+- Both independent-authenticated-browser scenarios passed:
+  - Private gallery: two fresh accounts; the second account could not read the first account's gallery metadata or download its private Storage object.
+  - Relationship/task lifecycle: two separate authenticated accounts; standalone Help, mobile navigation, direct Connect, realtime chat, role-governed online presence, private physical Roulette, reports, boundary consent withdrawal, task lifecycle, block/exit safety, and relationship-only profile-photo behavior all passed.
+- A focused source review also confirmed that exact DOMINUS-ID lookup uses a canonical full ID, is separate from public discovery, and intentionally permits a user to resolve a hidden profile only when the exact ID was shared. Age assurance, active profile consent, and mutual-block checks remain mandatory. The Connect invitation test covers hidden-to-hidden exact-ID invitations.
+- The SQL test quoting correction is present in the exact tested commit; the earlier intermediate correction commit did not change the file content and is not the validated head.
+
+These results are isolated clean-database CI evidence. They do **not** establish that the live Supabase staging schema matches the candidate. Historical migration provenance, native schema-only parity, the function-by-function authorization review, live Auth configuration, and owner-controlled device/privacy/legal checks remain release gates.
+
+No live staging DDL, grants, Auth setting, migration ledger, data, `main`, or production deployment was changed. PR #22 remains draft and unmerged.
+
+---
+
 **Audit date:** 14 December 2026  
 **Repository:** `t2kynm7zh9-beep/dominus`  
 **Candidate:** PR #22, `release-candidate/staging-clean-2026-12-13`  
