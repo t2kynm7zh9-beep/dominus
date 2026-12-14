@@ -2,7 +2,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(37);
+select extensions.plan(41);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -346,3 +346,80 @@ select extensions.throws_ok(
 reset role;
 select * from extensions.finish();
 rollback;
+
+
+-- Separate paused relationships verify that either role can exit after a block.
+-- The first scenario has Top pause the relationship; the other participant blocks,
+-- then Top must still be able to leave.
+reset role;
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values ('68100000-0000-4000-8000-000000000003','test-fixture','verified',now());
+insert into public.profile_consents(user_id,purpose,consent_text_version)
+values ('68100000-0000-4000-8000-000000000003','sensitive_profile','exit-safety-v1');
+insert into public.profiles(id,handle,display_name,role,is_visible)
+values ('68100000-0000-4000-8000-000000000003','exit_safety_outsider','Exit Safety Other','dominant',true);
+insert into public.likes(sender_id,recipient_id)
+values
+ ('68100000-0000-4000-8000-000000000001','68100000-0000-4000-8000-000000000003'),
+ ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000001'),
+ ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000003'),
+ ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000002');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values (
+ '69100000-0000-4000-8000-000000000002',
+ '68100000-0000-4000-8000-000000000001',
+ '68100000-0000-4000-8000-000000000003',
+ 'pending','dominant','slave'
+);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
+update public.relationships set status='active'
+where id='69100000-0000-4000-8000-000000000002';
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+update public.relationships set status='paused'
+where id='69100000-0000-4000-8000-000000000002';
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
+insert into public.blocks(blocker_id,blocked_id)
+values ('68100000-0000-4000-8000-000000000003','68100000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.end_relationship('69100000-0000-4000-8000-000000000002'),
+ 'ended',
+ 'Top can end a paused relationship after the other participant blocks Top'
+);
+select extensions.is(
+ (select status from public.relationships where id='69100000-0000-4000-8000-000000000002'),
+ 'ended',
+ 'the paused relationship is ended by Top despite the block'
+);
+
+-- The second scenario reverses the roles: the Sub/Slave participant pauses
+-- only through the governing partner, is blocked, and then independently exits.
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+insert into public.relationships(id,initiator_id,invitee_id,status,initiator_relation_role,invitee_relation_role)
+values (
+ '69100000-0000-4000-8000-000000000003',
+ '68100000-0000-4000-8000-000000000002',
+ '68100000-0000-4000-8000-000000000003',
+ 'pending','slave','dominant'
+);
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000003',true);
+update public.relationships set status='active'
+where id='69100000-0000-4000-8000-000000000003';
+update public.relationships set status='paused'
+where id='69100000-0000-4000-8000-000000000003';
+select set_config('request.jwt.claim.sub','68100000-0000-4000-8000-000000000002',true);
+insert into public.blocks(blocker_id,blocked_id)
+values ('68100000-0000-4000-8000-000000000002','68100000-0000-4000-8000-000000000003');
+select extensions.is(
+ public.end_relationship('69100000-0000-4000-8000-000000000003'),
+ 'ended',
+ 'Sub/Slave can end a paused relationship after blocking the other participant'
+);
+select extensions.is(
+ (select status from public.relationships where id='69100000-0000-4000-8000-000000000003'),
+ 'ended',
+ 'the second paused relationship is ended by Sub/Slave despite the block'
+);
