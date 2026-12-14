@@ -153,6 +153,7 @@ select extensions.ok(
        and coalesce(bool_and(
          p.prosecdef
          and coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""']
+         and not has_function_privilege('anon', p.oid, 'execute')
        ), false)
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
@@ -186,7 +187,7 @@ select extensions.ok(
         'guard_relationship_state'
       ])
   ),
-  'all 26 relationship-control SECURITY DEFINER functions use an empty search_path'
+  'all 26 relationship-control SECURITY DEFINER functions use an empty search_path and are not executable by anon'
 );
 
 select * from extensions.finish();
