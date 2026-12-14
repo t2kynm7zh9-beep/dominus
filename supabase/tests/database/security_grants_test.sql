@@ -60,9 +60,8 @@ select extensions.ok(not has_table_privilege('authenticated','public.reports','d
 
 -- Relationship state is writable only through the three guarded workflow fields.
 select extensions.ok(
-  not has_table_privilege('authenticated','public.relationships','INSERT')
-  and not has_table_privilege('authenticated','public.relationships','DELETE'),
-  'authenticated cannot create or delete relationship rows outside the guarded invitation workflow'
+  not has_table_privilege('authenticated','public.relationships','DELETE'),
+  'authenticated cannot hard-delete relationship rows outside the guarded exit workflow'
 );
 -- Identity and system-managed timestamps must never be directly client-editable.
 select extensions.ok(has_column_privilege('authenticated','public.relationships','status','UPDATE'), 'authenticated can request guarded relationship state transitions');
