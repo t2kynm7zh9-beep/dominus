@@ -1,5 +1,22 @@
 # Staging migration reconciliation
 
+## Exact-head update — 14 December 2026, 18:25 CET
+
+This snapshot supersedes older CI and inventory counts below where they differ. It records read-only evidence only; it does not authorize applying migrations or merging PR #22.
+
+- Exact PR #22 head: `6a3052beeefa5a46b6eea08fad5ae23e49c8c417`; PR remains **draft**, open, unmerged, and targets `staging`.
+- Push workflow `49344912836` and pull-request workflow `49344925355` both completed with overall **success** on this exact head. All three jobs passed: database tests, frontend syntax, and Intelligence Edge Function check.
+- Database log confirms **51 pgTAP files and 920 assertions**, ending with `All tests successful` and `Result: PASS`.
+- The same database job passed generated development-bootstrap parity, private-gallery isolation in two independent authenticated browsers, and relationship/task lifecycle in two independent authenticated browsers.
+- Candidate migration directory: **158 files**. Staging base branch: **31 files**. The candidate therefore adds **127 forward migration files** relative to the branch base; the CI migration-immutability job must continue to protect the 31 existing files.
+- Live staging ledger (read-only): **124 records**, **122 distinct names**. Normalizing timestamp prefixes and `.sql` suffixes yields **116 shared names**, **42 candidate filenames without a matching normalized ledger name**, and **6 ledger names without a matching normalized candidate filename**. These are lexical differences, not proof of unapplied effects or missing SQL provenance.
+- The six unmatched live ledger names are `202612050024_restrict_ruleset_trigger_function`, `18_plus_self_declaration`, `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, and `slave_roulette_access_policy_hardening`. Duplicate live names remain `refine_chat_history_rls` and `remove_chat_help_bypass`, each recorded under two versions.
+- The candidate includes the new forward migration `20261214100000_revalidate_schedule_age_and_preserve_refusal.sql`. It rechecks both participants' age assurance and relationship access before schedule creation/acceptance/completion while preserving decline and cancellation as refusal/exit actions. Its behavior is covered by the current clean-database test workflow, but live staging has not been changed.
+- No staging migration, DDL, grants, Auth setting, migration ledger, data, `main` branch, or production deployment was changed during this update.
+
+Still blocked: original SQL provenance for unmatched/duplicate ledger entries; native schema-only comparison of live staging with a clean candidate database; function-by-function authorization review; and live Auth configuration verification. Keep PR #22 draft and do not apply migrations until these gates are independently reviewed.
+
+
 ## Exact-head verification and corrected normalized migration inventory — 13 December 2026, 21:31 UTC
 
 - Exact PR #22 head: `e900a812ac79746628cd6eba916845bae992048e`; PR remains draft, open, unmerged, and targets `staging`.
