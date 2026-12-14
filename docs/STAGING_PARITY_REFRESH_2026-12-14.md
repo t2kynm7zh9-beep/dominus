@@ -126,3 +126,22 @@ Candidate application/security head: `e5edd32cd3d0b8db4f6ce7035535ac372a9e2989` 
 - Both independent-authenticated-browser scenarios passed. Gallery isolation verified that a second account cannot read another account's gallery metadata or private Storage object. Relationship/task lifecycle covered direct Connect, realtime chat, role-governed online presence, private physical Roulette, reports, boundary consent withdrawal, task acceptance/completion/decline, block/exit safety, and relationship-only profile-photo behavior.
 
 This is exact-head isolated CI evidence only. It does not resolve the live migration-history provenance or native schema-only parity gates, and it does not authorize applying migrations, repairing the live ledger, merging PR #22, or deploying. No live staging DDL, grants, Auth settings, migration ledger, data, `main`, or production resource was changed.
+
+
+## Migration inventory refresh — current PR head, 14 December 2026
+
+A fresh read-only comparison was run against candidate commit `ca564f8eaa2be5a9305ba904446541d655f68c39` and the live staging `schema_migrations` ledger. The comparison normalizes 12- or 14-digit timestamp prefixes in candidate filenames and ledger names; it does not infer SQL equivalence.
+
+| Inventory | Count |
+|---|---:|
+| Candidate migration files | 160 |
+| Live ledger rows | 124 |
+| Distinct normalized live-ledger names | 122 |
+| Normalized names represented on both sides | 117 |
+| Candidate names without a normalized ledger-name match | 43 |
+| Live ledger names without a candidate source filename | 5 |
+| Exact candidate filename-version matches in live ledger | 5 |
+
+The five ledger-only normalized names remain: `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, `restrict_ruleset_trigger_function`, and `slave_roulette_access_policy_hardening`. The two duplicated ledger names remain `refine_chat_history_rls` and `remove_chat_help_bypass`.
+
+The 43 candidate-only names are forward additions or name mismatches and are not, by themselves, proof that their SQL effects are absent. The five exact version matches are likewise not sufficient to establish whole-schema parity. Recover SQL provenance and perform the native schema-only comparison before any migration repair or deployment. This audit was read-only; no live schema, grants, migration ledger, Auth settings, data, `main`, or production resource was changed.
