@@ -4,6 +4,7 @@
   const status = document.getElementById("dynamicStatus");
   if (!host || !status) return;
   let user = null, relationships = [], visibleProfiles = [], roleChangeRequests = [], roleChangeLoadError = false, selectedRelationshipId = null, busy = false;
+  const endingRelationshipIds = new Set();
   let loadSequence = 0, roleChangeChannel = null, roleChangeChannelUserId = null, taskChannel = null, taskChannelUserId = null, controlRoomSequence = 0;
 
   const el = (tag, cls, value) => {
@@ -2151,8 +2152,11 @@
   }
 
   async function updateRelationship(id,state,rolePair=null) {
-    if (!user || busy) return;
-    if (state === "ended" && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
+    const isExit = state === "ended";
+    // A participant's independent right to leave must not be blocked by an
+    // unrelated in-flight task, schedule, permission or ruleset request.
+    if (!user || (busy && !isExit) || (isExit && endingRelationshipIds.has(id))) return;
+    if (isExit && !window.confirm("Afslut relationen? Det kan ikke fortrydes.")) return;
     const requestedUserId=user.id;
     const current = relationships.find(r=>r.id===id);
     if (!current) return;
@@ -2164,7 +2168,8 @@
         return;
       }
     }
-    busy = true;
+    if (isExit) endingRelationshipIds.add(id);
+    else busy = true;
     try {
       let error = null;
       if (["active","counter_proposed","accept_counter","declined"].includes(state)) {
@@ -2216,7 +2221,8 @@
     } catch {
       if(user?.id===requestedUserId) say("Handlingen kunne ikke gennemføres på grund af en forbindelsesfejl. Dine valg er ikke bekræftet – prøv igen.","error");
     } finally {
-      busy=false;
+      if (isExit) endingRelationshipIds.delete(id);
+      else busy=false;
     }
   }
 
