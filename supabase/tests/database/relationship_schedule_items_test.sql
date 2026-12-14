@@ -180,15 +180,15 @@ where user_id='90000000-0000-4000-8000-000000000002';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.propose_relationship_schedule_item(
+ $sql$select public.propose_relationship_schedule_item(
  '91000000-0000-4000-8000-000000000001','appointment','Mangler alder','Må ikke oprettes.',
- now()+interval '2 days',null,'none',null)$,
+ now()+interval '2 days',null,'none',null)$sql$,
  'P0001','Both verified adults must remain in an active relationship',
  'a schedule proposal cannot be created after either participant loses age assurance'
 );
 select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
 select extensions.throws_ok(
- $select public.respond_relationship_schedule_item(current_setting('test.schedule_age_item')::uuid,'accept',null)$,
+ $sql$select public.respond_relationship_schedule_item(current_setting('test.schedule_age_item')::uuid,'accept',null)$sql$,
  'P0001','Both verified adults must remain in an active relationship',
  'a pending schedule proposal cannot be accepted after either participant loses age assurance'
 );
