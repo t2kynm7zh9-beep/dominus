@@ -10,11 +10,11 @@ This report records a read-only comparison between candidate branch `release-can
 
 | Measure | Result |
 |---|---:|
-| Candidate migration files | 161 |
+| Candidate migration files | 162 |
 | Live migration ledger rows | 124 |
 | Distinct normalized live names | 122 |
 | Names present on both sides | 117 |
-| Candidate filenames without a normalized live-name match | 44 |
+| Candidate filenames without a normalized live-name match | 45 |
 | Live names without a candidate source filename | 5 |
 | Exact candidate filename-version matches in live ledger | 5 |
 | Duplicate live normalized names | 2 (two rows each) |
@@ -38,7 +38,7 @@ The other 112 shared names have version mismatches. Do not repair those versions
 
 ## Candidate files with no normalized live-name match
 
-These 44 files need classification as candidate-only, renamed/squashed historical work, or a genuine not-yet-applied migration:
+These 45 files need classification as candidate-only, renamed/squashed historical work, or a genuine not-yet-applied migration:
 
 ```text
 202612050024_restrict_ruleset_guard_execution.sql
@@ -85,6 +85,7 @@ These 44 files need classification as candidate-only, renamed/squashed historica
 20261214110000_revoke_schedule_history_read_after_block.sql
 20261214120000_enforce_relationship_state_eligibility.sql
 20261214130000_clear_legacy_self_declared_birth_dates.sql
+20261214140000_harden_ruleset_questionnaire_author_guard.sql
 ```
 
 Many of these are recent candidate hardening migrations and are expected not to be present in the older live staging ledger. The older entries in this list still need explicit classification; do not assume every mismatch is a pending deployment.
@@ -99,9 +100,9 @@ Many of these are recent candidate hardening migrations and are expected not to 
 | `20261205145336` | `202612050024_restrict_ruleset_trigger_function` |
 | `20261209122836` | `slave_roulette_access_policy_hardening` |
 
-The candidate tree has a current `18_plus_self_declaration` migration and a current `slave_roulette_access_policy` migration, but their existence does not prove equivalence to the three age-assurance entries or the older Roulette hardening entry. Original SQL provenance is required.
+The original SQL bodies for the five ledger-only names were retrieved from `statements text[]` and compared against the candidate tree. Three age-related entries are represented by the candidate's DOB/checkbox flow and helper revocations, one ruleset entry maps to the candidate's renamed revoke migration, and the Roulette hardening entry maps to the candidate's final policy migration. The remaining non-executable DOB helper body difference is documented below.
 
-## One probable historical rename mapping
+## Verified historical rename mapping
 
 Live ledger version `20261205145336` is named `202612050024_restrict_ruleset_trigger_function`. The candidate file `202612050024_restrict_ruleset_guard_execution.sql` contains:
 
@@ -126,7 +127,22 @@ Verified comparisons:
 
 **A real privacy omission was found and corrected in the candidate:** live migration `checkbox_only_18_plus_declaration` includes a backfill that clears previously stored `date_of_birth` values for `provider='self_declaration'`. The candidate's corresponding checkbox-only migration removed the old signup handler and introduced the no-DOB flow, but omitted that bulk cleanup. Candidate migration `20261214130000_clear_legacy_self_declared_birth_dates.sql` now performs the same targeted cleanup. The database test was extended to seed a legacy self-declared DOB and verify that the checkbox-only declaration clears it. This new migration has not been applied to live staging.
 
+A read-only aggregate check on live staging found 0 self-declared age rows with a non-null `date_of_birth` and 2 self-declared rows with it already null; no individual DOB values were read. The live historical backfill has therefore already cleaned the current staging data. The candidate's new forward migration preserves that cleanup when the candidate history is installed elsewhere.
+
 One residual definition difference remains for the legacy, non-executable `record_self_declared_age(uuid,date)` helper: the applied live helper and candidate helper bodies differ. The helper is not executable by browser roles on live staging, and the candidate revokes that access as well; the current UI uses `declare_adult()`, not the DOB helper. Keep this as a schema-parity item for dependency review rather than assuming it is a user-facing bypass.
+
+## Shared-name SQL body audit
+
+A direct comparison was performed for all 119 live ledger rows whose normalized names are shared with the candidate's 117 distinct names (the two duplicate ledger names account for two extra rows). After removing SQL comments and normalizing whitespace, 113 row bodies match; six row-level differences were inspected and classified:
+
+1. `expand_ruleset_questionnaire` — live version `20261206215737`, candidate `20261206120000_expand_ruleset_questionnaire.sql`. Candidate adds bounded answer validation and requires a concrete rule before proposal. Its author check was less null-safe than staging; forward migration `20261214140000_harden_ruleset_questionnaire_author_guard.sql` now uses `auth.uid() IS DISTINCT FROM old.created_by`, with a pgTAP assertion.
+2. `roulette_completion_subject` — live version `20261207133020`, candidate `20261207150000_roulette_completion_subject.sql`. Candidate retains the data update and adds a fail-fast check that every active completion criterion explicitly names Sub.
+3. `remove_untrusted_signup_age_metadata` — live version `20261207182100`, candidate `20261207210000_remove_untrusted_signup_age_metadata.sql`. Candidate restates the no-argument `declare_adult()` function already created by an earlier live migration, then removes the signup trigger/handler. The final function definition and removal state match; the omitted historical-DOB backfill was separately restored by candidate migration `20261214130000_clear_legacy_self_declared_birth_dates.sql`.
+4. `slave_roulette_access_policy` — live version `20261209115909`, candidate `20261209190000_slave_roulette_access_policy.sql`. The candidate's final policy matches the later live ledger entry `slave_roulette_access_policy_hardening` (version `20261209122836`); the earlier live policy is superseded.
+5. `storage_policy_scoped_age_checks` — live version `20261210152837`, candidate `20261211005300_storage_policy_scoped_age_checks.sql`. The candidate drops/recreates `can_read_profile_photo(text)` and renames its argument from `p_owner_id` to `owner_path`; the access logic is otherwise equivalent. Current frontend files do not call this helper through RPC; the Storage policy calls it. Keep the argument-name change visible as an internal API-surface difference.
+6. `undecided_relationship_tasks` — live version `20261210201906`, candidate `20261211054000_undecided_relationship_tasks.sql`. Authorization and state logic match; only the explanatory exception text differs.
+
+This is a migration SQL-body comparison, not a native final-catalog schema diff. The separate legacy `record_self_declared_age(uuid,date)` helper body remains different; it is not executable by authenticated or anon on live staging, and the candidate also revokes browser execution.
 
 ## Duplicate ledger names
 
@@ -145,13 +161,13 @@ The remaining age-related source mismatch is the body of the legacy, non-executa
 
 ## Required next evidence
 
-1. Map the retrieved SQL bodies for the four remaining ledger-only names to candidate files or document why no equivalent source exists; keep the non-executable DOB helper definition difference visible.
+1. Review the non-executable legacy DOB helper definition and the Storage helper argument-name difference; do not change either without a dependency/API decision.
 2. Run a native schema-only comparison of the live staging project against a clean database built from this candidate, covering public schema objects, grants, RLS policies, functions, triggers, publications, and the custom Storage policies used by DOMINUS.
 3. Classify each candidate-only migration as unapplied, superseded/squashed, or already represented by a verified equivalent SQL change.
 4. Only after independent review, prepare a staged migration reconciliation plan with explicit forward-only steps and rollback/restore strategy.
 
 ## Verification context
 
-Candidate code head `669e6072c743914a1d500092c5706625d38ad6bf` passed push workflow `49402541869` and PR workflow `49402552231`. The PR database job passed 51 pgTAP files / 947 tests, migration immutability, generated-bootstrap parity, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers.
+Candidate code head `ce2d526348253f406e16041f572ce36f1a1dd440` passed push workflow `49407584409` and PR workflow `49407594423`; all three jobs passed in both. The PR database job passed 51 pgTAP files / 949 tests, migration immutability, generated-bootstrap parity, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers.
 
 This verifies a clean candidate install and application behavior. It does not prove live staging schema parity or authorize deployment.
