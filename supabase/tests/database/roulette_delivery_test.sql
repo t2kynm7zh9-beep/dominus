@@ -627,15 +627,18 @@ select extensions.is(
  'blocking prevents the pending Roulette task from creating a chat message'
 );
 
--- Closing the chat must block any new Roulette session.
+-- Closing an otherwise eligible chat must block Roulette creation.
+-- Use the separate, unblocked fixed-role relationship: the undecided pair above
+-- was deliberately blocked in the preceding revocation test, so its earlier
+-- block guard would mask the chat-specific error this assertion is meant to test.
 reset role;
 update public.chat_conversations
 set status='closed'
-where relationship_id='87000000-0000-4000-8000-000000000002' and status='active';
+where relationship_id='87000000-0000-4000-8000-000000000001' and status='active';
 set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $fn$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','service','remote')$fn$,
+ $fn$select public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000001','service','remote')$fn$,
  'P0001',
  'Open the active relationship chat before using Roulette',
  'the database blocks direct Roulette creation without an active chat'
