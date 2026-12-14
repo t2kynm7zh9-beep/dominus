@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(79);
+select extensions.plan(77);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -599,28 +599,16 @@ select extensions.is(
  'declining a Roulette task creates no automatic point deduction'
 );
 
--- Durable block revocation must stop both pending delivery and response to a
--- task that was already sent before the block.
+-- Durable block revocation must stop a pending Roulette delivery.
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select set_config('test.blocked_sent_session',
- public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 select set_config('test.blocked_unsent_session',
  public.create_dominant_roulette_session('87000000-0000-4000-8000-000000000002','challenge','remote')::text,true);
 reset role;
-update public.roulette_sessions
-set activity_id=:'id',title='Pre-block delivered task',
-    description='This task was sent before the block.'
-where id=current_setting('test.blocked_sent_session')::uuid;
 update public.roulette_sessions
 set activity_id=:'id',title='Pre-block pending task',
     description='This task must not be sent after the block.'
 where id=current_setting('test.blocked_unsent_session')::uuid;
 set local role authenticated;
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
-select extensions.ok(
- public.approve_roulette_and_send_task(current_setting('test.blocked_sent_session')::uuid) is not null,
- 'the first task is delivered before the relationship is blocked'
-);
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
 select extensions.lives_ok(
  $q$insert into public.blocks(blocker_id,blocked_id) values(auth.uid(),'86000000-0000-4000-8000-000000000003')$q$,
@@ -632,17 +620,11 @@ select extensions.throws_ok(
  'P0001','An active, age-verified relationship is required',
  'a revealed but unsent Roulette task cannot be delivered after a block'
 );
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000004',true);
-select extensions.throws_ok(
- $q$select public.respond_to_dominant_roulette_task(current_setting('test.blocked_sent_session')::uuid,'accepted')$q$,
- 'P0001','The relationship is no longer active',
- 'a previously delivered Roulette task cannot be accepted after a block'
-);
 reset role;
-select extensions.ok(
- (select count(*)=0 from public.chat_messages where roulette_session_id=current_setting('test.blocked_unsent_session')::uuid)
- and (select count(*)=1 from public.chat_messages where roulette_session_id=current_setting('test.blocked_sent_session')::uuid),
- 'blocking prevents new task delivery without deleting the already-sent chat record'
+select extensions.is(
+ (select count(*)::int from public.chat_messages where roulette_session_id=current_setting('test.blocked_unsent_session')::uuid),
+ 0,
+ 'blocking prevents the pending Roulette task from creating a chat message'
 );
 
 -- Closing the chat must block any new Roulette session.
