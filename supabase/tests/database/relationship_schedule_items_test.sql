@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(18);
+select extensions.plan(23);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -163,6 +163,68 @@ select extensions.throws_ok(
  now()+interval '2 days',null,'none',null)$$,
  'P0001','A routine must have a repeat frequency',
  'a routine must have a repeat frequency'
+);
+
+
+-- Current age assurance is required to create or accept schedule activity.
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select set_config('test.schedule_age_item',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Alderskontrol',
+  'Forslag oprettet mens begge deltagere er verificeret.',now()+interval '2 days',null,
+  'none',null
+ )::text,true);
+reset role;
+delete from public.age_assurance
+where user_id='90000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.propose_relationship_schedule_item(
+ '91000000-0000-4000-8000-000000000001','appointment','Mangler alder','Må ikke oprettes.',
+ now()+interval '2 days',null,'none',null)$,
+ 'P0001','Both verified adults must remain in an active relationship',
+ 'a schedule proposal cannot be created after either participant loses age assurance'
+);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $select public.respond_relationship_schedule_item(current_setting('test.schedule_age_item')::uuid,'accept',null)$,
+ 'P0001','Both verified adults must remain in an active relationship',
+ 'a pending schedule proposal cannot be accepted after either participant loses age assurance'
+);
+select extensions.is(
+ public.respond_relationship_schedule_item(current_setting('test.schedule_age_item')::uuid,'decline',null),
+ 'declined','declining remains available after age assurance is lost'
+);
+
+-- A bilateral block revokes shared content, but not refusal or cancellation.
+reset role;
+insert into public.age_assurance(user_id,provider,status,verified_at)
+values ('90000000-0000-4000-8000-000000000002','test-fixture','verified',now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000001',true);
+select set_config('test.schedule_block_decline',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Afslag efter blokering',
+  'Modtageren skal fortsat kunne afslå.',now()+interval '2 days',null,'none',null
+ )::text,true);
+select set_config('test.schedule_block_cancel',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Annullering efter blokering',
+  'En deltager skal fortsat kunne annullere.',now()+interval '3 days',null,'none',null
+ )::text,true);
+reset role;
+insert into public.blocks(blocker_id,blocked_id)
+values ('90000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.respond_relationship_schedule_item(current_setting('test.schedule_block_decline')::uuid,'decline',null),
+ 'declined','the recipient can decline a pending proposal after a block'
+);
+select extensions.is(
+ public.cancel_relationship_schedule_item(current_setting('test.schedule_block_cancel')::uuid),
+ 'cancelled','either participant can cancel a pending schedule item after a block'
 );
 
 reset role;
