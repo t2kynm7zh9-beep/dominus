@@ -22,6 +22,11 @@ The current flow deliberately does not collect a date of birth, government ID, M
 1. Keep email confirmation enabled.
 2. Configure SMTP/custom email delivery before public launch.
 3. Configure password policy, MFA for administrators and auth rate limits.
+4. Check the Supabase Auth **leaked password protection** setting. The live staging Advisor currently reports it disabled. Supabase documents this feature as available on the Pro plan and above; if the project is not on an eligible plan, do not describe it as enabled and do not upgrade or add paid services without explicit owner approval. Record the residual risk and obtain an explicit beta risk decision, or use an independently reviewed server-side control that cannot be bypassed by calling Supabase Auth directly. See [Supabase password security](https://supabase.com/docs/guides/auth/password-security).
+5. Keep email confirmation enabled and verify the actual redirect allowlist against the staging origin.
+6. Configure SMTP/custom email delivery before public launch.
+7. Test sign-up, confirmation, sign-in, sign-out, password reset and password change with synthetic accounts.
+8. Review auth logs and ensure no secret key has been exposed.
 4. Allow only the exact staging and approved production redirect URLs.
 5. Test sign-up, confirmation, sign-in, sign-out, password reset and password change with test accounts.
 6. Review auth logs and ensure no secret key has been exposed.
