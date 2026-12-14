@@ -112,3 +112,17 @@ Still open:
 - `main` and production were not touched.
 - PR #22 remains draft and unmerged.
 - Do not merge or deploy until the migration provenance and native schema comparison are independently reviewed and the owner-controlled beta gates are closed.
+
+
+## Exact-head CI refresh — 14 December 2026, 20:49 UTC
+
+Candidate application/security head: `e5edd32cd3d0b8db4f6ce7035535ac372a9e2989` (PR #22 merge ref `635b1865ea88ac44ce27b1d45b9cdd46dc4195ed`).
+
+- Pull-request workflow `49388834275` completed successfully; all three jobs passed: frontend syntax, Intelligence Edge Function type-check, and database tests.
+- The database job passed **51 pgTAP files / 946 assertions**.
+- The security-grants test now verifies that all 26 named relationship-control SECURITY DEFINER functions have an empty `search_path` and are not executable by `anon`; the exact-head suite passed this assertion.
+- Migration immutability passed: **129 new forward-only migrations**, with no existing migration modified or deleted.
+- Generated development bootstrap parity passed: it matches all **160 ordered migrations**.
+- Both independent-authenticated-browser scenarios passed. Gallery isolation verified that a second account cannot read another account's gallery metadata or private Storage object. Relationship/task lifecycle covered direct Connect, realtime chat, role-governed online presence, private physical Roulette, reports, boundary consent withdrawal, task acceptance/completion/decline, block/exit safety, and relationship-only profile-photo behavior.
+
+This is exact-head isolated CI evidence only. It does not resolve the live migration-history provenance or native schema-only parity gates, and it does not authorize applying migrations, repairing the live ledger, merging PR #22, or deploying. No live staging DDL, grants, Auth settings, migration ledger, data, `main`, or production resource was changed.
