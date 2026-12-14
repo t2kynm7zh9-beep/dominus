@@ -20099,7 +20099,6 @@ create policy relationship_schedule_items_participant_read
     and public.is_relationship_participant(relationship_id)
   );
 
-
 -- ===== supabase/migrations/20261214120000_enforce_relationship_state_eligibility.sql =====
 
 -- Every path into an active relationship or counterproposal must enforce the
