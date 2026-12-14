@@ -239,19 +239,19 @@ select extensions.is(
  'cancelled','either participant can cancel a pending schedule item after a block'
 );
 select extensions.throws_ok(
- $select public.propose_relationship_schedule_item(
+ $$select public.propose_relationship_schedule_item(
  '91000000-0000-4000-8000-000000000001','appointment','Ny aftale efter blokering','Må ikke oprettes.',
- now()+interval '5 days',null,'none',null)$,
+ now()+interval '5 days',null,'none',null)$$,
  'P0001','Both verified adults must remain in an active relationship',
  'a new schedule proposal cannot be created after a block'
 );
 select extensions.throws_ok(
- $select public.respond_relationship_schedule_item(current_setting('test.schedule_block_accept')::uuid,'accept',null)$,
+ $$select public.respond_relationship_schedule_item(current_setting('test.schedule_block_accept')::uuid,'accept',null)$$,
  'P0001','Both verified adults must remain in an active relationship',
  'a pending schedule proposal cannot be accepted after a block'
 );
 select extensions.throws_ok(
- $select public.complete_relationship_schedule_item(current_setting('test.schedule_block_complete')::uuid)$,
+ $$select public.complete_relationship_schedule_item(current_setting('test.schedule_block_complete')::uuid)$$,
  'P0001','Both verified adults must remain in an active relationship',
  'an accepted schedule item cannot be completed after a block'
 );
