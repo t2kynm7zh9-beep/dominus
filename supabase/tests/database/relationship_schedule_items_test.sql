@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(28);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -213,6 +213,18 @@ select set_config('test.schedule_block_cancel',
   '91000000-0000-4000-8000-000000000001','appointment','Annullering efter blokering',
   'En deltager skal fortsat kunne annullere.',now()+interval '3 days',null,'none',null
  )::text,true);
+select set_config('test.schedule_block_accept',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Accept efter blokering',
+  'Et ventende forslag må ikke accepteres efter blokering.',now()+interval '4 days',null,'none',null
+ )::text,true);
+select set_config('test.schedule_block_complete',
+ public.propose_relationship_schedule_item(
+  '91000000-0000-4000-8000-000000000001','appointment','Færdiggørelse efter blokering',
+  'En accepteret aftale må ikke færdiggøres efter blokering.',now()-interval '1 day',null,'none',null
+ )::text,true);
+select set_config('request.jwt.claim.sub','90000000-0000-4000-8000-000000000002',true);
+select public.respond_relationship_schedule_item(current_setting('test.schedule_block_complete')::uuid,'accept',null);
 reset role;
 insert into public.blocks(blocker_id,blocked_id)
 values ('90000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000002');
@@ -225,6 +237,23 @@ select extensions.is(
 select extensions.is(
  public.cancel_relationship_schedule_item(current_setting('test.schedule_block_cancel')::uuid),
  'cancelled','either participant can cancel a pending schedule item after a block'
+);
+select extensions.throws_ok(
+ $select public.propose_relationship_schedule_item(
+ '91000000-0000-4000-8000-000000000001','appointment','Ny aftale efter blokering','Må ikke oprettes.',
+ now()+interval '5 days',null,'none',null)$,
+ 'P0001','Both verified adults must remain in an active relationship',
+ 'a new schedule proposal cannot be created after a block'
+);
+select extensions.throws_ok(
+ $select public.respond_relationship_schedule_item(current_setting('test.schedule_block_accept')::uuid,'accept',null)$,
+ 'P0001','Both verified adults must remain in an active relationship',
+ 'a pending schedule proposal cannot be accepted after a block'
+);
+select extensions.throws_ok(
+ $select public.complete_relationship_schedule_item(current_setting('test.schedule_block_complete')::uuid)$,
+ 'P0001','Both verified adults must remain in an active relationship',
+ 'an accepted schedule item cannot be completed after a block'
 );
 select extensions.is(
  (select count(*)::integer from public.relationship_schedule_items
