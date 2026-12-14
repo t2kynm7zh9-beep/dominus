@@ -10,7 +10,7 @@ This report records a read-only comparison between candidate branch `release-can
 
 | Measure | Result |
 |---|---:|
-| Candidate migration files | 160 |
+| Candidate migration files | 161 |
 | Live migration ledger rows | 124 |
 | Distinct normalized live names | 122 |
 | Names present on both sides | 117 |
@@ -38,7 +38,7 @@ The other 112 shared names have version mismatches. Do not repair those versions
 
 ## Candidate files with no normalized live-name match
 
-These 43 files need classification as candidate-only, renamed/squashed historical work, or a genuine not-yet-applied migration:
+These 44 files need classification as candidate-only, renamed/squashed historical work, or a genuine not-yet-applied migration:
 
 ```text
 202612050024_restrict_ruleset_guard_execution.sql
@@ -135,7 +135,13 @@ One residual definition difference remains for the legacy, non-executable `recor
 | `refine_chat_history_rls` | `20261207111632`, `20261207112554` |
 | `remove_chat_help_bypass` | `20261210194130`, `20261210194700` |
 
-Both duplicate pairs require their original SQL and execution history to determine whether they are harmless repeat entries, changed SQL bodies, or a migration bookkeeping problem.
+Both duplicate pairs are now confirmed to contain identical SQL bodies (one distinct body hash per pair). This establishes that the duplicate rows do not represent two different SQL changes; retain the historical rows and do not delete or repair them without a separately reviewed migration-ledger plan.
+
+## Follow-up code change — legacy DOB cleanup
+
+Candidate migration `20261214130000_clear_legacy_self_declared_birth_dates.sql` now mirrors the historical privacy cleanup found in the live `checkbox_only_18_plus_declaration` SQL: it clears non-null `date_of_birth` values only for `provider='self_declaration'`. The existing signup-age pgTAP file now seeds a synthetic legacy DOB and verifies that the checkbox-only `declare_adult()` flow clears it. The generated `supabase/setup_dev.sql` bootstrap was extended with the new ordered migration. This does not touch live staging.
+
+The remaining age-related source mismatch is the body of the legacy, non-executable `record_self_declared_age(uuid,date)` helper. Live staging and candidate both deny browser execution; candidate UI uses the no-argument `declare_adult()` RPC. Keep the helper-body difference visible for final schema-parity review rather than silently treating it as identical.
 
 ## Required next evidence
 
