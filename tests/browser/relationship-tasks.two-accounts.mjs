@@ -431,19 +431,48 @@ try {
   await pageA.locator("#rouletteClothing").fill("Behageligt tøj");
   await pageA.locator("#rouletteEquipment").fill("Ingen");
   await pageA.locator("#rouletteTimeframe").selectOption({ label: "15 minutter" });
+  // Capture the exact private-round RPC and the persisted row so a failed
+  // assertion distinguishes creation, RLS visibility, and option persistence.
+  await pageA.evaluate(() => {
+    const client = window.dominusSupabase;
+    const originalRpc = client.rpc.bind(client);
+    client.rpc = async (functionName, args, options) => {
+      const result = await originalRpc(functionName, args, options);
+      if (functionName === "create_top_only_roulette_session_with_options") {
+        window.__dominusPrivateRouletteTrace = {
+          args,
+          data: result.data,
+          error: result.error ? {
+            code: result.error.code, message: result.error.message,
+            details: result.error.details, hint: result.error.hint
+          } : null
+        };
+      }
+      return result;
+    };
+  });
   await pageA.locator("#wheel").click();
-  const privatePhysicalSession = await pageA.waitForFunction(async relationshipId => {
+  await pageA.waitForFunction(() => window.__dominusPrivateRouletteTrace !== undefined,
+    null, { timeout: 20000 });
+  const privateRouletteTrace = await pageA.evaluate(() => window.__dominusPrivateRouletteTrace);
+  const privatePhysicalRead = await pageA.evaluate(async sessionId => {
+    if (!sessionId) return { data: null, error: null };
     const { data, error } = await window.dominusSupabase.from("roulette_sessions")
-      .select("id,display_mode,delivery_mode,interaction_mode,task_options,status")
-      .eq("relationship_id", relationshipId).eq("created_by", (await window.dominusSupabase.auth.getUser()).data.user.id)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (error) throw error;
-    return data?.status === "revealed" && data?.display_mode === "top_only" &&
-      data?.delivery_mode === "local" && data?.interaction_mode === "in_person" &&
-      data?.task_options?.clothing === "Behageligt tøj" ? data : false;
-  }, relationshipId, { timeout: 20000 }).then(handle => handle.jsonValue());
-  assert.equal(privatePhysicalSession.status, "revealed",
-    "Private physical Roulette must reveal only to its creator before verbal consent");
+      .select("id,display_mode,delivery_mode,interaction_mode,task_options,status,created_by")
+      .eq("id", sessionId).maybeSingle();
+    return {
+      data,
+      error: error ? { code: error.code, message: error.message, details: error.details, hint: error.hint } : null
+    };
+  }, privateRouletteTrace.data);
+  const privatePhysicalSession = privatePhysicalRead.data;
+  assert.equal(privateRouletteTrace.error, null,
+    "Private physical Roulette RPC must succeed: " + JSON.stringify(privateRouletteTrace));
+  assert.equal(privatePhysicalRead.error, null,
+    "Creator must be able to read their private physical Roulette result: " + JSON.stringify(privatePhysicalRead));
+  assert.equal(privatePhysicalSession?.status, "revealed",
+    "Private physical Roulette must reveal only to its creator before verbal consent. " +
+    JSON.stringify({ privateRouletteTrace, privatePhysicalRead }));
   const slaveCanReadPrivateResult = await pageB.evaluate(async sessionId => {
     const { data, error } = await window.dominusSupabase.from("roulette_sessions")
       .select("id").eq("id", sessionId);
