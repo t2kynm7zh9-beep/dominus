@@ -123,7 +123,6 @@ try {
   assert.equal(new Set(userIds).size, 3, "Three separate authenticated users are required");
 
   // A expresses a per-person slave intent for B through the real discovery UI.
-  await pageA.locator("#openDiscovery").click();
   const bCardForA = await findProfileBySwipe(pageA, "E2E Connect B");
   await bCardForA.getByRole("button", { name: "Jeg vil være slave for dig" }).click();
   await waitForLike(pageA, userIds[1], "slave");
@@ -159,13 +158,11 @@ try {
   }
 
   // C independently likes B normally. This must not place C in B's slave-interest pool.
-  await pageC.locator("#openDiscovery").click();
   const bCardForC = await findProfileBySwipe(pageC, "E2E Connect B");
   await bCardForC.getByRole("button", { name: "Match", exact: true }).click();
   await waitForLike(pageC, userIds[1], "normal");
 
   // B filters incoming interests to people who explicitly want to be B's slave.
-  await pageB.locator("#openDiscovery").click();
   const filter = pageB.locator("#discoveryProfiles select.discovery-target-select");
   await filter.waitFor({ state: "visible", timeout: 15000 });
   await filter.selectOption("slave_pool");
