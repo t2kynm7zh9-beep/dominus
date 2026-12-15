@@ -206,6 +206,23 @@ try {
   assert.ok(!incomingText?.includes("E2E Connect C"),
     "B's slave-interest pool must exclude C, who selected normal intent");
 
+  // Capture C's outgoing like immediately before B creates the A-B match.
+  // This distinguishes a pre-existing visibility/session issue from a side
+  // effect of creating the unrelated A-B match.
+  const cLikeBeforeMatch = await pageC.evaluate(async targetId => {
+    const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError) throw userError;
+    const { data, error } = await window.dominusSupabase.from("likes")
+      .select("relation_intent")
+      .eq("sender_id", userData.user.id)
+      .eq("recipient_id", targetId)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.relation_intent || null;
+  }, userIds[1]);
+  assert.equal(cLikeBeforeMatch, "normal",
+    "C's own outgoing normal like to B must remain readable before B matches A");
+
   // B's positive choice creates the reciprocal like and therefore a mutual match.
   await bIncomingCard.getByRole("button", { name: "Match", exact: true }).click();
   await waitForLike(pageB, userIds[0], "normal");
