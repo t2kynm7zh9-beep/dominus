@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(17);
+select extensions.plan(18);
 
 select extensions.ok(
   exists (
@@ -182,6 +182,22 @@ select extensions.is(
   )),
   0,
   'blocking a profile immediately prevents public ID lookup'
+);
+
+-- A user who has withdrawn their own profile consent cannot use a private ID
+-- lookup to continue discovering other members.
+select set_config('request.jwt.claim.sub','91000000-0000-4000-8000-000000000003',true);
+update public.profile_consents
+set withdrawn_at=clock_timestamp()
+where user_id=auth.uid()
+  and purpose='sensitive_profile'
+  and withdrawn_at is null;
+select extensions.is(
+  (select count(*)::int from public.lookup_profile_by_public_id(
+    (select public_id from public_id_test_ids where user_id='91000000-0000-4000-8000-000000000002')
+  )),
+  0,
+  'private ID lookup is denied after the caller withdraws profile consent'
 );
 
 reset role;
