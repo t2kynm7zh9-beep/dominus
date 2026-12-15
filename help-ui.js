@@ -34,6 +34,7 @@
   let currentUserId = null;
   let channel = null;
   let loading = false;
+  let loadSequence = 0;
 
   const node = (tag, className, value) => {
     const element = document.createElement(tag);
@@ -61,6 +62,7 @@
   }
 
   async function loadSafetyPauses() {
+    const requestId = ++loadSequence;
     if (loading) return;
     loading = true;
     list.replaceChildren();
@@ -81,6 +83,10 @@
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
+      if (requestId !== loadSequence) return;
+      const { data: latestSession, error: latestSessionError } = await client.auth.getSession();
+      if (latestSessionError) throw latestSessionError;
+      if (requestId !== loadSequence || latestSession.session?.user?.id !== user.id) return;
 
       const relationships = (data || []).filter(row =>
         row.initiator_id === user.id || row.invitee_id === user.id
@@ -145,7 +151,7 @@
     } catch (error) {
       setStatus(error?.message || "Sikkerhedsstatus kunne ikke hentes.", "error");
     } finally {
-      loading = false;
+      if (requestId === loadSequence) loading = false;
     }
   }
 
@@ -167,7 +173,8 @@
     if (nextUserId !== currentUserId) {
       currentUserId = nextUserId;
       syncChannel(nextUserId);
-      loadSafetyPauses();
+      loadSequence++;
+      window.setTimeout(() => loadSafetyPauses(), 0);
     }
   });
 
