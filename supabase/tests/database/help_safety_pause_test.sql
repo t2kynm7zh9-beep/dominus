@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(18);
 
 select extensions.ok(
   not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE')
@@ -108,16 +108,58 @@ select extensions.is(
  null::uuid,'resuming clears the active safety-pause marker'
 );
 
--- Either participant can initiate the Help pause; ending remains independent.
+-- Either participant can initiate the Help pause. Independent safety
+-- actions must remain usable while it is active, including for the fixed-role
+-- Sub/Slave participant. Blocking/consent withdrawal must not remove exit.
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
 select public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001');
+
+select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002',true);
+insert into public.reports(reporter_id,reported_user_id,category,details,status)
+values (
+ '94100000-0000-4000-8000-000000000002',
+ '94100000-0000-4000-8000-000000000001',
+ 'other','Safety report submitted while the relationship is paused.','received'
+);
+select extensions.is(
+ (select count(*)::integer from public.reports
+  where reporter_id='94100000-0000-4000-8000-000000000002'
+    and reported_user_id='94100000-0000-4000-8000-000000000001'
+    and details='Safety report submitted while the relationship is paused.'),
+ 1,'Sub/Slave can report the other participant during a safety pause'
+);
+
+insert into public.blocks(blocker_id,blocked_id)
+values ('94100000-0000-4000-8000-000000000002','94100000-0000-4000-8000-000000000001');
+select extensions.is(
+ (select count(*)::integer from public.blocks
+  where blocker_id='94100000-0000-4000-8000-000000000002'
+    and blocked_id='94100000-0000-4000-8000-000000000001'),
+ 1,'Sub/Slave can block the other participant during a safety pause'
+);
+
+update public.profile_consents
+set withdrawn_at=now()
+where user_id='94100000-0000-4000-8000-000000000002'
+  and purpose='sensitive_profile' and withdrawn_at is null;
+select extensions.is(
+ (select count(*)::integer from public.profile_consents
+  where user_id='94100000-0000-4000-8000-000000000002'
+    and purpose='sensitive_profile' and withdrawn_at is not null),
+ 1,'Sub/Slave can withdraw profile consent during a safety pause'
+);
+select extensions.is(
+ (select status from public.relationships where id='95100000-0000-4000-8000-000000000001'),
+ 'paused','reporting, blocking and consent withdrawal do not silently resume the safety-paused relationship'
+);
+
 update public.relationships set status='ended'
 where id='95100000-0000-4000-8000-000000000001';
 
 reset role;
 select extensions.is(
  (select status from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- 'ended','either participant can still end a safety-paused relationship'
+ 'ended','either participant can still end a safety-paused relationship after blocking and consent withdrawal'
 );
 
 select * from extensions.finish();
