@@ -58,3 +58,39 @@ The first CI attempt after revoking direct UPDATE exposed that the chat-message 
 ## Safety boundary
 
 PR #22 remains draft and unmerged. Do not merge or deploy this candidate based solely on CI success. The `main` branch and production must remain untouched.
+
+## Addendum — 15 December 2026 Advisor and policy recheck
+
+A fresh read-only check was performed against live staging after the latest candidate CI passed. No database or Auth settings were changed.
+
+### Security Advisor
+
+- [x] Supabase Health Advisor returned no findings.
+- [x] All 91 SECURITY DEFINER functions in the live public schema have an explicitly empty `search_path` (`search_path=""`). No SECURITY DEFINER function was found with an unset or non-empty path.
+- [x] The 62 SECURITY DEFINER functions executable by `authenticated` are an intentional API surface requiring per-function authorization review; the Advisor warning is not itself proof of a vulnerability. Do not blanket-revoke these functions because the application uses guarded RPCs.
+- [x] The seven RLS-enabled/no-policy tables listed above were rechecked: `anon` and `authenticated` have no direct SELECT, INSERT, UPDATE, or DELETE table privileges on any of them. They remain internal-only and are not directly exposed through table grants.
+- [ ] Supabase Auth leaked-password protection remains disabled in staging. This is a real configuration gap and must be enabled and verified in the Supabase Dashboard before real-user beta. It cannot be fixed by a SQL migration.
+- [ ] Review each authenticated-executable SECURITY DEFINER function for identity, ownership/participant scope, age/consent, durable block revocation, state transition and output minimization. Fixed search_path is necessary but not sufficient.
+
+### Durable block-revocation policy sweep
+
+A new read-only sweep of live staging found participant-only RLS policies on ask requests, point history, task history, rulesets, schedule history, role-change history, Roulette sessions, pause history, and ruleset requests. These are current-staging observations, not proof of an unpatched candidate.
+
+The candidate migrations cover the identified paths in ordered units:
+- `20261211057000_enforce_relationship_block_access.sql`: durable revocation ledger/helper and task, schedule and Roulette read-policy guards.
+- `20261213170000_guard_relationship_points_after_block.sql`: point RPCs and point-history policies.
+- `20261213180000_guard_permission_workflows_after_block.sql`: permission/ask RPCs and ask-history read policy; direct ask-request UPDATE is revoked.
+- `20261213190000_guard_remaining_relationship_controls_after_block.sql`: ruleset and role-change history policies plus related control RPCs.
+- `20261214110000_revoke_schedule_history_read_after_block.sql`: schedule history.
+- `20261214150000_guard_ruleset_requests_and_control_pause_after_block.sql`: ruleset-request read/insert/update and control-pause history.
+- `20261213210000_guard_remaining_controls_after_block.sql`: remaining relationship control mutations.
+
+The new ruleset-request/pause-history pgTAP test initially exposed two fixture issues (relationship role assignment and SQL dollar-quote delimiter). Both were corrected. The latest candidate head `c86ae1a58a8fe709a56eaf5e384a4a389dbafa36` passed both push and PR workflows: 52 pgTAP files / 957 assertions, frontend syntax, Intelligence function checks, and generated development bootstrap parity.
+
+### Performance Advisor triage
+
+The live Performance Advisor reports 20 foreign keys without covering indexes and 29 indexes unused in the current observed workload. These are not security findings. Do not add or drop indexes solely from this snapshot: first compare each FK with existing composite indexes and query plans, and collect representative beta workload before changing indexes. Unused-index observations on a lightly used staging project are not sufficient evidence for deletion.
+
+### Release boundary
+
+The latest CI run validates the candidate on an isolated clean database. Live staging still has the older policy definitions observed above. Do not deploy, repair the migration ledger, or run DDL against staging until migration provenance and native schema-only comparison are complete. PR #22 remains Draft and unmerged; `main` and production remain untouched.
