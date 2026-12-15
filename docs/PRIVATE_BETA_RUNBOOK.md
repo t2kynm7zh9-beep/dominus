@@ -536,3 +536,21 @@ The absent objects are explicitly introduced by candidate migrations `2026121105
 **Release implication:** do not conduct a two-account acceptance rehearsal against live staging and assume it exercises these candidate controls. First complete the native schema-only comparison and a reviewed, ordered migration rollout plan. Candidate CI on an isolated fresh database remains valid code evidence but cannot substitute for this live-schema proof.
 
 The query was read-only. No schema, data, migration ledger, Auth setting, `main`, or production resource was changed.
+
+
+## SECURITY DEFINER source-pattern triage — read-only — 15 December 2026
+
+A second read-only source-pattern query triaged the same 62 authenticated-callable public `SECURITY DEFINER` functions. It counted functions whose bodies contain recognizable authorization-related markers:
+
+| Source marker | Functions |
+|---|---:|
+| Participant/owner/user identity markers | 55/62 |
+| Age-assurance markers | 33/62 |
+| Profile-consent markers | 11/62 |
+| Block markers | 7/62 |
+| Role/status markers | 29/62 and 50/62 |
+| Candidate durable relationship-access helper | 0/62 |
+
+These are search-pattern counts, **not a semantic pass/fail**: a marker can occur without enforcing the correct policy, and a function may delegate authorization to a helper without repeating the marker in its own body. The result is useful to prioritize the manual review, not to justify blanket grants/revokes. In particular, all 62 are currently missing a direct reference to the candidate's durable relationship-access helper because that helper/table is absent from live staging.
+
+The next audit pass must review the 62 signatures by caller and resource family (profile/consent, Connect, relationship chat, gallery/storage, schedules, tasks/points, Roulette, and Intelligence), then verify the candidate-side authorization implementation and negative tests for each family. No live privileges were changed.
