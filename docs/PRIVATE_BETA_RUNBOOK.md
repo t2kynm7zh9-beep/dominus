@@ -438,3 +438,16 @@ Read-only review of the live staging RPC definitions, candidate guard migrations
 The candidate adds meaningful durable-block protection to these relationship-control paths, and its tests cover role authority and selected post-block history behavior. Two refusal-path gaps remain in the candidate itself: declining a pending role-change proposal and declining a pending ruleset proposal after durable revocation. These are not unauthorized-access bypasses; they are fail-closed workflow dead ends. They should be corrected with narrowly scoped terminal-decline exceptions and explicit two-user tests before beta.
 
 This review is source-level and read-only against live staging. Candidate migrations have not been installed on live staging, and no new tests were executed in this review. The 62-function semantic inventory remains incomplete. Migration provenance and native schema-only parity remain independent release blockers. No live DDL, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+## Eleventh focused fix — safe refusal after a relationship block — 15 December 2026
+
+A follow-up implementation closed the two refusal-path dead ends identified in the tenth review.
+
+- New candidate migration: `20261215130000_allow_safe_decline_after_relationship_revocation.sql`.
+- Role-change response: durable relationship access is now required for `approve`, but not for `decline` or requester-initiated `cancel`. The existing active-relationship, participant, pending-request, and non-self-approval checks remain. A decline only closes the request; it never applies the proposed role pairing.
+- Ruleset response: durable access and current age assurance remain required for `accepted` and `changes_requested`. The assigned recipient may still choose `declined` after a block or age-assurance loss. This is a terminal refusal, not permission to negotiate or accept.
+- Role regression test extended: `relationship_role_change_approval_test.sql` now verifies a recipient can decline after the requester blocks them and that the relationship roles remain unchanged.
+- New test: `relationship_safe_decline_after_block_test.sql` verifies ruleset decline succeeds after block, acceptance remains rejected, and the declined state is persisted.
+- GitHub Actions push run observed for candidate commit `f23dce1c414501da17bb9a68764bdb09ba5e7ae6`: database test workflow `49628821787` was pending when this runbook entry was written. No passing result is claimed until the workflow completes. The other two CI jobs have not yet been observed for this commit.
+- No changes were made to live staging, `main`, production, live migration ledger, or Auth configuration. This is a candidate-branch migration and test change only. It must pass the full CI suite and migration-order/schema-parity checks before any staging deployment.
