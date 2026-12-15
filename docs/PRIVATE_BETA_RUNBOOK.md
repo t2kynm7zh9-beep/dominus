@@ -1,3 +1,26 @@
+# Current release decision — 15 December 2026
+
+**Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** The current application/security candidate head `86ca6c31cc4701857175362079b5953a06c66d67` passed both push workflow `49584153373` and pull-request workflow `49584181315`; all three jobs passed in both workflows. The database job passed **53 pgTAP files / 972 assertions**, generated-bootstrap parity, migration immutability on the PR event, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers. Frontend syntax and Intelligence type-check also passed.
+
+### Help safety pause — implemented and CI-validated in the candidate
+
+The Help area now has a participant-initiated safety pause separate from the ordinary Top-governed pause:
+
+- Either participant, including fixed-role Sub/Slave, can activate it from Help.
+- The relationship changes to `paused`, so existing pause gates stop relationship activities and pending/accepted Roulette work.
+- Neither participant can resume it alone. One participant requests resumption; the other must explicitly confirm.
+- The requester can withdraw their own pending resumption request.
+- Ordinary pause/resume authority is unchanged. DYNAMIC identifies a safety pause distinctly and does not offer a unilateral Top resume action.
+- Either participant retains independent block, report, consent-withdrawal, and relationship-exit rights.
+
+Database test `help_safety_pause_test.sql` covers the authority metadata, activation, mutual resumption, self-approval denial, request withdrawal, and relationship exit. The two-account browser scenario verifies the Help entry point, both-party safety pause, DYNAMIC's no-unilateral-resume state, request withdrawal, and explicit confirmation.
+
+The first browser iteration exposed a stale/ambiguous relationship-card assertion. The UI now refreshes DYNAMIC when opened, each relationship card exposes its stable relationship ID for precise state identification, and the final two-account push and PR workflows pass. This was fixed in the candidate; no test was weakened.
+
+This remains clean-install CI on an isolated local Supabase stack. It does **not** prove live staging has received these migrations or authorize deployment. Migration provenance and native schema-only parity remain open. No live staging DDL, grants, Auth setting, migration ledger, data, `main`, or production resource was changed.
+
+---
+
 # Current release decision — 14 December 2026
 
 **Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** Latest application/security code head `ce2d526348253f406e16041f572ce36f1a1dd440` passed both push workflow `49407584409` and pull-request workflow `49407594423`; all three jobs passed in both workflows. The PR database job reports 51 pgTAP files / 949 tests, migration immutability, generated-bootstrap parity, private-gallery isolation in two authenticated browsers, and the two-account relationship/task lifecycle browser scenario. The two browser scenarios passed, including Help/navigation, Connect/chat/realtime, online visibility, private physical Roulette, boundary-list withdrawal, task lifecycle, consent withdrawal, block/exit, durable revocation after unblock, and relationship-only profile photos.
