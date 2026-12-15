@@ -2280,5 +2280,8 @@
     window.setTimeout(load,0);
   });
   client?.auth.onAuthStateChange(() => { loadSequence++; window.setTimeout(load,0); });
+  // Refresh from the server whenever DYNAMIC is opened. Realtime is the fast
+  // path; tab entry is the consistency path if a client missed an event.
+  document.getElementById("tab-dynamic")?.addEventListener("click", () => { load(); });
   load();
 })();
