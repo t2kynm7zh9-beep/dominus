@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(14);
+select extensions.plan(13);
 
 select extensions.ok(
   not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE')
