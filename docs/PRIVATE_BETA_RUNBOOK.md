@@ -2,6 +2,18 @@
 
 **Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** The current application/security candidate head `86ca6c31cc4701857175362079b5953a06c66d67` passed both push workflow `49584153373` and pull-request workflow `49584181315`; all three jobs passed in both workflows. The database job passed **53 pgTAP files / 972 assertions**, generated-bootstrap parity, migration immutability on the PR event, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers. Frontend syntax and Intelligence type-check also passed.
 
+### Live staging SECURITY DEFINER inventory — read-only, 15 December 2026
+
+A fresh catalog-only audit of DOMINUS-STAGING (project ref utbuyvkivhedzbvbgvvg) found **97 SECURITY DEFINER functions** across application and platform schemas. This is the total function inventory; it is not the same as the earlier count of 62 functions executable by authenticated.
+
+- **62** are executable by authenticated; all 62 function bodies contain a direct auth.uid() reference.
+- **0** are executable by anon.
+- **70** of the 97 bodies contain a direct auth.uid() reference overall.
+- All 97 have an explicit function-level search_path: 92 use the empty path, three use pg_catalog, and two Vault functions use pg_catalog, pg_temp.
+- The two Vault functions are not executable by anon or authenticated. Platform/trigger helpers without direct auth.uid() are not automatically user-facing endpoints; their invocation context and trigger/RPC callers still require review.
+
+This is a metadata and source-text inventory, **not** a semantic authorization audit. A textual auth.uid() match does not prove that every branch checks the correct participant, relationship, status, consent, or resource ownership. The individual review of the 62 authenticated-callable functions and their callers remains open. No SQL, grants, function definitions, Auth settings, or data were changed by this inspection.
+
 ### Help safety pause — implemented and CI-validated in the candidate
 
 The Help area now has a participant-initiated safety pause separate from the ordinary Top-governed pause:
