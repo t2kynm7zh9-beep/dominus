@@ -171,21 +171,43 @@ try {
 
   assert.deepEqual(results, [1, 1, 0],
     "A and B must see their mutual match; C must not see a match with B");
-  const likeContract = await pageB.evaluate(async ({ aId, cId }) => {
-    const { data: bUser, error: userError } = await window.dominusSupabase.auth.getUser();
-    if (userError) throw userError;
-    const { data, error } = await window.dominusSupabase.from("likes")
-      .select("sender_id,recipient_id,relation_intent")
-      .or(`and(sender_id.eq.${aId},recipient_id.eq.${bUser.user.id}),and(sender_id.eq.${bUser.user.id},recipient_id.eq.${aId}),and(sender_id.eq.${cId},recipient_id.eq.${bUser.user.id})`);
-    if (error) throw error;
-    return data;
-  }, { aId: userIds[0], cId: userIds[2] });
-  assert.ok(likeContract.some(row => row.sender_id === userIds[0] && row.recipient_id === userIds[1] && row.relation_intent === "slave"),
-    "A's selected slave intent must be stored for this specific profile pair");
-  assert.ok(likeContract.some(row => row.sender_id === userIds[1] && row.recipient_id === userIds[0] && row.relation_intent === "normal"),
-    "B's reciprocal Match must be stored as a normal intent");
-  assert.ok(likeContract.some(row => row.sender_id === userIds[2] && row.recipient_id === userIds[1] && row.relation_intent === "normal"),
-    "C's independent normal like must remain separate from B's slave-interest pool");
+  const likeContract = await Promise.all([
+    pageA.evaluate(async targetId => {
+      const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+      if (userError) throw userError;
+      const { data, error } = await window.dominusSupabase.from("likes")
+        .select("relation_intent")
+        .eq("sender_id", userData.user.id)
+        .eq("recipient_id", targetId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.relation_intent || null;
+    }, userIds[1]),
+    pageB.evaluate(async targetId => {
+      const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+      if (userError) throw userError;
+      const { data, error } = await window.dominusSupabase.from("likes")
+        .select("relation_intent")
+        .eq("sender_id", userData.user.id)
+        .eq("recipient_id", targetId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.relation_intent || null;
+    }, userIds[0]),
+    pageC.evaluate(async targetId => {
+      const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+      if (userError) throw userError;
+      const { data, error } = await window.dominusSupabase.from("likes")
+        .select("relation_intent")
+        .eq("sender_id", userData.user.id)
+        .eq("recipient_id", targetId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.relation_intent || null;
+    }, userIds[1])
+  ]);
+  assert.deepEqual(likeContract, ["slave", "normal", "normal"],
+    "Each participant must be able to read only their own outgoing like intent");
 
   const relationshipCount = await pageA.evaluate(async targetId => {
     const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
