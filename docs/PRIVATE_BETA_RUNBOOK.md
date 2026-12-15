@@ -294,3 +294,15 @@ A catalog-only snapshot of live staging was collected to establish a reproducibl
 Still required: a native schema-only dump of live staging and a clean candidate database, then normalized comparison of tables, columns, constraints, indexes, policies, functions, grants, triggers, and extensions. The available read-only SQL/catalog access does not provide a native dump of the isolated CI database, so this comparison cannot be honestly marked complete from the current evidence.
 
 No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+## Fourth focused SECURITY DEFINER review — points and one-time chat grants — 15 December 2026
+
+Read-only source review of the candidate PR diff and live staging function definitions:
+
+- Candidate point RPCs `add_relationship_points`, `apply_relationship_point_action`, `get_relationship_points_state`, and `revoke_relationship_point_action` use the durable `can_access_relationship_content(...)` gate. The helper also requires `auth.uid()` to be one of the relationship's two participants, in addition to denying bilateral blocks and recorded revocations. This closes the apparent outsider-access concern in the two-Ubestemt branch: the branch lets either participant act as Top, not an arbitrary authenticated user.
+- Point mutations still require an active, age-verified relationship and accepted ruleset configuration. Point actions validate the action code, reason, duration, configured catalogue, and recipient role. Revocation is limited to assigned Dominant or the creator in a two-Ubestemt relationship. The append-only point-entry model remains separate from action revocation.
+- Candidate `guard_chat_message_insert` validates that the sender is the authenticated participant, locks and validates the active conversation and relationship, checks durable relationship access and current chat eligibility, and locks the allowed ask grant. A `single_message` grant is consumed inside the trigger in the same transaction as message insertion; the client is not granted direct execution of the trigger function or direct update access to consume grants.
+- This is a source-level review only. It does not replace two-account runtime tests for outsider access, block-before-write/read, grant expiry, one-time consumption, concurrent sends, or rollback when message insertion fails. Candidate CI's existing database/browser results remain the available automated evidence; no new tests were run in this review.
+
+No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
