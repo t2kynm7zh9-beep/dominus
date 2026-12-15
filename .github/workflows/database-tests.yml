@@ -136,6 +136,7 @@ jobs:
         run: |
           node --check tests/browser/private-gallery.two-accounts.mjs
           node --check tests/browser/relationship-tasks.two-accounts.mjs
+          node --check tests/browser/connect-discovery.two-accounts.mjs
 
       - name: Install Chromium and system dependencies
         run: |
@@ -160,6 +161,11 @@ jobs:
         env:
           DOMINUS_E2E_BASE_URL: http://127.0.0.1:4173
         run: node tests/browser/relationship-tasks.two-accounts.mjs
+
+      - name: Verify Connect discovery, swipe and role-interest matching in three independent authenticated browsers
+        env:
+          DOMINUS_E2E_BASE_URL: http://127.0.0.1:4173
+        run: node tests/browser/connect-discovery.two-accounts.mjs
 
       - name: Stop local Supabase stack
         if: always()
