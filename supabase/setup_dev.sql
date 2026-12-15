@@ -20890,7 +20890,7 @@ grant execute on function public.respond_relationship_role_change(uuid,text) to 
 revoke all on function public.respond_relationship_ruleset(uuid,text) from public,anon;
 grant execute on function public.respond_relationship_ruleset(uuid,text) to authenticated;
 
--- ===== supabase/migrations/20261215130000_reject_null_relationship_role_change.sql =====
+-- ===== supabase/migrations/20261215140000_reject_null_relationship_role_change.sql =====
 
 -- Reject NULL role choices before constructing a role-change proposal.
 -- SQL three-valued logic makes "NULL NOT IN (...)" evaluate to NULL, not TRUE.
