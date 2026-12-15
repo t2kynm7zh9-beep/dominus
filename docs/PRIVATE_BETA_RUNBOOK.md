@@ -1,3 +1,17 @@
+## Exact-head CI confirmation — candidate f24eadb — 15 December 2026
+
+**Decision remains NOT READY for closed beta. PR #22 remains Draft and unmerged.**
+
+- Exact PR #22 head: `f24eadbe60fac4d90687f5fb8be7e0493dbc24cc`, targeting `staging`.
+- Push workflow `49642086172` and pull-request workflow `49642093757` both completed successfully; all three jobs passed in each run (database tests, frontend syntax, Intelligence function check).
+- Both database jobs completed **53 database test files** successfully (`All tests successful`). The PR run also confirmed the **136 new forward-only migration** baseline check; no existing migration was modified or deleted.
+- Both runs passed three separate two-account browser scenarios: private-gallery isolation, relationship/task lifecycle, and Connect discovery. The Connect scenario includes persistent left-swipe, incoming slave-interest filtering, reciprocal Match, and no automatic relationship/chat creation.
+- This remains validation against a fresh isolated local Supabase stack. It does not prove that the 167 candidate migrations have been safely reconciled with the 124-row live staging ledger, nor does it authorize deployment.
+- Outstanding release gates remain migration provenance and native schema-only parity; per-function authorization review; live Auth settings including leaked-password protection; backups/monitoring/incident response; legal/privacy/DPIA/age-assurance/moderation sign-off; and real-device two-account rehearsal.
+- No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+---
+
 ## Latest exact-head CI and release decision — 15 December 2026, 19:45 UTC
 
 **Decision: NOT READY for closed beta. Keep PR #22 Draft and unmerged.**
