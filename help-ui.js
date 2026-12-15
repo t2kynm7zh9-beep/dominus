@@ -67,7 +67,11 @@
       const { data: sessionData, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
       const user = sessionData.session?.user;
-      currentUserId = user?.id || null;
+      const nextUserId = user?.id || null;
+      if (nextUserId !== currentUserId) {
+        currentUserId = nextUserId;
+        syncChannel(nextUserId);
+      }
       if (!user) {
         setStatus("Log ind for at administrere sikkerhedspauser i dine relationer.");
         list.append(node("p", "muted small", "Dine relationer vises her, når du er logget ind."));
