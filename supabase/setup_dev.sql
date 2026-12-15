@@ -20669,6 +20669,7 @@ revoke all on function public.confirm_relationship_safety_resume(uuid) from publ
 grant execute on function public.activate_relationship_safety_pause(uuid) to authenticated;
 grant execute on function public.request_relationship_safety_resume(uuid) to authenticated;
 grant execute on function public.confirm_relationship_safety_resume(uuid) to authenticated;
+
 -- ===== supabase/migrations/20261215110000_allow_withdraw_safety_resume_request.sql =====
 
 -- A participant may withdraw their own proposed safety-pause resumption.
