@@ -966,6 +966,9 @@ try {
   }, relationshipId, { timeout: 15000 });
   await pageA.locator("#tab-help").click();
   await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Træk forslag tilbage" }).click();
+  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
   await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Godkend genoptagelse" }).click();
   await pageB.waitForFunction(async id => {
     const { data, error } = await window.dominusSupabase.from("relationships")
@@ -1225,6 +1228,7 @@ try {
       "fixed-role Sub/Slave cannot use ordinary role-governed pause",
       "either participant can initiate the independent Help safety pause",
       "a safety pause requires the other participant to confirm resumption",
+      "the requester can withdraw a pending resumption request",
       "Sub/Slave can withdraw consent, report Top, block Top and end the active relationship under Skammekrog",
       "blocking revokes shared relationship content while the silence timer remains active",
       "unblocking does not restore relationship photo, gallery metadata or private Storage access",
