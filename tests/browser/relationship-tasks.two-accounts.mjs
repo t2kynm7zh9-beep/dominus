@@ -966,6 +966,10 @@ try {
   }, relationshipId, { timeout: 15000 });
   await pageB.locator("#tab-dynamic").click();
   const safetyPausedCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
+  await pageB.waitForFunction(() =>
+    [...document.querySelectorAll(".relationship-card")].some(card =>
+      card.innerText.includes("E2E top") && card.innerText.includes("SIKKERHEDSPAUSE")
+    ), null, { timeout: 10000 });
   await safetyPausedCard.waitFor({ state: "visible", timeout: 10000 });
   assert.ok((await safetyPausedCard.innerText()).includes("SIKKERHEDSPAUSE"),
     "DYNAMIC must distinguish the Help safety pause from ordinary pause");
