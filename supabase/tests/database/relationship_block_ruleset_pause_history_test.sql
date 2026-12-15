@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(8);
+select extensions.plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -149,6 +149,19 @@ select extensions.throws_ok(
  '42501',
  'new row violates row-level security policy for table "relationship_ruleset_requests"',
  'durably revoked relationship cannot create a new ruleset request after unblock'
+);
+select extensions.throws_ok(
+ $select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$,
+ 'P0001',
+ 'Relationship participant access required',
+ 'unblocking does not restore control-settings access for the Sub/Slave participant'
+);
+select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$,
+ 'P0001',
+ 'Relationship participant access required',
+ 'unblocking does not restore control-settings access for the Dominant participant'
 );
 reset role;
 
