@@ -20407,8 +20407,8 @@ using (
 -- and explicit confirmation by the other participant.
 
 alter table public.relationships
-  add column if not exists safety_pause_by uuid references auth.users(id) on delete set null,
-  add column if not exists safety_pause_resume_requested_by uuid references auth.users(id) on delete set null;
+  add column if not exists safety_pause_by uuid,
+  add column if not exists safety_pause_resume_requested_by uuid;
 
 comment on column public.relationships.safety_pause_by is
   'Non-null only when paused through the independent participant-initiated Help safety pause.';
@@ -20669,7 +20669,6 @@ revoke all on function public.confirm_relationship_safety_resume(uuid) from publ
 grant execute on function public.activate_relationship_safety_pause(uuid) to authenticated;
 grant execute on function public.request_relationship_safety_resume(uuid) to authenticated;
 grant execute on function public.confirm_relationship_safety_resume(uuid) to authenticated;
-
 -- ===== supabase/migrations/20261215110000_allow_withdraw_safety_resume_request.sql =====
 
 -- A participant may withdraw their own proposed safety-pause resumption.
