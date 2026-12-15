@@ -112,7 +112,10 @@ select extensions.is(
 -- actions must remain usable while it is active, including for the fixed-role
 -- Sub/Slave participant. Blocking/consent withdrawal must not remove exit.
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
-select public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001');
+select extensions.is(
+ public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001'),
+ 'paused','Top can also activate the independent Help safety pause'
+);
 
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002',true);
 insert into public.reports(reporter_id,reported_user_id,category,details,status)
