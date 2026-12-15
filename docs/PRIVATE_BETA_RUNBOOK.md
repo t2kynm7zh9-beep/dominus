@@ -379,3 +379,35 @@ Read-only review of live staging definitions, candidate migrations, and the focu
 These are concrete live-versus-candidate parity gaps. The candidate contains corresponding controls and focused tests, but none of these migrations were applied to live staging during this review. Candidate source and test inspection is not a substitute for a fresh exact-head CI run or runtime validation against two separate accounts.
 
 The review of private gallery and online presence is now documented. Remaining SECURITY DEFINER functions still require per-function mapping and negative-test evidence. Migration provenance and native schema-only parity remain independent release blockers. No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+
+## Ninth focused SECURITY DEFINER review — age assurance, profile consent, Intelligence quota and moderation — 15 December 2026
+
+Read-only review of live staging function definitions and relevant candidate source/tests.
+
+### Age assurance and profile consent
+
+- `declare_adult()` is an explicit, authenticated self-declaration. It can only write the caller's own age-assurance row; it does not accept a caller-supplied user ID or date of birth. The function converts the caller's record to `provider='self_declaration'`, `status='verified'`, clears expiry, and clears any stored date of birth.
+- Candidate `signup_age_metadata_test.sql` has seven planned assertions verifying that user-editable signup metadata cannot create age assurance, the legacy metadata trigger is absent, only the authenticated user can explicitly self-declare, and the declaration does not retain a DOB.
+- The common `is_age_verified(uuid)` helper treats any non-expired row with status `verified` as verified, including `self_declaration`. This is a critical product/legal distinction: the database enforces an explicit adult declaration, not independent identity or age-document verification. The closed-beta policy and user-facing language must accurately state the assurance method. If DOMINUS requires stronger age assurance, this needs a separately designed provider-backed flow; it must not be implied by the current boolean helper.
+- `can_create_own_profile()` and `can_publish_own_profile()` require authenticated identity, age assurance and active sensitive-profile consent. `can_submit_profile_consent()` requires age assurance before a user can submit their own consent.
+- Live `lookup_profile_by_public_id(text)` requires the caller and target to have current age assurance and target consent, and denies bilateral blocks, but does not check the caller's own active profile consent. Candidate migration `20261215120000_require_caller_consent_for_private_id_lookup.sql` adds that missing caller-consent condition and keeps lookup to one exact-format public ID.
+
+### Intelligence quota
+
+- `can_use_intelligence()` requires the authenticated user to have age assurance and an unwithdrawn AI-processing consent. It does not rely on the general sensitive-profile consent as a substitute for the distinct AI-processing consent.
+- `consume_intelligence_quota()` calls that eligibility helper and atomically increments a per-user/per-UTC-day counter only while the existing count is below five. The conditional upsert prevents concurrent requests from both consuming the final slot. A denied or ineligible request returns false.
+- Remaining evidence needed: verify that every Edge Function / API path invokes the quota-consumption RPC before model processing and does not expose a bypass path with a service-role credential. This is an application integration check, not established by the SQL function alone.
+
+### Reports and moderation
+
+- `moderate_report(uuid,text,text)` requires `is_dom_moderator()`, restricts status transitions to reviewing/resolved/dismissed, caps the moderator note, locks the report row, refuses already-closed reports, and appends a moderation event.
+- Live `is_dom_moderator()` reads the JWT `app_metadata.role='moderator'`; this metadata is server-controlled rather than user-editable `user_metadata`. Reports SELECT policies expose a report only to its reporter or a moderator; moderation-event SELECT is moderator-only; reporter INSERT requires `reporter_id=auth.uid()` and initial status `received`.
+- This supports the intended reporter/moderator separation at the database layer. The remaining operational control is to verify who can assign or change the server-controlled moderator claim, how moderator accounts are protected, and whether moderation events are retained and reviewed. No moderator claim was changed.
+
+### Assessment and remaining evidence
+
+The most material finding in this group is not an arbitrary-user database exploit: it is the distinction between an explicit self-declaration and independent age verification. That must be settled as a product/legal beta acceptance criterion. The candidate correctly prevents signup metadata from silently manufacturing age assurance, and adds caller-consent enforcement to private-ID lookup.
+
+This source review did not execute new tests or change live staging. The full 62-function review remains incomplete; the remaining functions and Edge Function call paths still need explicit mapping. Migration provenance and native schema-only parity remain independent release blockers. No live DDL, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
