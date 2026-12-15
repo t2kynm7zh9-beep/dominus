@@ -125,10 +125,14 @@
             ));
             actions.append(button);
           } else if (requestedBy === user.id) {
-            const waiting = node("button", "secondary", "Afventer den anden deltagers godkendelse");
-            waiting.type = "button";
-            waiting.disabled = true;
-            actions.append(waiting);
+            const waiting = node("span", "muted small", "Afventer den anden deltagers godkendelse");
+            const cancel = node("button", "secondary", "Træk forslag tilbage");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => performAction(
+              cancel, "cancel_relationship_safety_resume_request", relationship.id,
+              "Dit forslag om genoptagelse er trukket tilbage. Relationens sikkerhedspause fortsætter."
+            ));
+            actions.append(waiting, cancel);
           } else {
             const button = node("button", "", "Godkend genoptagelse");
             button.type = "button";
