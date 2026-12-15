@@ -249,3 +249,20 @@ Read-only migration inventory refresh against live staging:
 The normalized-name comparison is an inventory aid only. It does not establish that unmatched entries are missing SQL effects, nor that similarly named entries are equivalent. The differences require historical SQL provenance and a native schema-only comparison before any migration repair or deployment. Do not run `supabase db push`, migration repair, or apply candidate DDL to live staging on the basis of these counts.
 
 No live staging schema, grants, migration ledger, data, Auth setting, `main`, or production resource was changed by this verification. PR #22 remains draft/unmerged; beta remains **NOT APPROVED** until all entry gates are closed and signed off.
+
+## Exact-head CI verification — 15 December 2026, 18:05 UTC
+
+**Candidate head:** `9404921b6b939ad5ba5bfc0498a1f816608a0768`  
+**Decision remains: NOT READY for closed beta. PR #22 remains Draft and unmerged.**
+
+- Push workflow `49609828079` and pull-request workflow `49609846455` both completed successfully on this exact head.
+- All three jobs passed in both workflows: frontend syntax, Intelligence type-check, and database tests.
+- Database suite: **53 pgTAP files / 978 assertions**, result PASS.
+- Generated development bootstrap parity and applied-staging-migration immutability checks passed.
+- Both independent authenticated-browser scenarios passed: private-gallery isolation and relationship/task lifecycle.
+- The duplicate migration version discovered during the preceding CI attempt was corrected by renaming the caller-consent migration to `20261215120000_require_caller_consent_for_private_id_lookup.sql`; the generated bootstrap was updated and parity passed.
+- This is isolated clean-candidate CI only. It does not establish live staging schema parity or authorize a migration deployment.
+
+The live staging read-only review still shows the older four-role implementation of `set_relationship_gallery_access(uuid,boolean)`; the candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` adds the content-access, age, bilateral-block, and Dominant/Ubestemt authority checks. This candidate fix is not deployed.
+
+No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
