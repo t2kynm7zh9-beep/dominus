@@ -84,6 +84,22 @@ async function swipeLeft(page) {
   await page.mouse.up();
 }
 
+async function swipeRight(page) {
+  const card = await currentDiscoveryCard(page);
+  const box = await card.boundingBox();
+  assert.ok(box, "Discovery card must have a visible hit area");
+  // Keep both pointer endpoints inside the card so pointerup reaches the
+  // card-level handler on narrow mobile-like viewports too.
+  const startX = box.x + box.width * 0.25;
+  const endX = box.x + box.width * 0.75;
+  const y = box.y + box.height * 0.25;
+  assert.ok(endX - startX >= 85, "Discovery card must be wide enough for a swipe gesture");
+  await page.mouse.move(startX, y);
+  await page.mouse.down();
+  await page.mouse.move(endX, y + 2, { steps: 10 });
+  await page.mouse.up();
+}
+
 async function findProfileBySwipe(page, displayName) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const card = await currentDiscoveryCard(page);
@@ -173,9 +189,10 @@ try {
     }, userIds[2], { timeout: 15000 });
   }
 
-  // C independently likes B normally. This must not place C in B's slave-interest pool.
-  const bCardForC = await findProfileBySwipe(pageC, "E2E Connect B");
-  await bCardForC.getByRole("button", { name: "Match", exact: true }).click();
+  // C independently right-swipes B. A right swipe must persist a normal
+  // per-person interest and must not place C in B's slave-interest pool.
+  await findProfileBySwipe(pageC, "E2E Connect B");
+  await swipeRight(pageC);
   await waitForLike(pageC, userIds[1], "normal");
 
   // B filters incoming interests to people who explicitly want to be B's slave.
