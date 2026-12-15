@@ -4,8 +4,8 @@
 -- and explicit confirmation by the other participant.
 
 alter table public.relationships
-  add column if not exists safety_pause_by uuid references auth.users(id) on delete set null,
-  add column if not exists safety_pause_resume_requested_by uuid references auth.users(id) on delete set null;
+  add column if not exists safety_pause_by uuid,
+  add column if not exists safety_pause_resume_requested_by uuid;
 
 comment on column public.relationships.safety_pause_by is
   'Non-null only when paused through the independent participant-initiated Help safety pause.';
