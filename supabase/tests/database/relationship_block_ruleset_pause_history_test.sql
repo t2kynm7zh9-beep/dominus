@@ -151,14 +151,14 @@ select extensions.throws_ok(
  'durably revoked relationship cannot create a new ruleset request after unblock'
 );
 select extensions.throws_ok(
- $select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$,
+ $q$select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$q$,
  'P0001',
  'Relationship participant access required',
  'unblocking does not restore control-settings access for the Sub/Slave participant'
 );
 select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$,
+ $q$select public.get_relationship_control_settings('93000000-0000-4000-8000-000000000010')$q$,
  'P0001',
  'Relationship participant access required',
  'unblocking does not restore control-settings access for the Dominant participant'
