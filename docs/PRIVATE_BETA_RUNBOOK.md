@@ -306,3 +306,16 @@ Read-only source review of the candidate PR diff and live staging function defin
 - This is a source-level review only. It does not replace two-account runtime tests for outsider access, block-before-write/read, grant expiry, one-time consumption, concurrent sends, or rollback when message insertion fails. Candidate CI's existing database/browser results remain the available automated evidence; no new tests were run in this review.
 
 No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+## Fifth focused SECURITY DEFINER review — Roulette lifecycle — 15 December 2026
+
+Read-only comparison of live staging definitions with the final candidate functions in PR #22:
+
+- Live staging `approve_roulette_and_send_task`, `respond_to_dominant_roulette_task`, `update_dominant_roulette_options`, and `confirm_top_only_roulette_session` do not consistently call the durable block-revocation gate. Candidate replacements add `can_access_relationship_content(...)` directly or use `can_manage_roulette_relationship(...)`, whose definition includes the durable gate, active relationship, participant identity, and allowed role pairing.
+- Candidate `mark_roulette_ready` is restricted to shared chat-delivery sessions and requires participant identity plus `can_manage_roulette_relationship(...)`. It no longer allows a local/private physical session to enter the shared two-party readiness flow.
+- Candidate task delivery is explicit and creator-authorized; it checks active relationship, durable access, age assurance, and either two-Ubestemt authority or the assigned Dominant/Sub role pairing before inserting a chat message. Task response is restricted to the recipient and repeats the relationship/age/access checks.
+- Candidate private top-only confirmation remains creator-only, private, in-person, and uses `can_manage_roulette_relationship(...)` before accepting/declining. The private physical path therefore remains separate from the shared chat delivery path.
+- This is source-level evidence only. Two-account tests must still cover block before readiness, block after reveal but before delivery, block before recipient response, no message after revocation, private top-only visibility/confirmation, and stop/exit affordances. Do not remove participant-authorized stop controls: they are intentional safety affordances.
+
+No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed. The documentation-only commit for the preceding point/ask-grant review and this Roulette review does not trigger the repository's path-filtered CI workflows; the last green code candidate remains the previously recorded application-code head.
