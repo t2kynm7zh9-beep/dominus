@@ -1412,6 +1412,7 @@
     const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
     const person = visibleProfiles.find(p => p.id === otherId);
     const relationship = el("details","card relationship-card");
+    relationship.dataset.relationshipId = r.id;
     relationship.open = r.id === selectedRelationshipId;
     const heading = el("summary","relationship-summary");
     const identity = el("div","relationship-identity");
