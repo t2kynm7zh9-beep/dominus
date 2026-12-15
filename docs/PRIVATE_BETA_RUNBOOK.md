@@ -452,3 +452,18 @@ A follow-up implementation closed the two refusal-path dead ends identified in t
 - New test: `relationship_safe_decline_after_block_test.sql` verifies ruleset decline succeeds after block, acceptance remains rejected, and the declined state is persisted.
 - GitHub Actions push run observed for candidate commit `f23dce1c414501da17bb9a68764bdb09ba5e7ae6`: database test workflow `49628821787` was pending when this runbook entry was written. No passing result is claimed until the workflow completes. The other two CI jobs have not yet been observed for this commit.
 - No changes were made to live staging, `main`, production, live migration ledger, or Auth configuration. This is a candidate-branch migration and test change only. It must pass the full CI suite and migration-order/schema-parity checks before any staging deployment.
+
+
+## Exact-head CI confirmation — Connect discovery stabilization — 15 December 2026
+
+Candidate commit: `044b735d05c2581549218f57795907511e2d6b43` (`Make Connect discovery queue navigation deterministic in browser test`).
+
+Both exact-head workflows completed successfully:
+- Push workflow `49638960830`: all three jobs passed.
+- Pull-request workflow `49638973796`: all three jobs passed.
+- Each database job completed the full pgTAP suite: **983 tests, all successful**.
+- Each database job passed independent-browser checks for private-gallery isolation, relationship/task lifecycle, and Connect discovery.
+
+The Connect browser scenario used three independent authenticated accounts and verified: per-person slave intent from the discovery card; persisted left-swipe pass; exclusion of normal interest from the slave-interest pool; correct incoming slave-interest filtering; reciprocal interest creating a mutual Match for both users; one-way interest not creating a Match; and a Match not automatically creating a relationship or chat.
+
+This is CI evidence against a fresh, isolated local Supabase stack. It does not establish live staging schema parity, prove the candidate migrations have been deployed, or close the external Auth, legal/privacy, moderator-operations, and real-device gates. PR #22 remains Draft and unmerged. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
