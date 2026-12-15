@@ -33,7 +33,6 @@
 
   let currentUserId = null;
   let channel = null;
-  let loading = false;
   let loadSequence = 0;
 
   const node = (tag, className, value) => {
@@ -63,8 +62,6 @@
 
   async function loadSafetyPauses() {
     const requestId = ++loadSequence;
-    if (loading) return;
-    loading = true;
     list.replaceChildren();
     try {
       const { data: sessionData, error: sessionError } = await client.auth.getSession();
@@ -149,9 +146,7 @@
         list.append(card);
       }
     } catch (error) {
-      setStatus(error?.message || "Sikkerhedsstatus kunne ikke hentes.", "error");
-    } finally {
-      if (requestId === loadSequence) loading = false;
+      if (requestId === loadSequence) setStatus(error?.message || "Sikkerhedsstatus kunne ikke hentes.", "error");
     }
   }
 
