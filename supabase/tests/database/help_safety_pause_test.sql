@@ -1,7 +1,13 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(11);
+
+select extensions.ok(
+  not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE')
+  and not has_column_privilege('authenticated','public.relationships','safety_pause_resume_requested_by','UPDATE'),
+  'clients cannot directly write Help safety-pause authority metadata'
+);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
