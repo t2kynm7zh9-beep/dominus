@@ -484,3 +484,17 @@ A fresh read-only comparison was made after the Connect CI verification. It conf
 These counts are inventory evidence only. A missing exact filename/version or normalized name does **not** prove that SQL is unapplied, equivalent, or safe to replay. Conversely, a ledger row does not prove that the corresponding candidate source is present. The next valid step remains a provenance-backed, object-level comparison of a native live staging schema-only dump against a clean candidate schema, followed by a reviewed mapping for every ledger record. No migration repair, bulk apply, schema DDL, or ledger mutation is authorized by this inventory.
 
 The inventory was read-only. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
+
+
+## Live SECURITY DEFINER snapshot — read-only — 15 December 2026
+
+A fresh read-only query against live staging counted the functions that Supabase's security advisor flags:
+- **62** public `SECURITY DEFINER` functions executable by `authenticated`.
+- **62/62** function bodies explicitly reference `auth.uid()`.
+- **62/62** have an explicit function-level `search_path`.
+- **7/62** bodies mention `blocks`.
+- **0/62** bodies reference the candidate's durable `can_access_relationship_content(...)` gate; the helper itself is not present in the current live staging schema.
+
+Interpretation: the first two counts are useful baseline hardening signals, not proof of correct authorization. The zero durable-gate count is expected because the candidate migration that introduces the gate has not been applied to live staging. It confirms that staging must not be treated as release-ready and that the candidate's block/revocation controls need a provenance-backed schema reconciliation and two-user validation before rollout. Do not blanket-revoke the 62 functions: many are intended authenticated RPCs and must be reviewed individually for authorization and least privilege.
+
+This query was read-only. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
