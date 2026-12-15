@@ -48,14 +48,15 @@ where id='93000000-0000-4000-8000-000000000010';
 
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
+-- Only the Sub/Slave participant may initiate a ruleset request.
+select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000002',true);
 insert into public.relationship_ruleset_requests(
  id,relationship_id,requested_by,requested_from,mode,status
 ) values (
  '93000000-0000-4000-8000-000000000020',
  '93000000-0000-4000-8000-000000000010',
- '93000000-0000-4000-8000-000000000001',
  '93000000-0000-4000-8000-000000000002',
+ '93000000-0000-4000-8000-000000000001',
  'remote','pending'
 );
 reset role;
