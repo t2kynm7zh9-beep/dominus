@@ -42,7 +42,7 @@ where id='87000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
 select extensions.throws_ok(
- $select public.request_relationship_role_change('87000000-0000-4000-8000-000000000001',null)$,
+ $sql$select public.request_relationship_role_change('87000000-0000-4000-8000-000000000001',null)$sql$,
  'P0001',
  'Invalid role selection',
  'a NULL role choice cannot create a pending role-change proposal'
