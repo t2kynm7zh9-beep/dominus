@@ -1,3 +1,19 @@
+## Latest exact-head CI and release decision — 15 December 2026
+
+**Decision: NOT READY for closed beta. Keep PR #22 Draft and unmerged.**
+
+- Candidate head: `041db6efffd0739f2226fb66a549642e40ae1cb4` on `release-candidate/staging-clean-2026-12-13`, targeting `staging`.
+- Push workflow [49605742484](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605742484) and pull-request workflow [49605755836](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605755836) both completed successfully; all three jobs passed in both workflows.
+- The database job passed **53 pgTAP files / 977 assertions**, generated-bootstrap parity, PR migration immutability, private-gallery isolation in two independent authenticated browsers, and the relationship/task lifecycle in two independent authenticated browsers.
+- The Help safety-pause test now has a correct 18/18 assertion plan, including explicit checks that both Top and fixed-role Sub/Slave can activate the independent safety pause. The mutual-resumption, withdrawal, report, block, consent-withdrawal, and relationship-exit controls remain covered.
+- Candidate migration tree: **165** SQL files; the **31** migration files already on `staging` are all present with identical Git blob contents. Live staging still has 124 migration-ledger records / 122 distinct names, with 50 candidate filename discrepancies, 7 ledger names without candidate filenames, 2 duplicated ledger names, and only 5 exact version matches. These counts do not establish SQL equivalence.
+- A fresh live catalog check still finds 91 public SECURITY DEFINER functions (62 executable by authenticated, none by anon); all have an explicitly empty search_path. This is not a completed semantic authorization review. Auth leaked-password protection remains disabled.
+- Live staging schema parity, historical migration provenance, native schema-only comparison, function-by-function authorization review, Auth/operational settings, age-assurance/legal/privacy sign-off, and the real-device two-account rehearsal remain release gates.
+
+CI validates a clean candidate database and isolated browser scenarios. It does **not** prove live staging parity or authorize deployment. No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+---
+
 # Current release decision — 15 December 2026
 
 **Decision: NOT READY for closed beta. Keep PR #22 draft and unmerged.** The current application/security candidate head `86ca6c31cc4701857175362079b5953a06c66d67` passed both push workflow `49584153373` and pull-request workflow `49584181315`; all three jobs passed in both workflows. The database job passed **53 pgTAP files / 972 assertions**, generated-bootstrap parity, migration immutability on the PR event, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers. Frontend syntax and Intelligence type-check also passed.

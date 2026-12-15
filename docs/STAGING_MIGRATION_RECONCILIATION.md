@@ -1,3 +1,23 @@
+## Exact-head refresh — 15 December 2026
+
+This read-only inventory supersedes earlier migration counts in this document. It does not authorize migration repair, DDL, deployment, or merge.
+
+- PR #22 candidate head before this documentation commit: `041db6efffd0739f2226fb66a549642e40ae1cb4`; PR remains open, Draft, unmerged, and targets `staging`.
+- Exact-head push workflow [49605742484](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605742484) and pull-request workflow [49605755836](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605755836) both completed successfully. All three jobs passed in each workflow.
+- Each database job passed **53 pgTAP files / 977 assertions**, generated development-bootstrap parity, and both two-account browser scenarios: private-gallery isolation and relationship/task lifecycle.
+- The Help safety-pause test now executes all **18 planned assertions**. It explicitly verifies that both fixed-role Sub/Slave and Top can independently activate the safety pause, that resumption requires the other participant, and that request withdrawal and independent safety actions remain available.
+- Candidate tree: **165 SQL migration files**. The `staging` base contains **31** migration files; all 31 paths are present in the candidate with identical Git blob contents. The `main` branch currently has **4** migration files; this work did not modify it.
+- Live staging ledger: **124 records**, **122 distinct names**. A normalized filename/name comparison finds **115 shared names**, **50 candidate filenames without a normalized ledger-name match**, and **7 distinct ledger names without a candidate filename**. Two ledger names remain duplicated: `refine_chat_history_rls` and `remove_chat_help_bypass`. Only **5 candidate filename versions** exactly match a live ledger version.
+- The seven unmatched ledger names are `202612050024_restrict_ruleset_trigger_function`, `202612050025_restrict_ruleset_trigger_function_execute`, `202612050026_restrict_chat_trigger_function_execute`, `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, and `slave_roulette_access_policy_hardening`.
+- These are lexical/version discrepancies, not proof of missing SQL effects or proof that similarly named migrations are equivalent. Historical SQL provenance and a native schema-only comparison are still required.
+- Fresh live catalog review: **91 public SECURITY DEFINER functions**, all with an explicitly empty `search_path`; **62** are executable by `authenticated`, **0** by `anon`, and all 62 contain a direct `auth.uid()` reference. This remains a structural inventory, not semantic proof of per-function authorization.
+- Supabase Security Advisor still reports leaked-password protection disabled and the 62 authenticated-executable SECURITY DEFINER functions. The Health Advisor returned no findings.
+- No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+**Release decision remains NOT READY.** Outstanding gates: recover and map original SQL provenance for unmatched/duplicate ledger records; produce and review a native schema-only staging-vs-clean-candidate comparison; complete semantic authorization review of all 62 authenticated-executable SECURITY DEFINER functions; verify live Auth configuration and age-assurance/legal/privacy decisions; and complete the remaining operational/device rehearsal. Keep PR #22 Draft and unmerged.
+
+---
+
 ## Exact-head refresh — 14 December 2026, 13:xx CET
 
 This section supersedes earlier migration-count snapshots below. It is a read-only inventory; it does not authorize migration repair, DDL, deployment, or merge.
