@@ -125,11 +125,11 @@ try {
   await bCardForA.getByRole("button", { name: "Jeg vil være slave for dig" }).click();
   await waitForLike(pageA, userIds[1], "slave");
 
-  // A's left swipe must persist a pass for C, rather than silently dropping the card.
-  const cCardForA = await findProfileBySwipe(pageA, "E2E Connect C");
-  await swipeLeft(pageA);
-  await pageA.waitForFunction(async targetId => {
-    const { data: userData } = await window.dominusSupabase.auth.getUser();
+  // A's left swipe must persist a pass for C, regardless of which profile
+  // appeared first in the queue while A was locating B.
+  const cWasAlreadyPassed = await pageA.evaluate(async targetId => {
+    const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError) throw userError;
     const { data, error } = await window.dominusSupabase.from("profile_passes")
       .select("passed_user_id")
       .eq("user_id", userData.user.id)
@@ -137,7 +137,23 @@ try {
       .maybeSingle();
     if (error) throw error;
     return Boolean(data);
-  }, userIds[2], { timeout: 15000 });
+  }, userIds[2]);
+  if (!cWasAlreadyPassed) {
+    const cCardForA = await currentDiscoveryCard(pageA);
+    assert.ok((await cCardForA.textContent())?.includes("E2E Connect C"),
+      "C must remain in A's discovery queue until A swipes left");
+    await swipeLeft(pageA);
+    await pageA.waitForFunction(async targetId => {
+      const { data: userData } = await window.dominusSupabase.auth.getUser();
+      const { data, error } = await window.dominusSupabase.from("profile_passes")
+        .select("passed_user_id")
+        .eq("user_id", userData.user.id)
+        .eq("passed_user_id", targetId)
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    }, userIds[2], { timeout: 15000 });
+  }
 
   // C independently likes B normally. This must not place C in B's slave-interest pool.
   await pageC.locator("#openDiscovery").click();
