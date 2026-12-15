@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(10);
+select extensions.plan(12);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -102,6 +102,24 @@ select extensions.is(
  (select initiator_relation_role||'/'||invitee_relation_role from public.relationships where id='87000000-0000-4000-8000-000000000001'),
  'undefined/undefined',
  'declining leaves the active role pairing unchanged'
+);
+
+-- A durable block must not trap the recipient in a pending role proposal.
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000002',true);
+select set_config('test.role_request_after_block',
+ public.request_relationship_role_change('87000000-0000-4000-8000-000000000001','dominant')::text,true);
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+insert into public.blocks(blocker_id,blocked_id)
+values ('86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002');
+select extensions.is(
+ public.respond_relationship_role_change(current_setting('test.role_request_after_block')::uuid,'decline'),
+ 'declined',
+ 'the recipient can safely decline a pending role proposal after blocking the requester'
+);
+select extensions.is(
+ (select initiator_relation_role||'/'||invitee_relation_role from public.relationships where id='87000000-0000-4000-8000-000000000001'),
+ 'undefined/undefined',
+ 'post-block decline does not apply the proposed role pairing'
 );
 
 reset role;
