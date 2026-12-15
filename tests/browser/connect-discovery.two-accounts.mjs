@@ -85,7 +85,10 @@ async function findProfileBySwipe(page, displayName) {
     const text = await card.textContent();
     if (text?.includes(displayName)) return card;
     await swipeLeft(page);
-    await page.waitForTimeout(150);
+    await page.waitForFunction(previousText => {
+      const current = document.querySelector("#discoveryProfiles .discovery-swipe-card");
+      return !current || current.textContent !== previousText;
+    }, text, { timeout: 15000 });
   }
   throw new Error(`Could not find ${displayName} in the discovery queue`);
 }
