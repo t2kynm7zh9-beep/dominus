@@ -351,3 +351,31 @@ Relevant candidate tests: `connect_invitation_security_test.sql` (including NULL
 This review confirms candidate source-level controls and corresponding test intent; it does not prove that the candidate has been installed on live staging, nor does it replace a fresh exact-head CI run or two-account runtime verification for every path. The current live staging functions remain unchanged. No live DDL, grants, migration ledger, data, Auth settings, `main`, or production resource was changed.
 
 The semantic review is now documented for the Connect/profile, permission/schedule, point/ask-grant, and Roulette groups. The full 62-function inventory is not yet complete: remaining functions and their callers still need the same per-function authorization, data-exposure, role/status, consent, block/revocation, and negative-test mapping. Migration provenance and native schema-only parity remain independent release blockers.
+
+
+
+## Eighth focused SECURITY DEFINER review — private gallery and online presence — 15 December 2026
+
+Read-only review of live staging definitions, candidate migrations, and the focused candidate pgTAP tests.
+
+### Private gallery
+
+- Live staging `set_relationship_gallery_access(uuid,boolean)` still allows any of the four relationship roles to change the caller's own gallery permission. This violates the intended product authority: only Dominant/Ubestemt may manage their own gallery access; the Sub/Slave cannot change it.
+- Candidate migration `20261212140000_asymmetric_gallery_authority.sql` implements the asymmetric role rule and preserves the intended behavior: Dominant/Ubestemt always retains access to a Sub/Slave gallery; a Sub/Slave sees a Dominant/Ubestemt gallery only after explicit owner permission; a gallery lock affects only the Sub/Slave's access to the Dominant/Ubestemt gallery.
+- Candidate migration `20261212170000_enforce_gallery_block_revocation.sql` adds durable relationship revocation to gallery viewing and the gallery permission setter. Removing the block does not restore access or allow the old relationship to re-enable sharing.
+- Candidate migration `20261212200000_enforce_private_gallery_storage_restriction.sql` adds a restrictive Storage SELECT policy. This is important because permissive Storage policies combine with OR; the restrictive policy ensures an older broad policy cannot bypass the private-object authorization helper.
+- Candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` further requires durable access and current age assurance for gallery permission changes.
+- Candidate `private_gallery_access_test.sql` has 35 planned assertions covering non-participant denial, role asymmetry, stale permission rows, role swaps, Ubestemt, gallery lock direction, age assurance, block revocation and no automatic restoration after unblock. Prior runbook evidence also records a two-independent-authenticated-browser test confirming account B cannot read account A's gallery metadata or download its private Storage object.
+
+### Online presence
+
+- Live staging's `set_relationship_online_visibility(uuid,boolean)` checks active relationship, role, age and profile consent when enabling, but does not apply the durable relationship-access gate. Its `get_online_status(uuid[])` checks current bilateral blocks, but without durable revocation an unblock can make an old relationship opt-in effective again.
+- Candidate migration `20261211059000_revoke_online_visibility_after_block.sql` adds `can_access_relationship_content(...)` to enabling visibility, heartbeat publication, online-status lookup and visibility preference reads. It intentionally allows the owner to turn visibility off after block, consent withdrawal, role change, pause or relationship end.
+- Candidate migration `20261213220000_online_visibility_revocation_error_contract.sql` makes the enable-after-revocation error contract explicit while preserving the always-available opt-out.
+- Candidate `online_presence_access_test.sql` has 31 planned assertions covering Dominant/Sub, Ubestemt/Ubestemt, heartbeat expiry, immediate opt-out, block in either direction, no restoration after unblock, opt-out after end, and role changes away from and back to Dominant requiring a fresh opt-in.
+
+### Assessment and remaining evidence
+
+These are concrete live-versus-candidate parity gaps. The candidate contains corresponding controls and focused tests, but none of these migrations were applied to live staging during this review. Candidate source and test inspection is not a substitute for a fresh exact-head CI run or runtime validation against two separate accounts.
+
+The review of private gallery and online presence is now documented. Remaining SECURITY DEFINER functions still require per-function mapping and negative-test evidence. Migration provenance and native schema-only parity remain independent release blockers. No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
