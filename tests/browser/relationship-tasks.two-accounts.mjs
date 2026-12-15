@@ -954,7 +954,28 @@ try {
   assert.equal(activeExitControls.silenceActive, true, "Skammekrog silence must be active before Sub exit actions");
   assert.equal(activeExitControls.askEnabled, true, "Permission-to-ask mode must be enabled by the accepted ruleset");
 
-  // A fixed-role Sub/Slave must not be offered pause; the end action is available.
+  // The independent Help safety pause is available to either participant,
+  // including fixed-role Sub/Slave, and cannot be resumed unilaterally.
+  await pageB.locator("#tab-help").click();
+  await pageB.locator("#helpSafetyPauseList").waitFor({ state: "visible", timeout: 10000 });
+  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Aktivér sikkerhedspause" }).click();
+  await pageB.waitForFunction(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status,safety_pause_by").eq("id", id).single();
+    return !error && data?.status === "paused" && data?.safety_pause_by === (await window.dominusSupabase.auth.getUser()).data.user.id;
+  }, relationshipId, { timeout: 15000 });
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
+  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Godkend genoptagelse" }).click();
+  await pageB.waitForFunction(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships")
+      .select("status,safety_pause_by,safety_pause_resume_requested_by").eq("id", id).single();
+    return !error && data?.status === "active" && !data?.safety_pause_by && !data?.safety_pause_resume_requested_by;
+  }, relationshipId, { timeout: 15000 });
+  await pageB.locator("#tab-dynamic").click();
+
+  // Ordinary role-governed pause remains unavailable to fixed-role Sub/Slave;
+  // the separate safety pause above is intentionally available from Help.
   const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
   await subRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).count(), 0,
@@ -1201,7 +1222,9 @@ try {
       "Bund completes the task and Top sees completion in realtime",
       "Bund declines a separate proposal and Top sees the decline in realtime",
       "accepted ruleset enabled permission-to-ask mode and active Skammekrog silence",
-      "fixed-role Sub/Slave is not offered a pause action",
+      "fixed-role Sub/Slave cannot use ordinary role-governed pause",
+      "either participant can initiate the independent Help safety pause",
+      "a safety pause requires the other participant to confirm resumption",
       "Sub/Slave can withdraw consent, report Top, block Top and end the active relationship under Skammekrog",
       "blocking revokes shared relationship content while the silence timer remains active",
       "unblocking does not restore relationship photo, gallery metadata or private Storage access",
