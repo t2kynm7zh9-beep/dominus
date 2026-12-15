@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(11);
+select extensions.plan(14);
 
 select extensions.ok(
   not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE')
@@ -78,6 +78,15 @@ select extensions.is(
  public.request_relationship_safety_resume('95100000-0000-4000-8000-000000000001'),
  'awaiting_other_participant','one participant can request resumption'
 );
+select extensions.is(
+ public.cancel_relationship_safety_resume_request('95100000-0000-4000-8000-000000000001'),
+ 'cancelled','the requester can withdraw their own resumption request'
+);
+select extensions.is(
+ (select safety_pause_resume_requested_by from public.relationships where id='95100000-0000-4000-8000-000000000001'),
+ null::uuid,'withdrawing the request leaves the safety pause active without a pending approval'
+);
+select public.request_relationship_safety_resume('95100000-0000-4000-8000-000000000001');
 select extensions.throws_ok(
  $q$select public.confirm_relationship_safety_resume('95100000-0000-4000-8000-000000000001')$q$,
  'P0001',
