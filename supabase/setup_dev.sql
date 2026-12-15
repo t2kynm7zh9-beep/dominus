@@ -20670,7 +20670,41 @@ grant execute on function public.activate_relationship_safety_pause(uuid) to aut
 grant execute on function public.request_relationship_safety_resume(uuid) to authenticated;
 grant execute on function public.confirm_relationship_safety_resume(uuid) to authenticated;
 
--- ===== supabase/migrations/20261215100000_require_caller_consent_for_private_id_lookup.sql =====
+-- ===== supabase/migrations/20261215110000_allow_withdraw_safety_resume_request.sql =====
+
+-- A participant may withdraw their own proposed safety-pause resumption.
+-- The other participant must never be able to confirm a request after it was
+-- withdrawn by its requester.
+create or replace function public.cancel_relationship_safety_resume_request(target_relationship_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare rel public.relationships;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into rel from public.relationships
+    where id=target_relationship_id for update;
+  if not found or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
+    raise exception 'Relationship participant access required';
+  end if;
+  if rel.status <> 'paused' or rel.safety_pause_by is null
+     or rel.safety_pause_resume_requested_by is distinct from auth.uid() then
+    raise exception 'You do not have an active resumption request to withdraw';
+  end if;
+  perform set_config('dominus.safety_pause_rpc',rel.id::text,true);
+  update public.relationships
+     set safety_pause_resume_requested_by=null
+   where id=rel.id;
+  return 'cancelled';
+end;
+$$;
+
+revoke all on function public.cancel_relationship_safety_resume_request(uuid) from public, anon;
+grant execute on function public.cancel_relationship_safety_resume_request(uuid) to authenticated;
+
+-- ===== supabase/migrations/20261215120000_require_caller_consent_for_private_id_lookup.sql =====
 
 -- Exact private-ID lookup requires active consent from both sides.
 -- A shared ID is a discovery address, not a way to bypass the caller's own
@@ -20714,37 +20748,3 @@ grant execute on function public.lookup_profile_by_public_id(text) to authentica
 
 comment on function public.lookup_profile_by_public_id(text) is
   'Resolves one exact privately shared DOMINUS ID regardless of discovery visibility, while requiring both users to retain age assurance, active profile consent and no mutual block.';
-
--- ===== supabase/migrations/20261215110000_allow_withdraw_safety_resume_request.sql =====
-
--- A participant may withdraw their own proposed safety-pause resumption.
--- The other participant must never be able to confirm a request after it was
--- withdrawn by its requester.
-create or replace function public.cancel_relationship_safety_resume_request(target_relationship_id uuid)
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare rel public.relationships;
-begin
-  if auth.uid() is null then raise exception 'Authentication required'; end if;
-  select * into rel from public.relationships
-    where id=target_relationship_id for update;
-  if not found or auth.uid() not in (rel.initiator_id,rel.invitee_id) then
-    raise exception 'Relationship participant access required';
-  end if;
-  if rel.status <> 'paused' or rel.safety_pause_by is null
-     or rel.safety_pause_resume_requested_by is distinct from auth.uid() then
-    raise exception 'You do not have an active resumption request to withdraw';
-  end if;
-  perform set_config('dominus.safety_pause_rpc',rel.id::text,true);
-  update public.relationships
-     set safety_pause_resume_requested_by=null
-   where id=rel.id;
-  return 'cancelled';
-end;
-$$;
-
-revoke all on function public.cancel_relationship_safety_resume_request(uuid) from public, anon;
-grant execute on function public.cancel_relationship_safety_resume_request(uuid) to authenticated;
