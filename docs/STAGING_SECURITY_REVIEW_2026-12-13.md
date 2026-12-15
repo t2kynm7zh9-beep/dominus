@@ -69,7 +69,7 @@ A fresh read-only check was performed against live staging after the latest cand
 - [x] All 91 SECURITY DEFINER functions in the live public schema have an explicitly empty `search_path` (`search_path=""`). No SECURITY DEFINER function was found with an unset or non-empty path.
 - [x] The 62 SECURITY DEFINER functions executable by `authenticated` are an intentional API surface requiring per-function authorization review; the Advisor warning is not itself proof of a vulnerability. Do not blanket-revoke these functions because the application uses guarded RPCs.
 - [x] The seven RLS-enabled/no-policy tables listed above were rechecked: `anon` and `authenticated` have no direct SELECT, INSERT, UPDATE, or DELETE table privileges on any of them. They remain internal-only and are not directly exposed through table grants.
-- [ ] Supabase Auth leaked-password protection remains disabled in staging. This is a real configuration gap and must be enabled and verified in the Supabase Dashboard before real-user beta. It cannot be fixed by a SQL migration.
+- [ ] Supabase Auth leaked-password protection remains disabled in staging. The DOMINUS Supabase organization is on the Free plan; Supabase documents this feature as available on Pro and above. Do not upgrade solely for this setting. For a no-cost closed beta, record it as an accepted residual risk and verify compensating controls: strong password-strength settings, email confirmation, auth rate limits, and administrator MFA. If the project later moves to an eligible plan, enable and verify leaked-password protection. This is an Auth configuration, not a SQL migration. See `docs/AUTH_SETUP.md` and [Supabase password security](https://supabase.com/docs/guides/auth/password-security).
 - [ ] Review each authenticated-executable SECURITY DEFINER function for identity, ownership/participant scope, age/consent, durable block revocation, state transition and output minimization. Fixed search_path is necessary but not sufficient.
 
 ### Durable block-revocation policy sweep
@@ -94,3 +94,12 @@ The live Performance Advisor reports 20 foreign keys without covering indexes an
 ### Release boundary
 
 The latest CI run validates the candidate on an isolated clean database. Live staging still has the older policy definitions observed above. Do not deploy, repair the migration ledger, or run DDL against staging until migration provenance and native schema-only comparison are complete. PR #22 remains Draft and unmerged; `main` and production remain untouched.
+
+## Latest candidate CI evidence — 15 December 2026
+
+- [x] Candidate head `1c5c5de0c963cc65f26b54fb2a47c4d6b7629485` push workflow `49573029642`: frontend syntax, Intelligence function check, generated development bootstrap parity, and database job all passed.
+- [x] pgTAP: 52 files and 959 assertions passed.
+- [x] The new `relationship_block_ruleset_pause_history_test.sql` passed 10 assertions, including both participants being denied `get_relationship_control_settings` after block removal.
+- [x] Two independent authenticated browser tests passed: private-gallery isolation and relationship/task lifecycle.
+- [ ] The corresponding pull-request event workflow is still pending; require that run to pass before treating the latest head as fully green on PR #22.
+- PR #22 remains Draft and unmerged.
