@@ -137,7 +137,7 @@ select extensions.is(
  'unblocking does not restore control-pause history access'
 );
 select extensions.throws_ok(
- $insert into public.relationship_ruleset_requests(
+ $tag$insert into public.relationship_ruleset_requests(
    id,relationship_id,requested_by,requested_from,mode,status
  ) values (
    '93000000-0000-4000-8000-000000000021',
@@ -145,7 +145,7 @@ select extensions.throws_ok(
    '93000000-0000-4000-8000-000000000002',
    '93000000-0000-4000-8000-000000000001',
    'remote','pending'
- )$,
+ )$tag$,
  '42501',
  'new row violates row-level security policy for table "relationship_ruleset_requests"',
  'durably revoked relationship cannot create a new ruleset request after unblock'
