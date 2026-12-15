@@ -964,6 +964,14 @@ try {
       .select("status,safety_pause_by").eq("id", id).single();
     return !error && data?.status === "paused" && data?.safety_pause_by === (await window.dominusSupabase.auth.getUser()).data.user.id;
   }, relationshipId, { timeout: 15000 });
+  await pageB.locator("#tab-dynamic").click();
+  const safetyPausedCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
+  await safetyPausedCard.waitFor({ state: "visible", timeout: 10000 });
+  assert.ok((await safetyPausedCard.innerText()).includes("SIKKERHEDSPAUSE"),
+    "DYNAMIC must distinguish the Help safety pause from ordinary pause");
+  assert.equal(await safetyPausedCard.getByRole("button", { name: "Genoptag" }).count(), 0,
+    "DYNAMIC must not offer unilateral Top resume for a safety pause");
+  await pageB.locator("#tab-help").click();
   await pageA.locator("#tab-help").click();
   await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
   await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Træk forslag tilbage" }).click();
@@ -1227,6 +1235,7 @@ try {
       "accepted ruleset enabled permission-to-ask mode and active Skammekrog silence",
       "fixed-role Sub/Slave cannot use ordinary role-governed pause",
       "either participant can initiate the independent Help safety pause",
+      "DYNAMIC distinguishes safety pause and does not offer unilateral resume",
       "a safety pause requires the other participant to confirm resumption",
       "the requester can withdraw a pending resumption request",
       "Sub/Slave can withdraw consent, report Top, block Top and end the active relationship under Skammekrog",
