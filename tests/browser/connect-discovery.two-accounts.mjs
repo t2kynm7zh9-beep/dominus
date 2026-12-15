@@ -1,0 +1,218 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const baseURL = process.env.DOMINUS_E2E_BASE_URL || "http://127.0.0.1:4173";
+const runId = `connect-discovery-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const password = `Dominus-E2E-${runId}-SafePassword!`;
+const accounts = [
+  { email: `connect-a-${runId}@example.test`, password, suffix: "A" },
+  { email: `connect-b-${runId}@example.test`, password, suffix: "B" },
+  { email: `connect-c-${runId}@example.test`, password, suffix: "C" }
+];
+const browser = await chromium.launch({ headless: true });
+const contexts = await Promise.all(accounts.map(() => browser.newContext()));
+const pages = await Promise.all(contexts.map(context => context.newPage()));
+const [pageA, pageB, pageC] = pages;
+let userIds = [];
+
+async function signup(page, account) {
+  await page.goto(baseURL + "/#connect", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("Forbindelse til Supabase oprettet."),
+    null, { timeout: 20000 }
+  );
+  await page.locator("#authEmail").fill(account.email);
+  await page.locator("#authPassword").fill(account.password);
+  await page.locator("#ageDeclaration").check();
+  await page.locator("#signupBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#authStatus")?.textContent?.includes("18+-erklæring er registreret"),
+    null, { timeout: 30000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#appSessionStatus")?.textContent?.trim() === "Logget ind",
+    null, { timeout: 20000 }
+  );
+  const assurance = await page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.rpc("can_submit_profile_consent");
+    if (error) throw error;
+    return data === true;
+  });
+  assert.equal(assurance, true, "Each discovery account must have current 18+ assurance");
+}
+
+async function publishProfile(page, suffix) {
+  await page.locator("#tab-profile").click();
+  await page.locator("#profileHandle").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#profileHandle").fill(`e2e_connect_${suffix.toLowerCase()}_${runId.replace(/[^a-z0-9]/gi, "").slice(-10)}`);
+  await page.locator("#profileDisplayName").fill(`E2E Connect ${suffix}`);
+  await page.locator("#profileConsent").check();
+  await page.locator("#profilePublish").check();
+  await page.locator("#saveProfileBtn").click();
+  await page.waitForFunction(
+    () => document.querySelector("#profileEditorStatus")?.textContent?.includes("Profilen er gemt og synlig"),
+    null, { timeout: 20000 }
+  );
+  await page.locator("#tab-connect").click();
+  await page.waitForFunction(
+    () => document.querySelector("#connectStatus")?.textContent?.includes("Swipe profiler") ||
+      document.querySelector("#connectStatus")?.textContent?.includes("Henter"),
+    null, { timeout: 15000 }
+  ).catch(() => null);
+}
+
+async function currentDiscoveryCard(page) {
+  const card = page.locator("#discoveryProfiles .discovery-swipe-card");
+  await card.waitFor({ state: "visible", timeout: 15000 });
+  return card;
+}
+
+async function swipeLeft(page) {
+  const card = await currentDiscoveryCard(page);
+  const box = await card.boundingBox();
+  assert.ok(box, "Discovery card must have a visible hit area");
+  const x = box.x + Math.min(box.width * 0.45, box.width - 30);
+  const y = box.y + Math.min(box.height * 0.35, box.height - 30);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 125, y + 2, { steps: 10 });
+  await page.mouse.up();
+}
+
+async function findProfileBySwipe(page, displayName) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const card = await currentDiscoveryCard(page);
+    const text = await card.textContent();
+    if (text?.includes(displayName)) return card;
+    await swipeLeft(page);
+    await page.waitForTimeout(150);
+  }
+  throw new Error(`Could not find ${displayName} in the discovery queue`);
+}
+
+async function waitForLike(senderPage, recipientId, expectedIntent) {
+  await senderPage.waitForFunction(async ({ recipientId, expectedIntent }) => {
+    const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError || !userData.user) return false;
+    const { data, error } = await window.dominusSupabase.from("likes")
+      .select("relation_intent")
+      .eq("sender_id", userData.user.id)
+      .eq("recipient_id", recipientId)
+      .maybeSingle();
+    if (error) throw error;
+    return data?.relation_intent === expectedIntent;
+  }, { recipientId, expectedIntent }, { timeout: 15000 });
+}
+
+try {
+  await Promise.all(accounts.map((account, index) => signup(pages[index], account)));
+  await Promise.all([
+    publishProfile(pageA, "A"),
+    publishProfile(pageB, "B"),
+    publishProfile(pageC, "C")
+  ]);
+
+  userIds = await Promise.all(pages.map(page => page.evaluate(async () => {
+    const { data, error } = await window.dominusSupabase.auth.getUser();
+    if (error) throw error;
+    return data.user?.id;
+  })));
+  assert.equal(new Set(userIds).size, 3, "Three separate authenticated users are required");
+
+  // A expresses a per-person slave intent for B through the real discovery UI.
+  await pageA.locator("#openDiscovery").click();
+  const bCardForA = await findProfileBySwipe(pageA, "E2E Connect B");
+  await bCardForA.getByRole("button", { name: "Jeg vil være slave for dig" }).click();
+  await waitForLike(pageA, userIds[1], "slave");
+
+  // A's left swipe must persist a pass for C, rather than silently dropping the card.
+  const cCardForA = await findProfileBySwipe(pageA, "E2E Connect C");
+  await swipeLeft(pageA);
+  await pageA.waitForFunction(async targetId => {
+    const { data: userData } = await window.dominusSupabase.auth.getUser();
+    const { data, error } = await window.dominusSupabase.from("profile_passes")
+      .select("passed_user_id")
+      .eq("user_id", userData.user.id)
+      .eq("passed_user_id", targetId)
+      .maybeSingle();
+    if (error) throw error;
+    return Boolean(data);
+  }, userIds[2], { timeout: 15000 });
+
+  // C independently likes B normally. This must not place C in B's slave-interest pool.
+  await pageC.locator("#openDiscovery").click();
+  const bCardForC = await findProfileBySwipe(pageC, "E2E Connect B");
+  await bCardForC.getByRole("button", { name: "Match", exact: true }).click();
+  await waitForLike(pageC, userIds[1], "normal");
+
+  // B filters incoming interests to people who explicitly want to be B's slave.
+  await pageB.locator("#openDiscovery").click();
+  const filter = pageB.locator("#discoveryProfiles select.discovery-target-select");
+  await filter.waitFor({ state: "visible", timeout: 15000 });
+  await filter.selectOption("slave_pool");
+  const bIncomingCard = await currentDiscoveryCard(pageB);
+  const incomingText = await bIncomingCard.textContent();
+  assert.ok(incomingText?.includes("E2E Connect A"),
+    "B's slave-interest pool must include A, who explicitly selected slave intent");
+  assert.ok(!incomingText?.includes("E2E Connect C"),
+    "B's slave-interest pool must exclude C, who selected normal intent");
+
+  // B's positive choice creates the reciprocal like and therefore a mutual match.
+  await bIncomingCard.getByRole("button", { name: "Match", exact: true }).click();
+  await waitForLike(pageB, userIds[0], "normal");
+
+  const results = await Promise.all(pages.map((page, index) => page.evaluate(async otherId => {
+    const { data, error } = await window.dominusSupabase.from("matches")
+      .select("match_user_id")
+      .eq("match_user_id", otherId);
+    if (error) throw error;
+    return data.length;
+  }, index === 0 ? userIds[1] : index === 1 ? userIds[0] : userIds[1])));
+
+  assert.deepEqual(results, [1, 1, 0],
+    "A and B must see their mutual match; C must not see a match with B");
+  const likeContract = await pageB.evaluate(async ({ aId, cId }) => {
+    const { data: bUser, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError) throw userError;
+    const { data, error } = await window.dominusSupabase.from("likes")
+      .select("sender_id,recipient_id,relation_intent")
+      .or(`and(sender_id.eq.${aId},recipient_id.eq.${bUser.user.id}),and(sender_id.eq.${bUser.user.id},recipient_id.eq.${aId}),and(sender_id.eq.${cId},recipient_id.eq.${bUser.user.id})`);
+    if (error) throw error;
+    return data;
+  }, { aId: userIds[0], cId: userIds[2] });
+  assert.ok(likeContract.some(row => row.sender_id === userIds[0] && row.recipient_id === userIds[1] && row.relation_intent === "slave"),
+    "A's selected slave intent must be stored for this specific profile pair");
+  assert.ok(likeContract.some(row => row.sender_id === userIds[1] && row.recipient_id === userIds[0] && row.relation_intent === "normal"),
+    "B's reciprocal Match must be stored as a normal intent");
+  assert.ok(likeContract.some(row => row.sender_id === userIds[2] && row.recipient_id === userIds[1] && row.relation_intent === "normal"),
+    "C's independent normal like must remain separate from B's slave-interest pool");
+
+  const relationshipCount = await pageA.evaluate(async targetId => {
+    const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError) throw userError;
+    const { count, error } = await window.dominusSupabase.from("relationships")
+      .select("id", { count: "exact", head: true })
+      .or(`and(initiator_id.eq.${userData.user.id},invitee_id.eq.${targetId}),and(initiator_id.eq.${targetId},invitee_id.eq.${userData.user.id})`);
+    if (error) throw error;
+    return count || 0;
+  }, userIds[1]);
+  assert.equal(relationshipCount, 0,
+    "A mutual like is a match only; it must not create a relationship or chat without a separate Connect invitation");
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    checks: [
+      "three independent authenticated accounts",
+      "per-person slave intent is sent through the discovery card",
+      "left swipe persists a profile pass",
+      "normal interest does not enter the slave-interest pool",
+      "incoming slave-interest pool contains only eligible users with slave intent",
+      "reciprocal Match creates a mutual match for both participants",
+      "one-way interest does not create a match",
+      "mutual likes do not create a relationship or chat"
+    ]
+  }, null, 2));
+} finally {
+  await Promise.all(contexts.map(context => context.close()));
+  await browser.close();
+}
