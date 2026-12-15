@@ -1,16 +1,17 @@
-## Latest exact-head CI and release decision — 15 December 2026
+## Latest exact-head CI and release decision — 15 December 2026, 19:45 UTC
 
 **Decision: NOT READY for closed beta. Keep PR #22 Draft and unmerged.**
 
-- Candidate head: `041db6efffd0739f2226fb66a549642e40ae1cb4` on `release-candidate/staging-clean-2026-12-13`, targeting `staging`.
-- Push workflow [49605742484](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605742484) and pull-request workflow [49605755836](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49605755836) both completed successfully; all three jobs passed in both workflows.
-- The database job passed **53 pgTAP files / 977 assertions**, generated-bootstrap parity, PR migration immutability, private-gallery isolation in two independent authenticated browsers, and the relationship/task lifecycle in two independent authenticated browsers.
-- The Help safety-pause test now has a correct 18/18 assertion plan, including explicit checks that both Top and fixed-role Sub/Slave can activate the independent safety pause. The mutual-resumption, withdrawal, report, block, consent-withdrawal, and relationship-exit controls remain covered.
-- Candidate migration tree: **165** SQL files; the **31** migration files already on `staging` are all present with identical Git blob contents. Live staging still has 124 migration-ledger records / 122 distinct names, with 48 candidate filename discrepancies, 5 ledger names without candidate filenames, 2 duplicated ledger names, and only 5 exact version matches. These counts do not establish SQL equivalence.
-- A fresh live catalog check still finds 91 public SECURITY DEFINER functions (62 executable by authenticated, none by anon); all have an explicitly empty search_path. This is not a completed semantic authorization review. Auth leaked-password protection remains disabled.
-- Live staging schema parity, historical migration provenance, native schema-only comparison, function-by-function authorization review, Auth/operational settings, age-assurance/legal/privacy sign-off, and the real-device two-account rehearsal remain release gates.
+- Exact candidate head: `c1150ec0e3bed40a37b1ddeaf07208c635e125d9` on `release-candidate/staging-clean-2026-12-13`, targeting `staging`.
+- Push workflow [49629586081](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49629586081) and PR workflow [49629601624](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49629601624) both completed successfully. All three jobs passed in each workflow: database tests, frontend syntax, and Intelligence function check.
+- The database job passed generated-bootstrap parity, the 136-new-forward-only-migration baseline check, the complete pgTAP suite, migration immutability on the PR event, and both two-account browser scenarios. The browser logs explicitly report PASS for private-gallery metadata/Storage isolation and the relationship/task lifecycle.
+- The relationship/task browser scenario exercised two separately authenticated accounts, standalone Help, six-tab mobile navigation at 390px, direct Connect invitation, relationship chat and realtime delivery, role-governed online presence, private physical Roulette, reports, boundary draft/share/withdrawal, task accept/complete/decline, Help safety pause and mutual resumption, consent withdrawal, block/relationship exit, durable revocation after unblock, gallery deletion, and relationship-only profile photos.
+- Candidate migration tree: **167** SQL migration files. Live staging ledger: **124** rows / **122** distinct names; **5** exact version matches; **50** candidate filenames without a normalized ledger-name match; **5** ledger names without candidate source files; and **2** duplicated ledger names (`refine_chat_history_rls`, `remove_chat_help_bypass`). These are provenance/name discrepancies, not proof that SQL effects are missing or equivalent. Do not repair migration history or apply migrations based on counts.
+- Live staging project is `ACTIVE_HEALTHY` on PostgreSQL 17.12. Supabase security checks still report leaked-password protection disabled and 62 SECURITY DEFINER functions executable by authenticated users (none by anon in the current inventory). The latter is a review signal, not automatically a vulnerability; each callable function and its callers still needs semantic authorization review.
+- Outstanding release gates: migration provenance and native schema-only parity; semantic review of authenticated-callable SECURITY DEFINER functions; Auth settings (including leaked-password protection, email confirmation, redirects, rate limits); backups/monitoring/incident response; age-assurance wording and legal/privacy/DPIA/retention/moderation sign-off; and a real iPhone two-account rehearsal plus controlled private beta operations.
 
-CI validates a clean candidate database and isolated browser scenarios. It does **not** prove live staging parity or authorize deployment. No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+CI validates the candidate on a clean, isolated local Supabase stack. It does **not** prove live staging schema parity or authorize deployment. No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
 
 ---
 
