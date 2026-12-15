@@ -171,3 +171,22 @@ The remaining age-related source mismatch is the body of the legacy, non-executa
 Candidate code head `ce2d526348253f406e16041f572ce36f1a1dd440` passed push workflow `49407584409` and PR workflow `49407594423`; all three jobs passed in both. The PR database job passed 51 pgTAP files / 949 tests, migration immutability, generated-bootstrap parity, private-gallery isolation in two authenticated browsers, and the relationship/task lifecycle in two authenticated browsers.
 
 This verifies a clean candidate install and application behavior. It does not prove live staging schema parity or authorize deployment.
+
+
+## Focused candidate-only classification — 15 December 2026
+
+A further read-only pass checked the early candidate-only entries against the live ledger SQL and final staging catalog. This is a focused classification, not a complete 45-file disposition.
+
+| Candidate file | Finding | Classification / consequence |
+|---|---|---|
+| `20261206180000_18_plus_self_declaration.sql` | Live ledger contains `18_plus_self_declaration` at version `20261206220609`; its stored SQL contains the same DOB column, self-declaration helper, and trigger setup. | Already represented in live history; this is not a pending migration. |
+| `20261206220000_stop_roulette_when_relationship_paused_or_ended.sql` | Live ledger contains `stop_roulette_when_relationship_inactive` at `20261207065931`; the final trigger and function exist in staging. The candidate trigger adds a WHEN filter, while the candidate function writes `resolved_at=now()` and the live body preserves an existing timestamp with `coalesce`. | Historical effect is present, but the function-body difference must remain in the parity review; do not mark as byte-identical or replay it. |
+| `20261208080000_connect_role_preferences.sql` | Candidate adds a profile-level preference. Later candidate migration `20261208142000_profile_pair_connect_intents.sql` explicitly moves intent to each sender/recipient pair in `likes.relation_intent` and drops the profile-level column. The live staging profile has no `connect_role_preference` column. | Superseded design; do not deploy this migration independently. The pair-specific intent migration is the intended model and must be reconciled as a unit. |
+| `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` and `20261209230000_roulette_chat_only_entry_and_privacy.sql` | Live staging `roulette_sessions` has neither `delivery_mode` nor `local_approved_at`; the corresponding final delivery-mode change is therefore absent from the live catalog. | Genuine candidate feature/security work not yet represented in staging. Requires controlled migration planning, including review of the data backfill and private-by-default behavior. |
+| `20261210110000_chat_safety_signal_bypass.sql` and `20261210120000_remove_chat_safety_shortcuts.sql` | The pair's net final state removes the temporary chat safety-signal bypass and its helper/notification entry points. Live staging has no `send_chat_safety_signal` or `notify_chat_safety_signal` function/trigger, and its current message guard contains no safety-signal bypass. | The final no-bypass behavior is represented in the current live catalog, but the historical path is not proven by a one-to-one migration mapping. Preserve the separate non-chat Help/withdrawal/block/report controls; do not reintroduce a chat bypass from the intermediate migration. |
+
+The initial focused check also corrected an inventory pitfall: the live name `18_plus_self_declaration` begins with digits that are part of its name, not a timestamp prefix. Normalization must strip only a 12–14 digit migration timestamp followed by an underscore; stripping any leading digits incorrectly makes this already-applied migration appear missing.
+
+The remaining candidate-only entries have not been exhaustively classified in this pass. In particular, the later block-revocation, Connect-eligibility, boundary, gallery, points, permissions, and schedule hardening migrations remain candidate-only until each is mapped to live SQL and catalog state. The live absence of the private Roulette delivery columns confirms at least one substantive feature gap; it does not justify applying the entire candidate migration set.
+
+No staging DDL, data change, grant change, migration-ledger repair, Auth setting change, `main` change, or production change was performed.
