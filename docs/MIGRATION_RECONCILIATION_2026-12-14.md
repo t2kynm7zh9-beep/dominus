@@ -219,3 +219,49 @@ Read-only catalog checks on staging confirm that the following candidate changes
 5. **Roulette delivery is only partially present in staging.** Existing interaction/display/top-only columns do not prove private local delivery is implemented; `delivery_mode` is absent.
 
 These findings identify real staging gaps, but do not authorize a bulk migration push. A native schema-only dump/diff and a two-account test plan remain prerequisites. No live database change was made during this pass.
+
+
+## Third focused catalog comparison — points, permissions and block trigger (15 December 2026)
+
+A further read-only inspection compared the live staging function definitions, direct-read RLS policies and block triggers against candidate migrations 20261211057000, 20261213170000, and 20261213180000.
+
+### Confirmed live staging gaps
+
+- The only non-internal trigger currently attached to public.blocks is close_chats_after_block, which calls close_chats_for_user(). There is no blocks_revoke_relationship_access trigger.
+- Live staging has no durable revocation table/helper (as noted above).
+- The live SECURITY DEFINER functions add_relationship_points, apply_relationship_point_action, get_relationship_points_state, and revoke_relationship_point_action are executable by authenticated, but their current definitions do not call can_access_relationship_content.
+- The live permission workflow functions request_relationship_permission, respond_relationship_permission, revise_relationship_permission_request, request_permission_to_ask, and respond_permission_to_ask are also executable by authenticated and do not call the durable access helper.
+- The direct-read policies on relationship_point_entries, relationship_point_actions, and relationship_point_threshold_events currently use only is_relationship_participant(relationship_id). The ask-request read/update policies use the same participant-only check. The permission-request read policy checks relationship membership, not durable revocation.
+- The task read/update policies likewise use is_relationship_participant; the insert policy checks creator/assignee and active relationship but not durable revocation.
+
+This means the gap is not limited to new writes. After a block, staging's current direct table policies can still authorize reads of historical point, permission/ask, and task records based on participant status. The candidate point and permission migrations replace these policies with can_access_relationship_content(relationship_id) and add the same guard to the relevant SECURITY DEFINER RPCs.
+
+### Candidate migration coverage reviewed
+
+- 20261211057000_enforce_relationship_block_access.sql creates the revocation table, records revocation for every historical relationship row between the blocked pair, installs the block-insert trigger, and defines the shared access helper. The helper denies access both when a bilateral block exists and when a durable revocation row exists. Removing a block alone therefore does not restore access.
+- 20261213170000_guard_relationship_points_after_block.sql guards point balance reads, point awards/deductions, action activation and action revocation, and changes the direct-read policies for point entries/actions/threshold events.
+- 20261213180000_guard_permission_workflows_after_block.sql guards both permission-request workflows and ask-permission workflows, and tightens direct-read policies for permission/ask records.
+- 20261213200000_secure_ask_grant_consumption_trigger.sql changes the chat insert trigger to SECURITY DEFINER with a fixed empty search path and revokes direct browser execution. Its single-message grant is consumed inside the trigger in the same transaction as the message insert; retain this atomic behavior during reconciliation.
+- 20261211058000_guard_relationship_blocked_rpcs.sql uses the durable helper for schedule, Roulette and gallery operations. It depends on the helper from 20261211057000 and must not be applied first.
+
+### Required ordering and test cases
+
+The migration plan must preserve this dependency order:
+
+1. Create durable revocation storage, its block-insert trigger, and the access helper.
+2. Install guards and restrictive RLS policies for tasks, schedule, Roulette, gallery, points, permissions/ask, online visibility, photos and remaining relationship controls.
+3. Backfill revocations for existing block pairs, covering all historical relationship rows for each pair.
+4. Verify the exception path: either participant can still leave/end a relationship after a block; a global shared-content guard must not block that safety action.
+5. Verify that unblocking does not restore any revoked relationship content. Any future restoration must require a distinct explicit reauthorization flow.
+
+Minimum two-account regression cases must include: block before point award; block before point-action activation; block before permission request/response; block while an ask grant is pending or active; read historical point/permission/task rows after block; attempt all corresponding writes after block; unblock and retry reads/writes; end the relationship while blocked; and confirm single-message ask grants cannot be reused or consumed by a participant other than the requester.
+
+### CI status for the inspected candidate head
+
+Candidate head a496a1d55f9b09b91702cdc013c8bbc6fffa167f completed both GitHub Actions runs successfully:
+- Push run 49488876681: database-tests, frontend-syntax, and intelligence-function-check all passed.
+- Pull-request run 49488883318: the same three jobs all passed.
+
+CI success verifies the candidate checks on this commit; it does not apply the missing migrations to staging and does not replace the required native schema diff or two-account live staging verification.
+
+No staging DDL, data change, grant change, migration-ledger repair, Auth setting change, main change, or production change was performed.
