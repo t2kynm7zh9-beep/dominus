@@ -112,7 +112,7 @@ select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001'
 insert into public.blocks(blocker_id,blocked_id)
 values ('86000000-0000-4000-8000-000000000001','86000000-0000-4000-8000-000000000002');
 select extensions.throws_ok(
- $select public.respond_relationship_role_change(current_setting('test.role_request_after_block')::uuid,'approve')$,
+ $sql$select public.respond_relationship_role_change(current_setting('test.role_request_after_block')::uuid,'approve')$sql$,
  'P0001',
  'An active relationship is required',
  'a durable block prevents approval of a pending role proposal'
