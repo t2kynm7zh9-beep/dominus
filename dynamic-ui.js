@@ -148,7 +148,7 @@
     }
 
     const relResult = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,submissive_message_limit,submissive_silenced_until")
+      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,submissive_message_limit,submissive_silenced_until,safety_pause_by,safety_pause_resume_requested_by")
       .order("created_at",{ascending:false}).limit(100);
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (relResult.error) {
@@ -237,7 +237,7 @@
       const otherId = r.initiator_id === user.id ? r.invitee_id : r.initiator_id;
       const person = visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(r);
-      const stateLabel=r.status==="paused"?"På pause":r.status==="ended"?"Afsluttet":"Aktiv";
+      const stateLabel=r.status==="paused"?(r.safety_pause_by?"Sikkerhedspause":"På pause"):r.status==="ended"?"Afsluttet":"Aktiv";
       const option = el("option","",(person?.display_name || person?.handle || "Relation")+" · "+roleName(roles.mine)+" · "+stateLabel);
       option.value = r.id;
       roomSelect.append(option);
@@ -257,7 +257,7 @@
       const person = visibleProfiles.find(p => p.id === otherId);
       const roles = relationshipRoles(current);
       const roomActions = el("div","row");
-      roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)+" · "+(current.status==="active"?"Aktiv":current.status==="paused"?"På pause":"Afsluttet")));
+      roomActions.append(el("span","pill",roleName(roles.mine)+" · "+roleName(roles.other)+" · "+(current.status==="active"?"Aktiv":current.status==="paused"?(current.safety_pause_by?"Sikkerhedspause":"På pause"):"Afsluttet")));
       roomChooser.append(el("strong","","Relationsrum · "+(person?.display_name || person?.handle || "Relation")));
       roomChooser.append(roomActions);
       window.dominusActiveRelationshipId = selectedRelationshipId;
@@ -638,7 +638,7 @@
     const silenceText=silenceDate && silenceDate.getTime()>Date.now()
       ? (bothUndecided?"Planlagt skammekrog til ":"Skammekrog aktiv til ")+silenceDate.toLocaleString("da-DK",{dateStyle:"short",timeStyle:"short"})+(bothUndecided?" (ingen af jer begrænses endnu).":".")
       : "Ingen aktiv chatpause.";
-    protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?"På pause":"Afsluttet")+". "+limitText+" "+silenceText));
+    protocol.append(el("p","small muted","Rollefordeling: "+rolePairLabel(relationship.initiator_relation_role,relationship.invitee_relation_role)+". Relation: "+(relationship.status==="active"?"Aktiv":relationship.status==="paused"?(relationship.safety_pause_by?"Sikkerhedspause":"På pause"):"Afsluttet")+". "+limitText+" "+silenceText));
     const protocolModes=el("div","control-room-activity");
     protocol.append(protocolModes);
     root.append(protocol);
@@ -1423,12 +1423,20 @@
     const canManagePause=ownRelationRole==="dominant"||bothUndecided;
     const canPauseRelationship=canManagePause;
     identity.append(el("span","small muted",rolePairLabel(r.initiator_relation_role,r.invitee_relation_role)+(person?.city?" · "+person.city:"")));
-    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? "SAT PÅ PAUSE" : "AFSLUTTET"));
+    heading.append(identity,el("span","pill relationship-state",r.status === "active" ? "AKTIV" : r.status === "paused" ? (r.safety_pause_by ? "SIKKERHEDSPAUSE" : "SAT PÅ PAUSE") : "AFSLUTTET"));
     relationship.append(heading);
     const body = el("div","relationship-body");
     const actions = el("div","row relationship-actions");
     if (r.status === "active" && canPauseRelationship) actions.append(btn("Sæt på pause","secondary",() => updateRelationship(r.id,"paused")));
-    if (r.status === "paused" && canManagePause) actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
+    if (r.status === "paused" && r.safety_pause_by) {
+      actions.append(el("p","small muted","Sikkerhedspause. Genoptagelse kræver begge deltageres godkendelse i Hjælp."));
+      actions.append(btn("Åbn Hjælp","secondary",() => {
+        if (typeof window.dominusShowTab === "function") window.dominusShowTab("help");
+        document.getElementById("helpSafetyPauseStatus")?.scrollIntoView({behavior:"smooth",block:"start"});
+      }));
+    } else if (r.status === "paused" && canManagePause) {
+      actions.append(btn("Genoptag","",() => updateRelationship(r.id,"active")));
+    }
     if (r.status === "active" && ["sub","slave"].includes(ownRelationRole)) {
       actions.append(el("p","small muted","Du kan altid afslutte relationen. Pause og genoptagelse styres af Top."));
     }
@@ -2160,6 +2168,10 @@
     const requestedUserId=user.id;
     const current = relationships.find(r=>r.id===id);
     if (!current) return;
+    if (state==="active" && current.status==="paused" && current.safety_pause_by) {
+      say("Sikkerhedspause kan kun afsluttes, når begge deltagere har godkendt genoptagelsen i Hjælp.","error");
+      return;
+    }
     if (state==="active" && current.status==="paused") {
       const roles=relationshipRoles(current);
       const bothUndecided=roles.mine==="undefined"&&roles.other==="undefined";
