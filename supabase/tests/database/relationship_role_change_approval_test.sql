@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(14);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -41,6 +41,12 @@ update public.relationships set status='active'
 where id='87000000-0000-4000-8000-000000000001';
 
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000001',true);
+select extensions.throws_ok(
+ $select public.request_relationship_role_change('87000000-0000-4000-8000-000000000001',null)$,
+ 'P0001',
+ 'Invalid role selection',
+ 'a NULL role choice cannot create a pending role-change proposal'
+);
 select set_config('test.role_request',
  public.request_relationship_role_change('87000000-0000-4000-8000-000000000001','undefined')::text,true);
 select extensions.is(
