@@ -120,6 +120,15 @@ try {
     publishProfile(pageC, "C")
   ]);
 
+  // Each account may have loaded discovery before the other two profiles
+  // were published. Reload after all three writes so every browser starts
+  // from the same complete, server-backed discovery snapshot.
+  await Promise.all(pages.map(async page => {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#discoveryProfiles .discovery-swipe-card")
+      .waitFor({ state: "visible", timeout: 30000 });
+  }));
+
   userIds = await Promise.all(pages.map(page => page.evaluate(async () => {
     const { data, error } = await window.dominusSupabase.auth.getUser();
     if (error) throw error;
