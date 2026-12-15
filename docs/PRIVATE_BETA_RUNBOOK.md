@@ -467,3 +467,20 @@ Both exact-head workflows completed successfully:
 The Connect browser scenario used three independent authenticated accounts and verified: per-person slave intent from the discovery card; persisted left-swipe pass; exclusion of normal interest from the slave-interest pool; correct incoming slave-interest filtering; reciprocal interest creating a mutual Match for both users; one-way interest not creating a Match; and a Match not automatically creating a relationship or chat.
 
 This is CI evidence against a fresh, isolated local Supabase stack. It does not establish live staging schema parity, prove the candidate migrations have been deployed, or close the external Auth, legal/privacy, moderator-operations, and real-device gates. PR #22 remains Draft and unmerged. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
+
+
+## Migration inventory refresh — read-only comparison — 15 December 2026
+
+A fresh read-only comparison was made after the Connect CI verification. It confirms the migration reconciliation blocker is still open and is larger than a simple version-number mismatch:
+
+- Live staging migration ledger: **124 records**.
+- Candidate branch migration files: **167 files**.
+- Only **5 of 124** live ledger versions have an exact matching candidate filename version.
+- By normalized migration name, **116 of 167** candidate filenames have a name represented in the live ledger; **51** candidate names have no normalized ledger-name match.
+- **6** live ledger names have no matching candidate source filename.
+- Two names are duplicated in the live ledger: `refine_chat_history_rls` and `remove_chat_help_bypass`.
+- All ten candidate migrations dated 14–15 December are absent from the current live ledger.
+
+These counts are inventory evidence only. A missing exact filename/version or normalized name does **not** prove that SQL is unapplied, equivalent, or safe to replay. Conversely, a ledger row does not prove that the corresponding candidate source is present. The next valid step remains a provenance-backed, object-level comparison of a native live staging schema-only dump against a clean candidate schema, followed by a reviewed mapping for every ledger record. No migration repair, bulk apply, schema DDL, or ledger mutation is authorized by this inventory.
+
+The inventory was read-only. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
