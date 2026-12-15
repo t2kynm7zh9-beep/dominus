@@ -270,3 +270,21 @@ No staging DDL, data change, grant change, migration-ledger repair, Auth setting
 ### Exit-path clarification — explicit RPC is absent from live staging
 
 A focused read-only catalog query corrected the earlier statement that staging already had an end_relationship(uuid) function: no such public RPC exists in the live staging catalog. The current guard_relationship_state() trigger does permit either participant to transition an active or paused relationship to ended, and the candidate state-eligibility migration applies the durable access check only when moving into active/counter_proposed states, not when ending. Candidate migration 20261213120000_preserve_relationship_exit_after_block.sql additionally introduces a SECURITY DEFINER end_relationship(uuid) RPC. It checks that the caller is one of the two participants, accepts active or paused relationships, and intentionally does not call can_access_relationship_content(). This is the correct safety exception in principle, but the eventual two-account test must prove that a blocked participant can still exit through the UI/API and that the RPC cannot end another user's relationship.
+
+
+## Fourth focused comparison — remaining ruleset and pause-history policies (15 December 2026)
+
+A further read-only policy inspection found two additional shared-content paths that were not yet covered by the candidate's durable block-revocation guards:
+
+- `relationship_ruleset_requests`: staging's SELECT and UPDATE policies authorize by `requested_by` / `requested_from` user ID alone, and its INSERT policy checks participant identity but not durable relationship access. A user could therefore continue reading or changing request history after block, and could create a new request after the block row is removed even though the relationship remains durably revoked.
+- `relationship_control_pause_periods`: staging's SELECT policy checks only `is_relationship_participant(relationship_id)`, so it does not hide historical control-pause periods after durable revocation.
+
+The candidate's existing `20261213190000_guard_remaining_relationship_controls_after_block.sql` does correctly add `can_access_relationship_content` to ruleset read/insert/update policies and role-change-request history. It does not update the separate `relationship_ruleset_requests` or `relationship_control_pause_periods` policies. The online-presence preference table is RLS-enabled and grants no direct authenticated table privileges; its access is through the SECURITY DEFINER RPC. The current online visibility RPC, however, requires an active relationship even when turning visibility off. Candidate `20261213220000_online_visibility_revocation_error_contract.sql` fixes this safety/cleanup issue: disabling remains possible after block, pause, consent withdrawal or relationship end, while enabling requires current durable access.
+
+### New candidate correction added
+
+Added migration `20261214150000_guard_ruleset_requests_and_control_pause_after_block.sql` to the candidate branch. It replaces the ruleset-request SELECT, UPDATE and INSERT policies and the control-pause history SELECT policy with checks that require both participant identity and `can_access_relationship_content(relationship_id)`. This preserves ordinary access while active and unrevoked, but does not restore access after unblocking.
+
+Added pgTAP file `supabase/tests/database/relationship_block_ruleset_pause_history_test.sql`. It creates two authenticated users and a relationship, seeds request/pause history, blocks the pair, checks that **both** participants lose access, verifies blocked updates do not alter request history, removes the block, and verifies historical reads and new request creation remain denied. The test is designed to run in the full migration-applied pgTAP suite; CI has not yet reported a result for the new commit.
+
+No live staging DDL, data change, grant change, migration-ledger repair, Auth setting change, `main` change, or production change was performed. The new migration and test exist only on the candidate branch pending CI and review.
