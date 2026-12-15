@@ -130,22 +130,21 @@ select extensions.is(
  0,
  'unblocking does not restore control-pause history access'
 );
-insert into public.relationship_ruleset_requests(
- id,relationship_id,requested_by,requested_from,mode,status
-) values (
- '93000000-0000-4000-8000-000000000021',
- '93000000-0000-4000-8000-000000000010',
- '93000000-0000-4000-8000-000000000002',
- '93000000-0000-4000-8000-000000000001',
- 'remote','pending'
+select extensions.throws_ok(
+ $insert into public.relationship_ruleset_requests(
+   id,relationship_id,requested_by,requested_from,mode,status
+ ) values (
+   '93000000-0000-4000-8000-000000000021',
+   '93000000-0000-4000-8000-000000000010',
+   '93000000-0000-4000-8000-000000000002',
+   '93000000-0000-4000-8000-000000000001',
+   'remote','pending'
+ )$,
+ '42501',
+ 'new row violates row-level security policy for table "relationship_ruleset_requests"',
+ 'durably revoked relationship cannot create a new ruleset request after unblock'
 );
 reset role;
-select extensions.is(
- (select count(*)::integer from public.relationship_ruleset_requests
-  where id='93000000-0000-4000-8000-000000000021'),
- 0,
- 'unblocked but durably revoked relationship cannot create new ruleset requests'
-);
 
 select * from extensions.finish();
 rollback;
