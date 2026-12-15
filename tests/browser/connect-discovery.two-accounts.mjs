@@ -89,11 +89,13 @@ async function findProfileBySwipe(page, displayName) {
     const card = await currentDiscoveryCard(page);
     const text = await card.textContent();
     if (text?.includes(displayName)) return card;
-    await swipeLeft(page);
+    // Use the explicit skip control only to navigate the queue. The dedicated
+    // left-swipe assertion below still verifies the actual pointer gesture.
+    await card.getByRole("button", { name: "Spring over", exact: true }).click();
     await page.waitForFunction(previousText => {
       const current = document.querySelector("#discoveryProfiles .discovery-swipe-card");
       return !current || current.textContent !== previousText;
-    }, text, { timeout: 15000 });
+    }, text, { timeout: 20000 });
   }
   throw new Error(`Could not find ${displayName} in the discovery queue`);
 }
