@@ -21,8 +21,6 @@ as $$
 declare
   safety_rpc boolean;
 begin
-  safety_rpc := coalesce(current_setting('dominus.safety_pause_rpc', true), '') = old.id::text;
-
   if tg_op = 'INSERT' then
     if new.initiator_id <> auth.uid()
        or new.status <> 'pending'
@@ -34,6 +32,8 @@ begin
     end if;
     return new;
   end if;
+
+  safety_rpc := coalesce(current_setting('dominus.safety_pause_rpc', true), '') = old.id::text;
 
   if new.id is distinct from old.id
      or new.initiator_id is distinct from old.initiator_id
