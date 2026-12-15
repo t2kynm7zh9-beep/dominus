@@ -512,3 +512,27 @@ A fresh read-only query against live staging counted the functions that Supabase
 Interpretation: the first two counts are useful baseline hardening signals, not proof of correct authorization. The zero durable-gate count is expected because the candidate migration that introduces the gate has not been applied to live staging. It confirms that staging must not be treated as release-ready and that the candidate's block/revocation controls need a provenance-backed schema reconciliation and two-user validation before rollout. Do not blanket-revoke the 62 functions: many are intended authenticated RPCs and must be reviewed individually for authorization and least privilege.
 
 This query was read-only. No live staging database, migration ledger, Auth setting, `main`, or production resource was changed.
+
+
+## Live catalog spot-check — candidate-only security and boundary objects — 15 December 2026
+
+A read-only catalog query against the active `DOMINUS-STAGING` project checked the candidate's new security-revocation and participant-boundary objects. Of ten named objects checked, five exist on live staging and five do not:
+
+| Object | Live staging |
+|---|---|
+| `private_gallery_items` | Present |
+| `relationship_control_pause_periods` | Present |
+| `relationship_permission_requests` | Present |
+| `relationship_ruleset_requests` | Present |
+| `relationship_schedule_items` | Present |
+| `relationship_access_revocations` | **Absent** |
+| `boundary_attribute_catalog` | **Absent** |
+| `participant_boundary_profiles` | **Absent** |
+| `participant_boundary_items` | **Absent** |
+| `participant_boundary_consents` | **Absent** |
+
+The absent objects are explicitly introduced by candidate migrations `20261211057000_enforce_relationship_block_access.sql`, `20261211060000_participant_boundary_profiles.sql`, and `20261211090000_participant_boundary_consent.sql`. This is direct catalog evidence that these candidate capabilities are not yet represented in the current live staging schema; it is not merely a migration-name mismatch.
+
+**Release implication:** do not conduct a two-account acceptance rehearsal against live staging and assume it exercises these candidate controls. First complete the native schema-only comparison and a reviewed, ordered migration rollout plan. Candidate CI on an isolated fresh database remains valid code evidence but cannot substitute for this live-schema proof.
+
+The query was read-only. No schema, data, migration ledger, Auth setting, `main`, or production resource was changed.
