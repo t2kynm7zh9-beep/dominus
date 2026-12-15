@@ -86,6 +86,21 @@ select extensions.is(
  0,
  'blocked participant cannot read control-pause history'
 );
+select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ (select count(*)::integer from public.relationship_ruleset_requests
+  where id='93000000-0000-4000-8000-000000000020'),
+ 0,
+ 'blocker also loses access to historical ruleset requests'
+);
+select extensions.is(
+ (select count(*)::integer from public.relationship_control_pause_periods
+  where id='93000000-0000-4000-8000-000000000030'),
+ 0,
+ 'blocker also loses access to control-pause history'
+);
+
+select set_config('request.jwt.claim.sub','93000000-0000-4000-8000-000000000002',true);
 update public.relationship_ruleset_requests
 set status='accepted'
 where id='93000000-0000-4000-8000-000000000020';
