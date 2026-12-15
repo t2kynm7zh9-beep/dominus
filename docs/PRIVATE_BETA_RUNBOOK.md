@@ -266,3 +266,15 @@ No live staging schema, grants, migration ledger, data, Auth setting, `main`, or
 The live staging read-only review still shows the older four-role implementation of `set_relationship_gallery_access(uuid,boolean)`; the candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` adds the content-access, age, bilateral-block, and Dominant/Ubestemt authority checks. This candidate fix is not deployed.
 
 No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+## Focused SECURITY DEFINER semantic follow-up — 15 December 2026
+
+A fresh read-only inspection of live staging function bodies reconfirmed several candidate-only fixes:
+
+- Live `set_relationship_gallery_access(uuid,boolean)` still accepts all four relationship roles for changing the caller's own gallery permission. Candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` restricts this to Dominant/Ubestemt and checks active content access, age assurance, and bilateral blocks.
+- Live `update_relationship_display_names(uuid,text,text)` and `update_submissive_chat_controls(uuid,smallint)` do not yet call the durable relationship-content gate. Candidate migration `20261213210000_guard_remaining_controls_after_block.sql` adds `can_access_relationship_content(...)` checks.
+- Live `can_chat_with(uuid)` still requires public profile visibility for an established relationship chat; the candidate's hidden-profile chat migrations preserve an existing relationship chat while retaining age, consent, and block checks.
+- Live private exact-ID lookup still lacks the caller's active profile-consent check; candidate migration `20261215120000_require_caller_consent_for_private_id_lookup.sql` adds it.
+- Participant-authorized Roulette stop functions were reviewed separately. Their ability to stop an accepted activity is an intentional safety affordance and must not be removed merely because it does not use the ordinary content-access gate.
+
+These findings are live-vs-candidate parity blockers, not permission to hot-patch staging. The 62 authenticated-executable SECURITY DEFINER functions have not all received a complete semantic authorization review. No live database changes were made.
