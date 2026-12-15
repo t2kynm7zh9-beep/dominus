@@ -411,3 +411,30 @@ Read-only review of live staging function definitions and relevant candidate sou
 The most material finding in this group is not an arbitrary-user database exploit: it is the distinction between an explicit self-declaration and independent age verification. That must be settled as a product/legal beta acceptance criterion. The candidate correctly prevents signup metadata from silently manufacturing age assurance, and adds caller-consent enforcement to private-ID lookup.
 
 This source review did not execute new tests or change live staging. The full 62-function review remains incomplete; the remaining functions and Edge Function call paths still need explicit mapping. Migration provenance and native schema-only parity remain independent release blockers. No live DDL, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+
+## Tenth focused SECURITY DEFINER review — role changes, rulesets and relationship controls — 15 December 2026
+
+Read-only review of the live staging RPC definitions, candidate guard migrations, and relevant candidate pgTAP tests.
+
+### Role changes
+
+- Live `request_relationship_role_change(uuid,text)` checks authentication, active relationship membership, allowed role values, duplicate pending requests, and does not apply the new roles before approval. The candidate migration `20261213190000_guard_remaining_relationship_controls_after_block.sql` adds `can_access_relationship_content(...)` before a new request can be created.
+- Live `respond_relationship_role_change(uuid,text)` uses a consistent relationship-then-request row-lock order, prevents self-approval, validates the response, and allows the requester to cancel. Candidate migration adds durable-access validation for responses other than `cancel`.
+- Candidate `relationship_role_change_approval_test.sql` covers pending-only proposal, direct role-update rejection, self-approval rejection, NULL response rejection, explicit approval, and explicit decline.
+- **Open semantic edge case:** the candidate response guard currently requires durable relationship access for both `approve` and `decline` (it exempts only `cancel`). After a block permanently revokes shared relationship access, the non-requesting participant cannot decline the pending role proposal. Approval must remain impossible, but refusal should remain possible as a safe terminal action, consistent with the schedule/permission refusal model. Add a test and adjust the guard so `decline` can only close the request without applying role changes after revocation. Verify that neither participant can use the exception to approve or mutate roles.
+
+### Rulesets and control settings
+
+- Live `respond_relationship_ruleset(uuid,text)` requires the assigned recipient and proposed status; accepting additionally checks active relationship membership and current age assurance for both users. Candidate `20261213190000_guard_remaining_relationship_controls_after_block.sql` adds durable relationship access before any response is written.
+- **Open semantic edge case:** unlike the permission and schedule workflows, the candidate ruleset response path applies the access gate to `declined` and `changes_requested` as well as `accepted`. After durable revocation the assigned recipient cannot explicitly decline or request changes to a pending proposal. Preserve safe refusal/closure after revocation, while keeping acceptance and any content mutation unavailable. Confirm whether `changes_requested` should remain allowed after revocation; safest default is allow only decline/cancel as terminal closure, not a new negotiation.
+- Candidate migration `20261213210000_guard_remaining_controls_after_block.sql` adds durable-access checks to chat silence, chat message-limit changes, and relationship display-name changes. It also retains role/age authority checks: only assigned Top, or either participant while both roles are Ubestemt, can change these controls.
+- Candidate `20261213190000_guard_remaining_relationship_controls_after_block.sql` protects control-settings reads, role-change RPCs and ruleset responses, and tightens ruleset/role-change history RLS. Candidate `20261214150000_guard_ruleset_requests_and_control_pause_after_block.sql` hides ruleset-request and control-pause history after durable revocation.
+- Candidate tests inspected: `relationship_control_authority_test.sql` (role-governed pause/resume, either participant can end, Ubestemt authority), `chat_controls_test.sql` (Top-only message limits and timed silence), `relationship_role_change_approval_test.sql` (mutual role approval), and `relationship_block_ruleset_pause_history_test.sql` (history hidden to both parties and not restored after unblock).
+
+### Review conclusion
+
+The candidate adds meaningful durable-block protection to these relationship-control paths, and its tests cover role authority and selected post-block history behavior. Two refusal-path gaps remain in the candidate itself: declining a pending role-change proposal and declining a pending ruleset proposal after durable revocation. These are not unauthorized-access bypasses; they are fail-closed workflow dead ends. They should be corrected with narrowly scoped terminal-decline exceptions and explicit two-user tests before beta.
+
+This review is source-level and read-only against live staging. Candidate migrations have not been installed on live staging, and no new tests were executed in this review. The 62-function semantic inventory remains incomplete. Migration provenance and native schema-only parity remain independent release blockers. No live DDL, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
