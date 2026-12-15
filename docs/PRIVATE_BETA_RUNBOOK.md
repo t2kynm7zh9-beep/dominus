@@ -319,3 +319,35 @@ Read-only comparison of live staging definitions with the final candidate functi
 - This is source-level evidence only. Two-account tests must still cover block before readiness, block after reveal but before delivery, block before recipient response, no message after revocation, private top-only visibility/confirmation, and stop/exit affordances. Do not remove participant-authorized stop controls: they are intentional safety affordances.
 
 No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed. The documentation-only commit for the preceding point/ask-grant review and this Roulette review does not trigger the repository's path-filtered CI workflows; the last green code candidate remains the previously recorded application-code head.
+
+
+
+## Sixth and seventh focused SECURITY DEFINER reviews — Connect eligibility, permission workflows and schedules — 15 December 2026
+
+Read-only comparison of live staging function definitions with candidate migrations and pgTAP coverage.
+
+### Connect and profile eligibility
+
+The live staging definitions expose several concrete parity gaps:
+
+- `create_connect_invitation_by_public_id(text,text)` checks `target_initiator_role NOT IN (...)` without first rejecting NULL. SQL three-valued logic means NULL does not enter that rejection branch; the later CASE falls through to `undefined`. Candidate migration `20261213100000_require_visible_profiles_for_private_connect.sql` explicitly rejects NULL and unsupported role values.
+- Live `respond_to_relationship_invitation(uuid,text,text,text)` authorizes who may accept/counter/accept-counter, but does not revalidate both participants' current age assurance, active profile consent, bilateral blocks, or durable relationship access at response time. Candidate migration `20261213160000_revalidate_connect_eligibility_on_response.sql` adds those checks while preserving decline as an independent refusal action.
+- Live `lookup_profile_by_public_id(text)` checks the target's active consent and age assurance but omits the caller's active profile-consent check. Candidate migration `20261215120000_require_caller_consent_for_private_id_lookup.sql` requires both parties to retain consent and age assurance.
+- Live `can_chat_with(uuid)` requires both profiles to be publicly visible even for an already-established relationship chat. Candidate migration `20261213140000_preserve_relationship_chat_when_profile_hidden_in_eligibility.sql` separates private relationship-chat eligibility from mutual-like discovery eligibility; hidden profiles remain discoverable only through the exact shared-ID path.
+- Candidate migration `20261214120000_enforce_relationship_state_eligibility.sql` adds a database trigger guard so direct relationship-table state updates cannot bypass current age, consent, block and durable-access checks. The Connect acceptance test covers RPC and direct-table activation/counterproposal paths.
+
+Relevant candidate tests: `connect_invitation_security_test.sql` (including NULL role rejection and private-ID eligibility) and `connect_acceptance_eligibility_test.sql` (consent withdrawal, age-assurance loss, block-after-invitation, durable revocation after unblock, direct table transitions, and decline availability).
+
+### Permission and schedule workflows
+
+- Live schedule RPCs currently check participant membership and active relationship state but do not consistently enforce durable block revocation or current age assurance. Candidate migration `20261211058000_guard_relationship_blocked_rpcs.sql` adds the content-access gate to schedule creation, response, cancellation and completion, plus database-level write guards.
+- Candidate migration `20261214100000_revalidate_schedule_age_and_preserve_refusal.sql` rechecks age and access for creation, acceptance and completion. It deliberately preserves decline and cancellation after access revocation through narrowly validated trigger exceptions; this avoids turning a security block into a trap that prevents refusal or cancellation.
+- Candidate migration `20261214110000_revoke_schedule_history_read_after_block.sql` hides shared schedule history after durable relationship revocation.
+- Candidate migration `20261213180000_guard_permission_workflows_after_block.sql` applies durable-access checks to permission workflows, hides request history after revocation, and removes direct authenticated UPDATE access to ask-request state. One-time chat grants are consumed by the fixed-search-path message trigger rather than client-side table updates.
+- Candidate tests `relationship_schedule_items_test.sql` and `relationship_permission_requests_test.sql` cover participant/role authority, age loss, block-after-creation, refusal/cancellation availability, blocked history, and request withdrawal.
+
+### Evidence boundary and remaining work
+
+This review confirms candidate source-level controls and corresponding test intent; it does not prove that the candidate has been installed on live staging, nor does it replace a fresh exact-head CI run or two-account runtime verification for every path. The current live staging functions remain unchanged. No live DDL, grants, migration ledger, data, Auth settings, `main`, or production resource was changed.
+
+The semantic review is now documented for the Connect/profile, permission/schedule, point/ask-grant, and Roulette groups. The full 62-function inventory is not yet complete: remaining functions and their callers still need the same per-function authorization, data-exposure, role/status, consent, block/revocation, and negative-test mapping. Migration provenance and native schema-only parity remain independent release blockers.
