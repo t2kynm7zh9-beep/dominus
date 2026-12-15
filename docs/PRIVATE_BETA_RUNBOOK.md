@@ -278,3 +278,19 @@ A fresh read-only inspection of live staging function bodies reconfirmed several
 - Participant-authorized Roulette stop functions were reviewed separately. Their ability to stop an accepted activity is an intentional safety affordance and must not be removed merely because it does not use the ordinary content-access gate.
 
 These findings are live-vs-candidate parity blockers, not permission to hot-patch staging. The 62 authenticated-executable SECURITY DEFINER functions have not all received a complete semantic authorization review. No live database changes were made.
+
+## Live staging schema inventory snapshot — read-only, 15 December 2026
+
+A catalog-only snapshot of live staging was collected to establish a reproducible baseline for the required schema-only comparison:
+
+- 35 public tables, 1 public view, 312 public columns.
+- 240 table constraints, 95 indexes, 61 public RLS policies, 41 non-internal public triggers.
+- 107 public functions and 53 table-grant rows for `anon` / `authenticated`.
+- Supabase migration ledger: 124 rows, 124 distinct version identifiers, 122 distinct migration names (two names occur more than once).
+- Candidate branch migration directory at this snapshot: 135 SQL migration files. A normalized filename/name comparison finds 87 shared names, 48 candidate names without a normalized ledger-name match, and 35 distinct live ledger names without a normalized candidate filename match.
+
+**Important:** filename/name mismatches are only reconciliation clues. They do not prove that SQL effects are absent or different; earlier statement-body comparison found substantial historical equivalence despite naming/version drift. Do not repair migration history or deploy based on these counts.
+
+Still required: a native schema-only dump of live staging and a clean candidate database, then normalized comparison of tables, columns, constraints, indexes, policies, functions, grants, triggers, and extensions. The available read-only SQL/catalog access does not provide a native dump of the isolated CI database, so this comparison cannot be honestly marked complete from the current evidence.
+
+No live staging schema, grants, data, migration ledger, Auth settings, `main`, or production resource was changed.
