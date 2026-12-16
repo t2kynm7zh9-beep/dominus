@@ -193,7 +193,17 @@ try {
   // C independently right-swipes B. A right swipe must persist a normal
   // per-person interest and must not place C in B's slave-interest pool.
   await findProfileBySwipe(pageC, "E2E Connect B");
+  await pageC.evaluate(() => {
+    window.__connectSwipeEvents = [];
+    for (const type of ["pointerdown","pointermove","pointerup","pointercancel"]) {
+      window.addEventListener(type, event => {
+        const target = event.target instanceof Element ? event.target : null;
+        window.__connectSwipeEvents.push({type, target: target?.tagName, className: target?.className?.toString?.() || "", button: event.button, isPrimary: event.isPrimary, pointerId: event.pointerId, x: event.clientX, y: event.clientY, ignoredTarget: Boolean(target?.closest("button,a,input,summary,details"))});
+      }, true);
+    }
+  });
   await swipeRight(pageC);
+  console.log("CONNECT_DIAGNOSTIC_POINTER_EVENTS", JSON.stringify(await pageC.evaluate(() => ({events: window.__connectSwipeEvents, status: document.querySelector("#connectStatus")?.textContent, card: document.querySelector("#discoveryProfiles .discovery-swipe-card")?.textContent}))));
   const cLikeWaitSnapshot = await waitForLike(pageC, userIds[1], "normal");
   console.log("CONNECT_DIAGNOSTIC_WAIT_FOR_LIKE", JSON.stringify(cLikeWaitSnapshot));
   const cLikeImmediatelyAfterSwipe = await pageC.evaluate(async targetId => {
