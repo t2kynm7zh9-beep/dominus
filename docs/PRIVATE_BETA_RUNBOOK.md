@@ -1,3 +1,17 @@
+## Exact-head Connect swipe regression resolved — 16 December 2026
+
+**Release decision remains NOT READY. PR #22 remains Draft and unmerged.**
+
+- Candidate head: `391debd37df9739615680b0b7bc17ff502a01be2`.
+- The Connect swipe handler now captures the active pointer on the card during pointerdown. This keeps pointerup delivery stable while swipe feedback transforms the card and visual layer.
+- Exact-head workflow [49910192513](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/49910192513) completed successfully. All three jobs passed: frontend syntax, Intelligence type-check, and database tests.
+- The database job passed the full pgTAP suite and all three independent-browser scenarios: private-gallery isolation, relationship/task lifecycle, and Connect discovery/swipe/role-interest matching.
+- The regression was fixed in application code and the strict Connect browser assertion remains enabled. No expected behavior was weakened.
+- This remains clean-install CI against an isolated local Supabase stack. It does not prove live staging migration/schema parity or authorize deployment.
+- No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+---
+
 ## Exact-head CI confirmation — candidate f24eadb — 15 December 2026
 
 **Decision remains NOT READY for closed beta. PR #22 remains Draft and unmerged.**
