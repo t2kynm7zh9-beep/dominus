@@ -360,6 +360,9 @@
     card.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0 || event.target.closest("button,a,input,summary,details")) return;
       start = { x: event.clientX, y: event.clientY };
+      // Keep pointerup on the card even when swipe feedback transforms the
+      // visual/card and changes hit-testing beneath the pointer.
+      card.setPointerCapture(event.pointerId);
       card.classList.remove("swipe-like", "swipe-pass");
       visual.classList.remove("swipe-like", "swipe-pass");
     });
