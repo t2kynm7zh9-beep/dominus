@@ -194,6 +194,20 @@ try {
   await findProfileBySwipe(pageC, "E2E Connect B");
   await swipeRight(pageC);
   await waitForLike(pageC, userIds[1], "normal");
+  const cLikeImmediatelyAfterSwipe = await pageC.evaluate(async targetId => {
+    const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
+    if (userError) throw userError;
+    const { data, error } = await window.dominusSupabase.from("likes")
+      .select("sender_id,recipient_id,relation_intent")
+      .eq("sender_id", userData.user.id)
+      .eq("recipient_id", targetId)
+      .maybeSingle();
+    if (error) throw error;
+    return { currentUserId: userData.user.id, targetId, row: data };
+  }, userIds[1]);
+  console.log("CONNECT_DIAGNOSTIC_AFTER_SWIPE", JSON.stringify(cLikeImmediatelyAfterSwipe));
+  assert.equal(cLikeImmediatelyAfterSwipe.row?.relation_intent, "normal",
+    "C's outgoing normal like must be readable immediately after the swipe");
 
   // B filters incoming interests to people who explicitly want to be B's slave.
   const filter = pageB.locator("#discoveryProfiles select.discovery-target-select");
@@ -217,10 +231,16 @@ try {
       .eq("sender_id", userData.user.id)
       .eq("recipient_id", targetId)
       .maybeSingle();
+    const { data: allOutgoing, error: outgoingError } = await window.dominusSupabase.from("likes")
+      .select("sender_id,recipient_id,relation_intent")
+      .eq("sender_id", userData.user.id)
+      .limit(20);
     if (error) throw error;
-    return data?.relation_intent || null;
+    if (outgoingError) throw outgoingError;
+    return { currentUserId: userData.user.id, targetId, row: data, allOutgoing };
   }, userIds[1]);
-  assert.equal(cLikeBeforeMatch, "normal",
+  console.log("CONNECT_DIAGNOSTIC_BEFORE_MATCH", JSON.stringify(cLikeBeforeMatch));
+  assert.equal(cLikeBeforeMatch.row?.relation_intent, "normal",
     "C's own outgoing normal like to B must remain readable before B matches A");
 
   // B's positive choice creates the reciprocal like and therefore a mutual match.
