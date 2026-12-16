@@ -117,17 +117,18 @@ async function findProfileBySwipe(page, displayName) {
 }
 
 async function waitForLike(senderPage, recipientId, expectedIntent) {
-  await senderPage.waitForFunction(async ({ recipientId, expectedIntent }) => {
+  const snapshot = await senderPage.waitForFunction(async ({ recipientId, expectedIntent }) => {
     const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
     if (userError || !userData.user) return false;
     const { data, error } = await window.dominusSupabase.from("likes")
-      .select("relation_intent")
+      .select("sender_id,recipient_id,relation_intent")
       .eq("sender_id", userData.user.id)
       .eq("recipient_id", recipientId)
       .maybeSingle();
     if (error) throw error;
-    return data?.relation_intent === expectedIntent;
+    return data?.relation_intent === expectedIntent ? data : false;
   }, { recipientId, expectedIntent }, { timeout: 15000 });
+  return snapshot.jsonValue();
 }
 
 try {
@@ -193,17 +194,25 @@ try {
   // per-person interest and must not place C in B's slave-interest pool.
   await findProfileBySwipe(pageC, "E2E Connect B");
   await swipeRight(pageC);
-  await waitForLike(pageC, userIds[1], "normal");
+  const cLikeWaitSnapshot = await waitForLike(pageC, userIds[1], "normal");
+  console.log("CONNECT_DIAGNOSTIC_WAIT_FOR_LIKE", JSON.stringify(cLikeWaitSnapshot));
   const cLikeImmediatelyAfterSwipe = await pageC.evaluate(async targetId => {
     const { data: userData, error: userError } = await window.dominusSupabase.auth.getUser();
     if (userError) throw userError;
-    const { data, error } = await window.dominusSupabase.from("likes")
-      .select("sender_id,recipient_id,relation_intent")
-      .eq("sender_id", userData.user.id)
-      .eq("recipient_id", targetId)
-      .maybeSingle();
-    if (error) throw error;
-    return { currentUserId: userData.user.id, targetId, row: data };
+    const [singleResult, outgoingResult] = await Promise.all([
+      window.dominusSupabase.from("likes")
+        .select("sender_id,recipient_id,relation_intent")
+        .eq("sender_id", userData.user.id)
+        .eq("recipient_id", targetId)
+        .maybeSingle(),
+      window.dominusSupabase.from("likes")
+        .select("sender_id,recipient_id,relation_intent")
+        .eq("sender_id", userData.user.id)
+        .limit(50)
+    ]);
+    if (singleResult.error) throw singleResult.error;
+    if (outgoingResult.error) throw outgoingResult.error;
+    return { currentUserId: userData.user.id, targetId, row: singleResult.data, outgoingRows: outgoingResult.data };
   }, userIds[1]);
   console.log("CONNECT_DIAGNOSTIC_AFTER_SWIPE", JSON.stringify(cLikeImmediatelyAfterSwipe));
   assert.equal(cLikeImmediatelyAfterSwipe.row?.relation_intent, "normal",
