@@ -69,8 +69,10 @@ async function currentDiscoveryCard(page) {
 
 async function swipeLeft(page) {
   const card = await currentDiscoveryCard(page);
+  await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   assert.ok(box, "Discovery card must have a visible hit area");
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, "Discovery card must be scrolled into the viewport before swiping");
   // Keep both pointer endpoints inside the card. The prior fixed 125px
   // delta could release outside a narrow card, so its pointerup never reached
   // the card-level swipe handler on some CI viewport layouts.
@@ -86,6 +88,7 @@ async function swipeLeft(page) {
 
 async function swipeRight(page) {
   const card = await currentDiscoveryCard(page);
+  await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   assert.ok(box, "Discovery card must have a visible hit area");
   // Keep both pointer endpoints inside the card so pointerup reaches the
