@@ -61,7 +61,7 @@ insert into public.roulette_sessions(
 ) values (
  '72100000-0000-4000-8000-000000000001',
  '71100000-0000-4000-8000-000000000002',
- '70100000-0000-4000-8000-000000000001','discipline','waiting'
+ '70100000-0000-4000-8000-000000000003','discipline','waiting'
 );
 
 insert into public.roulette_sessions(
