@@ -112,7 +112,7 @@ begin
 
   update public.relationship_schedule_items
   set status=next_status,
-      response_note=nullif(btrim(coalesce(response_note,'')),''),
+      response_note=nullif(btrim(coalesce($3,'')),''),
       responded_by=auth.uid(),
       responded_at=now()
   where id=item.id;
