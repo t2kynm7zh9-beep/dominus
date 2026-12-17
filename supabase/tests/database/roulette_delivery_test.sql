@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(78);
+select extensions.plan(79);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -615,17 +615,22 @@ select extensions.lives_ok(
  'the task recipient can independently block the task creator'
 );
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+select extensions.is(
+ (select status from public.roulette_sessions where id=current_setting('test.blocked_unsent_session')::uuid),
+ 'cancelled',
+ 'blocking immediately cancels the unsent Roulette session'
+);
 select extensions.throws_ok(
  $q$select public.update_dominant_roulette_options(
    current_setting('test.blocked_unsent_session')::uuid,
    '{"clothing":"Ændring efter blokering"}'::jsonb
  )$q$,
- 'P0001','An active, age-verified relationship is required',
- 'a blocked participant cannot change the options of a pending Roulette task'
+ 'P0001','Only the creator may adjust an unsent Roulette task',
+ 'a blocked creator cannot change the options after the block has cancelled the session'
 );
 select extensions.throws_ok(
  $q$select public.approve_roulette_and_send_task(current_setting('test.blocked_unsent_session')::uuid)$q$,
- 'P0001','An active, age-verified relationship is required',
+ 'P0001','Only the creator can explicitly send an unsent revealed task',
  'a revealed but unsent Roulette task cannot be delivered after a block'
 );
 reset role;
