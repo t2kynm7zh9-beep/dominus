@@ -92,11 +92,14 @@ async function swipeRight(page) {
   await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   assert.ok(box, "Discovery card must have a visible hit area");
-  // Keep both pointer endpoints inside the card so pointerup reaches the
-  // card-level handler on narrow mobile-like viewports too.
-  const startX = box.x + box.width * 0.25;
-  const endX = box.x + box.width * 0.75;
-  const y = box.y + box.height * 0.25;
+  const viewport = page.viewportSize();
+  const visibleTop = Math.max(box.y, 0);
+  const visibleBottom = Math.min(box.y + box.height, viewport.height);
+  assert.ok(visibleBottom - visibleTop >= 24, "Discovery card must have a visible hit area inside the viewport");
+  // Keep the gesture endpoints inside both the card and the visible viewport.
+  const startX = Math.max(box.x + box.width * 0.25, 8);
+  const endX = Math.min(box.x + box.width * 0.75, viewport.width - 8);
+  const y = visibleTop + (visibleBottom - visibleTop) * 0.25;
   assert.ok(endX - startX >= 85, "Discovery card must be wide enough for a swipe gesture");
   await page.mouse.move(startX, y);
   await page.mouse.down();
