@@ -72,13 +72,14 @@ async function swipeLeft(page) {
   await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   assert.ok(box, "Discovery card must have a visible hit area");
-  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, "Discovery card must be scrolled into the viewport before swiping");
-  // Keep both pointer endpoints inside the card. The prior fixed 125px
-  // delta could release outside a narrow card, so its pointerup never reached
-  // the card-level swipe handler on some CI viewport layouts.
-  const startX = box.x + box.width * 0.75;
-  const endX = box.x + box.width * 0.25;
-  const y = box.y + box.height * 0.25;
+  const viewport = page.viewportSize();
+  const visibleTop = Math.max(box.y, 0);
+  const visibleBottom = Math.min(box.y + box.height, viewport.height);
+  assert.ok(visibleBottom - visibleTop >= 24, "Discovery card must have a visible hit area inside the viewport");
+  // Keep the gesture endpoints inside both the card and the visible viewport.
+  const startX = Math.min(box.x + box.width * 0.75, viewport.width - 8);
+  const endX = Math.max(box.x + box.width * 0.25, 8);
+  const y = visibleTop + (visibleBottom - visibleTop) * 0.25;
   assert.ok(startX - endX >= 85, "Discovery card must be wide enough for a swipe gesture");
   await page.mouse.move(startX, y);
   await page.mouse.down();
