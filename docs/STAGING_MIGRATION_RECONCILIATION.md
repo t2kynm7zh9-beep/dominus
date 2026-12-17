@@ -743,3 +743,72 @@ The candidate's final migration `20261209230000_roulette_chat_only_entry_and_pri
 - Candidate commit `fd74de0c7fa9d646154b2e038bef5c74d5a0171b` passed both push workflow `49156756689` and pull-request workflow `49156762006`; all three jobs passed in each run.
 - CI validates the candidate in its isolated test environment only. The live staging pre-approval Roulette RPC remains callable by `authenticated`; the candidate revoke/test has not been deployed.
 - No staging DDL, migration ledger, grants, Auth setting, data, `main`, or production resource was changed. PR #22 remains draft/unmerged.
+
+
+## Fresh read-only reconciliation and boundary-model review — 17 December 2026
+
+This section supersedes earlier candidate filename counts where they differ. It is an inventory update, not a migration repair or proof of schema parity.
+
+### Current exact candidate head and CI
+
+- PR #22 head: `08a66688e722b93681e5d2016e96eb4a896bcafb`, open, Draft, base `staging`, unmerged.
+- Pull-request workflow `50109832022` completed successfully on this exact head. All three jobs passed: frontend syntax, database tests, and Intelligence function check.
+- The database job passed the staging-migration immutability guard, generated development-bootstrap parity, all pgTAP tests, private-gallery isolation in two authenticated browsers, relationship-task lifecycle in two authenticated browsers, and Connect discovery/swipe/role-interest matching in three authenticated browsers.
+- This remains isolated candidate CI. It does not validate live staging schema parity or authorize deployment.
+
+### Recomputed migration inventory
+
+The full recursive Git tree for the exact PR head was enumerated; this is not based on the PR changed-file list.
+
+- Candidate branch: **168 SQL migration files**, 168 distinct normalized migration names.
+- Live staging ledger: **124 rows**, 122 distinct names and 124 distinct version identifiers.
+- Candidate/live normalized-name intersection: **115**.
+- Candidate names without a same-named live ledger entry: **53**.
+- Distinct live ledger names without a same-named candidate file: **7**.
+- Exact candidate filename-version matches in the live ledger: **5**.
+- Duplicate live ledger names: `refine_chat_history_rls` (versions `20261207111632`, `20261207112554`) and `remove_chat_help_bypass` (versions `20261210194130`, `20261210194700`).
+
+The 53/7 figures are name-inventory differences only. A candidate-only filename does not prove that its SQL effects are absent, and a same-named ledger row does not prove byte-for-byte SQL equivalence or application order. The exact-version mismatch and historical provenance remain unresolved. Do not repair, delete, rename, reinsert, replay, or bulk-apply migration ledger entries based on these counts.
+
+### Fresh live-staging object and RPC checks
+
+A read-only catalog check reconfirmed that live staging does not contain:
+
+- `public.relationship_access_revocations`
+- `public.can_access_relationship_content(uuid)`
+- `public.relationship_private_profile_photos`
+- `public.participant_boundary_profiles`
+- `public.participant_boundary_items`
+- `public.participant_boundary_consents`
+
+A focused live function-body inspection also found that:
+
+- `create_connect_invitation_by_public_id(text,text)` contains the caller's active-consent check, but has no explicit `target_initiator_role is null` rejection.
+- `lookup_profile_by_public_id(text)` does not contain the candidate's caller active-consent check.
+- `get_my_pending_roulette_tasks(uuid)` remains present and callable by `authenticated`; its body does not require the task to have been sent/approved before returning the pending task result.
+- `respond_to_relationship_invitation(uuid,text,text,text)` does not contain the candidate's acceptance-time age/consent/block revalidation.
+- `set_relationship_gallery_access(uuid,boolean)` remains the older live function body without the candidate's durable relationship-access gate.
+
+These are live/candidate differences to resolve through the controlled migration and schema reconciliation process. A text scan is not a complete authorization proof; called helpers, RLS, triggers and grants must also be compared. No staging DDL, grants, Auth settings, data, or migration ledger rows were changed.
+
+### Boundary model — important product/safety behavior change
+
+The candidate's later migration `20261212120000_informational_relationship_boundary_lists.sql` deliberately changes the earlier boundary implementation:
+
+- Personal entries no longer have a `hard`/`soft` severity field.
+- The separate per-task soft-boundary approval and audit-snapshot flow is retired.
+- Participant boundary lists are owner-controlled and can be explicitly shared with the partner in an active relationship.
+- Roulette eligibility now checks that an activity is active and fully classified; it does **not** compare that activity against either participant's personal boundary list.
+- Normal task acceptance/decline remains the task-level choice.
+
+This is a material safety/product behavior change from the earlier hard/soft boundary enforcement design. It must receive explicit product and safety sign-off before beta; do not describe the current candidate as enforcing hard boundaries or a soft-boundary approval flow. The relevant candidate pgTAP files are `participant_boundary_profiles_test.sql`, `participant_boundary_relationship_visibility_test.sql`, and `roulette_boundary_enforcement_test.sql`.
+
+### Remaining release requirements
+
+- Native schema-only dump of live staging and comparison against a clean database built from the exact candidate head.
+- Provenance mapping for the 53 candidate-only and 7 ledger-only names, including the duplicate historical rows.
+- Function, trigger, RLS policy, grants, index, constraint and Storage-policy comparison; catalog object presence alone is not schema parity.
+- Owner-controlled Auth leaked-password protection and confirmation/redirect/rate-limit/back-up/monitoring checks.
+- Product/safety sign-off for the informational boundary model, privacy/legal review, and two-account physical iPhone walkthrough.
+
+No live staging migration or DDL, migration ledger, grant, Auth setting, `main`, or production resource was changed by this audit. PR #22 remains Draft and must not be merged until the release gates are closed.
