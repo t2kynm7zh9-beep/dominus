@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(15);
+select extensions.plan(16);
 
 select extensions.ok(
   exists(select 1 from pg_class where oid='public.notifications'::regclass and relrowsecurity),
@@ -128,6 +128,27 @@ select extensions.ok(
     and source_id=current_setting('test.notification_role_request')::uuid
     and read_at is not null),
  'the recipient can mark their notification as read'
+);
+
+-- A recipient can safely decline after blocking, but this must not send a
+-- follow-up notification that reopens contact with the blocker.
+insert into public.blocks(blocker_id,blocked_id)
+values ('88000000-0000-4000-8000-000000000002',
+        '88000000-0000-4000-8000-000000000001');
+select extensions.is(
+ public.respond_relationship_role_change(
+   current_setting('test.notification_role_request')::uuid,'decline'
+ ),
+ 'declined',
+ 'the recipient can safely decline a pending role proposal after blocking'
+);
+select extensions.is(
+ (select count(*)::int from public.notifications
+  where recipient_id='88000000-0000-4000-8000-000000000001'
+    and event_type='role_change_response'
+    and source_id=current_setting('test.notification_role_request')::uuid),
+ 0,
+ 'a post-block decline does not notify the blocker or reopen contact'
 );
 
 reset role;
