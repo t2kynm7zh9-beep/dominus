@@ -9402,7 +9402,7 @@ begin
     when 'decline' then 'declined'
     else 'clarification_requested' end;
   update public.relationship_permission_requests
-    set status=next_status,response_note=nullif(btrim(coalesce(response_note,'')),''),
+    set status=next_status,response_note=nullif(btrim(coalesce($3,'')),''),
         responded_by=auth.uid(),responded_at=now()
     where id=req.id;
   return next_status;
