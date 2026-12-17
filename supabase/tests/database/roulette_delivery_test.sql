@@ -616,6 +616,14 @@ select extensions.lives_ok(
 );
 select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
+ $q$select public.update_dominant_roulette_options(
+   current_setting('test.blocked_unsent_session')::uuid,
+   '{"clothing":"Ændring efter blokering"}'::jsonb
+ )$q$,
+ 'P0001','An active, age-verified relationship is required',
+ 'a blocked participant cannot change the options of a pending Roulette task'
+);
+select extensions.throws_ok(
  $q$select public.approve_roulette_and_send_task(current_setting('test.blocked_unsent_session')::uuid)$q$,
  'P0001','An active, age-verified relationship is required',
  'a revealed but unsent Roulette task cannot be delivered after a block'
