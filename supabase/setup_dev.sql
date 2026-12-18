@@ -21367,3 +21367,11 @@ revoke all on function public.complete_relationship_schedule_item(uuid) from pub
 grant execute on function public.respond_relationship_schedule_item(uuid,text,text) to authenticated;
 grant execute on function public.cancel_relationship_schedule_item(uuid) to authenticated;
 grant execute on function public.complete_relationship_schedule_item(uuid) to authenticated;
+
+-- ===== supabase/migrations/20261218110000_revoke_boundary_trigger_api_execute.sql =====
+
+-- Revoke direct API execution of boundary trigger functions.
+-- Trigger execution does not require client EXECUTE privileges.
+
+revoke all on function public.require_boundary_consent_for_profile() from public, anon, authenticated;
+revoke all on function public.withdraw_boundary_profile_on_consent_withdrawal() from public, anon, authenticated;
