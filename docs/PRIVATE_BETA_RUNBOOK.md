@@ -1,3 +1,5 @@
+> **Godkendt rettelse – 19. december 2026:** Ældre historiske afsnit nedenfor kan beskrive Help-sikkerhedspause som tilgængelig for begge deltagere eller som gensidig genoptagelse. Det er ikke længere gældende. Den aktuelle regel er: Kun Top kan aktivere og genoptage sikkerhedspausen; hvis begge relationens roller er ubestemte, kan begge deltagere gøre det. Fast rolle som Bund kan hverken aktivere eller genoptage. Bunds rettigheder til at afslå opgaver, blokere, rapportere, trække samtykke tilbage og afslutte relationen er uændrede. Se `docs/BETA0_STATUS.md` for den autoritative aktuelle strategi og status.
+
 ## Exact-head CI confirmation — blocked relationship exit regression — 18 December 2026
 
 **Release decision remains NOT READY. PR #22 remains Draft and unmerged.**
