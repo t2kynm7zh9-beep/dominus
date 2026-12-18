@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(53);
+select extensions.plan(55);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -97,6 +97,17 @@ select extensions.ok(
   not has_function_privilege('anon','public.guard_relationship_state()','execute')
   and not has_function_privilege('authenticated','public.guard_relationship_state()','execute'),
   'relationship state trigger cannot be invoked directly by browser roles'
+);
+
+select extensions.ok(
+  not has_function_privilege('anon','public.require_boundary_consent_for_profile()','execute')
+  and not has_function_privilege('authenticated','public.require_boundary_consent_for_profile()','execute'),
+  'boundary consent trigger cannot be invoked directly by browser roles'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.withdraw_boundary_profile_on_consent_withdrawal()','execute')
+  and not has_function_privilege('authenticated','public.withdraw_boundary_profile_on_consent_withdrawal()','execute'),
+  'boundary withdrawal trigger cannot be invoked directly by browser roles'
 );
 
 -- SECURITY DEFINER and trigger functions must use an empty search_path.
