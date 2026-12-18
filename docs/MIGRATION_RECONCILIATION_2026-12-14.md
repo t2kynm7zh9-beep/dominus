@@ -317,3 +317,30 @@ The added 10-assertion pgTAP test `relationship_block_ruleset_pause_history_test
 **Disposition:** the candidate contains explicit final policy guards for every table identified in this focused inventory. This is not proof of final live/candidate catalog parity: live staging still lacks the durable revocation table/helper and associated triggers, and a native schema-only diff remains mandatory before any staging migration plan. Continue semantic review of SECURITY DEFINER and indirect read paths; a policy-expression inventory alone is not a complete authorization audit.
 
 No live staging DDL, data, grants, migration ledger, Auth settings, `main`, or production resource was changed by this read-only comparison.
+
+
+## Current exact migration inventory — 18 December 2026 (supersedes earlier filename counts)
+
+The inventory was recomputed directly from the candidate directory at `7d697fcc7e573b1680404fd1d3057cfda565c377` and the live staging `schema_migrations` ledger. The comparison strips only the candidate's leading migration version and `.sql` suffix, then compares the remaining filename to the ledger `name`; version equality is calculated separately.
+
+| Measure | Current result |
+|---|---:|
+| Candidate SQL migration files | 171 |
+| Distinct candidate names | 171 |
+| Live ledger rows | 124 |
+| Distinct live ledger names | 122 |
+| Candidate/live normalized-name matches | 115 |
+| Candidate names with no live ledger name | 56 |
+| Live ledger names with no candidate filename | 7 |
+| Exact candidate/live version matches | 5 |
+| Live duplicate names | 2 |
+
+The two duplicate live names are `refine_chat_history_rls` and `remove_chat_help_bypass`. The seven distinct ledger names without a candidate filename are `202612050024_restrict_ruleset_trigger_function`, `202612050025_restrict_ruleset_trigger_function_execute`, `202612050026_restrict_chat_trigger_function_execute`, `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, and `slave_roulette_access_policy_hardening`.
+
+Only these five candidate migration versions exactly match a live ledger version: `20261206082313`, `20261206083230`, `20261206083336`, `20261206084028`, and `20261206223831`. The other candidate/live version differences must not be interpreted as proof that SQL effects are missing or present. The normalized-name comparison is a provenance triage aid, not a schema equivalence test.
+
+**Important correction:** earlier snapshots in this document and the PR description report different filename/name mismatch totals (including 40/5 and 40/5/2). Those counts are historical snapshots and are superseded by this exact-head recomputation. Do not use the older figures in a release decision.
+
+**Merge implication:** the migration history cannot safely be reconciled by inserting missing ledger rows, renaming files, replaying migrations, or applying the 171-file folder wholesale. First obtain a native schema-only dump of live staging, compare it with a clean candidate database built from all 171 migrations, map each historical migration's actual SQL effects to current objects, and produce a reviewed forward-only rollout plan with explicit handling for already-applied effects and data backfills. No live migration ledger repair or DDL is authorized by this inventory.
+
+The comparison was read-only. No staging schema, data, grants, migration ledger, Auth settings, `main`, or production resource was changed.
