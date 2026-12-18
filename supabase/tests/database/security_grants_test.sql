@@ -243,12 +243,10 @@ select extensions.ok(
     'can_use_intelligence()',
     'can_view_private_gallery(uuid,uuid)',
     'can_view_profile(uuid)',
-    'cancel_relationship_safety_resume_request(uuid)',
     'cancel_relationship_schedule_item(uuid)',
     'cancel_roulette_session(uuid)',
     'clear_my_online_presence()',
     'complete_relationship_schedule_item(uuid)',
-    'confirm_relationship_safety_resume(uuid)',
     'confirm_top_only_roulette_session(uuid,text)',
     'consume_intelligence_quota()',
     'create_connect_invitation_by_public_id(text,text)',
@@ -276,7 +274,6 @@ select extensions.ok(
     'request_permission_to_ask(uuid)',
     'request_relationship_permission(uuid,text,text,text,timestamp with time zone)',
     'request_relationship_role_change(uuid,text)',
-    'request_relationship_safety_resume(uuid)',
     'respond_permission_to_ask(uuid,text,text,integer,text)',
     'respond_relationship_permission(uuid,text,text)',
     'respond_relationship_role_change(uuid,text)',
@@ -285,6 +282,7 @@ select extensions.ok(
     'respond_roulette(uuid,text)',
     'respond_to_dominant_roulette_task(uuid,text)',
     'respond_to_relationship_invitation(uuid,text,text,text)',
+    'resume_relationship_safety_pause(uuid)',
     'revise_relationship_permission_request(uuid,text)',
     'revoke_relationship_point_action(uuid)',
     'save_my_boundary_profile(jsonb,boolean)',
@@ -306,7 +304,7 @@ select extensions.ok(
 
 select extensions.ok(
   (
-    select count(*) = 76
+    select count(*) = 74
        and coalesce(bool_and(
          coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""']
          and not has_function_privilege('anon',p.oid,'execute')
