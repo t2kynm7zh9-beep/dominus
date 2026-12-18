@@ -288,3 +288,32 @@ Added migration `20261214150000_guard_ruleset_requests_and_control_pause_after_b
 Added pgTAP file `supabase/tests/database/relationship_block_ruleset_pause_history_test.sql`. It creates two authenticated users and a relationship, seeds request/pause history, blocks the pair, checks that **both** participants lose access, verifies blocked updates do not alter request history, removes the block, and verifies historical reads and new request creation remain denied. The test passed in the full migration-applied pgTAP suite on candidate head `f24eadbe60fac4d90687f5fb8be7e0493dbc24cc`: both push and PR database jobs completed successfully, each covering 53 database test files. The same exact-head workflows also passed the independent two-account gallery, relationship/task, and Connect discovery browser scenarios. This is clean-install CI evidence only; it does not establish that the policy changes are present in live staging.
 
 No live staging DDL, data change, grant change, migration-ledger repair, Auth setting change, `main` change, or production change was performed. The new migration and test exist only on the candidate branch pending CI and review.
+
+
+## Fifth focused policy inventory — authenticated participant-only RLS paths (18 December 2026)
+
+A fresh read-only query of `pg_policies` on live staging enumerated policies whose USING or WITH CHECK expression references `is_relationship_participant(relationship_id)`. It confirms that staging still has participant-only authorization on shared-content paths for:
+
+- `relationship_ask_requests` read/update;
+- `relationship_control_pause_periods` read;
+- point-entry, point-action and point-threshold history reads;
+- `relationship_ruleset_requests` insert (and the earlier read/update policies identified in the 15 December inspection);
+- `relationship_rulesets` read/create/update;
+- `relationship_tasks` read/create/update;
+- `roulette_sessions` read, with role/delivery restrictions.
+
+This is consistent with the earlier catalog findings: staging has not received the durable block-revocation foundation, so participant membership alone does not reliably revoke historical shared-content access. The query did not inspect row contents.
+
+The exact candidate head `8246982c28b01cd0121b85475079a8b0cf6ec507` contains corresponding final policy guards in the generated clean-install bootstrap:
+
+- tasks and Roulette session access require `can_access_relationship_content` through `20261211058000_guard_relationship_blocked_rpcs.sql`;
+- point history policies require the helper through `20261213170000_guard_relationship_points_after_block.sql`;
+- permission/ask history policies require the helper through `20261213180000_guard_permission_workflows_after_block.sql`;
+- ruleset read/create/update policies require the helper through `20261213190000_guard_remaining_relationship_controls_after_block.sql`;
+- ruleset-request read/insert/update and control-pause history read policies require the helper through `20261214150000_guard_ruleset_requests_and_control_pause_after_block.sql`.
+
+The added 10-assertion pgTAP test `relationship_block_ruleset_pause_history_test.sql` exercises both participants losing ruleset-request and control-pause history access after block, denies updates, and proves unblocking does not restore access or allow a new ruleset request. It passed in both exact-head CI workflows. The wider 55-file / 996-test suite and all three browser scenarios also passed on this head.
+
+**Disposition:** the candidate contains explicit final policy guards for every table identified in this focused inventory. This is not proof of final live/candidate catalog parity: live staging still lacks the durable revocation table/helper and associated triggers, and a native schema-only diff remains mandatory before any staging migration plan. Continue semantic review of SECURITY DEFINER and indirect read paths; a policy-expression inventory alone is not a complete authorization audit.
+
+No live staging DDL, data, grants, migration ledger, Auth settings, `main`, or production resource was changed by this read-only comparison.
