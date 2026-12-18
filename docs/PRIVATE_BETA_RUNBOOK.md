@@ -1,3 +1,19 @@
+## Exact-head CI confirmation — blocked relationship exit regression — 18 December 2026
+
+**Release decision remains NOT READY. PR #22 remains Draft and unmerged.**
+
+- Exact candidate code/test head: `e60275794ec23b2d009c2fb634a3bfe5b754ccf4`.
+- Push workflow [50395248417](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/50395248417) and pull-request workflow [50395253940](https://github.com/t2kynm7zh9-beep/dominus/actions/runs/50395253940) both completed successfully on this exact head; all three jobs passed in each workflow.
+- Both database jobs passed **55 pgTAP files / 996 assertions**, generated development bootstrap parity (171 ordered migrations), and the forward-only migration baseline check (140 new migrations; no existing migration modified or deleted).
+- All three independent-browser scenarios passed in both workflows: private-gallery isolation, relationship/task lifecycle, and three-account Connect discovery. The relationship/task scenario explicitly verified that Sub/Slave can withdraw consent, report, block Top, and then end the relationship through the actual UI while the silence timer remains active. Connect verified role-specific interest filtering, reciprocal Match, and no automatic relationship/chat creation.
+- A preceding PR workflow on the prior candidate head had exposed a failure in the blocked relationship-exit UI assertion. Test-only diagnostics were added on this head; the failure was not reproduced in either exact-head workflow. Because the diagnostic RPC trace only emits on failure, the intermittent cause is not conclusively identified. Keep the strict exit assertion; do not weaken it.
+- This is clean-install CI against an isolated local Supabase stack. It does not prove live staging schema parity or authorize deployment.
+- The live staging migration ledger remains **124 rows / 122 distinct names**, with duplicate names `refine_chat_history_rls` and `remove_chat_help_bypass`. The current candidate contains 171 ordered migrations. The older 14 December reconciliation report must be refreshed against this exact tree before any migration mapping is approved.
+- Live Auth leaked-password protection and other Auth/operational settings, the semantic review of authenticated-callable SECURITY DEFINER functions, legal/privacy/DPIA/age-assurance/moderation sign-off, backup/incident readiness, and real-device two-account rehearsal remain release gates. Do not upgrade the Supabase plan solely for leaked-password protection; record the Free-plan limitation and explicitly approve compensating controls before real-user beta.
+- No live staging DDL, grants, migration ledger, data, Auth setting, `main`, or production resource was changed.
+
+---
+
 ## Exact-head Connect swipe regression resolved — 16 December 2026
 
 **Release decision remains NOT READY. PR #22 remains Draft and unmerged.**
