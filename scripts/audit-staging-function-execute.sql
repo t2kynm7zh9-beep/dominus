@@ -1,10 +1,9 @@
 -- Read-only hosted-staging audit.
 -- Run after every staging deployment. This script makes no schema or data changes.
--- It fails if the live client-callable SECURITY DEFINER surface differs from the
--- explicit allowlist in security_grants_test.sql, or if any RPC loses its guards.
-do $audit$
-declare
-  expected text[] := array[
+-- It fails (division by zero) if the live client-callable SECURITY DEFINER
+-- surface differs from the explicit allowlist or if any listed RPC loses guards.
+with expected(signature) as (
+  select unnest(array[
     'activate_relationship_safety_pause(uuid)',
     'add_relationship_points(uuid,integer,text)',
     'apply_relationship_point_action(uuid,text,text,text,integer,jsonb)',
@@ -81,52 +80,39 @@ declare
     'update_submissive_chat_controls(uuid,smallint)',
     'withdraw_my_boundary_profile()',
     'withdraw_relationship_permission_request(uuid)'
-  ]::text[];
-  actual text[];
-begin
-  select coalesce(array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text), '{}'::text[])
-    into actual
+
+  ]::text[])
+),
+actual as (
+  select p.oid::regprocedure::text as signature, p.oid
   from pg_proc p
   join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public'
     and p.prosecdef
-    and has_function_privilege('authenticated',p.oid,'execute');
-
-  if actual is distinct from expected then
-    raise exception 'Authenticated SECURITY DEFINER allowlist mismatch. Unexpected: %, missing: %',
-      array(select unnest(actual) except select unnest(expected)),
-      array(select unnest(expected) except select unnest(actual));
-  end if;
-
-  if exists (
-    select 1
-    from pg_proc p
-    join pg_namespace n on n.oid=p.pronamespace
-    where n.nspname='public'
-      and p.prosecdef
-      and has_function_privilege('authenticated',p.oid,'execute')
-      and (
-        has_function_privilege('anon',p.oid,'execute')
-        or has_function_privilege('public',p.oid,'execute')
-        or not (coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""'])
-        or position('auth.uid' in lower(pg_get_functiondef(p.oid))) = 0
-      )
-  ) then
-    raise exception 'A client-callable SECURITY DEFINER function has unsafe grants, search_path, or no auth.uid guard';
-  end if;
-end
-$audit$;
-
-select p.oid::regprocedure::text as signature,
-       p.proowner::regrole as owner,
-       p.prosecdef as security_definer,
-       has_function_privilege('anon',p.oid,'execute') as anon_execute,
-       has_function_privilege('authenticated',p.oid,'execute') as authenticated_execute,
-       has_function_privilege('public',p.oid,'execute') as public_execute,
-       coalesce(p.proconfig,'{}') as function_settings
-from pg_proc p
-join pg_namespace n on n.oid=p.pronamespace
-where n.nspname='public'
-  and (has_function_privilege('anon',p.oid,'execute')
-       or has_function_privilege('authenticated',p.oid,'execute'))
-order by 1;
+    and has_function_privilege('authenticated',p.oid,'execute')
+),
+differences as (
+  select 'unexpected' as kind, signature from actual
+  except select 'unexpected', signature from expected
+  union all
+  select 'missing' as kind, signature from expected
+  except select 'missing', signature from actual
+),
+unsafe as (
+  select a.signature
+  from actual a
+  join pg_proc p on p.oid=a.oid
+  where has_function_privilege('anon',p.oid,'execute')
+     or has_function_privilege('public',p.oid,'execute')
+     or not (coalesce(p.proconfig, '{}'::text[]) @> array['search_path=""'])
+     or position('auth.uid' in lower(pg_get_functiondef(p.oid))) = 0
+)
+select
+  (select count(*) from actual) as actual_authenticated_definer_count,
+  (select count(*) from expected) as expected_allowlist_count,
+  (select count(*) from differences) as allowlist_differences,
+  (select count(*) from unsafe) as unsafe_functions,
+  (select string_agg(kind || ': ' || signature, E'\\n') from differences) as differences,
+  (select string_agg(signature, E'\\n') from unsafe) as unsafe_function_list,
+  case when exists(select 1 from differences) or exists(select 1 from unsafe)
+       then 1/0 else 1 end as audit_pass;
