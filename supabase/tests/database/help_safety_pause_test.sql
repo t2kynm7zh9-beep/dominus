@@ -1,12 +1,23 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(18);
+select extensions.plan(19);
 
 select extensions.ok(
-  not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE')
-  and not has_column_privilege('authenticated','public.relationships','safety_pause_resume_requested_by','UPDATE'),
+  not has_column_privilege('authenticated','public.relationships','safety_pause_by','UPDATE'),
   'clients cannot directly write Help safety-pause authority metadata'
+);
+select extensions.ok(
+  not exists (select 1 from information_schema.columns
+    where table_schema='public' and table_name='relationships'
+      and column_name='safety_pause_resume_requested_by'),
+  'obsolete mutual-resumption metadata is removed'
+);
+select extensions.ok(
+  to_regprocedure('public.request_relationship_safety_resume(uuid)') is null
+  and to_regprocedure('public.confirm_relationship_safety_resume(uuid)') is null
+  and to_regprocedure('public.cancel_relationship_safety_resume_request(uuid)') is null,
+  'obsolete mutual-resumption RPCs are removed'
 );
 
 insert into auth.users (
@@ -51,70 +62,66 @@ select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002'
 update public.relationships set status='active'
 where id='95100000-0000-4000-8000-000000000001';
 
--- Fixed-role Sub/Slave can initiate the independent safety pause through Help.
+select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
 select extensions.is(
  public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001'),
- 'paused','Sub/Slave can activate the independent Help safety pause'
+ 'paused','Top can activate the Help safety pause'
 );
 select extensions.is(
  (select status from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- 'paused','safety pause immediately changes the relationship to paused'
+ 'paused','the Help safety pause immediately changes the relationship to paused'
 );
 select extensions.is(
  (select safety_pause_by from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- '94100000-0000-4000-8000-000000000002'::uuid,'the safety-pause initiator is recorded'
-);
-
--- Ordinary direct resume remains forbidden until the other participant asks
--- for resumption and the initiator explicitly confirms it.
-select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
-select extensions.throws_ok(
- $q$update public.relationships set status='active' where id='95100000-0000-4000-8000-000000000001'$q$,
- 'P0001',
- 'A safety pause can only end after the other participant confirms resumption',
- 'Top cannot unilaterally resume a safety-paused relationship'
-);
-select extensions.is(
- public.request_relationship_safety_resume('95100000-0000-4000-8000-000000000001'),
- 'awaiting_other_participant','one participant can request resumption'
-);
-select extensions.is(
- public.cancel_relationship_safety_resume_request('95100000-0000-4000-8000-000000000001'),
- 'cancelled','the requester can withdraw their own resumption request'
-);
-select extensions.is(
- (select safety_pause_resume_requested_by from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- null::uuid,'withdrawing the request leaves the safety pause active without a pending approval'
-);
-select public.request_relationship_safety_resume('95100000-0000-4000-8000-000000000001');
-select extensions.throws_ok(
- $q$select public.confirm_relationship_safety_resume('95100000-0000-4000-8000-000000000001')$q$,
- 'P0001',
- 'The other participant must request resumption first',
- 'the requester cannot approve their own resumption request'
+ '94100000-0000-4000-8000-000000000001'::uuid,'the authorized Top is recorded as the safety-pause initiator'
 );
 
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $q$select public.resume_relationship_safety_pause('95100000-0000-4000-8000-000000000001')$q$,
+ 'P0001',
+ 'Only the assigned Top or a participant in an undecided relationship may resume a safety pause',
+ 'fixed-role Bund cannot resume the Help safety pause'
+);
+select extensions.throws_ok(
+ $q$update public.relationships set status='active' where id='95100000-0000-4000-8000-000000000001'$q$,
+ 'P0001',
+ 'A Help safety pause must be resumed through its authorized control',
+ 'Bund cannot bypass the Help resume RPC with a direct table update'
+);
+
+select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
 select extensions.is(
- public.confirm_relationship_safety_resume('95100000-0000-4000-8000-000000000001'),
- 'active','the other participant can explicitly confirm resumption'
+ public.resume_relationship_safety_pause('95100000-0000-4000-8000-000000000001'),
+ 'active','Top can resume the Help safety pause'
 );
 select extensions.is(
  (select status from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- 'active','mutual confirmation restores the active relationship'
+ 'active','Top resumption restores the active relationship'
 );
 select extensions.is(
  (select safety_pause_by from public.relationships where id='95100000-0000-4000-8000-000000000001'),
- null::uuid,'resuming clears the active safety-pause marker'
+ null::uuid,'resuming clears the safety-pause marker'
 );
 
--- Either participant can initiate the Help pause. Independent safety
--- actions must remain usable while it is active, including for the fixed-role
--- Sub/Slave participant. Blocking/consent withdrawal must not remove exit.
+select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002',true);
+select extensions.throws_ok(
+ $q$select public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001')$q$,
+ 'P0001',
+ 'Only the assigned Top or a participant in an undecided relationship may activate a safety pause',
+ 'fixed-role Bund cannot activate the Help safety pause'
+);
+select extensions.throws_ok(
+ $q$update public.relationships set status='paused' where id='95100000-0000-4000-8000-000000000001'$q$,
+ 'P0001',
+ 'Only the assigned Top or a participant in an undecided relationship may pause it',
+ 'Bund cannot bypass the Help activation RPC with a direct table update'
+);
+
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000001',true);
 select extensions.is(
  public.activate_relationship_safety_pause('95100000-0000-4000-8000-000000000001'),
- 'paused','Top can also activate the independent Help safety pause'
+ 'paused','Top can activate the Help safety pause again'
 );
 
 select set_config('request.jwt.claim.sub','94100000-0000-4000-8000-000000000002',true);
