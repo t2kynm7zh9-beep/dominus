@@ -114,5 +114,4 @@ select
   (select count(*) from unsafe) as unsafe_functions,
   (select string_agg(kind || ': ' || signature, E'\\n') from differences) as differences,
   (select string_agg(signature, E'\\n') from unsafe) as unsafe_function_list,
-  case when exists(select 1 from differences) or exists(select 1 from unsafe)
-       then 1/0 else 1 end as audit_pass;
+  (not exists(select 1 from differences) and not exists(select 1 from unsafe)) as audit_pass;
