@@ -1222,7 +1222,14 @@ try {
     if (error) throw error;
     return data.status;
   }, relationshipId);
-  assert.equal(endedBySub, "ended", "Sub/Slave can end the relationship through the UI while silence is active, even after blocking Top");
+  assert.equal(endedBySub, "ended",
+    "Sub/Slave can end the relationship through the UI while silence is active, even after blocking Top. " +
+    JSON.stringify(await pageB.evaluate(async relationshipId => {
+      const { data, error } = await window.dominusSupabase.from("relationships")
+        .select("status,ended_at,submissive_silenced_until").eq("id", relationshipId).single();
+      return { rpc: window.__dominusExitRpcTrace || null, row: data || null,
+        readError: error ? { code: error.code, message: error.message } : null };
+    }, relationshipId)));
   // The gallery owner can delete their own private image after the relationship
   // has ended; this does not depend on partner permissions.
   const ownGalleryDelete = await pageB.evaluate(async ({ itemId, objectPath }) => {
