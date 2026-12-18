@@ -21375,3 +21375,9 @@ grant execute on function public.complete_relationship_schedule_item(uuid) to au
 
 revoke all on function public.require_boundary_consent_for_profile() from public, anon, authenticated;
 revoke all on function public.withdraw_boundary_profile_on_consent_withdrawal() from public, anon, authenticated;
+
+-- ===== supabase/migrations/20261218230000_revoke_boundary_consent_trigger_execute.sql =====
+
+-- Trigger functions are invoked by PostgreSQL through their triggers, not by API callers.
+-- Keep this trigger-only function unavailable to PUBLIC, anon, and authenticated RPC callers.
+revoke all on function public.guard_participant_boundary_consent_update() from public, anon, authenticated;
