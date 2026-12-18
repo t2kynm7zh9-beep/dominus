@@ -55,7 +55,8 @@ select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000004'
 update public.relationships set status='active'
 where id='71100000-0000-4000-8000-000000000002';
 
-reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000003',true);
 insert into public.roulette_sessions(
  id,relationship_id,created_by,category,status
 ) values (
@@ -64,6 +65,7 @@ insert into public.roulette_sessions(
  '70100000-0000-4000-8000-000000000003','discipline','waiting'
 );
 
+select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000001',true);
 insert into public.roulette_sessions(
  id,relationship_id,created_by,category,status,activity_id,title,
  description,duration_minutes,intensity,mode,revealed_at,completion_criteria
