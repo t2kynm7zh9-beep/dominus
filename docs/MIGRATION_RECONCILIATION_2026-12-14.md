@@ -319,31 +319,111 @@ The added 10-assertion pgTAP test `relationship_block_ruleset_pause_history_test
 No live staging DDL, data, grants, migration ledger, Auth settings, `main`, or production resource was changed by this read-only comparison.
 
 
-## Current exact migration inventory — 18 December 2026 (supersedes earlier filename counts)
+## Current exact migration inventory — 18 December 2026 (corrected normalization)
 
-The inventory was recomputed directly from the candidate directory at `7d697fcc7e573b1680404fd1d3057cfda565c377` and the live staging `schema_migrations` ledger. The comparison strips only the candidate's leading migration version and `.sql` suffix, then compares the remaining filename to the ledger `name`; version equality is calculated separately.
+The inventory was recomputed from the candidate directory at `e969aac6207cffcb367d9373cc9431eb9f46c5df` and the live staging `supabase_migrations.schema_migrations` ledger. **Correction to the previous section:** ledger names can themselves contain a timestamp prefix (for example `202612050025_...`). The earlier comparison stripped prefixes only from candidate filenames, which incorrectly counted two already-matched ledger entries as missing. This corrected comparison strips only a leading 8–14 digit timestamp followed by an underscore from **both** candidate filenames and ledger names; ordinary numeric names such as `18_plus_self_declaration` are preserved. Version equality is still checked separately.
 
-| Measure | Current result |
+| Measure | Corrected result |
 |---|---:|
 | Candidate SQL migration files | 171 |
 | Distinct candidate names | 171 |
 | Live ledger rows | 124 |
 | Distinct live ledger names | 122 |
-| Candidate/live normalized-name matches | 115 |
-| Candidate names with no live ledger name | 56 |
-| Live ledger names with no candidate filename | 7 |
+| Candidate/live normalized-name matches | 117 |
+| Candidate names with no live ledger name | 54 |
+| Live ledger names with no candidate filename | 5 |
 | Exact candidate/live version matches | 5 |
 | Live duplicate names | 2 |
 
-The two duplicate live names are `refine_chat_history_rls` and `remove_chat_help_bypass`. The seven distinct ledger names without a candidate filename are `202612050024_restrict_ruleset_trigger_function`, `202612050025_restrict_ruleset_trigger_function_execute`, `202612050026_restrict_chat_trigger_function_execute`, `allow_self_declaration_after_pending_assurance`, `checkbox_only_18_plus_declaration`, `lock_down_internal_age_helpers`, and `slave_roulette_access_policy_hardening`.
+The two duplicate live names remain `refine_chat_history_rls` and `remove_chat_help_bypass`. The five live names without an identically normalized candidate filename are:
 
-Only these five candidate migration versions exactly match a live ledger version: `20261206082313`, `20261206083230`, `20261206083336`, `20261206084028`, and `20261206223831`. The other candidate/live version differences must not be interpreted as proof that SQL effects are missing or present. The normalized-name comparison is a provenance triage aid, not a schema equivalence test.
+- `202612050024_restrict_ruleset_trigger_function`
+- `allow_self_declaration_after_pending_assurance`
+- `checkbox_only_18_plus_declaration`
+- `lock_down_internal_age_helpers`
+- `slave_roulette_access_policy_hardening`
 
-**Important correction:** earlier snapshots in this document and the PR description report different filename/name mismatch totals (including 40/5 and 40/5/2). Those counts are historical snapshots and are superseded by this exact-head recomputation. Do not use the older figures in a release decision.
+Only these candidate migration versions exactly match a live ledger version: `20261206082313`, `20261206083230`, `20261206083336`, `20261206084028`, `20261206223831`. The remaining version differences must not be interpreted as proof that SQL effects are missing or present.
 
-**Merge implication:** the migration history cannot safely be reconciled by inserting missing ledger rows, renaming files, replaying migrations, or applying the 171-file folder wholesale. First obtain a native schema-only dump of live staging, compare it with a clean candidate database built from all 171 migrations, map each historical migration's actual SQL effects to current objects, and produce a reviewed forward-only rollout plan with explicit handling for already-applied effects and data backfills. No live migration ledger repair or DDL is authorized by this inventory.
+### Candidate filenames without a normalized live-name match
 
-The comparison was read-only. No staging schema, data, grants, migration ledger, Auth settings, `main`, or production resource was changed.
+These 54 files are filename/name mismatches, **not** 54 proven unapplied migrations. Each must be classified by stored applied SQL, final live catalog state, dependencies and data effects before any rollout decision:
+
+```text
+202612050024_restrict_ruleset_guard_execution.sql
+20261206220000_stop_roulette_when_relationship_paused_or_ended.sql
+20261208080000_connect_role_preferences.sql
+20261209220000_roulette_private_delivery_and_undefined_permissions.sql
+20261209230000_roulette_chat_only_entry_and_privacy.sql
+20261210110000_chat_safety_signal_bypass.sql
+20261210120000_remove_chat_safety_shortcuts.sql
+20261211003000_profile_photo_block_access.sql
+20261211057000_enforce_relationship_block_access.sql
+20261211058000_guard_relationship_blocked_rpcs.sql
+20261211059000_revoke_online_visibility_after_block.sql
+20261211060000_participant_boundary_profiles.sql
+20261211070000_roulette_boundary_enforcement.sql
+20261211080000_roulette_boundary_integration.sql
+20261211090000_participant_boundary_consent.sql
+20261211100000_roulette_boundary_transition_guard.sql
+20261211110000_roulette_soft_boundary_consent.sql
+20261212120000_informational_relationship_boundary_lists.sql
+20261212130000_relationship_private_profile_photo.sql
+20261212140000_asymmetric_gallery_authority.sql
+20261212160000_private_physical_roulette_options.sql
+20261212170000_enforce_gallery_block_revocation.sql
+20261212180000_restore_top_governed_relationship_pause.sql
+20261212181000_restore_private_roulette_role_permissions.sql
+20261212190000_enforce_relationship_photo_revocation.sql
+20261212200000_enforce_private_gallery_storage_restriction.sql
+20261213090000_require_sender_profile_consent_for_likes.sql
+20261213100000_require_visible_profiles_for_private_connect.sql
+20261213110000_preserve_relationship_chat_when_profile_hidden.sql
+20261213120000_preserve_relationship_exit_after_block.sql
+20261213130000_backfill_existing_relationship_block_revocations.sql
+20261213140000_preserve_relationship_chat_when_profile_hidden_in_eligibility.sql
+20261213150000_harden_counterproposal_role_validation.sql
+20261213160000_revalidate_connect_eligibility_on_response.sql
+20261213170000_guard_relationship_points_after_block.sql
+20261213180000_guard_permission_workflows_after_block.sql
+20261213190000_guard_remaining_relationship_controls_after_block.sql
+20261213200000_secure_ask_grant_consumption_trigger.sql
+20261213210000_guard_remaining_controls_after_block.sql
+20261213220000_online_visibility_revocation_error_contract.sql
+20261214100000_revalidate_schedule_age_and_preserve_refusal.sql
+20261214110000_revoke_schedule_history_read_after_block.sql
+20261214120000_enforce_relationship_state_eligibility.sql
+20261214130000_clear_legacy_self_declared_birth_dates.sql
+20261214140000_harden_ruleset_questionnaire_author_guard.sql
+20261214150000_guard_ruleset_requests_and_control_pause_after_block.sql
+20261215100000_help_safety_pause_two_party_resume.sql
+20261215110000_allow_withdraw_safety_resume_request.sql
+20261215120000_require_caller_consent_for_private_id_lookup.sql
+20261215130000_allow_safe_decline_after_relationship_revocation.sql
+20261215140000_reject_null_relationship_role_change.sql
+20261217100000_terminate_roulette_on_relationship_revocation.sql
+20261217110000_preserve_schedule_exit_after_block.sql
+20261218100000_tighten_schedule_safety_after_revocation.sql
+```
+
+### Classification progress from SQL and catalog review
+
+| Candidate change(s) | Evidence so far | Current disposition |
+|---|---|---|
+| `202612050024_restrict_ruleset_guard_execution.sql` | Its executable REVOKE statement matches the live ledger's `202612050024_restrict_ruleset_trigger_function` entry; only comments/name differ. | Historical SQL effect represented; do not replay solely because the filename differs. |
+| `20261206220000_stop_roulette_when_relationship_paused_or_ended.sql` | The live trigger/function effect exists, but the function body differs in how it preserves `resolved_at`. | Effect present with a definition difference; requires final-catalog review, not replay. |
+| `20261208080000_connect_role_preferences.sql` | This profile-level preference was superseded by pair-specific intent; candidate later drops the profile column. | Superseded intermediate design; do not deploy independently. |
+| `20261209220000_roulette_private_delivery_and_undefined_permissions.sql` and `20261209230000_roulette_chat_only_entry_and_privacy.sql` | Live `roulette_sessions` lacks `delivery_mode` and `local_approved_at`. | Substantive candidate gap; requires reviewed data/backfill and rollout plan. |
+| `20261210110000_chat_safety_signal_bypass.sql` and `20261210120000_remove_chat_safety_shortcuts.sql` | Their final net effect removes the temporary chat bypass; current staging has no corresponding safety-signal RPC/trigger and its message guard has no bypass. | Final no-bypass state is represented; preserve independent Help/withdrawal/block/report controls. |
+| `20261211057000_enforce_relationship_block_access.sql` and dependent block guards | Live staging lacks the durable revocation table/helper and block trigger. | Foundational security gap. Dependent points, permission, tasks, schedule, Roulette, gallery and visibility guards must be reconciled as one ordered set. |
+| Boundary, gallery/photo and Connect-eligibility migrations from 11–15 December | Candidate creates boundary/profile/photo objects absent from staging and adds policy/RPC guards; the current table inventory shows nine candidate-only public tables. | Real schema/security scope remains to be mapped against native catalog and Storage policies; do not bulk apply. |
+| Schedule and safety-pause migrations from 14–18 December | Candidate contains newer refusal/exit and two-party safety-resume behavior. | Review as a connected state-machine change; preserve safe decline, cancellation, stop, exit and report paths after revocation. |
+
+The earlier detailed SQL-body audit remains relevant: 117 normalized names are shared; 119 live ledger rows map to those shared names because two names occur twice. The prior audit classified six row-level SQL-body differences, with 113 matching after comment/whitespace normalization. Duplicate rows have identical bodies. The old legacy DOB helper definition and Storage helper argument-name difference remain schema-parity review items.
+
+**Important:** this corrected count supersedes the immediately preceding 56/7 result and older 45/5 snapshots in this document. The root cause was normalization asymmetry, not a change to the live database. No migration ledger rows were inserted, removed or repaired.
+
+**Merge implication:** do not merge or deploy on the basis of filename counts. Continue mapping candidate-only files to applied SQL and live object state, then compare a native schema-only dump of staging with a clean candidate database. Produce a reviewed, forward-only rollout with explicit handling for already-applied effects, backfills, dependency order and restore strategy. No staging DDL, data, grants, migration ledger, Auth settings, `main`, or production resource was changed.
 
 
 ## Public table inventory cross-check — 18 December 2026
