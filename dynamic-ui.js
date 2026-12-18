@@ -148,7 +148,7 @@
     }
 
     const relResult = await client.from("relationships")
-      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,submissive_message_limit,submissive_silenced_until,safety_pause_by,safety_pause_resume_requested_by")
+      .select("id,initiator_id,invitee_id,status,created_at,accepted_at,ended_at,initiator_relation_role,invitee_relation_role,submissive_message_limit,submissive_silenced_until,safety_pause_by")
       .order("created_at",{ascending:false}).limit(100);
     if (requestId !== loadSequence || user?.id !== sessionData.session?.user?.id) return;
     if (relResult.error) {
