@@ -614,12 +614,14 @@ select extensions.lives_ok(
  $q$insert into public.blocks(blocker_id,blocked_id) values(auth.uid(),'86000000-0000-4000-8000-000000000003')$q$,
  'the task recipient can independently block the task creator'
 );
-select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
+reset role;
 select extensions.is(
  (select status from public.roulette_sessions where id=current_setting('test.blocked_unsent_session')::uuid),
  'cancelled',
  'blocking immediately cancels the unsent Roulette session'
 );
+set local role authenticated;
+select set_config('request.jwt.claim.sub','86000000-0000-4000-8000-000000000003',true);
 select extensions.throws_ok(
  $q$select public.update_dominant_roulette_options(
    current_setting('test.blocked_unsent_session')::uuid,
