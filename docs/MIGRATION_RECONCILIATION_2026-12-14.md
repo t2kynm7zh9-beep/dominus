@@ -344,3 +344,24 @@ Only these five candidate migration versions exactly match a live ledger version
 **Merge implication:** the migration history cannot safely be reconciled by inserting missing ledger rows, renaming files, replaying migrations, or applying the 171-file folder wholesale. First obtain a native schema-only dump of live staging, compare it with a clean candidate database built from all 171 migrations, map each historical migration's actual SQL effects to current objects, and produce a reviewed forward-only rollout plan with explicit handling for already-applied effects and data backfills. No live migration ledger repair or DDL is authorized by this inventory.
 
 The comparison was read-only. No staging schema, data, grants, migration ledger, Auth settings, `main`, or production resource was changed.
+
+
+## Public table inventory cross-check — 18 December 2026
+
+A read-only table-name comparison was made between the 35 public tables currently reported by live staging and the candidate's generated `supabase/setup_dev.sql` bootstrap at `2b822f64682a0a407b3607fff9df8bce6483bc5f`.
+
+- All 35 live public table names are present in the candidate bootstrap.
+- The candidate bootstrap defines nine additional public tables not currently present in live staging:
+  - `relationship_access_revocations`
+  - `boundary_attribute_catalog`
+  - `participant_boundary_profiles`
+  - `participant_boundary_items`
+  - `roulette_activity_boundary_requirements`
+  - `participant_boundary_consents`
+  - `participant_roulette_soft_boundary_approvals`
+  - `participant_roulette_soft_boundary_approval_events`
+  - `relationship_private_profile_photos`
+
+This is a useful object-inventory signal and confirms that the candidate adds concrete schema objects missing from staging. It is **not** a native schema-only diff: table-name matching does not compare columns, constraints, indexes, policies, triggers, functions, grants, extensions, enum types, Storage policies, or data/backfill requirements. It must not be used to declare schema parity or to authorize applying migrations.
+
+Next required artifact remains a native schema-only dump of live staging compared with a clean candidate database, followed by a reviewed forward-only migration plan. No live DDL or data was changed.
