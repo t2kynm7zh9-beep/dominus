@@ -55,8 +55,7 @@ select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000004'
 update public.relationships set status='active'
 where id='71100000-0000-4000-8000-000000000002';
 
-set local role authenticated;
-select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000003',true);
+reset role;
 insert into public.roulette_sessions(
  id,relationship_id,created_by,category,status
 ) values (
@@ -80,6 +79,8 @@ from public.roulette_activity_pool p
 where p.active=true and p.category='discipline'
 limit 1;
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000003',true);
 select extensions.ok(
  exists(select 1 from public.roulette_sessions where id='72100000-0000-4000-8000-000000000001' and status='waiting'),
  'waiting Roulette fixture exists before the block'
