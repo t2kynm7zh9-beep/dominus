@@ -3,7 +3,7 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(56);
+select extensions.plan(57);
 
 -- RLS must be enabled on every exposed application table.
 select extensions.ok(
@@ -212,6 +212,19 @@ select extensions.ok(
   ),
   'all 26 relationship-control SECURITY DEFINER functions use an empty search_path and are not executable by anon'
 );
+
+create function public.__dominus_default_execute_probe() returns boolean
+language sql
+as $ select true $;
+
+select extensions.ok(
+  not has_function_privilege('anon', 'public.__dominus_default_execute_probe()', 'execute')
+  and not has_function_privilege('authenticated', 'public.__dominus_default_execute_probe()', 'execute')
+  and not has_function_privilege('public', 'public.__dominus_default_execute_probe()', 'execute'),
+  'new public functions do not inherit browser or PUBLIC EXECUTE'
+);
+
+drop function public.__dominus_default_execute_probe();
 
 select * from extensions.finish();
 rollback;
