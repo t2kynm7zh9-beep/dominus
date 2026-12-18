@@ -79,7 +79,7 @@
       }
 
       const { data, error } = await client.from("relationships")
-        .select("id,initiator_id,invitee_id,status,safety_pause_by,safety_pause_resume_requested_by,initiator_relation_role,invitee_relation_role")
+        .select("id,initiator_id,invitee_id,status,safety_pause_by,initiator_relation_role,invitee_relation_role")
         .in("status", ["active", "paused"])
         .order("created_at", { ascending: false })
         .limit(50);
@@ -98,7 +98,7 @@
         return;
       }
 
-      setStatus("En sikkerhedspause stopper relationens aktiviteter med det samme. Genoptagelse kræver begge deltageres aktive godkendelse.");
+      setStatus("En sikkerhedspause stopper fælles aktiviteter og automatiske konsekvenser. Kun Top kan aktivere og genoptage den; hvis relationens roller er ubestemte, kan begge deltagere.");
       for (const relationship of relationships) {
         const card = node("article", "card help-safety-pause-item");
         const title = node("h4", "", "Relation · " + relationship.id.slice(0, 8).toUpperCase());
@@ -106,50 +106,44 @@
         const actions = node("div", "auth-actions");
         card.append(title, description, actions);
 
+        const initiatorRole = relationship.initiator_relation_role || "undefined";
+        const inviteeRole = relationship.invitee_relation_role || "undefined";
+        const undecided = initiatorRole === "undefined" && inviteeRole === "undefined";
+        const ownRole = relationship.initiator_id === user.id ? initiatorRole : inviteeRole;
+        const canManagePause = undecided || ownRole === "dominant";
+        const authorityText = undecided
+          ? "Begge deltagere kan aktivere og genoptage sikkerhedspausen, fordi relationens roller endnu ikke er afklaret."
+          : "Kun Top kan aktivere og genoptage sikkerhedspausen.";
+
         if (relationship.status === "active") {
-          description.textContent = "Relationen er aktiv. Begge deltagere kan sætte den på sikkerhedspause – uanset rolle.";
-          const button = node("button", "secondary", "Aktivér sikkerhedspause");
-          button.type = "button";
-          button.addEventListener("click", () => performAction(
-            button, "activate_relationship_safety_pause", relationship.id,
-            "Sikkerhedspausen er aktiveret. Relationens aktiviteter er sat på pause."
-          ));
-          actions.append(button);
-        } else if (relationship.safety_pause_by) {
-          const requestedBy = relationship.safety_pause_resume_requested_by;
-          description.textContent = requestedBy
-            ? "En deltager har foreslået at genoptage relationen. Den anden deltager skal godkende."
-            : "Sikkerhedspausen er aktiv. Ingen kan genoptage relationen alene.";
-          if (!requestedBy) {
-            const button = node("button", "secondary", "Foreslå genoptagelse");
+          description.textContent = "Relationen er aktiv. " + authorityText;
+          if (canManagePause) {
+            const button = node("button", "secondary", "Aktivér sikkerhedspause");
             button.type = "button";
             button.addEventListener("click", () => performAction(
-              button, "request_relationship_safety_resume", relationship.id,
-              "Dit forslag er sendt. Den anden deltager skal godkende, før relationen genoptages."
+              button, "activate_relationship_safety_pause", relationship.id,
+              "Sikkerhedspausen er aktiveret. Fælles aktiviteter og automatiske konsekvenser er stoppet."
             ));
             actions.append(button);
-          } else if (requestedBy === user.id) {
-            const waiting = node("span", "muted small", "Afventer den anden deltagers godkendelse");
-            const cancel = node("button", "secondary", "Træk forslag tilbage");
-            cancel.type = "button";
-            cancel.addEventListener("click", () => performAction(
-              cancel, "cancel_relationship_safety_resume_request", relationship.id,
-              "Dit forslag om genoptagelse er trukket tilbage. Relationens sikkerhedspause fortsætter."
-            ));
-            actions.append(waiting, cancel);
           } else {
-            const button = node("button", "", "Godkend genoptagelse");
+            actions.append(node("span", "muted small", "Du har ikke adgang til at aktivere sikkerhedspausen. Du kan altid blokere, rapportere, afslutte relationen eller trække samtykke tilbage."));
+          }
+        } else if (relationship.safety_pause_by) {
+          description.textContent = "Sikkerhedspausen er aktiv. " + authorityText;
+          if (canManagePause) {
+            const button = node("button", "secondary", "Genoptag sikkerhedspause");
             button.type = "button";
             button.addEventListener("click", () => performAction(
-              button, "confirm_relationship_safety_resume", relationship.id,
-              "Begge deltagere har godkendt. Relationens aktive status er genoptaget."
+              button, "resume_relationship_safety_pause", relationship.id,
+              "Sikkerhedspausen er afsluttet. Relationens aktive status er genoptaget."
             ));
             actions.append(button);
+          } else {
+            actions.append(node("span", "muted small", "Du kan ikke genoptage sikkerhedspausen. Dine sikkerheds- og afslutningshandlinger er fortsat tilgængelige."));
           }
         } else {
-          description.textContent = "Relationen er på almindelig pause. Den pause følger den eksisterende rollebaserede styring. Du kan altid afslutte relationen eller trække samtykke tilbage.";
-          const note = node("span", "muted small", "Almindelig pause");
-          actions.append(note);
+          description.textContent = "Relationen er på almindelig pause. Den pause følger den eksisterende rollebaserede styring. Du kan altid afslutte relationen, blokere, rapportere eller trække samtykke tilbage.";
+          actions.append(node("span", "muted small", "Almindelig pause"));
         }
         list.append(card);
       }
