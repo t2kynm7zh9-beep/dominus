@@ -18,6 +18,10 @@ exception when insufficient_privilege or raise_exception then
 end;
 $test$;
 
+-- The hardened postgres default no longer grants PUBLIC EXECUTE to new functions.
+-- This test-only helper is deliberately callable by the authenticated test role.
+grant execute on function pg_temp.try_update_top_control_settings() to authenticated;
+
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at
