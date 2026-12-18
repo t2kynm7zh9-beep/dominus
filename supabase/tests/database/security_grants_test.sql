@@ -215,7 +215,7 @@ select extensions.ok(
 
 create function public.__dominus_default_execute_probe() returns boolean
 language sql
-as $ select true $;
+as 'select true';
 
 select extensions.ok(
   not has_function_privilege('anon', 'public.__dominus_default_execute_probe()', 'execute')
