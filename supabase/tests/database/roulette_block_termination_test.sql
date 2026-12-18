@@ -76,7 +76,8 @@ select
  p.category,'accepted',p.id,p.title,p.description,p.duration_minutes,
  p.intensity,p.mode,now(),p.completion_criteria
 from public.roulette_activity_pool p
-where p.active=true and p.category='discipline'
+where p.active=true
+order by p.id
 limit 1;
 
 set local role authenticated;
