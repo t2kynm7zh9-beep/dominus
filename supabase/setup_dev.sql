@@ -21237,7 +21237,6 @@ revoke all on function public.cancel_relationship_schedule_item(uuid) from publi
 grant execute on function public.respond_relationship_schedule_item(uuid,text,text) to authenticated;
 grant execute on function public.cancel_relationship_schedule_item(uuid) to authenticated;
 
-
 -- ===== supabase/migrations/20261218100000_tighten_schedule_safety_after_revocation.sql =====
 
 -- Tighten schedule actions after pause/revocation and re-check age at acceptance.
