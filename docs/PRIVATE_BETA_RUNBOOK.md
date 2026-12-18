@@ -584,3 +584,20 @@ A second read-only source-pattern query triaged the same 62 authenticated-callab
 These are search-pattern counts, **not a semantic pass/fail**: a marker can occur without enforcing the correct policy, and a function may delegate authorization to a helper without repeating the marker in its own body. The result is useful to prioritize the manual review, not to justify blanket grants/revokes. In particular, all 62 are currently missing a direct reference to the candidate's durable relationship-access helper because that helper/table is absent from live staging.
 
 The next audit pass must review the 62 signatures by caller and resource family (profile/consent, Connect, relationship chat, gallery/storage, schedules, tasks/points, Roulette, and Intelligence), then verify the candidate-side authorization implementation and negative tests for each family. No live privileges were changed.
+
+
+## Read-only staging SECURITY DEFINER and RLS review — 18 December 2026
+
+A fresh catalog review of the live staging project found:
+
+- 91 SECURITY DEFINER functions in `public`; 62 are executable by `authenticated`, zero are executable by `anon`.
+- All 91 have an explicit empty `search_path`. All 62 authenticated-callable functions contain an `auth.uid()` check in their function body. This is a useful baseline, not proof that every row/object authorization path is correct.
+- The Supabase security advisor reports 62 authenticated SECURITY DEFINER functions as WARN. This is an inventory warning because these are intentionally exposed RPCs in the current app architecture; do not blanket-revoke them or convert them to SECURITY INVOKER without reviewing their call sites, ownership checks, and RLS/trigger dependencies one by one.
+- The only public view found is `public.matches`, and it has `security_invoker=true`. No public view with default SECURITY DEFINER view semantics was found in this catalog query.
+- No public UPDATE/ALL RLS policy was found without a `WITH CHECK` expression.
+- Seven RLS-enabled tables have no policies: `age_assurance`, `intelligence_usage`, `relationship_presence_preferences`, `roulette_activity_pool`, `roulette_ready`, `roulette_responses`, and `user_presence`. A separate privilege query confirmed no direct `SELECT` or `INSERT` privilege for either `anon` or `authenticated` on these seven tables. Their no-policy state is therefore default-deny for those direct operations; continue checking indirect function/trigger access where relevant.
+- Supabase Auth leaked-password protection remains disabled (advisor WARN). This is an outstanding Auth hardening item, not something fixed by database migrations. Do not upgrade the Supabase plan without the owner's approval; document the plan limitation and compensating controls if the feature cannot be enabled.
+
+Focused function review also reconfirmed why staging is not the candidate: its current schedule RPCs still require an active relationship for cancellation/completion and its current Roulette stop/cancel RPCs rely on participant membership. The candidate adds durable block-aware guards and preserves only safe terminal exits (decline/cancel/stop/end) while denying acceptance, completion, new shared activity, and shared-content reads after revocation. Candidate tests cover these distinctions, including schedule decline/cancel after block, denied accept/complete, Roulette termination on block, and relationship exit.
+
+All queries above were read-only. No staging schema, data, grants, Auth settings, migration ledger, `main`, or production resource was changed.
