@@ -79,6 +79,18 @@ jobs:
           deno check supabase/functions/intelligence-scenario/index.ts
           deno test supabase/functions/intelligence-scenario/scenario-validation_test.ts
 
+  secret-history-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out complete Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan all reachable Git history for leaked credentials
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" zricethezav/gitleaks:v8.24.2 detect --source=/repo --log-opts=--all --redact --exit-code=1
+
   database-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
