@@ -21381,3 +21381,11 @@ revoke all on function public.withdraw_boundary_profile_on_consent_withdrawal() 
 -- Trigger functions are invoked by PostgreSQL through their triggers, not by API callers.
 -- Keep this trigger-only function unavailable to PUBLIC, anon, and authenticated RPC callers.
 revoke all on function public.guard_participant_boundary_consent_update() from public, anon, authenticated;
+
+-- ===== supabase/migrations/20261218235900_revoke_default_public_function_execute.sql =====
+
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC by default.
+-- Remove that default for functions created by the postgres migration role.
+-- Existing functions keep their explicit grants; this only protects future functions.
+alter default privileges for role postgres
+revoke execute on functions from public;
