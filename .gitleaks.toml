@@ -1,0 +1,7 @@
+title = "DOMINUS secret scanning"
+
+[allowlist]
+description = "Supabase publishable keys are intended for browser use; secret and service-role keys are not allowlisted."
+regexes = [
+  '''sb_publishable_[A-Za-z0-9_-]+''',
+]
