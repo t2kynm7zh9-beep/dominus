@@ -1,7 +1,7 @@
 begin;
 create schema if not exists extensions;
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(5);
+select extensions.plan(12);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -74,6 +74,39 @@ select extensions.is(
  (select status from public.relationships where id='66000000-0000-4000-8000-000000000001'),
  'active','the first Ubestemt participant can also resume the shared relationship'
 );
+
+select set_config('request.jwt.claim.sub','65000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.activate_relationship_safety_pause('66000000-0000-4000-8000-000000000001'),
+ 'paused','either participant can activate the Help safety pause while the relationship is undecided'
+);
+select extensions.is(
+ (select status from public.relationships where id='66000000-0000-4000-8000-000000000001'),
+ 'paused','the undecided Help safety pause immediately pauses shared activity'
+);
+select set_config('request.jwt.claim.sub','65000000-0000-4000-8000-000000000002',true);
+select extensions.is(
+ public.resume_relationship_safety_pause('66000000-0000-4000-8000-000000000001'),
+ 'active','either participant can resume the Help safety pause while the relationship is undecided'
+);
+select extensions.is(
+ (select status from public.relationships where id='66000000-0000-4000-8000-000000000001'),
+ 'active','the undecided Help safety pause can be resumed by the other participant'
+);
+select extensions.is(
+ public.activate_relationship_safety_pause('66000000-0000-4000-8000-000000000001'),
+ 'paused','the second participant can also activate the Help safety pause while undecided'
+);
+select set_config('request.jwt.claim.sub','65000000-0000-4000-8000-000000000001',true);
+select extensions.is(
+ public.resume_relationship_safety_pause('66000000-0000-4000-8000-000000000001'),
+ 'active','the first participant can resume the Help safety pause while undecided'
+);
+select extensions.is(
+ (select status from public.relationships where id='66000000-0000-4000-8000-000000000001'),
+ 'active','the second undecided Help pause is fully resumed'
+);
+
 
 select set_config('request.jwt.claim.sub','65000000-0000-4000-8000-000000000002',true);
 update public.relationships set status='paused'
