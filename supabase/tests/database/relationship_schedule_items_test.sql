@@ -252,7 +252,7 @@ select extensions.throws_ok(
 );
 select extensions.throws_ok(
  $$select public.complete_relationship_schedule_item(current_setting('test.schedule_block_complete')::uuid)$$,
- 'P0001','Both verified adults must remain in an active relationship',
+ 'P0001','An active relationship is required',
  'an accepted schedule item cannot be completed after a block'
 );
 select extensions.is(
