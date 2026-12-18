@@ -86,6 +86,7 @@ select extensions.ok(
  exists(select 1 from public.roulette_sessions where id='72100000-0000-4000-8000-000000000001' and status='waiting'),
  'waiting Roulette fixture exists before the block'
 );
+select set_config('request.jwt.claim.sub','70100000-0000-4000-8000-000000000001',true);
 select extensions.ok(
  exists(select 1 from public.roulette_sessions where id='72100000-0000-4000-8000-000000000002'),
  'accepted Roulette fixture exists before the block'
