@@ -983,16 +983,28 @@ try {
   assert.equal(activeExitControls.silenceActive, true, "Skammekrog silence must be active before Sub exit actions");
   assert.equal(activeExitControls.askEnabled, true, "Permission-to-ask mode must be enabled by the accepted ruleset");
 
-  // The independent Help safety pause is available to either participant,
-  // including fixed-role Sub/Slave, and cannot be resumed unilaterally.
+  // Fixed-role Bund cannot activate or resume the Help safety pause.
+  // Top can do both; the backend rejects Bund even if the UI is bypassed.
   await pageB.locator("#tab-help").click();
   await pageB.locator("#helpSafetyPauseList").waitFor({ state: "visible", timeout: 10000 });
-  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Aktivér sikkerhedspause" }).click();
-  await pageB.waitForFunction(async id => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("status,safety_pause_by").eq("id", id).single();
-    return !error && data?.status === "paused" && data?.safety_pause_by === (await window.dominusSupabase.auth.getUser()).data.user.id;
+  assert.equal(await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Aktivér sikkerhedspause" }).count(), 0,
+    "fixed-role Bund must not see the Help safety-pause activation button");
+  const bundPauseAttempt = await pageB.evaluate(async id => {
+    const { error } = await window.dominusSupabase.rpc("activate_relationship_safety_pause", { target_relationship_id: id });
+    return error?.message || null;
+  }, relationshipId);
+  assert.match(bundPauseAttempt || "", /Only the assigned Top or a participant in an undecided relationship may activate a safety pause/,
+    "fixed-role Bund must be denied Help safety-pause activation by the database");
+
+  await pageA.locator("#tab-help").click();
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Aktivér sikkerhedspause" }).waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Aktivér sikkerhedspause" }).click();
+  await pageA.waitForFunction(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships").select("status,safety_pause_by").eq("id", id).single();
+    const { data: userData } = await window.dominusSupabase.auth.getUser();
+    return !error && data?.status === "paused" && data?.safety_pause_by === userData.user?.id;
   }, relationshipId, { timeout: 15000 });
+
   await pageB.locator("#tab-dynamic").click();
   const safetyPausedCard = pageB.locator(`.relationship-card[data-relationship-id="${relationshipId}"]`);
   await pageB.waitForFunction(id => {
@@ -1003,18 +1015,25 @@ try {
   assert.ok((await safetyPausedCard.innerText()).includes("SIKKERHEDSPAUSE"),
     "DYNAMIC must distinguish the Help safety pause from ordinary pause: " + await safetyPausedCard.innerText());
   assert.equal(await safetyPausedCard.getByRole("button", { name: "Genoptag" }).count(), 0,
-    "DYNAMIC must not offer unilateral Top resume for a safety pause");
+    "DYNAMIC must not offer a separate ordinary-pause resume control for a Help safety pause");
+
   await pageB.locator("#tab-help").click();
+  await pageB.waitForFunction(() => document.querySelector("#helpSafetyPauseList")?.innerText.includes("Kun Top kan"), null, { timeout: 10000 });
+  assert.equal(await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Genoptag sikkerhedspause" }).count(), 0,
+    "fixed-role Bund must not see the Help safety-pause resume button");
+  const bundResumeAttempt = await pageB.evaluate(async id => {
+    const { error } = await window.dominusSupabase.rpc("resume_relationship_safety_pause", { target_relationship_id: id });
+    return error?.message || null;
+  }, relationshipId);
+  assert.match(bundResumeAttempt || "", /Only the assigned Top or a participant in an undecided relationship may resume a safety pause/,
+    "fixed-role Bund must be denied Help safety-pause resumption by the database");
+
   await pageA.locator("#tab-help").click();
-  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
-  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Træk forslag tilbage" }).click();
-  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).waitFor({ state: "visible", timeout: 10000 });
-  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Foreslå genoptagelse" }).click();
-  await pageB.locator("#helpSafetyPauseList").getByRole("button", { name: "Godkend genoptagelse" }).click();
-  await pageB.waitForFunction(async id => {
-    const { data, error } = await window.dominusSupabase.from("relationships")
-      .select("status,safety_pause_by,safety_pause_resume_requested_by").eq("id", id).single();
-    return !error && data?.status === "active" && !data?.safety_pause_by && !data?.safety_pause_resume_requested_by;
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Genoptag sikkerhedspause" }).waitFor({ state: "visible", timeout: 10000 });
+  await pageA.locator("#helpSafetyPauseList").getByRole("button", { name: "Genoptag sikkerhedspause" }).click();
+  await pageA.waitForFunction(async id => {
+    const { data, error } = await window.dominusSupabase.from("relationships").select("status,safety_pause_by").eq("id", id).single();
+    return !error && data?.status === "active" && !data?.safety_pause_by;
   }, relationshipId, { timeout: 15000 });
   await pageB.locator("#tab-dynamic").click();
 
@@ -1023,7 +1042,7 @@ try {
   const subRelationshipCard = pageB.locator(".relationship-card").filter({ hasText: "E2E top" });
   await subRelationshipCard.waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await subRelationshipCard.getByRole("button", { name: "Sæt på pause" }).count(), 0,
-    "The fixed-role Sub/Slave must not be offered a pause action");
+    "The fixed-role Bund must not be offered an ordinary pause action");
   await subRelationshipCard.getByRole("button", { name: "Afslut relation" })
     .waitFor({ state: "visible", timeout: 15000 });
 
