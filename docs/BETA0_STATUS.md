@@ -99,7 +99,7 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - **Chatinvitation:** Den gamle invitationstilstand findes stadig i `chat-ui.js` og `chat_conversations`: UI kan vise/udsende pending-invitationer og acceptere, afslå eller trække dem tilbage. Tabellen har `requester_id`, `recipient_id`, `status`, tidsstempler og `relationship_id`. Der var 0 rækker i staging. Oprydning er ikke udført. Forslag: fjern invitationstekster, knapper og pending/declined/withdraw UI-flow; behold relationens chat og dens aktive/lukkede livscyklus. Behold databasekolonner, constraints og historiske migrationer indtil en særskilt afhængighedsanalyse viser, hvad der sikkert kan fjernes. Kræver Kevins godkendelse.
 - **Moderator:** Moderation har databaseprøver, men mangler særskilt browserprøve med en tredje moderatoridentitet.
 - **Staging-data:** Det nye staging-projekt er tomt: 0 auth-brugere, profiler, relationer, rapporter og Storage-objekter. CI bruger syntetiske fixtures; der er endnu ikke gennemført en live stagingtest med to testkonti og moderator.
-- **Privat hosting:** Et separat Vercel Hobby-projekt `dominus-beta0-preview` er oprettet (`prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`). Vercel Authentication er aktiveret for **All Deployments**. Projektet har ingen Git-forbindelse, ingen domæner, ingen miljøvariabler og ingen deployment. Derfor er der ingen automatiske branch-/main-deployments eller produktionsudgivelser. Selve kandidatdeploymenten afventer fortsat noindex og lukning af offentlig kontooprettelse. Netlify-produktion og `main` er urørte.
+- **Privat hosting:** Et separat Vercel Hobby-projekt `dominus-beta0-preview` er oprettet (`prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`). Vercel Authentication er aktiveret for **All Deployments**. Projektet har ingen Git-forbindelse, ingen domæner, ingen miljøvariabler og ingen deployment. Derfor er der ingen automatiske branch-/main-deployments eller produktionsudgivelser. Selve kandidatdeploymenten afventer fortsat bekræftelse på, at offentlig kontooprettelse er deaktiveret i Supabase Auth, samt afsluttet CI på noindex-kandidaten. Netlify-produktion og `main` er urørte.
 - **iPhone/PWA:** Manifestet har `display: standalone`, Apple touch icon og appmetadata; service worker understøtter cache/offline. Der er ikke Web Push-understøttelse endnu (det hører til Fase D). Reel Safari-/hjemmeskærmstest på iPhone er ikke udført.
 - **Intelligence:** Fortsat slukket; CI kontrollerer funktionen.
 
@@ -116,7 +116,7 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - Adgang: Vercel Authentication `enabled=true`, scope `all` (alle deployment-URL'er).
 - Projektet er oprettet uden Git-repository-link. Ingen automatiske deployments er konfigureret.
 - Kontrol efter oprettelse: `latestDeployment=null`, ingen domæner, ingen miljøvariabler og ingen eksisterende deployment. Ingen produktionshemmeligheder er kopieret.
-- Projektet er endnu ikke deployet, fordi kandidatens `index.html` mangler en noindex-instruks, og den nye staging-Auth-konfiguration skal have offentlig signup deaktiveret i Supabase Dashboard. Der er ikke sat en preview-URL i drift.
+- Kandidatens `index.html` indeholder nu `noindex, nofollow, noarchive`, og `vercel.json` sender `X-Robots-Tag: noindex, nofollow, noarchive`. Dette er implementeret i kandidatgrenen efter Kevins godkendelse. Projektet er fortsat ikke deployet, fordi offentlig signup i den nye Supabase Auth-konfiguration endnu ikke er bekræftet deaktiveret, og CI på den nye kandidat skal afsluttes. Der er ikke sat en preview-URL i drift.
 - Sletning: Vercel Dashboard → projektet `dominus-beta0-preview` → Settings → General → Delete Project → gennemgå og bekræft. Direkte sektion: https://vercel.com/d?to=%2Ft2kynm7zh9-beep%2Fdominus-beta0-preview%2Fsettings%2Fgeneral%23delete-project&title=Review+in+Vercel. Sletning kræver ejerens bekræftelse i Vercel.
 - Når Beta 0 er afsluttet, slettes projektet kun efter Kevins udtrykkelige anmodning.
 
@@ -132,3 +132,15 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 
 ## Fase B–G
 Ikke påbegyndt. Ingen senere fase må startes, før Fase A er godkendt.
+
+
+## Preview-sikkerhedsopdatering — 19. december 2026
+
+- Kevin har godkendt en afgrænset noindex-ændring på kandidatgrenen.
+- `index.html` har meta robots `noindex, nofollow, noarchive`.
+- `vercel.json` tilføjer HTTP-headeren `X-Robots-Tag: noindex, nofollow, noarchive` for alle stier.
+- Ændringen er alene en preview-/indekseringsbeskyttelse; ingen Connect-, relation-, chat-, Roulette- eller databasefunktioner er ændret i denne ændring.
+- Kandidatcommit for Vercel-headeren: `318072eb15acca742d92170f95591ebdcc1330e4` (den tilhørende HTML-ændring ligger tidligere på samme kandidatgren).
+- På seneste kontrol var frontend-syntaks, Intelligence-typekontrol og secret-history-scan bestået; databasejobbet kørte fortsat, herunder lokal Supabase, pgTAP og browserprøver.
+- Deployment er fortsat blokeret, indtil Kevin bekræfter, at `Allow new users to sign up` er slået fra i det nye Supabase-stagingprojekt, og kandidatens CI er fuldt grøn.
+- Vercel-projektet har fortsat ingen deployment, ingen domæner og ingen miljøvariabler; Vercel Authentication er aktiveret for alle deployments.
