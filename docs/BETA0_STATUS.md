@@ -66,8 +66,8 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - Repository: `t2kynm7zh9-beep/dominus`.
 - PR #22: Draft, åben, ikke flettet; base `staging`.
 - Branch: `release-candidate/staging-clean-2026-12-13`.
-- Kandidatbranchens aktuelle head ved denne opdatering: `ce3d911e8371659a850e8728fcfd43a7be928609`.
-- Seneste ændring er dokumentation; seneste kendte fuldt grønne kode-/CI-kandidat er fortsat `9ef8e4d1973eecf39460566b518129c6b7fbaf42`. Den aktuelle dokumentationscommit må ikke forveksles med en ny fuld browser-/database-regression.
+- Kandidatbranchens dokumentationsopdatering: `980383db01995b44e2a99a88fcb7ff69d0c38308`.
+- Seneste kendte fuldt grønne kode-/CI-kandidat: `9ef8e4d1973eecf39460566b518129c6b7fbaf42`. Dokumentationsopdateringen ændrer ikke appkode og må ikke forveksles med en ny fuld browser-/database-regression.
 - Databasejobbet gennemførte pgTAP, generated-bootstrap-kontrol og browserprøver for galleriisolering (to brugere), opgaveforløb (to brugere) samt Connect discovery/swipe/rolleinteresse (tre browserkonti).
 - CI pakker nu den nøjagtige push-commit som ZIP-artifact til uafhængig gennemgang.
 - Moderatorflow har database-/pgTAP-dækning, men der er endnu ikke en særskilt moderator-browsertest.
@@ -103,7 +103,7 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - **Chatinvitation:** Den gamle invitationstilstand findes stadig i `chat-ui.js` og `chat_conversations`: UI kan vise/udsende pending-invitationer og acceptere, afslå eller trække dem tilbage. Tabellen har `requester_id`, `recipient_id`, `status`, tidsstempler og `relationship_id`. Der var 0 rækker i staging. Oprydning er ikke udført. Forslag: fjern invitationstekster, knapper og pending/declined/withdraw UI-flow; behold relationens chat og dens aktive/lukkede livscyklus. Behold databasekolonner, constraints og historiske migrationer indtil en særskilt afhængighedsanalyse viser, hvad der sikkert kan fjernes. Kræver Kevins godkendelse.
 - **Moderator:** Moderation har databaseprøver, men mangler særskilt browserprøve med en tredje moderatoridentitet.
 - **Staging-data:** Det nye staging-projekt er tomt: 0 auth-brugere, profiler, relationer, rapporter og Storage-objekter. CI bruger syntetiske fixtures; der er endnu ikke gennemført en live stagingtest med to testkonti og moderator.
-- **Privat hosting:** Et separat Vercel Hobby-projekt `dominus-beta0-preview` er oprettet (`prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`). Vercel Authentication er aktiveret for **All Deployments**. Projektet har ingen Git-forbindelse, ingen domæner, ingen miljøvariabler og ingen deployment. Derfor er der ingen automatiske branch-/main-deployments eller produktionsudgivelser. Selve kandidatdeploymenten afventer fortsat bekræftelse på, at offentlig kontooprettelse er deaktiveret i Supabase Auth, samt afsluttet CI på noindex-kandidaten. Netlify-produktion og `main` er urørte.
+- **Privat hosting:** Et separat Vercel Hobby-projekt `dominus-beta0-preview` er oprettet (`prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`). Vercel Authentication er aktiveret for **All Deployments**. En manuel staging-target deployment findes med status `READY` og `live=false`; URL er dokumenteret nedenfor. Projektet har ingen Git-forbindelse og ingen automatiske branch-/main-deployments. HTTP-fetch dokumenterer ikke, at SSO-adgangsvæggen virker for en almindelig bruger; dette skal browserverificeres før iPhone-test. Netlify-produktion og `main` er urørte.
 - **iPhone/PWA:** Manifestet har `display: standalone`, Apple touch icon og appmetadata; service worker understøtter cache/offline. Der er ikke Web Push-understøttelse endnu (det hører til Fase D). Reel Safari-/hjemmeskærmstest på iPhone er ikke udført.
 - **Intelligence:** Fortsat slukket; CI kontrollerer funktionen.
 
