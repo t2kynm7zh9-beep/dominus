@@ -13,7 +13,8 @@ En privat, installerbar og sammenhængende DOMINUS Beta 0 med alle hidtil aftalt
 - PR #22 forbliver Draft og må ikke flettes uden særskilt godkendelse.
 - Intelligence forbliver slukket.
 - Arbejdet foregår på kandidatgrenen og det nye staging-projekt.
-- Én fase ad gangen; ingen procenttal.
+- Én fase ad gangen. Fase A skal være afsluttet og privat preview tilgængeligt, før UX-fasen må begynde.
+- UX-fasen er afgrænset og time-boxed; designspecifikation forelægges Kevin til godkendelse før implementering.
 - Ingen dashboardhandlinger, betalingsvalg eller ændringer, der overskrider Free-grænser, uden Kevins godkendelse.
 - Migrationer og historik må ikke fabrikeres eller omskrives.
 
@@ -43,8 +44,13 @@ En privat, installerbar og sammenhængende DOMINUS Beta 0 med alle hidtil aftalt
 ### Øvrige kernefunktioner
 Connect, almindelige matches, rollebaseret interesse, DOMINUS-ID-søgning, profiler, relationer, chat, kontrolrum, galleri, grænser, regelsæt, Roulette, opgaver, point, rapportering, blokering, samtykke og afslutning er alle en del af målet for Beta 0. Produktet må ikke reduceres til en opgaveapp.
 
-## Faseplan
-- **A – Eksisterende kerne:** kandidatens sikkerhed, migrationsparitet, privat hosting, iPhone og testmatrix med tre konti.
+## Faseplan og rækkefølge
+- **A – Eksisterende kerne (først):** kandidatens sikkerhed, migrationsparitet, privat hosting/preview, iPhone-adgang og testmatrix med tre konti. Ingen UX-ombygning oven på en uafklaret kandidat.
+- **Tidlig Kevin-test:** Når det private preview er tilgængeligt og Fase A's adgangs-/sikkerhedsgates er bestået, får Kevin adgang til at afprøve den eksisterende kandidat på iPhone og give tidlig feedback. Dette er en afgrænset feedbackrunde, ikke en godkendelse af senere UX-ændringer.
+- **UX – afgrænset fase efter tidlig test:** Først udarbejdes en designspecifikation på højst én side til Kevins godkendelse. Referencen er Connect-udkastet: stort profilbillede; små runde handlinger (fortryd, spring over, rollevalg, like, besked); segmentskift mellem Alle og Vil være din slave; bundmenu med kun Chat, Connect og Profil. Ingen nye produktfunktioner og ingen ændring af adgangsregler. Roller og rettigheder styrer visningen; databasen håndhæver fortsat autorisationen.
+- UX-implementeringen omfatter kun de aftalte skærme: Connect, matchoversigt, chat, profil og kontrolrum. Mobile-first: iPhone safe-area, `100dvh`, touch-mål mindst 44 px, tydelige `aria-label`-værdier, `prefers-reduced-motion`, swipe med knapper som fallback, afrundet afstand (ca.) uden præcis geolokation. PWA: appikon, standalone/fullscreen-oplevelse og service worker, der håndterer nye versioner.
+- Browsertests skal bruge stabile `data-testid`-markører eller tilsvarende, ikke synlig tekst/layout. Eksisterende tests må ikke svækkes eller fjernes for at få ændringer til at bestå.
+- Før Kevin ser UX-resultatet: regression af alle berørte funktioner med to syntetiske brugere og én moderator; før/efter-skærmbilleder for Connect, matchoversigt, chat, profil og kontrolrum; ZIP genereret fra præcis det testede commit.
 - **B – Opgavegodkendelse:** foreslået, accepteret, indsendt, revision, godkendt; privat historik og sikre afvisninger.
 - **C – Dagligt spørgsmål:** først manuel version, derefter automatisk bedømmelse ved indsendt svar.
 - **D – Teknisk prøve:** Supabase Free-grænser, pg_cron/pg_net, Edge Function, iPhone Web Push og service worker. Fallback ved upålidelig push er påmindelser i appen og e-mail; stop og spørg Kevin, om funktionerne fortsat giver mening.
@@ -60,10 +66,8 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - Repository: `t2kynm7zh9-beep/dominus`.
 - PR #22: Draft, åben, ikke flettet; base `staging`.
 - Branch: `release-candidate/staging-clean-2026-12-13`.
-- Seneste kandidatcommit med fuld grøn CI: `9ef8e4d1973eecf39460566b518129c6b7fbaf42`.
-- Push workflow: `50473073824`, succes.
-- Pull request workflow: `50473079245`, succes.
-- Alle fire jobs bestod på begge events: database-tests, frontend-syntax, Intelligence-function-check og secret-history-scan.
+- Kandidatbranchens aktuelle head ved denne opdatering: `ce3d911e8371659a850e8728fcfd43a7be928609`.
+- Seneste ændring er dokumentation; seneste kendte fuldt grønne kode-/CI-kandidat er fortsat `9ef8e4d1973eecf39460566b518129c6b7fbaf42`. Den aktuelle dokumentationscommit må ikke forveksles med en ny fuld browser-/database-regression.
 - Databasejobbet gennemførte pgTAP, generated-bootstrap-kontrol og browserprøver for galleriisolering (to brugere), opgaveforløb (to brugere) samt Connect discovery/swipe/rolleinteresse (tre browserkonti).
 - CI pakker nu den nøjagtige push-commit som ZIP-artifact til uafhængig gennemgang.
 - Moderatorflow har database-/pgTAP-dækning, men der er endnu ikke en særskilt moderator-browsertest.
@@ -110,13 +114,14 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 4. Gennemføre fysisk iPhone Safari-/hjemmeskærmstest.
 5. Gennemføre en særskilt moderator-browsertest og samle den endelige Fase A-matrix.
 
-### Privat Vercel-preview – oprettet, endnu ikke deployet
+### Privat Vercel-preview – deployment oprettet, adgangskontrol skal verificeres
 - Teamplan: Hobby (gratis). Ingen opgradering, betalt domæne eller tilkøb.
 - Projekt: `dominus-beta0-preview`; ID `prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`.
 - Adgang: Vercel Authentication `enabled=true`, scope `all` (alle deployment-URL'er).
 - Projektet er oprettet uden Git-repository-link. Ingen automatiske deployments er konfigureret.
-- Kontrol efter oprettelse: `latestDeployment=null`, ingen domæner, ingen miljøvariabler og ingen eksisterende deployment. Ingen produktionshemmeligheder er kopieret.
-- Kandidatens `index.html` indeholder nu `noindex, nofollow, noarchive`, og `vercel.json` sender `X-Robots-Tag: noindex, nofollow, noarchive`. Dette er implementeret i kandidatgrenen efter Kevins godkendelse. Projektet er fortsat ikke deployet, fordi offentlig signup i den nye Supabase Auth-konfiguration endnu ikke er bekræftet deaktiveret, og CI på den nye kandidat skal afsluttes. Der er ikke sat en preview-URL i drift.
+- En manuel staging-target deployment findes: `dpl_7PH6ShdqqsearE3GLKWNh2T1gV4Y`, status `READY`, `live=false`. Preview-URL: `https://dominus-beta0-preview-8yl5xjv4v-t2kynm7zh9-beep.vercel.app`.
+- Der er ingen produktionshemmeligheder kopieret. HTTP-status 200 og `READY` dokumenterer deployment, men ikke at SSO-login/adgangsvæggen fungerer for en almindelig bruger. Den kontrol skal udføres før iPhone-test.
+- Kandidatens `index.html` indeholder `noindex, nofollow, noarchive`, og `vercel.json` sender `X-Robots-Tag: noindex, nofollow, noarchive`.
 - Sletning: Vercel Dashboard → projektet `dominus-beta0-preview` → Settings → General → Delete Project → gennemgå og bekræft. Direkte sektion: https://vercel.com/d?to=%2Ft2kynm7zh9-beep%2Fdominus-beta0-preview%2Fsettings%2Fgeneral%23delete-project&title=Review+in+Vercel. Sletning kræver ejerens bekræftelse i Vercel.
 - Når Beta 0 er afsluttet, slettes projektet kun efter Kevins udtrykkelige anmodning.
 
@@ -142,5 +147,6 @@ Ikke påbegyndt. Ingen senere fase må startes, før Fase A er godkendt.
 - Ændringen er alene en preview-/indekseringsbeskyttelse; ingen Connect-, relation-, chat-, Roulette- eller databasefunktioner er ændret i denne ændring.
 - Kandidatcommit for Vercel-headeren: `318072eb15acca742d92170f95591ebdcc1330e4` (den tilhørende HTML-ændring ligger tidligere på samme kandidatgren).
 - På seneste kontrol var frontend-syntaks, Intelligence-typekontrol og secret-history-scan bestået; databasejobbet kørte fortsat, herunder lokal Supabase, pgTAP og browserprøver.
-- Deployment er fortsat blokeret, indtil Kevin bekræfter, at `Allow new users to sign up` er slået fra i det nye Supabase-stagingprojekt, og kandidatens CI er fuldt grøn.
-- Vercel-projektet har fortsat ingen deployment, ingen domæner og ingen miljøvariabler; Vercel Authentication er aktiveret for alle deployments.
+- Kevin har bekræftet, at `Allow new users to sign up` er slået fra i det nye Supabase-stagingprojekt.
+- En staging-target deployment er oprettet og står som `READY`; SSO-adgang er endnu ikke dokumenteret browserverificeret.
+- Vercel Authentication er aktiveret for alle deployments. Projektet har ingen Git-forbindelse og ingen automatiske deployments.
