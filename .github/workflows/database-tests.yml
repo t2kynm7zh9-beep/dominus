@@ -182,3 +182,17 @@ jobs:
       - name: Stop local Supabase stack
         if: always()
         run: if command -v supabase >/dev/null 2>&1; then supabase stop --no-backup; else echo 'Supabase CLI was not installed; nothing to stop.'; fi
+
+      - name: Package exact verified candidate source
+        if: success()
+        run: |
+          git archive --format=zip --output="$RUNNER_TEMP/DOMINUS-Beta0-$GITHUB_SHA.zip" "$GITHUB_SHA"
+
+      - name: Upload candidate ZIP for independent review
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DOMINUS-Beta0-${{ github.sha }}
+          path: ${{ runner.temp }}/DOMINUS-Beta0-*.zip
+          if-no-files-found: error
+          retention-days: 7
