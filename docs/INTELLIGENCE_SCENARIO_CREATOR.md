@@ -15,6 +15,15 @@ The Edge Function `intelligence-scenario` validates the user's JWT, checks the d
 
 The function requests non-stored output and does not persist prompt or response content in DOMINUS tables. This does not itself guarantee that the AI provider has no operational/abuse logs. Review the provider's current data controls and terms before enabling the feature with real user data.
 
+## Activity context and role rules
+- Every scenario request must explicitly select `remote`, `in_person`, or `hybrid`.
+- Remote means participants are in separate locations and every step must be achievable using agreed online communication.
+- In-person means participants are together at the same physical location.
+- Hybrid may combine both, but each step must make clear whether physical presence is required.
+- The server validates the selected context on input and requires the model output to return the same context. Missing, unsupported, or changed context is rejected.
+- When Sub or Slave is among the selected roles, every task step keeps that participant as the central actor or recipient; the model cannot add roles or change the selected role order.
+- Context selection is not consent. Every participant must separately review and freely accept the proposal, and can decline, pause, or stop without consequence.
+
 ## Supabase Edge Function configuration
 
 Configure the following secrets in the Supabase project before deploying the function:
