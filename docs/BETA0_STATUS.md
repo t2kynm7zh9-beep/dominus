@@ -60,13 +60,14 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - Repository: `t2kynm7zh9-beep/dominus`.
 - PR #22: Draft, åben, ikke flettet; base `staging`.
 - Branch: `release-candidate/staging-clean-2026-12-13`.
-- Seneste kodecommit med fuld grøn CI: `47c2e455568df5a5a36117be5cffc0a6e5e9d09b`.
-- Push workflow: `50472359814`, succes.
-- Pull request workflow: `50472363743`, succes.
-- Alle fire jobs bestod: database-tests, frontend-syntax, Intelligence-function-check og secret-history-scan.
+- Seneste kandidatcommit med fuld grøn CI: `9ef8e4d1973eecf39460566b518129c6b7fbaf42`.
+- Push workflow: `50473073824`, succes.
+- Pull request workflow: `50473079245`, succes.
+- Alle fire jobs bestod på begge events: database-tests, frontend-syntax, Intelligence-function-check og secret-history-scan.
 - Databasejobbet gennemførte pgTAP, generated-bootstrap-kontrol og browserprøver for galleriisolering (to brugere), opgaveforløb (to brugere) samt Connect discovery/swipe/rolleinteresse (tre browserkonti).
+- CI pakker nu den nøjagtige push-commit som ZIP-artifact til uafhængig gennemgang.
 - Moderatorflow har database-/pgTAP-dækning, men der er endnu ikke en særskilt moderator-browsertest.
-- Den seneste commit ændrer kun den read-only staging-audit, så den afspejler den nuværende allowlist på 74 RPC'er. Staging-auditten blev kørt særskilt og bestod.
+- Den read-only staging-audit afspejler allowlisten på 74 RPC'er og bestod særskilt.
 
 ### Pausekorrektion
 - Kandidaten håndhæver nu, at kun Top kan aktivere/genoptage sikkerhedspausen, eller begge deltagere hvis begge roller er ubestemte.
@@ -107,7 +108,12 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 2. Etablere privat preview/hosting for kandidaten uden at berøre produktion.
 3. Oprette/klargøre de tre syntetiske stagingidentiteter (to testbrugere og moderator) og gennemføre live stagingmatrix.
 4. Gennemføre fysisk iPhone Safari-/hjemmeskærmstest.
-5. Pakke ZIP fra den endelige, grønne kandidatcommit efter statusopdateringen.
+5. Gennemføre en særskilt moderator-browsertest og samle den endelige Fase A-matrix.
+
+### ZIP til uafhængig gennemgang
+- Candidate source ZIP er genereret af GitHub Actions på push-commit `9ef8e4d1973eecf39460566b518129c6b7fbaf42`, efter begge workflows bestod.
+- ZIP er verificeret som gyldigt arkiv og indeholder `docs/BETA0_STATUS.md`, migrationsfilen for pausekorrektionen og den opdaterede read-only audit.
+- Artifact retention: 7 dage fra 19. december 2026.
 
 ### Handlinger, der kræver Kevin
 - Godkendelse af privat preview/hostingopsætning, hvis det kræver dashboard- eller kontoændringer.
