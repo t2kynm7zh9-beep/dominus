@@ -12,7 +12,7 @@ En privat, installerbar og sammenhængende DOMINUS Beta 0 med alle hidtil aftalt
 - Ingen ændringer i `main`, produktion eller det gamle staging-projekt.
 - PR #22 forbliver Draft og må ikke flettes uden særskilt godkendelse.
 - Intelligence forbliver slukket.
-- Arbejdet foregår på den godkendte kandidatgren og det nye staging-projekt.
+- Arbejdet foregår på kandidatgrenen og det nye staging-projekt.
 - Én fase ad gangen; ingen procenttal.
 - Ingen dashboardhandlinger, betalingsvalg eller ændringer, der overskrider Free-grænser, uden Kevins godkendelse.
 - Migrationer og historik må ikke fabrikeres eller omskrives.
@@ -54,51 +54,65 @@ Connect, almindelige matches, rollebaseret interesse, DOMINUS-ID-søgning, profi
 
 Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databasehåndhævede rettigheder, positive og negative pgTAP-tests, to-bruger-browsertests og regression af berørte funktioner.
 
-## Fase A – aktuel status
-### Kandidat før Phase A-korrektion
-- Repository: `t2kynm7zh9-beep/dominus`
-- PR: #22, Draft, ikke flettet.
-- Branch: `release-candidate/staging-clean-2026-12-13`
-- Sidst fuldt verificerede commit før korrektion: `9c2430cec5f9d093c4ae86ed2f11f052d51291ea`.
-- Push workflow: `50404710898`, alle fire jobs bestået.
-- PR workflow: `50404717283`, alle fire jobs bestået.
-- Disse CI-resultater gælder den tidligere commit; Phase A-korrektionens nye CI skal kontrolleres særskilt.
+## Fase A – status
 
-### Nyt staging-projekt
-- Project ref: `qrsclfgxynyvehsvyqtz`.
+### Kandidat og CI
+- Repository: `t2kynm7zh9-beep/dominus`.
+- PR #22: Draft, åben, ikke flettet; base `staging`.
+- Branch: `release-candidate/staging-clean-2026-12-13`.
+- Seneste kodecommit med fuld grøn CI: `47c2e455568df5a5a36117be5cffc0a6e5e9d09b`.
+- Push workflow: `50472359814`, succes.
+- Pull request workflow: `50472363743`, succes.
+- Alle fire jobs bestod: database-tests, frontend-syntax, Intelligence-function-check og secret-history-scan.
+- Databasejobbet gennemførte pgTAP, generated-bootstrap-kontrol og browserprøver for galleriisolering (to brugere), opgaveforløb (to brugere) samt Connect discovery/swipe/rolleinteresse (tre browserkonti).
+- Moderatorflow har database-/pgTAP-dækning, men der er endnu ikke en særskilt moderator-browsertest.
+- Den seneste commit ændrer kun den read-only staging-audit, så den afspejler den nuværende allowlist på 74 RPC'er. Staging-auditten blev kørt særskilt og bestod.
+
+### Pausekorrektion
+- Kandidaten håndhæver nu, at kun Top kan aktivere/genoptage sikkerhedspausen, eller begge deltagere hvis begge roller er ubestemte.
+- Fast rolle som Bund kan hverken aktivere eller genoptage. UI-teksten og knapperne følger samme regel.
+- Database- og browserprøverne tester både tilladte og afviste handlinger.
+- De gamle gensidige genoptagelses-RPC'er og kolonnen `safety_pause_resume_requested_by` er fraværende i det nye staging-projekt.
+- Bunds blokering, rapportering, samtykketrækning, afslag og relationsafslutning er fortsat særskilte sikkerhedsudgange; de må ikke afhænge af pauseadgang.
+
+### Nyt staging-projekt og migrationer
+- Project ref: `qrsclfgxynyvehsvyqtz`, Free-plan, aktivt.
 - 42 offentlige tabeller.
-- 174 registrerede migrationer før den nye sikkerhedspause-migration.
+- Kandidatgrenen har 175 migrationsfiler; staging-ledger har 175 rækker.
+- Migrationernes navne matcher, når versionspræfikset ignoreres. **Der er dog én reel versionsforskel:** staging-ledger registrerer `enforce_top_governed_help_safety_pause` som version `20261218234723`, mens kandidatfilen hedder `20261219100000_enforce_top_governed_help_safety_pause.sql`. Skemaet og pausefunktionerne er allerede i den korrigerede tilstand, men versionshistorikken er ikke identisk. Dette må ikke skjules ved at omskrive historik; det skal afklares før Fase A kan erklæres helt lukket.
 - Ingen ændringer i det gamle staging-projekt eller produktion.
 
-### Sikkerhedsfund
-- 76 authenticated-callable SECURITY DEFINER-funktioner er i den eksplicitte allowlist.
-- Den seneste strukturelle kontrol viste 0 af disse callable funktioner med anon EXECUTE, 76 med tom search_path og 76 med en auth.uid-reference.
-- Ingen RLS-tabeller uden policies havde direkte anon/authenticated table grants i den seneste kontrol.
-- Ingen offentlige Storage-buckets i den seneste kontrol.
-- Disse strukturelle kontroller erstatter ikke semantisk gennemgang af objektadgang.
-- Gitleaks-historikscanningen bestod på den tidligere kandidatcommit.
+### Sikkerhedsaudit på staging
+- Read-only audit: `audit_pass=true`.
+- 74 authenticated-callable SECURITY DEFINER-funktioner; 74 på allowlisten; 0 allowlistafvigelser.
+- 0 af de 74 kan kaldes af anon; 0 har offentlig EXECUTE; alle 74 har tom `search_path` og `auth.uid`-reference.
+- 0 offentlige Storage-buckets.
+- 0 RLS-tabeller uden policies havde direkte browserrolle-grants.
+- 42 public-tabeller.
+- Supabase Security Advisor viser fortsat 74 advarsler om authenticated-callable SECURITY DEFINER-funktioner. De er tilsigtede, allowlistede RPC'er, men advarslerne forsvinder ikke af den grund; strukturel allowlisting erstatter ikke semantisk kontrol af hver funktions objektadgang.
+- Gitleaks-historikscanningen bestod på den seneste fuldt testede kodecommit. Det betyder, at Gitleaks ikke fandt genkendelige lækkede credentials i den tilgængelige Git-historik – ikke et matematisk bevis på, at ingen hemmelighed nogensinde har eksisteret.
 
-### Gap-analyse
-- **Pause:** Kandidaten havde en separat Help-sikkerhedspause, hvor begge faste roller kunne aktivere, og genoptagelse krævede gensidig godkendelse. Det modsiger nu den godkendte regel. Phase A-korrektionen indfører Top/ubestemt-autoritet, fjerner den gamle gensidige genoptagelsessti og opdaterer UI og tests. CI og staging-migration afventer.
-- **Galleri:** Den eksisterende asymmetriske model stemmer med den godkendte beslutning. Top styrer adgang til eget galleri; Bund kan ikke åbne Tops galleri.
-- **Match/chat:** Connect- og relationsflowet følger den godkendte adskillelse mellem Match og relation. Relationens chat oprettes ved etablering af relationen.
-- **Chatinvitation:** `chat_conversations` har fortsat en `status`-kolonne, og `chat-ui.js` indeholder stadig pending/accept/decline-logik. Der var 0 pending-rækker i staging ved seneste kontrol. Der findes ingen særskilte chat-invitation-RPC'er i den aktuelle databaseforespørgsel. Oprydning er ikke udført; der skal først fremlægges et forslag til Kevin.
-- **Privat hosting/iPhone:** En privat staging-preview og en reel iPhone-gennemgang er endnu ikke dokumenteret. Browser-CI bruger Chromium; det er ikke en fysisk iPhone-test. Den eksisterende produktionshosting er ikke ændret. Ingen Vercel-projektforbindelse er etableret.
-- **Service worker:** Den nuværende service worker håndterer cache/offline, ikke Web Push. Push er Fase D og må ikke blandes ind i Fase A.
+### Produkt-gap og uafklarede rester
+- **Galleri:** Den asymmetriske model stemmer med beslutningen. Top styrer adgangen til Tops galleri; Bund kan ikke åbne det.
+- **Match/chat:** Connect-flowet adskiller Match fra relation. Chat oprettes automatisk, når relationen etableres.
+- **Chatinvitation:** Den gamle invitationstilstand findes stadig i `chat-ui.js` og `chat_conversations`: UI kan vise/udsende pending-invitationer og acceptere, afslå eller trække dem tilbage. Tabellen har `requester_id`, `recipient_id`, `status`, tidsstempler og `relationship_id`. Der var 0 rækker i staging. Oprydning er ikke udført. Forslag: fjern invitationstekster, knapper og pending/declined/withdraw UI-flow; behold relationens chat og dens aktive/lukkede livscyklus. Behold databasekolonner, constraints og historiske migrationer indtil en særskilt afhængighedsanalyse viser, hvad der sikkert kan fjernes. Kræver Kevins godkendelse.
+- **Moderator:** Moderation har databaseprøver, men mangler særskilt browserprøve med en tredje moderatoridentitet.
+- **Staging-data:** Det nye staging-projekt er tomt: 0 auth-brugere, profiler, relationer, rapporter og Storage-objekter. CI bruger syntetiske fixtures; der er endnu ikke gennemført en live stagingtest med to testkonti og moderator.
+- **Privat hosting:** Ingen særskilt privat preview for kandidatgrenen er etableret. Vercel har intet eksisterende projekt for dette repository. Den nuværende Netlify-produktion er urørt; ingen deployment er foretaget.
+- **iPhone/PWA:** Manifestet har `display: standalone`, Apple touch icon og appmetadata; service worker understøtter cache/offline. Der er ikke Web Push-understøttelse endnu (det hører til Fase D). Reel Safari-/hjemmeskærmstest på iPhone er ikke udført.
+- **Intelligence:** Fortsat slukket; CI kontrollerer funktionen.
 
 ### Hvad mangler for at lukke Fase A
-1. Grøn CI på den nye Phase A-commit.
-2. Migrationen til sikkerhedspause anvendt på det nye staging-projekt og fuld migrationsparitet bekræftet.
-3. Gentaget read-only staging-sikkerhedsaudit.
-4. Privat staging-hosting/preview etableret uden at røre produktion.
-5. Reel iPhone Safari-/hjemmeskærmstest.
-6. Samlet testmatrix med tre konti og dokumenterede resultater.
-7. ZIP fra præcis samme grønne kandidatcommit.
+1. Afklare den ene forskel i migrationsversion uden at omskrive eller fabrikere historik.
+2. Etablere privat preview/hosting for kandidaten uden at berøre produktion.
+3. Oprette/klargøre de tre syntetiske stagingidentiteter (to testbrugere og moderator) og gennemføre live stagingmatrix.
+4. Gennemføre fysisk iPhone Safari-/hjemmeskærmstest.
+5. Pakke ZIP fra den endelige, grønne kandidatcommit efter statusopdateringen.
 
 ### Handlinger, der kræver Kevin
-- Godkendelse af en separat privat hosting-/preview-forbindelse, hvis den kræver en ny tjeneste eller dashboardopsætning.
-- Godkendelse af forslag til fjernelse/forenkling af den gamle chatinvitationstilstand.
-- Enhver dashboardhandling eller betaling.
+- Godkendelse af privat preview/hostingopsætning, hvis det kræver dashboard- eller kontoændringer.
+- Godkendelse af chatinvitation-oprydning efter ovenstående forslag.
+- Godkendelse af enhver dashboardhandling, betaling eller ændring, der overskrider Free-grænser.
 
 ## Fase B–G
 Ikke påbegyndt. Ingen senere fase må startes, før Fase A er godkendt.
