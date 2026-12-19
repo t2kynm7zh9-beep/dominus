@@ -99,7 +99,7 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 - **Chatinvitation:** Den gamle invitationstilstand findes stadig i `chat-ui.js` og `chat_conversations`: UI kan vise/udsende pending-invitationer og acceptere, afslå eller trække dem tilbage. Tabellen har `requester_id`, `recipient_id`, `status`, tidsstempler og `relationship_id`. Der var 0 rækker i staging. Oprydning er ikke udført. Forslag: fjern invitationstekster, knapper og pending/declined/withdraw UI-flow; behold relationens chat og dens aktive/lukkede livscyklus. Behold databasekolonner, constraints og historiske migrationer indtil en særskilt afhængighedsanalyse viser, hvad der sikkert kan fjernes. Kræver Kevins godkendelse.
 - **Moderator:** Moderation har databaseprøver, men mangler særskilt browserprøve med en tredje moderatoridentitet.
 - **Staging-data:** Det nye staging-projekt er tomt: 0 auth-brugere, profiler, relationer, rapporter og Storage-objekter. CI bruger syntetiske fixtures; der er endnu ikke gennemført en live stagingtest med to testkonti og moderator.
-- **Privat hosting:** Ingen særskilt privat preview for kandidatgrenen er etableret. Vercel har intet eksisterende projekt for dette repository. Den nuværende Netlify-produktion er urørt; ingen deployment er foretaget.
+- **Privat hosting:** Et separat Vercel Hobby-projekt `dominus-beta0-preview` er oprettet (`prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`). Vercel Authentication er aktiveret for **All Deployments**. Projektet har ingen Git-forbindelse, ingen domæner, ingen miljøvariabler og ingen deployment. Derfor er der ingen automatiske branch-/main-deployments eller produktionsudgivelser. Selve kandidatdeploymenten afventer fortsat noindex og lukning af offentlig kontooprettelse. Netlify-produktion og `main` er urørte.
 - **iPhone/PWA:** Manifestet har `display: standalone`, Apple touch icon og appmetadata; service worker understøtter cache/offline. Der er ikke Web Push-understøttelse endnu (det hører til Fase D). Reel Safari-/hjemmeskærmstest på iPhone er ikke udført.
 - **Intelligence:** Fortsat slukket; CI kontrollerer funktionen.
 
@@ -110,9 +110,19 @@ Hver fase har højst én sides kravspecifikation. Alle funktioner kræver databa
 4. Gennemføre fysisk iPhone Safari-/hjemmeskærmstest.
 5. Gennemføre en særskilt moderator-browsertest og samle den endelige Fase A-matrix.
 
+### Privat Vercel-preview – oprettet, endnu ikke deployet
+- Teamplan: Hobby (gratis). Ingen opgradering, betalt domæne eller tilkøb.
+- Projekt: `dominus-beta0-preview`; ID `prj_bbGHxJjMZgno9doO5ydrjmmbF0fU`.
+- Adgang: Vercel Authentication `enabled=true`, scope `all` (alle deployment-URL'er).
+- Projektet er oprettet uden Git-repository-link. Ingen automatiske deployments er konfigureret.
+- Kontrol efter oprettelse: `latestDeployment=null`, ingen domæner, ingen miljøvariabler og ingen eksisterende deployment. Ingen produktionshemmeligheder er kopieret.
+- Projektet er endnu ikke deployet, fordi kandidatens `index.html` mangler en noindex-instruks, og den nye staging-Auth-konfiguration skal have offentlig signup deaktiveret i Supabase Dashboard. Der er ikke sat en preview-URL i drift.
+- Sletning: Vercel Dashboard → projektet `dominus-beta0-preview` → Settings → General → Delete Project → gennemgå og bekræft. Direkte sektion: https://vercel.com/d?to=%2Ft2kynm7zh9-beep%2Fdominus-beta0-preview%2Fsettings%2Fgeneral%23delete-project&title=Review+in+Vercel. Sletning kræver ejerens bekræftelse i Vercel.
+- Når Beta 0 er afsluttet, slettes projektet kun efter Kevins udtrykkelige anmodning.
+
 ### ZIP til uafhængig gennemgang
-- Candidate source ZIP er genereret af GitHub Actions på push-commit `9ef8e4d1973eecf39460566b518129c6b7fbaf42`, efter begge workflows bestod.
-- ZIP er verificeret som gyldigt arkiv og indeholder `docs/BETA0_STATUS.md`, migrationsfilen for pausekorrektionen og den opdaterede read-only audit.
+- Candidate source ZIP er genereret af GitHub Actions på push-commit `9ef8e4d1973eecf39460566b518129c6b7fbaf42`, efter begge workflows bestod. Artifact ID `17304465463`, workflow run `50473073824`; artifact-run `head_sha` er præcis `9ef8e4d1973eecf39460566b518129c6b7fbaf42`.
+- GitHub-artifactens SHA-256 er `5a2c05466ddf39961f1f098e4749cf2803ccf2ddbff5502276dea9e6af8519ce`. Artifact-wrapperen indeholder kandidatens `git archive`-ZIP; den indre ZIP er udtrukket og indeholder 303 filer. Dens SHA-256 er `7e8a28b9db41e588c72110c158154a721d53fef3906fcc752fa233f21758d271`. Workflow-kilden bruger `git archive "$GITHUB_SHA"`, og workflow-runens `head_sha` matcher præcist 9ef8e4d.
 - Artifact retention: 7 dage fra 19. december 2026.
 
 ### Handlinger, der kræver Kevin
